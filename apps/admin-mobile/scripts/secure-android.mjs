@@ -10,4 +10,4 @@ if (/android:usesCleartextTraffic\s*=/.test(xml)) {
   xml = xml.replace('<application', '<application\n        android:usesCleartextTraffic="false"');
 }
 await fs.writeFile(manifest, xml);
-console.log('Disabled cleartext HTTP in the Party Admin Android manifest.');
+console.log('Disabled cleartext HTTP in the Hub Admin Android manifest.');

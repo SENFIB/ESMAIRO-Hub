@@ -12,4 +12,4 @@ const build = path.join(here, '..', 'build');
 await fs.mkdir(build, { recursive: true });
 await fs.writeFile(path.join(build, 'admin-icon.ico'), await pngToIco(png));
 await sharp(png).png().toFile(path.join(build, 'admin-icon.png'));
-console.log('Generated ESMAIRO Party Admin Windows icon.');
+console.log('Generated ESMAIRO Hub Windows icon.');

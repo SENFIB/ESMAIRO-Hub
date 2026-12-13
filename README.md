@@ -44,7 +44,7 @@ cd android
 
 APK توسعه در `apps/hub-mobile/android/app/build/outputs/apk/debug/app-debug.apk` قرار می‌گیرد. برای انتشار عمومی باید APK با کلید انتشار امضا شود.
 
-## اپ جداگانهٔ ESMAIRO Party Admin
+## اپ جداگانهٔ ESMAIRO Hub
 
 این برنامه با ESMAIRO Hub فرق دارد و فقط پوستهٔ صفحهٔ پنل موجود است؛ محتوای پنل را دوباره طراحی نمی‌کند:
 `https://senparty.efmfib-1373.workers.dev/admin`

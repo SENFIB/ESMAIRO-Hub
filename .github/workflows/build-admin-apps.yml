@@ -1,4 +1,4 @@
-name: Build ESMAIRO Hub and Party Admin apps
+name: Build ESMAIRO Hub and Hub Admin apps
 
 on:
   push:
@@ -35,13 +35,13 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 14
-      - name: Install Party Admin desktop dependencies
+      - name: Install Hub Admin desktop dependencies
         working-directory: apps/admin-desktop
         run: npm ci --no-audit --no-fund
-      - name: Generate Party Admin icon
+      - name: Generate Hub Admin icon
         working-directory: apps/admin-desktop
         run: npm run icons
-      - name: Package Party Admin (Electron Packager)
+      - name: Package Hub Admin (Electron Packager)
         working-directory: apps/admin-desktop
         run: npm run package:win
       - name: Zip packaged Windows app
@@ -49,12 +49,12 @@ jobs:
         run: |
           $app = Get-ChildItem apps/admin-desktop/release -Directory | Where-Object { $_.Name -like '*win32-x64' } | Select-Object -First 1
           if (-not $app) { throw 'Electron Packager output folder was not found.' }
-          Compress-Archive -Path "$($app.FullName)/*" -DestinationPath "apps/admin-desktop/release/ESMAIRO-Party-Admin-Windows-x64.zip" -Force
-      - name: Upload Party Admin Windows package
+          Compress-Archive -Path "$($app.FullName)/*" -DestinationPath "apps/admin-desktop/release/ESMAIRO-Hub-Admin-Windows-x64.zip" -Force
+      - name: Upload Hub Admin Windows package
         uses: actions/upload-artifact@v4
         with:
-          name: ESMAIRO-Party-Admin-Windows-x64
-          path: apps/admin-desktop/release/ESMAIRO-Party-Admin-Windows-x64.zip
+          name: ESMAIRO-Hub-Admin-Windows-x64
+          path: apps/admin-desktop/release/ESMAIRO-Hub-Admin-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -92,7 +92,7 @@ jobs:
           retention-days: 14
 
   android:
-    name: Party Admin Android APK
+    name: Hub Admin Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,10 +120,10 @@ jobs:
       - name: Build debug APK
         working-directory: apps/admin-mobile/android
         run: ./gradlew assembleDebug
-      - name: Upload Party Admin APK
+      - name: Upload Hub Admin APK
         uses: actions/upload-artifact@v4
         with:
-          name: ESMAIRO-Party-Admin-Android-APK
+          name: ESMAIRO-Hub-Admin-Android-APK
           path: apps/admin-mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

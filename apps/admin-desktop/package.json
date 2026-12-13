@@ -1,12 +1,12 @@
 {
-  "name": "esmairo-party-admin-desktop",
+  "name": "esmairo-hub-admin-desktop",
   "version": "1.0.0",
   "private": true,
-  "description": "Secure desktop wrapper for the ESMAIRO Party Admin web panel",
+  "description": "Secure desktop wrapper for the ESMAIRO Hub web panel",
   "main": "main.js",
   "scripts": {
     "icons": "node scripts/generate-icon.mjs",
-    "package:win": "electron-packager . \"ESMAIRO Party Admin\" --platform=win32 --arch=x64 --asar --icon=build/admin-icon.ico --out=release --overwrite"
+    "package:win": "electron-packager . \"ESMAIRO Hub\" --platform=win32 --arch=x64 --asar --icon=build/admin-icon.ico --out=release --overwrite"
   },
   "devDependencies": {
     "electron": "31.7.7",

@@ -31,4 +31,4 @@ await fs.mkdir(values, { recursive: true });
 await fs.writeFile(path.join(values, 'ic_launcher_background.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <resources><color name="ic_launcher_background">#b8902a</color></resources>
 `);
-console.log('Generated ESMAIRO Party Admin Windows and Android icons.');
+console.log('Generated ESMAIRO Hub Windows and Android icons.');
