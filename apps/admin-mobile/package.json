@@ -1,0 +1,22 @@
+{
+  "name": "esmairo-party-admin-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor Android wrapper for the ESMAIRO Party Admin web panel",
+  "scripts": {
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:assets": "node scripts/generate-assets.mjs",
+    "android:secure": "node scripts/secure-android.mjs",
+    "android:debug": "cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1",
+    "png-to-ico": "2.1.8",
+    "sharp": "0.33.5"
+  }
+}

@@ -13,7 +13,7 @@ const h = (tag, a = {}, ...kids) => {
 };
 // ---------- i18n: [en, fa, ar] ----------
 const T = {
-home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],
+home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','مجوز','الترخيص'],header:['Header','سربرگ','الرأس'],
 favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],
 add:['Add','افزودن','إضافة'],search:['Search…','جستجو…','بحث…'],launch:['Launch','اجرا','تشغيل'],rename:['Rename','تغییر نام','إعادة تسمية'],
 remove:['Remove from launcher','حذف از لانچر','إزالة من المشغّل'],icon:['Change icon','تغییر آیکون','تغيير الأيقونة'],pin:['Pin','سنجاق','تثبيت'],
@@ -63,7 +63,7 @@ tzfor:['Timezone for this language','منطقه زمانی این زبان','ا�
 clocknote2:['By default the clock shows the time of the selected language country (Persian: Tehran, English: London, Arabic: Riyadh). Windows system time is never changed.','به‌طور پیش‌فرض ساعت زمان کشور مربوط به زبان را نشان می‌دهد (فارسی: تهران، انگلیسی: لندن، عربی: ریاض). ساعت ویندوز هرگز تغییر نمی‌کند.','افتراضياً تعرض الساعة وقت بلد اللغة المختارة (الفارسية: طهران، الإنجليزية: لندن، العربية: الرياض). لا يتم تغيير وقت ويندوز أبداً.'],
 
 ty_store:['Store app','برنامه استور','تطبيق المتجر'],st_installed:['Installed apps…','برنامه‌های نصب‌شده…','التطبيقات المثبتة…'],st_none:['Could not read installed apps','خواندن برنامه‌های نصب‌شده ممکن نشد','تعذّر قراءة التطبيقات المثبتة'],
-browser:['Workspace','فضای کار','مساحة العمل'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
+browser:['Browser','مرورگر','المتصفح'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
 m_left:['left','مانده','متبقي'],m_end:['ends at','پایان در','ينتهي في'],fx_l:['Scene','صحنه','المشهد'],fx_off:['Off','خاموش','إيقاف'],
 e_mountain:['Mountain road','جاده کوهستانی','طريق جبلي'],e_desert:['Desert','کویر','صحراء'],e_forest:['Forest','جنگل','غابة'],e_snow:['Snowy pass','گردنه برفی','ممر ثلجي'],e_coast:['Coast','ساحل','شاطئ'],e_city:['City','شهر','مدينة'],
 x_sun:['Sunny','آفتابی','مشمس'],x_rain:['Rain','بارانی','ماطر'],x_storm:['Storm','طوفانی','عاصف'],x_fog:['Fog','مه‌آلود','ضباب'],x_snow:['Snow','برفی','ثلج'],x_night:['Night','شب','ليل'],x_sunset:['Sunset','غروب','غروب'],x_neon:['Neon night','شب نئونی','ليل نيون'],
@@ -109,7 +109,7 @@ b_reopen:['Reopen closed tab','بازکردن تب بسته‌شده','إعاد�
 b_aloud:['Read aloud','خواندن با صدا','قراءة بصوت عالٍ'],b_mobile:['Mobile view','نمای موبایل','عرض الجوال'],b_src:['View source','مشاهده سورس','عرض المصدر'],b_pip:['Picture in picture','تصویر در تصویر','صورة داخل صورة'],b_zrst:['Reset zoom','بازنشانی بزرگ‌نمایی','إعادة التكبير'],
 b_apps:['Web apps','برنامه‌های وب','تطبيقات الويب'],b_reload:['Reload','بارگذاری مجدد','إعادة التحميل'],
 ex_quick:['Quick access','دسترسی سریع','وصول سريع'],ex_mod:['Modified','تاریخ تغییر','تاريخ التعديل'],ex_size:['Size','اندازه','الحجم'],ex_win:['Open in Windows Explorer','باز کردن در اکسپلورر ویندوز','فتح في مستكشف ويندوز'],ex_copy:['Copy path','کپی مسیر','نسخ المسار'],
-s_pcin:['Open This PC and folders in','باز کردن رایانه و پوشه‌ها در','فتح هذا الكمبيوتر والمجلدات في'],s_wsp:['Workspace tab','تب فضای کار','تبويب مساحة العمل'],s_winx:['Windows Explorer','اکسپلورر ویندوز','مستكشف ويندوز'],open_ws:['Open in Workspace (web version)','باز کردن در فضای کار (نسخه وب)','فتح في مساحة العمل (نسخة الويب)'],
+s_pcin:['Open This PC and folders in','باز کردن رایانه و پوشه‌ها در','فتح هذا الكمبيوتر والمجلدات في'],s_wsp:['Browser tab','تب مرورگر','تبويب المتصفح'],s_winx:['Windows Explorer','اکسپلورر ویندوز','مستكشف ويندوز'],open_ws:['Open in Browser (web version)','باز کردن در مرورگر (نسخهٔ وب)','فتح في المتصفح (نسخة الويب)'],
 g_title:['Google sync (Drive)','همگام‌سازی گوگل (درایو)','مزامنة جوجل (درايف)'],g_cid:['OAuth client ID','شناسه کلاینت OAuth','معرّف عميل OAuth'],g_cs:['Client secret','رمز کلاینت','سر العميل'],g_in:['Sign in with Google','ورود با گوگل','تسجيل الدخول بجوجل'],g_out:['Sign out','خروج از حساب','تسجيل الخروج'],
 g_ok:['Signed in as','واردشده با','مسجّل باسم'],g_up:['Upload to Drive','ارسال به درایو','رفع إلى درايف'],g_down:['Download from Drive','دریافت از درایو','تنزيل من درايف'],g_done:['Done','انجام شد','تم'],g_err:['Error','خطا','خطأ'],g_overwrite:['Replace local bookmarks, layout and settings with the Drive copy?','نشان‌ها، چیدمان و تنظیمات این دستگاه با نسخه‌ی درایو جایگزین شود؟','استبدال الإشارات والتخطيط والإعدادات المحلية بنسخة درايف؟'],
 g_hint:['Syncs bookmarks, speed dial, layout, theme, saved places and your added apps to a private folder in your Google Drive. Needs an OAuth "Desktop app" client (see README). Chrome Sync itself cannot be used by third-party apps.','نشان‌ها، دسترسی سریع، چیدمان، پوسته، مکان‌های ذخیره‌شده و برنامه‌های افزوده‌شده را در یک پوشه‌ی خصوصی گوگل درایو شما همگام می‌کند. به یک کلاینت OAuth از نوع «Desktop app» نیاز دارد (README). همگام‌سازی خود کروم برای برنامه‌های دیگر ممکن نیست.','تتم مزامنة الإشارات والوصول السريع والتخطيط والمظهر والأماكن المحفوظة وتطبيقاتك المضافة إلى مجلد خاص في Google Drive. يتطلب عميل OAuth من نوع Desktop (راجع README). لا يمكن استخدام مزامنة Chrome نفسها.'],
@@ -131,7 +131,7 @@ an_derived:['Derived from global gold × USD rate; it does not include the Irani
 ms_l:['Control style','سبک کنترل‌ها','نمط التحكم'],ms_ring:['Ring','حلقه‌ای','حلقي'],ms_neon:['Neon','نئونی','نيون'],ms_bar:['Bar','نواری','شريط'],ms_pill:['Pill','کپسولی','حبة'],ms_minimal:['Minimal','مینیمال','بسيط'],
 fxn_dance:['Dancing crowd','رقص گروهی','رقص جماعي'],fxn_club:['Night club','کلاب شبانه','نادٍ ليلي'],fxn_fireworks:['Fireworks','آتش‌بازی','ألعاب نارية'],fxn_tunnel:['Neon tunnel','تونل نئونی','نفق نيون'],fxn_vinyl:['Spinning vinyl','صفحه‌ی گرامافون','أسطوانة دوارة'],fxn_ripples:['Pulse rings','حلقه‌های ضربان','حلقات نابضة'],fxn_birds:['Flock at sunset','پرندگان در غروب','طيور عند الغروب'],fxn_campfire:['Campfire','آتش کمپ','نار المخيم'],
 s_eco:['Power saving','صرفه‌جویی در مصرف','توفير الطاقة'],eco_auto:['Auto (on battery)','خودکار (روی باتری)','تلقائي (على البطارية)'],eco_on:['Always on','همیشه روشن','دائماً'],eco_off:['Off','خاموش','متوقف'],
-defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose SEN Launcher for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و SEN Launcher را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر SEN Launcher لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
+defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Browser tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در در مرورگر باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في المتصفح وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
 };
 T.s_popular = ['Windows Apps', 'برنامه‌های ویندوز', 'تطبيقات ويندوز'];
 const LI = { en: 0, fa: 1, ar: 2 };
@@ -139,7 +139,7 @@ const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details'], SZ = { xl: 96, l: 64, m:
 const SORTS = ['custom', 'name', 'added', 'last', 'count'];
 
 const DEF = () => ({
-  v: 1, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
+  v: 1, license: { plan: 'free' }, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
   look: { scheme: 'default', custom: [], layout: { nav: 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [] }, weather: { loc: null, saved: [], cache: null },
   an: { sym: 'XAUUSD', tf: '15m', auto: true, usd: 0, colors: { bg: '#000000', up: '#00c853', dn: '#ff1744', grid: '#141414', tx: '#8a8f98' }, ov: { ob: 1, fvg: 1, liq: 1, str: 1, zone: 1, fc: 1, wick: 1, plan: 1 } },
@@ -150,7 +150,7 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
+  s: { lang: 'fa', theme: 'dark', tray: true, autostart: false, showWeatherHeader: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
 let D = DEF(), boot = { pop: [] }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const t = k => { const v = T[k]; return v ? (v[LI[D.s.lang]] || v[0]) : k; };
@@ -171,13 +171,15 @@ const WEBI = [['telegram', 'Telegram Web', 'https://web.telegram.org/', 'telegra
   ['linkedin', 'LinkedIn', 'https://www.linkedin.com/'], ['reddit', 'Reddit', 'https://www.reddit.com/'], ['github', 'GitHub', 'https://github.com/'], ['chatgpt', 'ChatGPT', 'https://chatgpt.com/'], ['netflix', 'Netflix', 'https://www.netflix.com/'], ['twitch', 'Twitch', 'https://www.twitch.tv/']];
 function seed() {
   const has = new Set(D.items.map(i => i.id)), now = Date.now();
-  SYSI.forEach(([id, name, em, ip]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path: '', emoji: em, iconPath: ip || '', widget: 'system', added: now, last: 0, count: 0 }); });
+  if (!api.isMobile) SYSI.forEach(([id, name, em, ip]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path: '', emoji: em, iconPath: ip || '', widget: 'system', added: now, last: 0, count: 0 }); });
   boot.pop.forEach(p => { if (!has.has(p.id)) D.items.push({ id: p.id, name: p.name, type: 'popular', path: '', widget: 'popular', added: now, last: 0, count: 0 }); });
   WEBI.forEach(([id, name, url, gl]) => { if (!has.has('web:' + id)) D.items.push({ id: 'web:' + id, name, type: 'web', path: url, glyph: gl || '', widget: 'web', added: now, last: 0, count: 0 }); });
 }
 function applyLoaded(o) {
   const d = DEF();
   D = { ...d, ...o, s: { ...d.s, ...(o.s || {}), sensors: { ...d.s.sensors, ...((o.s || {}).sensors || {}) } }, tv: { ...(o.tv || {}) } };
+  // Premium must be granted by a future server-verified license, never imported from local data.
+  D.license = { plan: 'free' };
   if (!Array.isArray(D.items)) D.items = []; if (!Array.isArray(D.widgets) || !D.widgets.length) D.widgets = d.widgets;
   D.media = { ...d.media, ...(D.media || {}) };
   ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], i: -1 }; }); D.media.pos = D.media.pos || {};
@@ -281,6 +283,7 @@ function collection(items, view, opt = {}) {
 function openWebItem(u) { openWeb(u); }
 const popWeb = it => { const w = WEBI.find(x => 'pop:' + x[0] === it.id); return w ? w[2] : null; };
 async function launch(it) {
+  if ((api.isMobile || D.license?.plan !== 'premium') && (it.type === 'web' || it.type === 'url')) { const r = await api.launch({ type: it.type, id: it.id, path: it.path }); if (r.ok) { it.count++; it.last = Date.now(); save(); } else toast(r.error || 'Unable to open link'); return; }
   if (D.s.pcIn !== 'windows' && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
   if (it.type === 'web' && D.s.webOpen !== 'system') { it.count++; it.last = Date.now(); save(); openWebItem(it.path); return; }
   const r = await api.launch({ type: it.type, id: it.id, path: it.path });
@@ -304,13 +307,15 @@ function itemMenu(e, it) {
   document.body.append(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 6) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + 'px';
 }
+const freeAppCount = () => D.items.filter(x => x.type !== 'folder' && !['system', 'popular'].includes(x.type) && !/^(web:|pop:)/.test(String(x.id))).length;
 async function addPaths(list, o = {}) {
   let n = 0; const w = D.widgets.some(x => x.id === o.widget) ? o.widget : null;
   for (const p of list) {
+    if (D.license?.plan !== 'premium' && freeAppCount() >= 5) { showPaywall('limit'); break; }
     const i = await api.info(p);
     if (!i.kind) { toast(t('invalid') + ': ' + p); continue; }
     if (D.s.dupes && D.items.some(x => x.path && x.path.toLowerCase() === i.path.toLowerCase())) { toast(t('dup') + ': ' + i.name); continue; }
-    D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: w, game: !!o.game, added: Date.now(), last: 0, count: 0 }); n++;
+    D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: w, game: !!o.game, fav: !!o.favorite, added: Date.now(), last: 0, count: 0 }); n++;
   }
   if (n) { save(); render(); } return n;
 }
@@ -320,18 +325,19 @@ async function pickStore() {
   return modal(t('st_installed'), close => { const draw = () => { const f = q.value.toLowerCase(); box.replaceChildren(...list.filter(a => a.name.toLowerCase().includes(f)).slice(0, 150).map(a => h('div', { class: 'pi', onclick: () => close(a) }, a.name))); }; q.oninput = draw; draw(); return h('div', { class: 'frm' }, q, box); }, [[t('cancel'), null]]);
 }
 async function addStore(a, wid) {
+  if (D.license?.plan !== 'premium' && freeAppCount() >= 5) { showPaywall('limit'); return; }
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
   D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: D.widgets.some(w => w.id === wid) ? wid : null, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
-async function addDlg() {
-  const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox' });
+async function addDlg(defaults = {}) {
+  const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox', checked: !!defaults.game });
   const ws = sel([['', t('apps_only')], ...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'system').map(w => [w.id, wt(w)])], '', () => {});
   p.onchange = async () => { const i = await api.info(p.value); if (i.kind && !nm.value) nm.value = i.name; };
-  const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked }); close(false); } };
+  const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked || defaults.game, favorite: defaults.favorite }); close(false); } };
   const r = await modal(t('add'), close => h('div', { class: 'frm' }, p, nm,
     h('div', { class: 'row' }, h('button', { onclick: () => multi('files')(close) }, t('browse_f')), h('button', { onclick: () => multi('folder')(close) }, t('browse_d')), h('button', { onclick: async () => { const a = await pickStore(); if (a) { await addStore(a, ws.value); close(false); } } }, t('st_installed'))),
     h('label', {}, g, ' ', t('isgame')), h('label', {}, t('section') + ': ', ws), h('small', {}, t('droptip'))), [[t('cancel'), null], [t('add'), () => true, 'pr']]);
-  if (r && p.value.trim()) addPaths([p.value], { name: nm.value.trim(), widget: ws.value, game: g.checked || tab === 'games' });
+  if (r && p.value.trim()) addPaths([p.value], { name: nm.value.trim(), widget: ws.value, game: g.checked || defaults.game || tab === 'games', favorite: defaults.favorite });
 }
 
 // ---------- dashboard ----------
@@ -376,6 +382,22 @@ function splitter(i) {
 const colBtns = () => h('div', { class: 'row' }, [1, 2].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
 function resetLayout() { const d = DEF(); D.cols = 2; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
 function home() {
+  const categories = [
+    { id: 'games', icon: '🎮', title: t('games'), match: i => !!i.game },
+    { id: 'favs', icon: '⭐', title: t('favs'), match: i => !!i.fav },
+    { id: 'folders', icon: '📁', title: t('folders'), match: i => i.type === 'folder' }
+  ];
+  return h('div', { class: 'home-categories' }, categories.map(c =>
+    h('section', { class: 'card home-category', 'data-home-category': c.id },
+      h('div', { class: 'home-category-head' },
+        h('h2', {}, c.icon + ' ' + c.title),
+        h('button', { onclick: async () => { if (c.id === 'games') return addDlg({ game: true }); if (c.id === 'favs') return addDlg({ favorite: true }); const paths = await api.pick('folder'); if (paths) addPaths(paths); } }, '＋')),
+      h('div', { class: 'wb home-drop', 'data-wid': 'home-' + c.id },
+        collection(D.items.filter(i => !i.hidden && !isWeb(i) && c.match(i)), 'm'))
+    )
+  ));
+}
+function homeLegacy() {
   const cols = h('div', { class: 'cols' }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
   for (let c = 0; c < D.cols; c++) {
     if (c) cols.append(splitter(c - 1));
@@ -423,12 +445,13 @@ document.addEventListener('dragend', () => { drag = null; clearOver(); });
 document.addEventListener('drop', async e => {
   e.preventDefault(); clearOver(); const d = drag; drag = null;
   if (d && d.t === 'w') { const c = e.target.closest('.col'); if (c) moveWidget(d.id, +c.dataset.col, e.clientY, c); }
-  else if (d && d.t === 'i') { const b = e.target.closest('.wb'); if (b) { const r = e.target.closest('[data-iid]'); moveItem(d.id, b.dataset.wid, r && r.dataset.iid); } }
+  else if (d && d.t === 'i') { const category = e.target.closest('[data-home-category]')?.dataset.homeCategory; if (category) { const it = D.items.find(x => x.id === d.id); if (it) { if (category === 'games') it.game = true; if (category === 'favs') it.fav = true; if (category === 'folders' && it.type !== 'folder') return toast(t('invalid')); save(); render(); } } else { const b = e.target.closest('.wb'); if (b) { const r = e.target.closest('[data-iid]'); moveItem(d.id, b.dataset.wid, r && r.dataset.iid); } } }
   else if (e.dataTransfer.files.length) {
     const b = e.target.closest('.wb'), paths = [...e.dataTransfer.files].map(f => api.pathOf(f)).filter(Boolean);
     if (tab === 'video' || tab === 'music') return addMedia(tab, paths);
+    const category = e.target.closest('[data-home-category]')?.dataset.homeCategory;
     const wid = b && !['frequent', 'system'].includes(b.dataset.wid) ? b.dataset.wid : '';
-    const n = await addPaths(paths, { widget: wid, game: tab === 'games' }); if (n) toast('+' + n);
+    const n = await addPaths(paths, { widget: wid, game: category === 'games' || tab === 'games', favorite: category === 'favs' }); if (n) toast('+' + n);
   }
 });
 document.addEventListener('click', e => {
@@ -443,11 +466,11 @@ function listTab() {
   const tv = D.tv[tab] || (D.tv[tab] = { v: D.s.view, o: D.s.sort });
   const F = { all: () => true, web: i => i.type === 'web', games: i => i.game, folders: i => i.type === 'folder', favs: i => i.fav, recent: i => true, freq: i => i.count > 0 };
   const key = tab === 'apps' ? filt : ({ games: 'games', folders: 'folders', favs: 'favs' })[tab];
-  let a = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q)));
+  let a = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (tab !== 'apps' || D.license?.plan === 'premium' || i.type !== 'web' || String(i.id).startsWith('u:')) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q)));
   if (key === 'recent') a = sortItems(a, 'added').slice(0, 40); else if (key === 'freq') a = sortItems(a, 'count'); else a = sortItems(a, tv.o);
   const chips = tab === 'apps' ? ['all', 'web', 'games', 'folders', 'favs', 'recent', 'freq'].map(k => h('button', { class: 'chip' + (filt === k ? ' on' : ''), onclick: () => { filt = k; render(); } }, t({ all: 'f_all', web: 'f_web', games: 'games', folders: 'folders', favs: 'favs', recent: 'f_recent', freq: 'f_freq' }[k]))) : [];
   const s = h('input', { placeholder: t('search'), value: q }); s.oninput = () => { q = s.value.toLowerCase(); const p = $('#lt'); p.replaceChildren(collection(listData(), tv.v)); };
-  const listData = () => { let r = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q))); return key === 'recent' ? sortItems(r, 'added').slice(0, 40) : key === 'freq' ? sortItems(r, 'count') : sortItems(r, tv.o); };
+  const listData = () => { let r = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (tab !== 'apps' || D.license?.plan === 'premium' || i.type !== 'web' || String(i.id).startsWith('u:')) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q))); return key === 'recent' ? sortItems(r, 'added').slice(0, 40) : key === 'freq' ? sortItems(r, 'count') : sortItems(r, tv.o); };
   return h('div', {}, h('div', { class: 'bar2' }, s, chips, sel(VIEWS.map(v => [v, t('v_' + v)]), tv.v, v => { tv.v = v; save(); render(); }), sel(SORTS.map(v => [v, t('o_' + v)]), tv.o, v => { tv.o = v; save(); render(); }), h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add'))),
     h('div', { class: 'card', id: 'lt' }, collection(a, tv.v)));
 }
@@ -470,6 +493,7 @@ function cards() {
 function paintMon() {
   if (document.hidden) return;
   const S = D.s.sensors, m = mon || {}, ch = $('#chips');
+  if (D.license?.plan !== 'premium') { if (ch) ch.replaceChildren(); const panel = $('#mpanel'); if (panel) panel.replaceChildren(); return; }
   if (ch) { const a = []; if (S.cpu) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu) a.push(`GPU ${pc(m.gpu && m.gpu.load)}`); if (S.ram) a.push(`RAM ${pc(m.ram ? m.ram.used / m.ram.total * 100 : null)}`); if (S.net) a.push(m.net ? `↓${B(m.net.d)}/s` : 'NET ' + t('na')); ch.replaceChildren(...a.map(x => h('span', {}, x))); }
   const p = $('#mpanel'); if (p) p.replaceChildren(...cards());
   const g = $('#mtab'); if (g) g.replaceChildren(...cards());
@@ -478,23 +502,27 @@ function paintMon() {
 // ---------- settings ----------
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
+const setMonConfig = (ms, sensors) => D.license?.plan === 'premium' ? api.monCfg(ms, sensors) : Promise.resolve(true);
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   return h('div', { class: 'set' },
     sec(t('g_general'), row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
+      row(t('weather') + ' · ' + t('header'), chk(S.showWeatherHeader, v => set('showWeatherHeader', v))),
       row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); })), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
     sec(t('home'), row(t('cols'), colBtns()), row(t('defview'), sel(VIEWS.map(v => [v, t('v_' + v)]), S.view, v => set('view', v, false))),
       ...D.widgets.map(w => row(wt(w), chk(!w.hidden, v => { w.hidden = !v; save(); }))), row('', h('button', { onclick: resetLayout }, t('resetlayout')))),
-    sec(t('monitor'), row(t('interval'), sel([2, 3, 5, 10, 30].map(n => [String(n), String(n)]), String(S.interval), v => { set('interval', +v, false); api.monCfg(+v * 1000, D.s.sensors); })),
+    sec(t('monitor'), row(t('interval'), sel([2, 3, 5, 10, 30].map(n => [String(n), String(n)]), String(S.interval), v => { set('interval', +v, false); setMonConfig(+v * 1000, D.s.sensors); })),
       row(t('tunit'), sel([['C', '°C'], ['F', '°F']], S.tf, v => set('tf', v))),
-      row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); api.monCfg(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
+      row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); setMonConfig(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
     sec(t('apps'), row(t('dupes'), chk(S.dupes, v => set('dupes', v, false))), row(t('s_pcin'), sel([['workspace', t('s_wsp')], ['windows', t('s_winx')]], S.pcIn, v => set('pcIn', v, false))), row(t('s_webopen'), sel([['builtin', t('s_inbr')], ['system', t('s_sysbr')]], S.webOpen, v => set('webOpen', v, false))), row(t('defsort'), sel(SORTS.map(v => [v, t('o_' + v)]), S.sort, v => set('sort', v, false)))),
+    sec(t('look'), h('p', { class: 'mu' }, t('look')), lookView()),
+    sec(t('license'), h('p', {}, D.s.lang === 'fa' ? 'نسخهٔ رایگان: حداکثر ۵ برنامهٔ شخصی. ابزارهای Premium قفل هستند؛ سرویس تأیید لایسنس هنوز متصل نشده است.' : D.s.lang === 'ar' ? 'الخطة المجانية: 5 تطبيقات شخصية. أدوات Premium مقفلة ولم يتم ربط خدمة الترخيص بعد.' : 'Free plan: up to 5 personal apps. Premium tools are locked; license verification is not connected yet.'), h('button', { onclick: () => showPaywall('license') }, D.s.lang === 'fa' ? 'مدیریت لایسنس' : D.s.lang === 'ar' ? 'إدارة الترخيص' : 'Manage license')),
     gsyncSec(), defAppsSec(),
     sec(t('data'), h('div', { class: 'row' },
       h('button', { onclick: async () => { if (await api.jsonSave(D)) toast(t('done')); } }, t('backup')),
-      h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
+      h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); setMonConfig(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o || o.__error) return o && toast(t('invalid')); let n = 0; for (const [k, v] of Object.entries(o)) if (typeof v === 'string') n += await addPaths([v], { name: k }); toast('+' + n); } }, t('imp')),
       h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))));
 }
@@ -1323,25 +1351,55 @@ setInterval(() => { if (tab === 'analysis' && !document.hidden && D.an.auto && !
 // ---------- power saving ----------
 const BATT = { low: false }; let ecoLast = null;
 const ecoOn = () => D.s.eco === 'on' || (D.s.eco === 'auto' && BATT.low);
-function applyEco() { const on = ecoOn(); window.SEN_ECO = on; document.documentElement.classList.toggle('eco', on); if (on !== ecoLast) { ecoLast = on; api.monCfg(D.s.interval * 1000 * (on ? 2 : 1), D.s.sensors); } }
+function applyEco() { const on = ecoOn(); window.SEN_ECO = on; document.documentElement.classList.toggle('eco', on); if (on !== ecoLast) { ecoLast = on; setMonConfig(D.s.interval * 1000 * (on ? 2 : 1), D.s.sensors); } }
 if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => { BATT.low = !b.charging && b.level < .5; applyEco(); }; b.addEventListener('chargingchange', u); b.addEventListener('levelchange', u); u(); }).catch(() => {});
 function defAppsSec() { return h('section', { class: 'card' }, h('h3', {}, t('defapps')), h('p', { class: 'mu' }, t('defapps_txt')), h('button', { class: 'pr', onclick: () => api.openDefaults() }, t('defapps_btn'))); }
 api.onOpen(r => {
-  if (r.url) { openWeb(r.url); return; } const lo = String(r.file || '').toLowerCase();
+  if (D.license?.plan !== 'premium' && r.file) { showPaywall('tool'); return; }
+  if (r.url) { if (D.license?.plan !== 'premium') api.launch({ type: 'url', path: r.url }); else openWeb(r.url); return; } const lo = String(r.file || '').toLowerCase();
   if (MEXT.video.some(e => lo.endsWith(e))) { tab = 'video'; addMedia('video', [r.file]); render(); } else if (MEXT.music.some(e => lo.endsWith(e))) { tab = 'music'; addMedia('music', [r.file]); render(); } else api.launch({ type: 'app', id: '', path: r.file });
 });
 
+// ---------- Free / Premium access ----------
+const TOOL_CARDS = [
+  ['monitor','📊','monitor',['Live CPU, GPU, memory and disk readings.','پایش زندهٔ CPU، GPU، حافظه و دیسک.','قراءات مباشرة للمعالج والذاكرة والقرص.']],
+  ['weather','⛅','weather',['Forecast, location and air quality.','پیش‌بینی، موقعیت مکانی و کیفیت هوا.','التوقعات والموقع وجودة الهواء.']],
+  ['analysis','📈','analysis',['Charts and educational market analysis.','نمودارها و تحلیل آموزشی بازار.','رسوم بيانية وتحليل تعليمي للسوق.']],
+  ['downloads','⬇️','downloads',['Queue, resume and manage downloads.','صف دانلود، ادامه و مدیریت فایل‌ها.','إدارة التنزيلات واستئنافها.']],
+  ['browser','🌐','browser',['Built-in browser and file workspace.','مرورگر داخلی و فضای فایل‌ها.','متصفح مدمج ومساحة للملفات.']],
+  ['video','🎬','video',['Play and resume video files.','پخش و ادامهٔ ویدئوها.','تشغيل ملفات الفيديو واستئنافها.']],
+  ['music','🎵','music',['Playlists and music scenes.','فهرست پخش و صحنه‌های موسیقی.','قوائم تشغيل ومشاهد موسيقية.']]
+];
+function showPaywall(reason = 'tool') {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const title = reason === 'limit' ? (fa ? 'محدودیت نسخهٔ رایگان' : ar ? 'حد النسخة المجانية' : 'Free plan limit reached') : 'ESMAIRO Hub Premium';
+  const msg = reason === 'limit'
+    ? (fa ? 'در نسخهٔ رایگان حداکثر ۵ برنامهٔ شخصی می‌توانید اضافه کنید. فعال‌سازی Premium پس از اتصال سرویس لایسنس انجام می‌شود.' : ar ? 'تسمح الخطة المجانية بإضافة 5 تطبيقات شخصية فقط.' : 'The Free plan allows up to 5 personal applications.')
+    : (fa ? 'این ابزار در نسخهٔ Premium فعال می‌شود. اتصال و تأیید لایسنس Cloudflare هنوز پیکربندی نشده است.' : ar ? 'هذه الأداة متاحة في Premium. لم يتم إعداد خدمة ترخيص Cloudflare بعد.' : 'This feature is Premium. The Cloudflare license service is not configured yet.');
+  modal(title, h('div', { class: 'premium-message' }, h('p', {}, msg), h('small', {}, fa ? 'طرح فعلی: رایگان' : ar ? 'الخطة الحالية: مجانية' : 'Current plan: Free')), [[t('done'), true, 'pr']]);
+}
+function openPremiumTool(id) {
+  if (D.license?.plan !== 'premium') { showPaywall('tool'); return; }
+  tab = id; render();
+}
+function toolsView() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  return h('div', {}, h('div', { class: 'tools-intro card' }, h('h1', {}, fa ? 'ابزارهای ESMAIRO Hub' : ar ? 'أدوات ESMAIRO Hub' : 'ESMAIRO Hub Tools'), h('p', {}, fa ? 'ابزارها در نسخهٔ رایگان قابل مشاهده‌اند؛ برای استفاده به لایسنس Premium نیاز دارید.' : ar ? 'يمكن رؤية الأدوات في النسخة المجانية، ويتطلب استخدامها ترخيص Premium.' : 'Tools are visible in Free; using them requires a Premium license.'), h('span', { class: 'plan-badge' }, fa ? 'رایگان · ۵ برنامه' : ar ? 'مجاني · 5 تطبيقات' : 'FREE · 5 apps')),
+    h('div', { class: 'tool-grid' }, TOOL_CARDS.map(([id, icon, title, desc]) => h('button', { class: 'tool-card', onclick: () => openPremiumTool(id) }, h('span', { class: 'tool-icon' }, icon), h('strong', {}, t(title)), h('small', {}, desc[LI[D.s.lang]] || desc[0]), h('span', { class: 'tool-lock' }, fa ? '🔒 ویژهٔ Premium' : ar ? '🔒 Premium' : '🔒 Premium')))));
+}
+
 // ---------- shell ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
-const TABS = [['home', '🏠'], ['apps', '🗂️'], ['games', '🎮'], ['folders', '📁'], ['favs', '⭐'], ['video', '🎬'], ['music', '🎵'], ['browser', '🌐'], ['downloads', '⬇️'], ['weather', '⛅'], ['analysis', '📈'], ['monitor', '📊'], ['look', '🎨'], ['settings', '⚙️']];
-const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#a046ff"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><g fill="#fff"><rect x="64" y="64" width="56" height="56" rx="14"/><rect x="136" y="64" width="56" height="56" rx="14"/><rect x="64" y="136" width="56" height="56" rx="14"/><rect x="136" y="136" width="56" height="56" rx="14" opacity=".6"/></g></svg>';
+const TABS = [['home', '🏠'], ['apps', '🗂️'], ['tools', '🧰'], ['settings', '⚙️']];
+const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d46b"/><stop offset="1" stop-color="#b8902a"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="62" fill="url(#g)"/><path d="M70 67h116v30H101v31h70v29h-70v32h85v30H70z" fill="#14110a"/><circle cx="185" cy="72" r="11" fill="#fff4c6" opacity=".8"/></svg>' ;
 function render() {
+  if (D.license?.plan !== 'premium' && ['monitor','weather','analysis','downloads','browser','video','music','look'].includes(tab)) { tab = 'tools'; setTimeout(() => showPaywall('tool'), 0); }
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
-  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
+  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; root.dataset.platform = api.isMobile ? 'mobile' : 'desktop'; applyLook(); applyEco();
+  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'tools' ? toolsView() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
   $('#app').replaceChildren(
-    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>SEN Launcher</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
+    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }), D.s.showWeatherHeader ? h('div', { class: 'weather-header', title: t('weather'), onclick: () => showPaywall('tool') }, '⛅ ' + (D.weather?.cache?.d?.current?.temperature_2m != null ? Math.round(D.weather.cache.d.current.temperature_2m) + '°' : t('weather'))) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, '☰'),
@@ -1357,8 +1415,8 @@ mq.onchange = () => render();
 boot = await api.boot();
 const saved = await api.load(); applyLoaded(saved || {});
 if (!saved) save();
-api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
-api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
+api.prefs(D.s); setMonConfig(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
+if (D.license?.plan === 'premium') api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
 api.onMon(m => { mon = m; paintMon(); });
 setInterval(tickClock, 1000);
 addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });

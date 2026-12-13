@@ -1,0 +1,129 @@
+name: Build ESMAIRO Hub and Party Admin apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows apps (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install icon tooling
+        run: pip install pillow
+      - name: Build ESMAIRO Hub installer
+        run: |
+npm ci --no-audit --no-fund
+          npm run icon
+          npm run dist
+      - name: Upload ESMAIRO Hub installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Windows-x64
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install Party Admin desktop dependencies
+        working-directory: apps/admin-desktop
+        run: npm ci --no-audit --no-fund
+      - name: Generate Party Admin icon
+        working-directory: apps/admin-desktop
+        run: npm run icons
+      - name: Package Party Admin (Electron Packager)
+        working-directory: apps/admin-desktop
+        run: npm run package:win
+      - name: Zip packaged Windows app
+        shell: pwsh
+        run: |
+          $app = Get-ChildItem apps/admin-desktop/release -Directory | Where-Object { $_.Name -like '*win32-x64' } | Select-Object -First 1
+          if (-not $app) { throw 'Electron Packager output folder was not found.' }
+          Compress-Archive -Path "$($app.FullName)/*" -DestinationPath "apps/admin-desktop/release/ESMAIRO-Party-Admin-Windows-x64.zip" -Force
+      - name: Upload Party Admin Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Party-Admin-Windows-x64
+          path: apps/admin-desktop/release/ESMAIRO-Party-Admin-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  hub-android:
+    name: ESMAIRO Hub Android companion APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Hub Capacitor dependencies
+        working-directory: apps/hub-mobile
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Hub mobile renderer and Android project
+        working-directory: apps/hub-mobile
+        run: |
+          npm run prepare-web
+          npx cap add android
+          npm run android:icons
+          npx cap sync android
+      - name: Build Hub Android companion APK
+        working-directory: apps/hub-mobile/android
+        run: ./gradlew assembleDebug
+      - name: Upload ESMAIRO Hub Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Android-APK
+          path: apps/hub-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Party Admin Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Capacitor and Android app dependencies
+        working-directory: apps/admin-mobile
+        run: npm ci --no-audit --no-fund
+      - name: Generate Android project
+        working-directory: apps/admin-mobile
+        run: npx cap add android
+      - name: Enforce HTTPS-only network policy
+        working-directory: apps/admin-mobile
+        run: npm run android:secure
+      - name: Generate icons and sync Capacitor
+        working-directory: apps/admin-mobile
+        run: |
+          npm run android:assets
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: apps/admin-mobile/android
+        run: ./gradlew assembleDebug
+      - name: Upload Party Admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Party-Admin-Android-APK
+          path: apps/admin-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,20 @@
+{
+  "name": "esmairo-hub-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android companion build of ESMAIRO Hub using its existing renderer",
+  "scripts": {
+    "prepare-web": "node scripts/prepare-web.mjs",
+    "android:icons": "node scripts/generate-icons.mjs",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1",
+    "sharp": "0.33.5"
+  }
+}

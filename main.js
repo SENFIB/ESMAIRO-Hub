@@ -1,6 +1,24 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const si = require('systeminformation');
+// Preserve the previous profile while moving storage under the new product name.
+const appDataRoot = app.getPath('appData');
+const previousUserData = path.join(appDataRoot, 'sen-launcher');
+const esmairoUserData = path.join(appDataRoot, 'esmairo-hub');
+let activeUserData = esmairoUserData;
+try {
+  const migrated = path.join(esmairoUserData, '.legacy-profile-imported');
+  if (fs.existsSync(previousUserData) && !fs.existsSync(migrated)) {
+    fs.mkdirSync(esmairoUserData, { recursive: true });
+    for (const name of ['sen-data.json', 'downloads.json', 'gsync.json', 'sen.log', 'Partitions', 'Local Storage', 'Session Storage']) {
+      const from = path.join(previousUserData, name), to = path.join(esmairoUserData, name);
+      if (fs.existsSync(from) && !fs.existsSync(to)) fs.cpSync(from, to, { recursive: true, force: false, errorOnExist: false });
+    }
+    fs.writeFileSync(migrated, new Date().toISOString());
+  }
+} catch { activeUserData = previousUserData; }
+app.setName('ESMAIRO Hub');
+app.setPath('userData', activeUserData);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,AutofillServerCommunication,OptimizationHints,CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-component-update'); app.commandLine.appendSwitch('no-pings'); app.commandLine.appendSwitch('disable-background-networking');
@@ -120,12 +138,12 @@ ipcMain.handle('json:open', async () => {
   try { return JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch { return { __error: 1 }; }
 });
 ipcMain.handle('json:save', async (_, d) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: 'dexora-backup.json' });
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'esmairo-hub-backup.json' });
   if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(d, null, 2)); return true;
 });
 ipcMain.handle('prefs', (_, p) => { toTray = !!p.tray; app.setLoginItemSettings({ openAtLogin: !!p.autostart }); return true; });
 ipcMain.handle('opendate', () => ext('ms-settings:dateandtime'));
-ipcMain.handle('app:title', (_, title) => { const t = String(title || 'DEXORA').trim() || 'DEXORA'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
+ipcMain.handle('app:title', (_, title) => { const t = String(title || 'ESMAIRO Hub').trim() || 'ESMAIRO Hub'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
 
 // ---- hardware monitor ----
 ipcMain.handle('mon:static', async () => {
@@ -273,7 +291,7 @@ const NETOK = ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'air-qualit
 ipcMain.handle('net:json', async (_, url) => {
   try {
     const u = new URL(url); if (u.protocol !== 'https:' || !NETOK.includes(u.hostname)) return { error: 'blocked' };
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000), r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'DEXORA/2.0 (Windows desktop app)' } }); clearTimeout(tm);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000), r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub/2.0 (Windows desktop app)' } }); clearTimeout(tm);
     return r.ok ? { data: await r.json() } : { error: 'http ' + r.status };
   } catch (e) { return { error: e.message }; }
 });
@@ -309,7 +327,7 @@ function hook(s) {
 }
 const hooked = new Set(['persist:sen-web', 'sen-private']);
 ipcMain.handle('br:part', (_, p) => { if (!hooked.has(p)) { hooked.add(p); hook(session.fromPartition(p)); } return true; });
-ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'DEXORA'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
+ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'ESMAIRO Hub'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
 ipcMain.handle('fs:list', (_, p) => {
   try {
     const items = fs.readdirSync(p, { withFileTypes: true }).slice(0, 4000).map(e => { let s = null; try { s = fs.statSync(path.join(p, e.name)); } catch {} return { n: e.name, d: e.isDirectory() || !!(s && s.isDirectory()), s: s && !s.isDirectory() ? s.size : 0, m: s ? s.mtimeMs : 0 }; });
@@ -442,7 +460,7 @@ ipcMain.handle('mk:json', async (_, url) => { try { return { data: await getUrl(
 function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'DEXORA',
+    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'ESMAIRO Hub',
     icon: path.join(__dirname, 'renderer', 'logo.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false }
   });
@@ -452,8 +470,8 @@ function create() {
   win.on('close', e => { if (!quitting && toTray) { e.preventDefault(); win.hide(); } });
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'renderer', 'logo.png')).resize({ width: 16 }));
-    tray.setToolTip('DEXORA');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show DEXORA', click: () => win.show() }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
+    tray.setToolTip('ESMAIRO Hub');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show ESMAIRO Hub', click: () => win.show() }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
     tray.on('click', () => win.show());
   } catch (e) { log('tray ' + e.message); }
 }
