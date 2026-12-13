@@ -78,6 +78,7 @@ jobs:
         run: |
           npm run prepare-web
           npx cap add android
+          npm run android:native
           npm run android:icons
           npx cap sync android
       - name: Build Hub Android companion APK

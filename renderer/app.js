@@ -13,7 +13,7 @@ const h = (tag, a = {}, ...kids) => {
 };
 // ---------- i18n: [en, fa, ar] ----------
 const T = {
-home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','مجوز','الترخيص'],header:['Header','سربرگ','الرأس'],
+home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','لایسنس','الترخيص'],header:['Header','سربرگ','الرأس'],gallery:['Gallery','گالری','المعرض'],license_ph:['Enter your license code','کد لایسنس را وارد کنید','أدخل رمز الترخيص'],license_intro:['Save your license code here. It will not unlock Premium until the license server is connected and verifies it.','کد لایسنس را اینجا وارد کنید. تا زمان اتصال و تأیید سرور، Premium فعال نمی‌شود.','أدخل رمز الترخيص هنا. لن يتم تفعيل Premium قبل ربط خادم الترخيص والتحقق منه.'],license_save:['Save license','ذخیرهٔ لایسنس','حفظ الترخيص'],license_saved:['Saved on this device; server verification is still pending.','روی این دستگاه ذخیره شد؛ تأیید سرور هنوز انجام نشده است.','حُفظ على هذا الجهاز، وما زال التحقق من الخادم معلقاً.'],license_fail:['Could not save the license code.','ذخیرهٔ کد لایسنس انجام نشد.','تعذر حفظ رمز الترخيص.'],license_later:['Not now','بعداً','ليس الآن'],gallery_open:['Open phone gallery','باز کردن گالری گوشی','فتح معرض الهاتف'],gallery_empty:['No photos or videos found.','عکس یا ویدئویی پیدا نشد.','لم يتم العثور على صور أو مقاطع.'],gallery_loading:['Loading gallery…','در حال بارگذاری گالری…','جارٍ تحميل المعرض…'],gallery_windows:['Pictures and videos from your Windows folders','عکس‌ها و ویدئوهای پوشه‌های ویندوز','صور ومقاطع من مجلدات ويندوز'],gallery_android:['Phone photos and videos','عکس‌ها و ویدئوهای گوشی','صور ومقاطع الهاتف'],gallery_permission:['Gallery permission is needed to show phone media.','برای نمایش رسانه‌های گوشی باید دسترسی گالری داده شود.','يلزم منح إذن المعرض لعرض وسائط الهاتف.'],gallery_all:['Open','باز کردن','فتح'],
 favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],
 add:['Add','افزودن','إضافة'],search:['Search…','جستجو…','بحث…'],launch:['Launch','اجرا','تشغيل'],rename:['Rename','تغییر نام','إعادة تسمية'],
 remove:['Remove from launcher','حذف از لانچر','إزالة من المشغّل'],icon:['Change icon','تغییر آیکون','تغيير الأيقونة'],pin:['Pin','سنجاق','تثبيت'],
@@ -284,7 +284,7 @@ function openWebItem(u) { openWeb(u); }
 const popWeb = it => { const w = WEBI.find(x => 'pop:' + x[0] === it.id); return w ? w[2] : null; };
 async function launch(it) {
   if ((api.isMobile || D.license?.plan !== 'premium') && (it.type === 'web' || it.type === 'url')) { const r = await api.launch({ type: it.type, id: it.id, path: it.path }); if (r.ok) { it.count++; it.last = Date.now(); save(); } else toast(r.error || 'Unable to open link'); return; }
-  if (D.s.pcIn !== 'windows' && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
+  if (!api.isMobile && D.s.pcIn !== 'windows' && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
   if (it.type === 'web' && D.s.webOpen !== 'system') { it.count++; it.last = Date.now(); save(); openWebItem(it.path); return; }
   const r = await api.launch({ type: it.type, id: it.id, path: it.path });
   if (r.ok) { it.count++; it.last = Date.now(); save(); if (r.web) toast(t('opened_web')); if (tab === 'home') render(); }
@@ -503,10 +503,17 @@ function paintMon() {
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
 const setMonConfig = (ms, sensors) => D.license?.plan === 'premium' ? api.monCfg(ms, sensors) : Promise.resolve(true);
+function licenseSettingsCard() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseDraft || '', oninput: e => { window.__licenseDraft = e.target.value; } });
+  const saved = window.__licenseSaved || '';
+  return h('section', { class: 'card license-card' }, h('h3', {}, fa ? 'لایسنس · حساب ادمین' : ar ? 'الترخيص · حساب المسؤول' : 'License · Admin'), h('p', { class: 'mu' }, t('license_intro')), h('div', { class: 'license-row' }, input, h('button', { class: 'pr', onclick: async () => { const ok = await api.licenseSave(input.value); if (!ok) return toast(t('license_fail')); window.__licenseSaved = input.value; window.__licenseDraft = ''; toast(t('license_saved')); render(); } }, t('license_save'))), saved ? h('small', { class: 'mu' }, (fa ? 'ذخیره شده: ' : ar ? 'محفوظ: ' : 'Saved: ') + '••••' + saved.slice(-4)) : null);
+}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   return h('div', { class: 'set' },
+    licenseSettingsCard(),
     sec(t('g_general'), row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
       row(t('weather') + ' · ' + t('header'), chk(S.showWeatherHeader, v => set('showWeatherHeader', v))),
@@ -542,7 +549,7 @@ const MEXT = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', 
 const MP = { video: { el: null, pend: null, subs: [], sub: -1, msg: '' }, music: { el: null, pend: null } };
 const mkey = p => p.toLowerCase(), bn = p => p.split(/[\\/]/).pop();
 const fmtT = s => { s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const fileUrl = p => 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+const fileUrl = p => api.isMobile ? api.mediaUrl(p) : 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 const svg = (d, st) => `<svg viewBox="0 0 24 24" width="22" height="22" ${st ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}><path d="${d}"/></svg>`;
 const ICO = { play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
   back: svg('M3 12a9 9 0 109-9M3 4v5h5', 1), fwd: svg('M21 12a9 9 0 11-9-9M21 4v5h-5', 1), vol: svg('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11', 1),
@@ -1362,6 +1369,7 @@ api.onOpen(r => {
 
 // ---------- Free / Premium access ----------
 const TOOL_CARDS = [
+  ['gallery','🖼️','gallery',['Browse photos and videos on this device.','عکس‌ها و ویدئوهای این دستگاه را مرور کنید.','تصفح الصور ومقاطع الفيديو على هذا الجهاز.']],
   ['monitor','📊','monitor',['Live CPU, GPU, memory and disk readings.','پایش زندهٔ CPU، GPU، حافظه و دیسک.','قراءات مباشرة للمعالج والذاكرة والقرص.']],
   ['weather','⛅','weather',['Forecast, location and air quality.','پیش‌بینی، موقعیت مکانی و کیفیت هوا.','التوقعات والموقع وجودة الهواء.']],
   ['analysis','📈','analysis',['Charts and educational market analysis.','نمودارها و تحلیل آموزشی بازار.','رسوم بيانية وتحليل تعليمي للسوق.']],
@@ -1382,10 +1390,25 @@ function openPremiumTool(id) {
   if (D.license?.plan !== 'premium') { showPaywall('tool'); return; }
   tab = id; render();
 }
+let galleryCache = null, galleryBusy = false;
+function galleryView() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const reload = async () => {
+    galleryBusy = true; render();
+    try { galleryCache = await api.galleryList(); } catch { galleryCache = []; }
+    galleryBusy = false; render();
+  };
+  if (galleryCache === null && !galleryBusy) setTimeout(reload, 0);
+  const items = galleryCache || [];
+  return h('div', { class: 'gallery-view' }, h('div', { class: 'gallery-head card' }, h('div', {}, h('h1', {}, t('gallery')), h('p', { class: 'mu' }, api.isMobile ? t('gallery_android') : t('gallery_windows'))),
+    api.isMobile ? h('button', { class: 'pr', onclick: async () => { await reload(); } }, t('gallery_open')) : h('button', { onclick: reload }, fa ? 'به‌روزرسانی' : ar ? 'تحديث' : 'Refresh')),
+    galleryBusy ? h('p', { class: 'mu' }, t('gallery_loading')) : !items.length ? h('section', { class: 'card mu' }, api.isMobile ? t('gallery_permission') + ' ' + t('gallery_empty') : t('gallery_empty')) :
+      h('div', { class: 'gallery-grid' }, items.map(item => h('button', { class: 'gallery-item', title: item.name, onclick: () => api.galleryOpen(item) }, item.thumbnail ? h('img', { src: item.thumbnail, loading: 'lazy', alt: item.name || '' }) : h('span', { class: 'gallery-placeholder' }, item.type === 'video' ? '▶' : '🖼️'), h('span', {}, item.name || ''), item.type === 'video' ? h('small', {}, '▶ Video') : null))));
+}
 function toolsView() {
   const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
   return h('div', {}, h('div', { class: 'tools-intro card' }, h('h1', {}, fa ? 'ابزارهای ESMAIRO Hub' : ar ? 'أدوات ESMAIRO Hub' : 'ESMAIRO Hub Tools'), h('p', {}, fa ? 'ابزارها در نسخهٔ رایگان قابل مشاهده‌اند؛ برای استفاده به لایسنس Premium نیاز دارید.' : ar ? 'يمكن رؤية الأدوات في النسخة المجانية، ويتطلب استخدامها ترخيص Premium.' : 'Tools are visible in Free; using them requires a Premium license.'), h('span', { class: 'plan-badge' }, fa ? 'رایگان · ۵ برنامه' : ar ? 'مجاني · 5 تطبيقات' : 'FREE · 5 apps')),
-    h('div', { class: 'tool-grid' }, TOOL_CARDS.map(([id, icon, title, desc]) => h('button', { class: 'tool-card', onclick: () => openPremiumTool(id) }, h('span', { class: 'tool-icon' }, icon), h('strong', {}, t(title)), h('small', {}, desc[LI[D.s.lang]] || desc[0]), h('span', { class: 'tool-lock' }, fa ? '🔒 ویژهٔ Premium' : ar ? '🔒 Premium' : '🔒 Premium')))));
+    h('div', { class: 'tool-grid' }, TOOL_CARDS.map(([id, icon, title, desc]) => h('button', { class: 'tool-card', onclick: () => { if (id === 'gallery') { tab = 'gallery'; galleryCache = null; render(); } else openPremiumTool(id); } }, h('span', { class: 'tool-icon' }, icon), h('strong', {}, t(title)), h('small', {}, desc[LI[D.s.lang]] || desc[0]), id === 'gallery' ? null : h('span', { class: 'tool-lock' }, fa ? '🔒 ویژهٔ Premium' : ar ? '🔒 Premium' : '🔒 Premium')))));
 }
 
 // ---------- shell ----------
@@ -1397,7 +1420,7 @@ function render() {
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; root.dataset.platform = api.isMobile ? 'mobile' : 'desktop'; applyLook(); applyEco();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'tools' ? toolsView() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
+  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'tools' ? toolsView() : tab === 'gallery' ? galleryView() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
   $('#app').replaceChildren(
     h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }), D.s.showWeatherHeader ? h('div', { class: 'weather-header', title: t('weather'), onclick: () => showPaywall('tool') }, '⛅ ' + (D.weather?.cache?.d?.current?.temperature_2m != null ? Math.round(D.weather.cache.d.current.temperature_2m) + '°' : t('weather'))) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
@@ -1414,6 +1437,7 @@ function render() {
 mq.onchange = () => render();
 boot = await api.boot();
 const saved = await api.load(); applyLoaded(saved || {});
+try { window.__licenseSaved = await api.licenseGet() || ''; } catch { window.__licenseSaved = ''; }
 if (!saved) save();
 api.prefs(D.s); setMonConfig(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
 if (D.license?.plan === 'premium') api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
@@ -1421,5 +1445,10 @@ api.onMon(m => { mon = m; paintMon(); });
 setInterval(tickClock, 1000);
 addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });
 render(); applyEco(); api.appReady();
+setTimeout(async () => {
+  const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseSaved || '' });
+  const value = await modal(D.s.lang === 'fa' ? 'ورود لایسنس · ESMAIRO Hub' : D.s.lang === 'ar' ? 'إدخال الترخيص · ESMAIRO Hub' : 'Enter license · ESMAIRO Hub', h('div', { class: 'license-prompt' }, h('p', {}, t('license_intro')), input), [[t('license_later'), null], [t('license_save'), () => input.value.trim(), 'pr']]);
+  if (value) { const ok = await api.licenseSave(value); if (ok) { window.__licenseSaved = value; toast(t('license_saved')); } else toast(t('license_fail')); }
+}, 250);
 api.apps().then(async () => { boot = await api.boot(); render(); });
 })();

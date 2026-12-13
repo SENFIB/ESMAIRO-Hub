@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, safeStorage } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const si = require('systeminformation');
 // Preserve the previous profile while moving storage under the new product name.
@@ -132,6 +132,16 @@ ipcMain.handle('data:save', (_, d) => {
   try { const t = F() + '.tmp'; fs.writeFileSync(t, JSON.stringify(d)); fs.renameSync(t, F()); return true; }
   catch (e) { log(e.message); return false; }
 });
+const LICENSE_FILE = () => path.join(U(), 'license.bin');
+ipcMain.handle('license:get', () => {
+  try { if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(LICENSE_FILE())) return ''; return safeStorage.decryptString(fs.readFileSync(LICENSE_FILE())); }
+  catch { return ''; }
+});
+ipcMain.handle('license:save', (_, value) => {
+  try { if (!safeStorage.isEncryptionAvailable()) return false; fs.writeFileSync(LICENSE_FILE(), safeStorage.encryptString(String(value || '').trim())); return true; }
+  catch (error) { log('license save ' + error.message); return false; }
+});
+ipcMain.handle('license:activate', async () => ({ ok: false, error: 'License verification API is not configured.' }));
 ipcMain.handle('json:open', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled) return null;
@@ -336,6 +346,42 @@ ipcMain.handle('fs:list', (_, p) => {
 });
 ipcMain.handle('fs:drives', () => { const o = []; for (let c = 65; c <= 90; c++) { const p = String.fromCharCode(c) + ':\\'; try { if (fs.existsSync(p)) { let t = 0, f = 0; try { const s = fs.statfsSync(p); t = s.blocks * s.bsize; f = s.bavail * s.bsize; } catch {} o.push({ p, t, f }); } } catch {} } return o; });
 ipcMain.handle('fs:known', () => ['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos'].map(k => { try { return [k, app.getPath(k)]; } catch { return null; } }).filter(Boolean));
+const GALLERY_IMAGES = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff']);
+const GALLERY_VIDEOS = new Set(['.mp4', '.m4v', '.mov', '.avi', '.mkv', '.webm']);
+ipcMain.handle('gallery:list', async () => {
+  const roots = ['pictures', 'videos'].map(k => { try { return app.getPath(k); } catch { return null; } }).filter(Boolean);
+  const found = [];
+  const walk = (dir, depth) => {
+    if (found.length >= 400 || depth < 0) return;
+    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (found.length >= 400) break;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory() && depth > 0) walk(full, depth - 1);
+      else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (!GALLERY_IMAGES.has(ext) && !GALLERY_VIDEOS.has(ext)) continue;
+        try { const stat = fs.statSync(full); found.push({ path: full, name: entry.name, type: GALLERY_IMAGES.has(ext) ? 'image' : 'video', size: stat.size, modified: stat.mtimeMs }); } catch {}
+      }
+    }
+  };
+  roots.forEach(root => walk(root, 2));
+  found.sort((a, b) => b.modified - a.modified);
+  return await Promise.all(found.slice(0, 160).map(async item => {
+    try { const thumb = await nativeImage.createThumbnailFromPath(item.path, { width: 240, height: 180 }); item.thumbnail = thumb.isEmpty() ? '' : thumb.toDataURL(); }
+    catch { item.thumbnail = ''; }
+    return item;
+  }));
+});
+ipcMain.handle('gallery:open', async (_, p) => {
+  try {
+    const full = path.resolve(String(p || ''));
+    const safe = roots => roots.some(root => { const rel = path.relative(root, full); return rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel); });
+    const roots = ['pictures', 'videos'].map(k => { try { return app.getPath(k); } catch { return ''; } }).filter(Boolean).map(root => path.resolve(root));
+    if (!safe(roots) || !fs.existsSync(full)) return { ok: false, error: 'invalid gallery path' };
+    const err = await shell.openPath(full); return err ? { ok: false, error: err } : { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
 ipcMain.handle('br:adblock', (_, on) => { adblock = !!on; return true; });
 setInterval(() => { if (win && blocked !== bsent) { bsent = blocked; win.webContents.send('br:blocked', blocked); } }, 2000);
 app.on('web-contents-created', (_, wc) => {

@@ -9,6 +9,8 @@ __pycache__/
 **/dist/
 **/release/
 **/android/
+!apps/hub-mobile/native/android/
+!apps/hub-mobile/native/android/**
 **/android/.gradle/
 **/android/local.properties
 **/android/app/build/
