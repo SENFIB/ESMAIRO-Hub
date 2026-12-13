@@ -25,7 +25,7 @@ jobs:
         run: pip install pillow
       - name: Build ESMAIRO Hub installer
         run: |
-npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run icon
           npm run dist
       - name: Upload ESMAIRO Hub installer
