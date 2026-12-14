@@ -1,36 +1,43 @@
-# ESMAIRO-Hub License Worker
+# ESMIRO-Hub License Worker (نسخه‌ی جدید — با مدیریت کامل اشتراک‌ها)
 
-A small Cloudflare Worker that answers license checks with proper JSON and
-**never** returns `{"ok":false,"error":"Not found."}`.
+این ورکر این بار با **KV Cloudflare** ذخیره می‌شود و دو بخش دارد:
 
-## Why the old one said "Not found"
-That JSON is a custom 404 — the Worker was deployed, but the route the app
-hit (often the bare `/`) was not handled, so it fell through to a default
-`Not found` response. This worker handles `/`, `/check`, `/verify`, query
-params (`?key=`), path keys (`/check/KEY`), and POST bodies, so any of
-those shapes now return a real answer.
+- **عمومی** — چک‌شدن لایسنس با `/check?key=...` (همین حالا در اپ اصلی کار می‌کند و تغییری نکرده)
+- **ادمین** — مدیریت لایسنس‌ها (ساخت، تمدید، تعلیق، نامحدود‌سازی، محدود‌سازی، حذف)
 
-## Deploy
+## مراحل نصب (هر مرحله دقیقاً همین)
 
-### Option A — Cloudflare Dashboard (no install)
-1. Open **Workers & Pages → your `esmairo-hub-license` worker → Edit code**.
-2. Replace the editor contents with `worker.js` from this folder.
-3. **Save & Deploy**. (No `wrangler.toml` needed for this option.)
+### ۱) ایجاد KV namespace
+- به [Cloudflare Dashboard](https://dash.cloudflare.com) برید → راست‌چین «Workers & Pages» → **KV**
+- دکمه‌ی **Create namespace** → اسم آن را `LICENSES` بگذارید → ایجاد و منتظر Deployment آن شوید
+- (یا با خط فرمان: `wrangler kv namespace create LICENSES` و id آن را یادداشت کنید)
 
-### Option B — Wrangler CLI
-```bash
-cd license-worker
-npm i -g wrangler
-wrangler login
-wrangler deploy
-```
+### ۲) ساخت یا دست بردن در Worker
+- وارد **Workers & Pages → esmairo-hub-license** شوید → دکمه‌ی **Edit code** بزنید
+- **تمام** کد موجود را با خروجی همین فایل (`license-worker/worker.js`) جایگزین کنید
+- **Save & Deploy** بزنید
 
-## Configure valid keys
-Edit the `VALID_KEYS` array at the top of `worker.js`, or bind a KV namespace
-`LICENSES` (see the commented block in `wrangler.toml`) to store keys
-externally.
+### ۳) بستن KV و تعیین کلید ادمین (ADMIN_KEY)
+- در همان Worker، برید به **Settings → Variables and Secrets**
+- در **Bindings** یک KV binding با اسم دقیق **LICENSES** (binding name: `LICENSES`) ایجاد کنید و namespace‌ی ایجادشده را به آن وصل کنید
+- در **Secrets** یک Secret جدید با اسم دقیق **ADMIN_KEY** بسازید و مقدار آن را یک رشته‌ی طولانی و تصادفی (مثلاً ۳۲ حرف انگلیسی تصادفی) قرار دهید — این کلید همان «کلید ادمین» است که در پنل ادمین (وب / Android / ویندوز) وارد می‌کنید؛ **هرگز در گیت‌هاب قرار ندهید**
 
-## Responses
-- `GET /`                       → `{"ok":true,"service":"esmairo-license",...}`
-- valid key                     → `{"ok":true,"plan":"pro","expires":null,...}`
-- missing/invalid key           → `{"ok":false,"error":"..."}`  (HTTP 403)
+### ۴) تست
+- در مرورگر باز کنید: `https://esmairo-hub-license.pocof5-2302.workers.dev/`
+- باید `{"ok":true,"service":"esmairo-license",...}` را ببینید
+- سپس در پنل ادمین کلید ادمین را وارد کرده و «Refresh» بزنید — باید وضعیت «Worker online» را ببیند
+
+## طرز کار پنل ادمین (web / Android / Windows)
+
+- با کلید ادمین وارد شوید
+- **ایجاد**: کلید (اختیاری — اگر خالی گذاشتید به‌طور تصادفی تولید می‌شود)، برنامه (pro)، مدت (۱/۳/۶/۹/۱۲ ماه یا روز دلخواه — مثلاً ۱۸ روز) یا **نامحدود**
+- **تمدید**: به هر کلید چند ماه یا روز اضافه شود
+- **تعلیق**: معلق کردن موقت کاربر؛ اگر تیک «تعلیق از روزهای اشتراک کسر شود» را بزنید، روزهای تعلیق از روزهای باقی‌مانده کسر می‌شود (اگر نباشد، به‌عنوان مدتِ سه‌ماه‌کننده اضافه نمی‌شود و فقط در زمان تعلیق کار نمی‌کند)
+- **نامحدود‌سازی / محدود‌سازی**: لایسنس را بدون تاریخ منقضی یا با تاریخ منقضی محدود می‌کند
+- **حذف کاربر**: لایسنس را پاک می‌کند (کلید demo داخلی که در کد سخت‌کد شده است قابل حذف نیست)
+
+## نکات امنیتی
+
+- چون `ADMIN_KEY` فقط در Variables and Secrets نگهداری می‌شود، اگر بخواهید **تغییر کلید** بدهید، فقط لازم است در Worker آن را ویرایش و دوباره deploy کنید — کلیدهای دیگر نیازی به تغییر ندارند.
+- پنل ادمین این کلید را فقط در حافظه (sessionStorage) نگه می‌دارد؛ در فایل یا دیتابیس نخواهد رفت.
+- لایسنس‌های موجود در KV کلیده‌شده‌ها برای بررسی عمومی: `/check?key=...` — بعد از deploy، تمام لایسنس‌هایی که از قبل در KV نبودند، دیگر کار نمی‌کنند (demo key در کد سخت‌کد شده همچنان کار می‌کند).

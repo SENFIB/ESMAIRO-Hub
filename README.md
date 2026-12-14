@@ -53,15 +53,26 @@ All native work goes through `preload.js` -> `main.js` (the `api` object); the U
 ## License activation
 On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in `%APPDATA%\\esmiro-hub\\esmiro-license.json`, so later launches keep working offline. To add or change keys, edit `VALID_KEYS` in `license-worker/worker.js` and redeploy the worker. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
 
+## Admin panel (Windows, Android, and the website)
+The admin panel is a full **license & subscription manager** for the license Worker:
+list subscriptions, create licenses (1/3/6/9/12 months, custom days, or unlimited),
+add time, temporarily suspend users (with the option to deduct the suspension days
+from remaining days), unlimited/unlimited→limited, and delete users.
+
+- **Windows**: `ESMIRO-Hub-Admin-Installer` (Electron) — `admin/`
+- **Android**: `ESMIRO-Hub-Admin-Android-APK` (Kotlin) — `android/admin/`
+- **Website**: static site on GitHub Pages (`admin/web/`) — deployed by
+  `.github/workflows/admin-site.yml` from the default branch, so pull requests
+  never deploy it.
+
+All three talk to the license Worker with an admin key (`X-Admin-Key` header).
+The Worker must be deployed with a KV namespace (`LICENSES`) and an `ADMIN_KEY`
+secret — see [`license-worker/README.md`](license-worker/README.md) for the
+step-by-step deploy instructions (written in Persian, since the admin does not
+program). Keys are never stored in the repo or committed anywhere.
+
 ## Admin panel website (GitHub Pages)
-The admin panel also ships as a static website (`admin/web/` — no build step):
-the same validation UI as the desktop admin, talking directly to the license
-Worker. `.github/workflows/admin-site.yml` deploys it with GitHub Pages.
-
-To go live: push to `main` (only the default branch may deploy — the
-`github-pages` environment protection rules reject deployments from PR
-branches) or re-run the workflow from the Actions tab. The site goes live at
-`https://senfib.github.io/ESMAIRO-Hub/`.
-
-Note: this site is public by design — it only shows Worker status and validates
-license keys (the same data the Worker exposes to anyone). No keys are stored here.
+The site goes live at `https://senfib.github.io/ESMAIRO-Hub/` after a push to
+`main` (or a manual re-run of the workflow). The `admin/web/` site is
+**public** — it only shows data to whoever holds the admin key, and needs it to
+list anything (the admin key lives in the page's session only, never in the repo).

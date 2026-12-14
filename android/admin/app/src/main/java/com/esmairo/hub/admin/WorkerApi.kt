@@ -5,41 +5,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Talks to the ESMIRO Hub license Worker (same endpoints as the desktop admin). */
+/** Talks to the ESMIRO Hub license Worker (admin-managed endpoints). */
 object WorkerApi {
     const val BASE = "https://esmairo-hub-license.pocof5-2302.workers.dev"
 
-    data class Result(
-        val ok: Boolean,
-        val plan: String? = null,
-        val expires: String? = null,
-        val error: String? = null,
-        val networkError: Boolean = false
-    )
-
-    fun checkKey(key: String): Result {
-        return try {
-            val url = URL(BASE + "/check?key=" + URLEncoder.encode(key, "UTF-8"))
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 12000
-            conn.readTimeout = 12000
-            conn.setRequestProperty("User-Agent", "ESMAIRO Hub Admin Android")
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader()?.readText() ?: ""
-            conn.disconnect()
-            val j = JSONObject(body)
-            Result(
-                ok = j.optBoolean("ok", false),
-                plan = if (j.has("plan") && !j.isNull("plan")) j.optString("plan") else null,
-                expires = if (j.has("expires") && !j.isNull("expires")) j.optString("expires") else null,
-                error = if (j.has("error") && !j.isNull("error")) j.optString("error") else null,
-                networkError = false
-            )
-        } catch (e: Exception) {
-            Result(ok = false, error = e.message ?: "network error", networkError = true)
-        }
-    }
+    data class ApiResult(val status: Int, val body: JSONObject)
 
     fun health(): Boolean {
         return try {
@@ -53,4 +23,84 @@ object WorkerApi {
             false
         }
     }
+
+    private fun request(method: String, path: String, body: JSONObject?, adminKey: String): ApiResult {
+        val url = URL(BASE + path)
+        val conn = url.openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000
+        conn.readTimeout = 15000
+        conn.requestMethod = method
+        conn.setRequestProperty("User-Agent", "ESMIRO Hub Admin Android")
+        conn.setRequestProperty("Accept", "application/json")
+        conn.setRequestProperty("x-admin-key", adminKey)
+        if (body != null) {
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.doOutput = true
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+        conn.disconnect()
+        val json = try {
+            JSONObject(text)
+        } catch (e: Exception) {
+            JSONObject().put("ok", false).put("error", "bad response")
+        }
+        return ApiResult(code, json)
+    }
+
+    fun adminList(adminKey: String): ApiResult = request("GET", "/admin/keys", null, adminKey)
+
+    fun adminPost(path: String, body: JSONObject?, adminKey: String): ApiResult =
+        request("POST", path, body, adminKey)
+
+    fun adminDelete(path: String, adminKey: String): ApiResult =
+        request("DELETE", path, null, adminKey)
+
+    data class Subscription(
+        val key: String,
+        val plan: String,
+        val createdAt: Long?,
+        val expiresAt: Long?,
+        val unlimited: Boolean,
+        val suspensionUntil: Long?,
+        val suspensionSubtractDays: Boolean,
+        val status: String,
+        val remainingDays: Int?
+    )
+
+    private fun longOrNull(j: JSONObject, field: String): Long? {
+        return try {
+            if (j.has(field) && !j.isNull(field)) j.getLong(field) else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun intOrNull(j: JSONObject, field: String): Int? {
+        return try {
+            if (j.has(field) && !j.isNull(field)) j.getInt(field) else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun decodeSub(j: JSONObject): Subscription? {
+        if (!j.has("key")) return null
+        val suspension = if (j.has("suspension") && !j.isNull("suspension")) j.optJSONObject("suspension") else null
+        return Subscription(
+            key = j.optString("key", "?"),
+            plan = j.optString("plan", "pro"),
+            createdAt = longOrNull(j, "createdAt"),
+            expiresAt = longOrNull(j, "expiresAt"),
+            unlimited = j.optBoolean("unlimited", false),
+            suspensionUntil = if (suspension != null) longOrNull(suspension, "until") else null,
+            suspensionSubtractDays = if (suspension != null) suspension.optBoolean("subtractDays", false) else false,
+            status = j.optString("status", "active"),
+            remainingDays = intOrNull(j, "remainingDays")
+        )
+    }
+
+    fun encodeKey(key: String): String = URLEncoder.encode(key, "UTF-8")
 }

@@ -2,11 +2,18 @@ name = "esmairo-hub-license"
 main = "worker.js"
 compatibility_date = "2024-09-23"
 
-# ---- Optional: store license keys in KV instead of hardcoding -------------
-# 1) Create a namespace:  wrangler kv namespace create LICENSES
-# 2) Paste the returned id below, then uncomment.
-# 3) Put keys with:  wrangler kv key put --binding=LICENSES "ESMAIRO-PRO-XXXX" '{"active":true,"plan":"pro","expires":null}'
-#
+# ---- KV namespace (license store) -----------------------------------------
+# 1) Create the namespace:   wrangler kv namespace create LICENSES
+# 2) Paste the returned id below:
 # [[kv_namespaces]]
 # binding = "LICENSES"
-# id = "REPLACE_WITH_YOUR_KV_ID"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+# 3) Deploy: wrangler deploy   (or paste this file back into the Cloudflare dashboard)
+#
+# 4) Set the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) with a long
+#    random string — this is the key the admin panel uses to manage licenses.
+#
+# 5) For the dashboard method (Workers → Edit code → Save & Deploy), the KV
+#    binding and the ADMIN_KEY secret are configured in the Worker Settings:
+#    Settings → Variables and Secrets → Add Secret (name: ADMIN_KEY)
+#    and Settings → KV namespaces → Bind → binding name: LICENSES
