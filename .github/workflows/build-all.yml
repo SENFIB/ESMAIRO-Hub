@@ -20,7 +20,7 @@ jobs:
       - run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: ESMIRO-Hub-Installer
+          name: ESMAIRO-Hub-Installer
           path: dist/*.exe
 
   # ---------------- Windows admin panel (Electron NSIS) ----------------
@@ -38,7 +38,7 @@ jobs:
       - run: cd admin && npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: ESMIRO-Hub-Admin-Installer
+          name: ESMAIRO-Hub-Admin-Installer
           path: admin/dist/*.exe
 
   # ---------------- Android app (native Kotlin) ----------------
@@ -68,7 +68,7 @@ jobs:
       - run: cd android/hub && gradle assembleDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: ESMIRO-Hub-Android-APK
+          name: ESMAIRO-Hub-Android-APK
           path: android/hub/app/build/outputs/apk/debug/app-debug.apk
 
   # ---------------- Android admin panel (native Kotlin) ----------------
@@ -98,5 +98,5 @@ jobs:
       - run: cd android/admin && gradle assembleDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: ESMIRO-Hub-Admin-Android-APK
+          name: ESMAIRO-Hub-Admin-Android-APK
           path: android/admin/app/build/outputs/apk/debug/app-debug.apk

@@ -1,4 +1,4 @@
-/* ESMIRO Hub Admin — web build: full license & subscription manager
+/* ESMAIRO Hub Admin — web build: full license & subscription manager
    Talks directly to the license Worker. Admin key is stored in sessionStorage. */
 const WORKER = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
 const $ = id => document.getElementById(id);
@@ -22,7 +22,7 @@ function setStatus(ok, text) {
 }
 
 async function api(path, opts = {}) {
-  const headers = Object.assign({ 'User-Agent': 'ESMIRO Hub Admin Web', 'x-admin-key': adminSecret, 'cache-control': 'no-store' }, opts.headers || {});
+  const headers = Object.assign({ 'User-Agent': 'ESMAIRO Hub Admin Web', 'x-admin-key': adminSecret, 'cache-control': 'no-store' }, opts.headers || {});
   let r;
   try {
     r = await fetch(WORKER + path, Object.assign({ headers, cache: 'no-store' }, opts));

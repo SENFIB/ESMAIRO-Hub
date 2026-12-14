@@ -1,9 +1,9 @@
 {
   "name": "esmairo-hub-admin",
   "version": "1.0.0",
-  "description": "ESMIRO Hub Admin Panel",
+  "description": "ESMAIRO Hub Admin Panel",
   "main": "main.js",
-  "author": "ESMIRO Hub",
+  "author": "ESMAIRO Hub",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "com.esmairo.hub.admin",
-    "productName": "ESMIRO Hub Admin",
+    "productName": "ESMAIRO Hub Admin",
     "directories": { "output": "dist" },
     "files": ["main.js", "preload.js", "renderer/**/*"],
     "win": {
@@ -26,7 +26,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "ESMIRO-Hub-Admin-Setup-${version}.${ext}"
+      "artifactName": "ESMAIRO-Hub-Admin-Setup-${version}.${ext}"
     }
   }
 }

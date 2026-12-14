@@ -1,1 +1,1 @@
-# ESMIRO Hub Admin — no obfuscation (minifyEnabled false)
+# ESMAIRO Hub Admin — no obfuscation (minifyEnabled false)

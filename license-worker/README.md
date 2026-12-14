@@ -1,4 +1,4 @@
-# ESMIRO-Hub License Worker (نسخه‌ی جدید — با مدیریت کامل اشتراک‌ها)
+# ESMAIRO-Hub License Worker (نسخه‌ی جدید — با مدیریت کامل اشتراک‌ها)
 
 این ورکر این بار با **KV Cloudflare** ذخیره می‌شود و دو بخش دارد:
 

@@ -5,12 +5,12 @@ Explorer-style views, FA/EN/AR (RTL) with Persian/Hijri/Gregorian calendars, liv
 ## Build the installer (no tools needed on your PC)
 1. Create a new GitHub repository and upload **all files of this folder** (keep `.github/workflows/build.yml`).
 2. Open the **Actions** tab -> **Build Windows installer** -> **Run workflow** (it also runs on every push to `main`).
-3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **ESMIRO-Hub-Installer** -> unzip -> run `ESMIRO-Hub-Setup-1.0.0.exe`.
+3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **ESMAIRO-Hub-Installer** -> unzip -> run `ESMAIRO-Hub-Setup-1.0.0.exe`.
 
 ## Use
 - Drag files/folders from Explorer into the window, or use **Add**. Right-click any entry for rename / icon / pin / hide / move / remove.
 - Drag widget titles (⠿) between columns; drag column borders to resize; drag a widget's bottom edge to change its height.
-- Settings -> Data -> **Import patchapss.json** brings in your old entries. Data lives in `%APPDATA%\esmiro-hub\esmiro-data.json`.
+- Settings -> Data -> **Import patchapss.json** brings in your old entries. Data lives in the app's user-data folder (`%APPDATA%`).
 - Removing an entry never uninstalls anything.
 
 ## Limits
@@ -51,7 +51,7 @@ All native work goes through `preload.js` -> `main.js` (the `api` object); the U
 - **Power saving** (Settings): auto on battery; halves monitor polling, lowers scene frame rate/resolution, removes blur and animations.
 
 ## License activation
-On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in `%APPDATA%\\esmiro-hub\\esmiro-license.json`, so later launches keep working offline. To add or change keys, edit `VALID_KEYS` in `license-worker/worker.js` and redeploy the worker. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
+On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in the app's user-data folder (`%APPDATA%`), so later launches keep working offline. Keys are created and managed in the admin panel (see below) — no need to edit the worker's code. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
 
 ## Admin panel (Windows, Android, and the website)
 The admin panel is a full **license & subscription manager** for the license Worker:
@@ -59,8 +59,8 @@ list subscriptions, create licenses (1/3/6/9/12 months, custom days, or unlimite
 add time, temporarily suspend users (with the option to deduct the suspension days
 from remaining days), unlimited/unlimited→limited, and delete users.
 
-- **Windows**: `ESMIRO-Hub-Admin-Installer` (Electron) — `admin/`
-- **Android**: `ESMIRO-Hub-Admin-Android-APK` (Kotlin) — `android/admin/`
+- **Windows**: `ESMAIRO-Hub-Admin-Installer` (Electron) — `admin/`
+- **Android**: `ESMAIRO-Hub-Admin-Android-APK` (Kotlin) — `android/admin/`
 - **Website**: static site on GitHub Pages (`admin/web/`) — deployed by
   `.github/workflows/admin-site.yml` from the default branch, so pull requests
   never deploy it.

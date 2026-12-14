@@ -21,7 +21,7 @@
 //   3. Deploy this file (Wrangler CLI or Cloudflare dashboard → Workers → Edit code → Save & Deploy)
 
 const VALID_KEYS = new Set([
-  "ESMIRO-DEMO-0000-0000-0000",
+  "ESMAIRO-DEMO-0000-0000-0000",
 ]); // built-in demo key — always valid, cannot be deleted
 
 const PREFIX = "license:";
@@ -45,7 +45,7 @@ function randSeg() {
 }
 
 function generateKey() {
-  return `ESMIRO-${randSeg()}-${randSeg()}-${randSeg()}-${randSeg()}`;
+  return `ESMAIRO-${randSeg()}-${randSeg()}-${randSeg()}-${randSeg()}`;
 }
 
 function normalizeKey(value) {
@@ -336,7 +336,7 @@ async function listKeys(request, env) {
   licenses.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   const demo = {
-    key: "ESMIRO-DEMO-0000-0000-0000",
+    key: "ESMAIRO-DEMO-0000-0000-0000",
     plan: "pro",
     createdAt: null,
     expiresAt: null,

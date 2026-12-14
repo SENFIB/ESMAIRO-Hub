@@ -54,7 +54,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:text="Demo key: ESMIRO-DEMO-0000-0000-0000"
+        android:text="Demo key: ESMAIRO-DEMO-0000-0000-0000"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 </LinearLayout>

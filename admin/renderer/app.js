@@ -1,4 +1,4 @@
-// ESMIRO Hub Admin (Windows Electron) — full license & subscription manager
+// ESMAIRO Hub Admin (Windows Electron) — full license & subscription manager
 const $ = id => document.getElementById(id);
 const SECRET_KEY = 'esmairo_admin_secret';
 const log = [];

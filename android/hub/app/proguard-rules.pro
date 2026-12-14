@@ -1,1 +1,1 @@
-# ESMIRO Hub — no obfuscation (minifyEnabled false)
+# ESMAIRO Hub — no obfuscation (minifyEnabled false)

@@ -25,7 +25,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * ESMIRO Hub (Android) — native hub:
+ * ESMAIRO Hub (Android) — native hub:
  * license gate, popular-app launcher, all installed apps, weather, market ticker,
  * device info and system shortcuts. Launches real Android apps via PackageManager.
  */

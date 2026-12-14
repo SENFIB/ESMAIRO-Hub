@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Talks to the ESMIRO Hub license Worker (same endpoints as the desktop app). */
+/** Talks to the ESMAIRO Hub license Worker (same endpoints as the desktop app). */
 object WorkerApi {
     const val BASE = "https://esmairo-hub-license.pocof5-2302.workers.dev"
 
