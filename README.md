@@ -58,11 +58,10 @@ The admin panel also ships as a static website (`admin/web/` — no build step):
 the same validation UI as the desktop admin, talking directly to the license
 Worker. `.github/workflows/admin-site.yml` deploys it with GitHub Pages.
 
-To go live:
-1. On GitHub → repo **Settings → Pages** → Source: **GitHub Actions**. (The token
-   used in automated workflows cannot enable Pages itself — this is the one manual step.)
-2. Push to `main` (or re-run the workflow). The site goes live at
-   `https://senfib.github.io/ESMAIRO-Hub/`.
+To go live: push to `main` (only the default branch may deploy — the
+`github-pages` environment protection rules reject deployments from PR
+branches) or re-run the workflow from the Actions tab. The site goes live at
+`https://senfib.github.io/ESMAIRO-Hub/`.
 
 Note: this site is public by design — it only shows Worker status and validates
 license keys (the same data the Worker exposes to anyone). No keys are stored here.

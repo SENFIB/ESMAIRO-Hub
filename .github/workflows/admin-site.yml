@@ -1,8 +1,8 @@
 name: Deploy Admin site (GitHub Pages)
 
+# Deploys only from the default branch (github-pages environment protection
+# rules reject deployments from PR branches and merge refs).
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
     paths:
