@@ -27,7 +27,7 @@ The app ships with a full **license system**: a Cloudflare Worker (Durable Objec
 ### What was added
 | File | What it does |
 |------|--------------|
-| `wrangler.jsonc` | Worker name `esmairo-hub`, Durable Object `AuthDO`, `public/` assets |
+| `wrangler.jsonc` | Worker name `esmairo-hub-admin`, Durable Object `AuthDO`, `public/` assets |
 | `src/index.js` | Public APIs (`/api/register`, `/login`, `/me`, `/redeem`, `/config`) + admin APIs (`/api/admin/<op>`, `x-admin-key`, constant-time auth, 15 fails/15 min per IP → 429) |
 | `public/admin4.html` | RTL Persian admin panel (users / orders / codes / build / settings), Vazirmatn from CDN, dark + light glass/gold theme, PWA |
 | `public/admin-app.json` | PWA manifest (`ESMAIRO Hub مدیریت`, standalone, RTL) |
@@ -35,7 +35,7 @@ The app ships with a full **license system**: a Cloudflare Worker (Durable Objec
 | `public/admin-sw.js` | Service worker (offline shell, cache-first) |
 | `renderer/license.js` | In-app license gate: login / register / redeem page, Free (5 apps + 1 folder, settings open) vs Premium (everything) |
 | `renderer/app.js` / `index.html` | License gate wiring + locked-tab overlay (minimal, non-breaking changes) |
-| `main.js` / `preload.js` | `esmairo-hub-license.json` storage + `license:api` IPC (HTTPS-only, server URL from settings or `ESMAIRO_LICENSE_API`) |
+| `main.js` / `preload.js` | `esmairo-hub-license.json` storage + `license:api` IPC (HTTPS-only, fixed default URL — see `LICENSE_API_DEFAULT`) |
 | `.dev.vars.example` | Template for local dev secrets (never commit `.dev.vars`) |
 
 **One-time migration:** on first start, data in `%APPDATA%\sen-launcher\` is copied to `%APPDATA%\esmairo-hub\` and the legacy `sen-data.json` / `sen-license.json` files are renamed automatically (kept on disk, never deleted).

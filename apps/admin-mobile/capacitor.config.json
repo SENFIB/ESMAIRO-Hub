@@ -3,11 +3,11 @@
   "appName": "ESMAIRO Hub Admin",
   "webDir": "www",
   "server": {
-    "url": "https://esmairo-hub-license.pocof5-2302.workers.dev/admin",
+    "url": "https://esmairo-hub-admin.pocof5-2302.workers.dev/admin",
     "cleartext": false,
     "androidScheme": "https",
     "allowNavigation": [
-      "esmairo-hub-license.pocof5-2302.workers.dev"
+      "esmairo-hub-admin.pocof5-2302.workers.dev"
     ]
   }
 }
