@@ -6,4 +6,4 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "esmairo-hub-licenses"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "fe5bc7b3-9316-400d-8e9c-27742fe237ed"
