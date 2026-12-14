@@ -1,6 +1,27 @@
 # ESMAIRO Hub — secrets and local Cloudflare state (never commit these)
 .dev.vars
 .wrangler/
+
+# Dependencies and build output
 node_modules/
-dist/
-release/
+**/node_modules/
+/dist/
+**/dist/
+**/release/
+**/android/
+!apps/hub-mobile/native/android/
+!apps/hub-mobile/native/android/**
+**/android/.gradle/
+**/android/local.properties
+**/android/app/build/
+**/android/build/
+/build/icon.ico
+/renderer/logo.png
+/apps/admin-desktop/build/
+/apps/admin-mobile/android/
+/apps/hub-mobile/www/
+.DS_Store
+Thumbs.db
+.venv/
+__pycache__/
+**/__pycache__/

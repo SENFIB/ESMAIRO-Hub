@@ -1,22 +1,11 @@
-name: Build Windows installer
+name: Build all ESMAIRO apps (manual entry point)
+
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install pillow
-      - run: python scripts/make_icon.py
-      - run: npm install
-      - run: npx electron-builder --win nsis --publish never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ESMAIRO-Hub-Installer
-          path: dist/*.exe
+  all-products:
+    uses: ./.github/workflows/build-admin-apps.yml

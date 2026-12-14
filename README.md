@@ -3,10 +3,21 @@ All-in-one Windows 11 Smart Workspace & Launcher (Electron). Dashboard with drag
 Explorer-style views, FA/EN/AR (RTL) with Persian/Hijri/Gregorian calendars, live hardware monitor.
 Ships with a built-in license system + an RTL Persian admin panel (also branded ESMAIRO Hub).
 
-## Build the installer (no tools needed on your PC)
-1. Create a new GitHub repository and upload **all files of this folder** (keep `.github/workflows/main.yml`).
-2. Open the **Actions** tab -> **Build Windows installer** -> **Run workflow** (it also runs on every push to `main`).
-3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **ESMAIRO-Hub-Installer** -> unzip -> run `ESMAIRO-Hub-Setup-2.0.0.exe`.
+## Build the apps (no tools needed on your PC)
+
+The GitHub Action **Build all ESMAIRO apps** builds **two programs for both platforms**, in one run:
+
+| Artifact | Platform | Content |
+|----------|----------|---------|
+| `ESMAIRO-Hub-Windows-x64` | Windows | ESMAIRO Hub main app — NSIS installer (`ESMAIRO-Hub-Setup-<version>.exe`) |
+| `ESMAIRO-Hub-Admin-Windows-x64` | Windows | ESMAIRO Hub Admin panel — packaged desktop app (zip) |
+| `ESMAIRO-Hub-Android-APK` | Android | ESMAIRO Hub Android companion APK (debug) |
+| `ESMAIRO-Hub-Admin-Android-APK` | Android | ESMAIRO Hub Admin Android APK (debug) |
+
+1. Push to `main` (or open **Actions** -> **Build all ESMAIRO apps** -> **Run workflow**).
+2. Open the run -> **Artifacts** -> download the four artifacts above.
+
+The two Windows downloads are the installer and a zipped desktop app (the admin panel is a PWA wrapper — it loads the deployed panel over HTTPS and does not embed it). The Android downloads are debug builds and must be signed for production release.
 
 
 ## ESMAIRO Hub — License backend + admin panel
