@@ -190,12 +190,15 @@ const fa=(n)=>Number(n).toLocaleString('fa-IR');
 const en=(s)=>String(s).replace(/[۰-۹]/g,(d)=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,(d)=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const DAY=864e5,UNL=20000,SOON=7,ORD=3*36e5;
 let key=sessionStorage.getItem('esm-ak')||'',users=[],codes=[],orders=[],flt='all',cflt='free',q='';
-const ERR={rate:'خیلی زیاد تلاش شد — چند دقیقه صبر کنید و دوباره امتحان کنید',banned:'این نام کاربری حذف شده و مسدود است (قابل بازسازی نیست)',taken:'این نام کاربری قبلاً هست',bad_username:'نام کاربری باید ۳ تا ۲۰ حرف باشد',short_pass:'رمز حداقل ۶ کاراکتر باشد',nf:'پیدا نشد',net:'اتصال برقرار نیست',unauthorized:'کلید اشتباه است',server:'خطای سرور',done:'این سفارش قبلاً پرداخت شده'};
+const ERR={rate:'خیلی زیاد تلاش شد — چند دقیقه صبر کنید و دوباره امتحان کنید',banned:'این نام کاربری حذف شده و مسدود است (قابل بازسازی نیست)',taken:'این نام کاربری قبلاً هست',bad_username:'نام کاربری باید ۳ تا ۲۰ حرف باشد',short_pass:'رمز حداقل ۶ کاراکتر باشد',nf:'پیدا نشد',net:'سرویس در دسترس نیست — اتصال اینترنت را بررسی کنید',unauthorized:'کلید اشتباه است',server:'خطای سرور',done:'این سفارش قبلاً پرداخت شده',unavailable:'سرویس مدیریت در دسترس نیست — اتصال اینترنت را بررسی کنید'};
 function toast(m){const s=$('#toast span');s.textContent=m;s.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>s.classList.remove('on'),2200)}
 async function call(op,body){
   try{
     const r=await fetch('/api/admin/'+op,{method:'POST',headers:{'content-type':'application/json','x-admin-key':key},body:JSON.stringify(body||{})});
-    return r.status===401?{err:'unauthorized'}:await r.json();
+    if(r.status===401) return {err:'unauthorized'};
+    if(r.status===429) return {err:'rate'};
+    if(!r.ok) return {err:'unavailable', status:r.status};
+    return await r.json();
   }catch{return{err:'net'}}
 }
 const FONTS=[['وزیرمتن','Vazirmatn,Tahoma,sans-serif'],['تاهوما','Tahoma,sans-serif'],['سیستم','system-ui,-apple-system,"Segoe UI",sans-serif']];
@@ -259,8 +262,10 @@ function logout(){key='';sessionStorage.removeItem('esm-ak');showMain(false)}
 async function enter(){
   const k=$('#keyIn').value.trim();if(!k)return;
   key=k;$('#keyErr').textContent='';
-  if(await load()){sessionStorage.setItem('esm-ak',key);showMain(true);render();fillCfg()}
-  else{key='';$('#keyErr').textContent=ERR.unauthorized}
+  const u=await call('users');
+  if(u && u.users){sessionStorage.setItem('esm-ak',key);showMain(true);users=u.users;codes=[];orders=[];render();fillCfg()}
+  else if(u && (u.err==='unauthorized')){key='';$('#keyErr').textContent=ERR.unauthorized}
+  else{key='';$('#keyErr').textContent=ERR.unavailable}
 }
 async function load(){
   const[u,c,o]=await Promise.all([call('users'),call('codes'),call('orders')]);
