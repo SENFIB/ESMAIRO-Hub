@@ -1390,8 +1390,13 @@ function lockCard() {
   );
   return el;
 }
+let lastRenderedTab = null;
 function render() {
   if (window.ESMAIRO && window.ESMAIRO.isGated()) return;
+  // Preserve scroll position across in-place re-renders (e.g. settings changes) —
+  // the main element is rebuilt on every render, which would otherwise jump to the top.
+  const prevMain = document.querySelector('main');
+  const keepScroll = (prevMain && lastRenderedTab === tab && prevMain.scrollTop > 2) ? prevMain.scrollTop : 0;
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
@@ -1403,6 +1408,8 @@ function render() {
       monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, '☰'),
       TABS.map(([k, ic]) => h('button', { class: (tab === k ? 'on' : '') + (isLockedTab(k) ? ' lck' : ''), title: isLockedTab(k) ? 'قفل — نسخهٔ رایگان' : '', onclick: () => { tab = k; q = ''; render(); } }, ic, h('span', { class: 'l' }, isLockedTab(k) ? '🔒 ' : '', t(k))))), main);
+  if (keepScroll) { const nm = document.querySelector('main'); if (nm) nm.scrollTop = keepScroll; }
+  lastRenderedTab = tab;
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); paintMon();
   if (tab === 'browser') { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
