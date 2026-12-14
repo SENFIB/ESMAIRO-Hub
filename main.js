@@ -1,6 +1,24 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, safeStorage } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const si = require('systeminformation');
+// Preserve the previous profile while moving storage under the new product name.
+const appDataRoot = app.getPath('appData');
+const previousUserData = path.join(appDataRoot, 'sen-launcher');
+const esmairoUserData = path.join(appDataRoot, 'esmairo-hub');
+let activeUserData = esmairoUserData;
+try {
+  const migrated = path.join(esmairoUserData, '.legacy-profile-imported');
+  if (fs.existsSync(previousUserData) && !fs.existsSync(migrated)) {
+    fs.mkdirSync(esmairoUserData, { recursive: true });
+    for (const name of ['sen-data.json', 'downloads.json', 'gsync.json', 'sen.log', 'Partitions', 'Local Storage', 'Session Storage']) {
+      const from = path.join(previousUserData, name), to = path.join(esmairoUserData, name);
+      if (fs.existsSync(from) && !fs.existsSync(to)) fs.cpSync(from, to, { recursive: true, force: false, errorOnExist: false });
+    }
+    fs.writeFileSync(migrated, new Date().toISOString());
+  }
+} catch { activeUserData = previousUserData; }
+app.setName('ESMAIRO Hub');
+app.setPath('userData', activeUserData);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,AutofillServerCommunication,OptimizationHints,CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-component-update'); app.commandLine.appendSwitch('no-pings'); app.commandLine.appendSwitch('disable-background-networking');
@@ -106,6 +124,10 @@ ipcMain.handle('pick', async (_, k) => {
   }
   return r.filePaths;
 });
+ipcMain.handle('open:external', async (_, value) => {
+  try { const target = new URL(String(value || '')); if (target.protocol !== 'https:' || target.username || target.password) return { ok: false, error: 'Only safe HTTPS links can be opened.' }; return await ext(target.toString()); }
+  catch { return { ok: false, error: 'Invalid external URL.' }; }
+});
 ipcMain.handle('data:load', () => {
   try { return JSON.parse(fs.readFileSync(F(), 'utf8')); }
   catch (e) { if (fs.existsSync(F())) try { fs.copyFileSync(F(), F() + '.corrupt'); } catch {} return null; }
@@ -114,18 +136,44 @@ ipcMain.handle('data:save', (_, d) => {
   try { const t = F() + '.tmp'; fs.writeFileSync(t, JSON.stringify(d)); fs.renameSync(t, F()); return true; }
   catch (e) { log(e.message); return false; }
 });
+const LICENSE_FILE = () => path.join(U(), 'license.bin');
+ipcMain.handle('license:get', () => {
+  try { if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(LICENSE_FILE())) return ''; return safeStorage.decryptString(fs.readFileSync(LICENSE_FILE())); }
+  catch { return ''; }
+});
+ipcMain.handle('license:save', (_, value) => {
+  try { if (!safeStorage.isEncryptionAvailable()) return false; fs.writeFileSync(LICENSE_FILE(), safeStorage.encryptString(String(value || '').trim())); return true; }
+  catch (error) { log('license save ' + error.message); return false; }
+});
+ipcMain.handle('license:activate', async (_, license, endpoint, deviceId) => {
+  let target;
+  try {
+    target = new URL(String(endpoint || ''));
+    if (target.protocol !== 'https:' || !target.hostname || target.username || target.password) return { ok: false, error: 'A valid HTTPS Worker URL is required.' };
+  } catch { return { ok: false, error: 'A valid HTTPS Worker URL is required.' }; }
+  const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(target.toString().replace(/\/+$/, '') + '/v1/activate', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
+      body: JSON.stringify({ license: String(license || ''), deviceId: String(deviceId || ''), appId: 'com.esmairo.hub' })
+    });
+    const result = await response.json().catch(() => ({}));
+    return response.ok ? result : { ok: false, error: result.error || 'License verification failed.' };
+  } catch (error) { return { ok: false, error: error.name === 'AbortError' ? 'License server timed out.' : 'Could not reach the license server.' }; }
+  finally { clearTimeout(timeout); }
+});
 ipcMain.handle('json:open', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled) return null;
   try { return JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch { return { __error: 1 }; }
 });
 ipcMain.handle('json:save', async (_, d) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: 'dexora-backup.json' });
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'esmairo-hub-backup.json' });
   if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(d, null, 2)); return true;
 });
 ipcMain.handle('prefs', (_, p) => { toTray = !!p.tray; app.setLoginItemSettings({ openAtLogin: !!p.autostart }); return true; });
 ipcMain.handle('opendate', () => ext('ms-settings:dateandtime'));
-ipcMain.handle('app:title', (_, title) => { const t = String(title || 'DEXORA').trim() || 'DEXORA'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
+ipcMain.handle('app:title', (_, title) => { const t = String(title || 'ESMAIRO Hub').trim() || 'ESMAIRO Hub'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
 
 // ---- hardware monitor ----
 ipcMain.handle('mon:static', async () => {
@@ -156,7 +204,15 @@ ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(1500, ms | 0); if 
 // ---------- media helpers ----------
 const MEDIA = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg'], music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'] };
 let FF = null;
-try { FF = require('@ffmpeg-installer/ffmpeg').path.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep); if (!fs.existsSync(FF)) FF = null; } catch (e) { log('ffmpeg ' + e.message); }
+try {
+  const packaged = process.env.ESMAIRO_FFMPEG_PATH || null;
+  if (packaged && fs.existsSync(packaged)) FF = packaged;
+  if (!FF) {
+    const probe = cp.spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
+    const candidate = String(probe.stdout || '').split(/\r?\n/).find(Boolean);
+    if (candidate && fs.existsSync(candidate.trim())) FF = candidate.trim();
+  }
+} catch (e) { log('ffmpeg probe ' + e.message); }
 const ff = args => new Promise(res => {
   if (!FF) return res({ code: -1, err: 'noffmpeg' });
   let err = ''; const c = cp.spawn(FF, args, { windowsHide: true });
@@ -273,7 +329,7 @@ const NETOK = ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'air-qualit
 ipcMain.handle('net:json', async (_, url) => {
   try {
     const u = new URL(url); if (u.protocol !== 'https:' || !NETOK.includes(u.hostname)) return { error: 'blocked' };
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000), r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'DEXORA/2.0 (Windows desktop app)' } }); clearTimeout(tm);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000), r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub/2.0 (Windows desktop app)' } }); clearTimeout(tm);
     return r.ok ? { data: await r.json() } : { error: 'http ' + r.status };
   } catch (e) { return { error: e.message }; }
 });
@@ -309,7 +365,7 @@ function hook(s) {
 }
 const hooked = new Set(['persist:sen-web', 'sen-private']);
 ipcMain.handle('br:part', (_, p) => { if (!hooked.has(p)) { hooked.add(p); hook(session.fromPartition(p)); } return true; });
-ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'DEXORA'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
+ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'ESMAIRO Hub'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
 ipcMain.handle('fs:list', (_, p) => {
   try {
     const items = fs.readdirSync(p, { withFileTypes: true }).slice(0, 4000).map(e => { let s = null; try { s = fs.statSync(path.join(p, e.name)); } catch {} return { n: e.name, d: e.isDirectory() || !!(s && s.isDirectory()), s: s && !s.isDirectory() ? s.size : 0, m: s ? s.mtimeMs : 0 }; });
@@ -318,6 +374,42 @@ ipcMain.handle('fs:list', (_, p) => {
 });
 ipcMain.handle('fs:drives', () => { const o = []; for (let c = 65; c <= 90; c++) { const p = String.fromCharCode(c) + ':\\'; try { if (fs.existsSync(p)) { let t = 0, f = 0; try { const s = fs.statfsSync(p); t = s.blocks * s.bsize; f = s.bavail * s.bsize; } catch {} o.push({ p, t, f }); } } catch {} } return o; });
 ipcMain.handle('fs:known', () => ['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos'].map(k => { try { return [k, app.getPath(k)]; } catch { return null; } }).filter(Boolean));
+const GALLERY_IMAGES = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff']);
+const GALLERY_VIDEOS = new Set(['.mp4', '.m4v', '.mov', '.avi', '.mkv', '.webm']);
+ipcMain.handle('gallery:list', async () => {
+  const roots = ['pictures', 'videos'].map(k => { try { return app.getPath(k); } catch { return null; } }).filter(Boolean);
+  const found = [];
+  const walk = (dir, depth) => {
+    if (found.length >= 400 || depth < 0) return;
+    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (found.length >= 400) break;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory() && depth > 0) walk(full, depth - 1);
+      else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (!GALLERY_IMAGES.has(ext) && !GALLERY_VIDEOS.has(ext)) continue;
+        try { const stat = fs.statSync(full); found.push({ path: full, name: entry.name, type: GALLERY_IMAGES.has(ext) ? 'image' : 'video', size: stat.size, modified: stat.mtimeMs }); } catch {}
+      }
+    }
+  };
+  roots.forEach(root => walk(root, 2));
+  found.sort((a, b) => b.modified - a.modified);
+  return await Promise.all(found.slice(0, 160).map(async item => {
+    try { const thumb = await nativeImage.createThumbnailFromPath(item.path, { width: 240, height: 180 }); item.thumbnail = thumb.isEmpty() ? '' : thumb.toDataURL(); }
+    catch { item.thumbnail = ''; }
+    return item;
+  }));
+});
+ipcMain.handle('gallery:open', async (_, p) => {
+  try {
+    const full = path.resolve(String(p || ''));
+    const safe = roots => roots.some(root => { const rel = path.relative(root, full); return rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel); });
+    const roots = ['pictures', 'videos'].map(k => { try { return app.getPath(k); } catch { return ''; } }).filter(Boolean).map(root => path.resolve(root));
+    if (!safe(roots) || !fs.existsSync(full)) return { ok: false, error: 'invalid gallery path' };
+    const err = await shell.openPath(full); return err ? { ok: false, error: err } : { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
 ipcMain.handle('br:adblock', (_, on) => { adblock = !!on; return true; });
 setInterval(() => { if (win && blocked !== bsent) { bsent = blocked; win.webContents.send('br:blocked', blocked); } }, 2000);
 app.on('web-contents-created', (_, wc) => {
@@ -442,7 +534,7 @@ ipcMain.handle('mk:json', async (_, url) => { try { return { data: await getUrl(
 function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'DEXORA',
+    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'ESMAIRO Hub',
     icon: path.join(__dirname, 'renderer', 'logo.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false }
   });
@@ -452,8 +544,8 @@ function create() {
   win.on('close', e => { if (!quitting && toTray) { e.preventDefault(); win.hide(); } });
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'renderer', 'logo.png')).resize({ width: 16 }));
-    tray.setToolTip('DEXORA');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show DEXORA', click: () => win.show() }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
+    tray.setToolTip('ESMAIRO Hub');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show ESMAIRO Hub', click: () => win.show() }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
     tray.on('click', () => win.show());
   } catch (e) { log('tray ' + e.message); }
 }

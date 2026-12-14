@@ -1,51 +1,89 @@
-# SEN Launcher
-Customizable Windows application launcher (Electron). Dashboard with draggable widgets, resizable columns,
-Explorer-style views, FA/EN/AR (RTL) with Persian/Hijri/Gregorian calendars, live hardware monitor.
+# ESMAIRO Hub
 
-## Build the installer (no tools needed on your PC)
-1. Create a new GitHub repository and upload **all files of this folder** (keep `.github/workflows/build.yml`).
-2. Open the **Actions** tab -> **Build Windows installer** -> **Run workflow** (it also runs on every push to `main`).
-3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **SEN-Launcher-Installer** -> unzip -> run `SEN-Launcher-Setup-1.0.0.exe`.
+ESMAIRO Hub یک داشبورد و لانچر چندمنظوره است. نسخهٔ اصلی ویندوز با Electron اجرا می‌شود و بخش Android فعلی یک همراه موبایلی سبک بر پایهٔ همان Renderer است؛ امکاناتی که به APIهای مخصوص ویندوز نیاز دارند، در Android در دسترس نیستند.
 
-## Use
-- Drag files/folders from Explorer into the window, or use **Add**. Right-click any entry for rename / icon / pin / hide / move / remove.
-- Drag widget titles (⠿) between columns; drag column borders to resize; drag a widget's bottom edge to change its height.
-- Settings -> Data -> **Import patchapss.json** brings in your old entries. Data lives in `%APPDATA%\sen-launcher\sen-data.json`.
-- Removing an entry never uninstalls anything.
+## نسخهٔ رایگان و Premium
 
-## Limits
-- CPU temperature needs sensor access Windows often does not expose; GPU load/temp/VRAM are reliable mainly on NVIDIA. Otherwise **N/A** is shown.
-- Windows "This PC / Recycle Bin / Settings…" use emoji glyphs; exe-based ones (Explorer, Task Manager, CMD, PowerShell) use real icons.
-- Installer is unsigned: SmartScreen may warn ("More info" -> "Run anyway").
-Dev: `npm install && npm run icon && npm start`.
+- نسخهٔ Free حداکثر ۵ ورودی شخصی (برنامه یا لینک) می‌پذیرد.
+- در حسابداری، تب‌های «تراکنش‌ها»، «گزارش‌ها» و «حقوق و دستمزد» همیشه برای Free باز هستند و داده‌ها محلی ذخیره می‌شوند؛ فاکتورها، مشتریان، موجودی و هزینه‌ها Premium هستند.
+- ابزارهای سیستم، آب‌وهوا، تحلیل، دانلودها، مرورگر و پخش‌کننده‌ها در صفحهٔ «ابزارها» دیده می‌شوند اما قفل‌اند.
+- گزینهٔ نمایش آب‌وهوا در سربرگ از ابتدا خاموش است و در تنظیمات قابل انتخاب است.
+- نمایش خانه به سه ستون بازی‌ها، علاقه‌مندی‌ها و پوشه‌ها تغییر کرده است؛ فایل/پوشهٔ رهاشده در ستون مربوطه دسته‌بندی می‌شود.
+- ظاهر برنامه در تنظیمات قرار دارد و طرح تیرهٔ طلایی، چیدمان واکنش‌گرا و زبان فارسی پیش‌فرض شده است.
 
-## Media players (Video / Music)
-- Playback position is saved per file. Next time a notice offers: continue / play from start / ✕. Until you choose, playback starts from the beginning.
-- Embedded **text** subtitles (SRT/ASS/mov_text in MKV/MP4) and `.srt/.vtt/.ass` files next to the video are detected (bundled ffmpeg). Image subtitles (PGS/DVD) and switching audio tracks are not supported.
-- Codecs the built-in engine cannot decode (e.g. HEVC on some PCs, AC3/DTS audio) show a button to open the file in your default player.
+**راه‌اندازی لایسنس Cloudflare برای فروش:** Worker + D1 و دستورات راه‌اندازی در [`cloudflare/license-worker/README.md`](cloudflare/license-worker/README.md) آمده‌اند. پس از deploy، آدرس HTTPS را در Settings → License وارد کنید. صدور کد فعلاً دستی و پس از تأیید پرداخت است؛ خرید خودکار/درگاه پرداخت وصل نشده. هیچ ADMIN_TOKEN یا Cloudflare API token داخل اپ یا مخزن نیست. رابط کاربری قابل دستکاری است؛ این لایه برای مدیریت لایسنس و فعال‌سازی تجاری اولیه است، نه DRM غیرقابل‌دورزدن.
 
-## v3 additions
-- Popular & Frequent is one widget (sorted by most used). Telegram, Instagram, WhatsApp, Spotify, etc. are detected as desktop apps **or Microsoft Store apps** (via Start menu); only apps that are not installed fall back to their website. "Add -> Installed apps..." adds any Start/Store app.
-- Browser tab (webview): tabs, vertical tabs, speed dial, bookmarks, history, downloads, ad/tracker blocking, private tabs, reader mode, dark pages, find, dev tools, 4 search engines. No Widevine DRM (Netflix/Spotify web will not play protected media) and no extensions.
-- Weather tab (Open-Meteo, needs internet): Windows Location if allowed, otherwise manual city search (or approximate IP location).
-- Appearance tab: 8 colour schemes, custom colour editor with saved schemes, sidebar/top layout, density, radius, glass strength, text size.
-- Music player has 15 animated driving scenes.
+## ساخت ESMAIRO Hub ویندوز
 
-## v4 additions
-- **Download manager** (tab ⬇): multi-connection segmented downloads (up to 32, dynamic re-splitting), pause/resume (also after restart), retry, queue with parallel limit, speed limiter, daily scheduler, batch links (`file[01-20].jpg`), categories/folders, clipboard link watcher, capture of built-in-browser downloads, and a "detected media" button in the browser (direct video/audio files). Not supported: torrents, HLS/DASH streams, DRM.
-- Lighter on CPU/RAM: CPU/RAM read through Node `os`, heavy sensors polled rarely and only when visible; scenes render at reduced resolution and pause when hidden; no per-widget blur; idle browser tabs are discarded after 10 minutes.
-- Home: Windows Apps (desktop + Microsoft Store), Web Apps, Frequent, System (system apps only), Favorites; widgets and columns collapse with arrows; apps you add go to the Applications tab only (move them to Home from the right-click menu).
-- Music player: 15 scenes; playlists group by folder.
+نیازمندی‌ها: Node.js 22، Python 3 و Pillow.
 
-## v5 notes
-- **Workspace tab** (formerly Browser): web pages *and* a built-in File Explorer ("This PC") as tabs; 1 or 2 columns (panes). Web apps (Telegram Web, Instagram...) and This PC / folders open here. *Native Windows apps (e.g. desktop Telegram) cannot be embedded in a tab by Windows rules; use their web version here or launch them normally.*
-- **Google sync** (Settings): create an OAuth client of type "Desktop app" in Google Cloud Console (APIs & Services -> Credentials), enable the Google Drive API, add your account as a test user, paste Client ID/secret in Settings, sign in. Bookmarks, speed dial, layout, theme, saved places and added apps are stored in your private Drive appDataFolder (`sen-sync.json`) so a future mobile build can read the same file. Chrome Sync itself is not available to third-party apps, and Google often blocks sign-in inside embedded browsers, so sign-in uses your system browser.
-- Weather: Open-Meteo forecast averaged over ECMWF, GFS and ICON models, air quality, place search through Open-Meteo + OpenStreetMap, Windows Location.
+```bash
+npm install
+npm run icon
+npm run start
+npm run dist
+```
 
-## Future platforms (architecture)
-All native work goes through `preload.js` -> `main.js` (the `api` object); the UI in `renderer/` is plain HTML/JS. macOS/Linux builds mostly need the Windows-specific calls in `main.js` (PowerShell, shell: URIs, Start-menu/Store detection, explorer.exe) replaced. Android/iOS need a different shell (e.g. Capacitor) that re-implements the same `api`; game consoles are closed platforms and are not realistic targets.
+نصاب NSIS در `dist/ESMAIRO-Hub-Setup-<version>.exe` ساخته می‌شود. GitHub Actions همین خروجی را به‌صورت artifact منتشر می‌کند. برای کم‌کردن حجم خروجی، باینری بزرگ FFmpeg از نصاب حذف شده؛ پخش معمولی و زیرنویس‌های بیرونی SRT/VTT باقی‌اند. استخراج زیرنویس داخلی فقط وقتی کار می‌کند که خود کاربر FFmpeg را روی ویندوز نصب کرده و در PATH قرار داده باشد.
 
-## v6 notes
-- **Analysis tab**: candlestick chart (black background, green/red candles, all colours editable) with smart-money overlays (market structure BOS/CHoCH, order blocks, FVG, liquidity pools EQH/EQL/PDH/PDL, premium/discount + OTE, stop-run markers), a projected "heartbeat" path with an alternative scenario, likely stop-hunt wick zones, multi-timeframe bias, economic calendar and headline sentiment. Data: Binance (crypto), Yahoo Finance (forex, metals, indices, stocks), Google News RSS, ForexFactory calendar mirror, tgju (Iran, best effort). **It is a rule-based educational model. It cannot guarantee profit or prevent loss.**
-- **Default apps**: the installer registers SEN Launcher as an available browser (http/https) and as a viewer for common video/audio files. Windows still requires you to pick it in Settings -> Default apps (button in SEN Launcher Settings). Links/files opened this way arrive in the Workspace / players. Windows has no "default download manager" setting; downloads from the built-in browser and copied links are captured instead (capturing downloads from Chrome/Edge would need a browser extension).
-- **Power saving** (Settings): auto on battery; halves monitor polling, lowers scene frame rate/resolution, removes blur and animations.
+## Android همراه ESMAIRO Hub
+
+این APK از UI موجود با چیدمان موبایل استفاده می‌کند؛ فهرست/اجرای برنامه‌های Android، انتخاب فایل و پوشه، ذخیرهٔ امن کد لایسنس و گالری بومی گوشی را دارد. امکاناتی که به Windows نیاز دارند در Android فعال نیستند. Cloudflare Worker URL برای فعال‌سازی لایسنس از Settings قابل تنظیم است.
+
+نیازمندی‌ها: Node.js 22، Java 17 و Android SDK.
+
+```bash
+cd apps/hub-mobile
+npm install
+npm run prepare-web
+npx cap add android       # فقط بار اول
+npm run android:native
+npm run android:icons
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+APK توسعه در `apps/hub-mobile/android/app/build/outputs/apk/debug/app-debug.apk` قرار می‌گیرد. برای انتشار عمومی باید APK با کلید انتشار امضا شود.
+
+## اپ جداگانهٔ ESMAIRO Hub
+
+این برنامه با ESMAIRO Hub فرق دارد و فقط پوستهٔ صفحهٔ پنل موجود است؛ محتوای پنل را دوباره طراحی نمی‌کند:
+`https://senparty.efmfib-1373.workers.dev/admin`
+
+- ویندوز: Electron 31، پنجرهٔ 1280×820، یک نمونه، امنیت فعال و لینک‌های خارجی در مرورگر سیستم. در خطای بارگذاری، صفحهٔ فارسی «اتصال برقرار نشد» و دکمهٔ «تلاش دوباره» نشان داده می‌شود.
+- Android: Capacitor 6، شناسهٔ `com.sen.party.admin`، فقط دامنهٔ پنل در allowNavigation و ترافیک cleartext غیرفعال.
+- SVG آیکن مطابق رنگ‌های طلایی درخواست‌شده در `public/admin-icon.svg` است؛ اسکریپت‌ها ICO و mipmapهای mdpi تا xxxhdpi را تولید می‌کنند.
+- پنل وب خودش مسئول دریافت ADMIN_KEY، ذخیرهٔ محلی آن و درخواست‌های API است؛ این wrapper هیچ کلیدی را hardcode نمی‌کند.
+
+### ساخت دستی پنل ادمین
+
+ویندوز:
+
+```bash
+cd apps/admin-desktop
+npm install
+npm run icons
+npm run package:win
+```
+
+Electron Packager پوشهٔ برنامه را در `apps/admin-desktop/release/` می‌سازد؛ workflow آن را به ZIP قابل دانلود تبدیل می‌کند. این خروجی نصاب نصب‌شونده نیست.
+
+Android:
+
+```bash
+cd apps/admin-mobile
+npm install
+npx cap add android       # فقط بار اول
+npm run android:secure
+npm run android:assets
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+APK debug در `apps/admin-mobile/android/app/build/outputs/apk/debug/app-debug.apk` ساخته می‌شود و برای انتشار باید امضا شود.
+
+## GitHub Actions
+
+از تب **Actions**، workflow با نام **Build all ESMAIRO apps (manual entry point)** را انتخاب، شاخهٔ فعال را انتخاب و **Run workflow** را بزنید. این workflow، `build-admin-apps.yml` را به‌عنوان reusable workflow اجرا می‌کند. خروجی‌های ویندوز Hub، بستهٔ ویندوز پنل، APK اندروید Hub و APK پنل به‌صورت چهار artifact جداگانه منتشر می‌شوند. workflow روی push به `main` نیز اجرا می‌شود. همراه Android Hub نیز در همین workflow ساخته می‌شود.

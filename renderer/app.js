@@ -13,8 +13,9 @@ const h = (tag, a = {}, ...kids) => {
 };
 // ---------- i18n: [en, fa, ar] ----------
 const T = {
-home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],
-favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],
+home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','لایسنس','الترخيص'],header:['Header','سربرگ','الرأس'],gallery:['Gallery','گالری','المعرض'],license_ph:['Enter your license code','کد لایسنس را وارد کنید','أدخل رمز الترخيص'],license_intro:['Save your license code here. It will not unlock Premium until the license server is connected and verifies it.','کد لایسنس را اینجا وارد کنید. تا زمان اتصال و تأیید سرور، Premium فعال نمی‌شود.','أدخل رمز الترخيص هنا. لن يتم تفعيل Premium قبل ربط خادم الترخيص والتحقق منه.'],license_save:['Save license','ذخیرهٔ لایسنس','حفظ الترخيص'],license_saved:['Saved on this device; server verification is still pending.','روی این دستگاه ذخیره شد؛ تأیید سرور هنوز انجام نشده است.','حُفظ على هذا الجهاز، وما زال التحقق من الخادم معلقاً.'],license_fail:['Could not save the license code.','ذخیرهٔ کد لایسنس انجام نشد.','تعذر حفظ رمز الترخيص.'],license_later:['Not now','بعداً','ليس الآن'],gallery_open:['Open phone gallery','باز کردن گالری گوشی','فتح معرض الهاتف'],gallery_empty:['No photos or videos found.','عکس یا ویدئویی پیدا نشد.','لم يتم العثور على صور أو مقاطع.'],gallery_loading:['Loading gallery…','در حال بارگذاری گالری…','جارٍ تحميل المعرض…'],gallery_windows:['Pictures and videos from your Windows folders','عکس‌ها و ویدئوهای پوشه‌های ویندوز','صور ومقاطع من مجلدات ويندوز'],gallery_android:['Phone photos and videos','عکس‌ها و ویدئوهای گوشی','صور ومقاطع الهاتف'],gallery_permission:['Gallery permission is needed to show phone media.','برای نمایش رسانه‌های گوشی باید دسترسی گالری داده شود.','يلزم منح إذن المعرض لعرض وسائط الهاتف.'],gallery_all:['Open','باز کردن','فتح'],
+favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],accounting:['Accounting','حسابداری','المحاسبة'],transactions:['Transactions','تراکنش‌ها','المعاملات'],reports:['Reports','گزارش‌ها','التقارير'],payroll:['Payroll','حقوق و دستمزد','الرواتب'],invoices:['Invoices','فاکتورها','الفواتير'],customers:['Customers','مشتریان','العملاء'],inventory:['Inventory','موجودی کالا','المخزون'],expenses:['Expenses','هزینه‌ها','المصروفات'],addTransaction:['Add transaction','ثبت تراکنش','إضافة معاملة'],addEmployee:['Add employee','افزودن کارمند','إضافة موظف'],income:['Income','درآمد','دخل'],expense:['Expense','هزینه','مصروف'],amount:['Amount','مبلغ','المبلغ'],date:['Date','تاریخ','التاريخ'],category:['Category','دسته‌بندی','الفئة'],description:['Description','شرح','الوصف'],saveRecord:['Save record','ذخیره','حفظ'],noRecords:['No records yet','هنوز موردی ثبت نشده','لا توجد سجلات بعد'],monthly:['This month','این ماه','هذا الشهر'],allTime:['All time','از ابتدا','الإجمالي'],salary:['Monthly salary','حقوق ماهانه','الراتب الشهري'],employee:['Employee','کارمند','الموظف'],position:['Position','سمت','المنصب'],paid:['Paid','پرداخت شد','مدفوع'],markPaid:['Mark paid','ثبت پرداخت','تسجيل الدفع'],markUnpaid:['Mark unpaid','لغو پرداخت','إلغاء الدفع'],lockedAccounting:['Available with Premium','با Premium فعال می‌شود','متاح مع Premium'],currency:['Currency','واحد پول','العملة'],license_endpoint:['Cloudflare Worker URL','آدرس Worker کلودفلر','رابط Cloudflare Worker'],license_endpoint_help:['Paste the HTTPS URL of your deployed license Worker. Never paste your admin token here.','آدرس HTTPS مربوط به Worker لایسنس را وارد کنید؛ توکن ادمین را اینجا وارد نکنید.','ألصق رابط HTTPS لـ Worker الترخيص. لا تضع رمز المسؤول هنا.'],activate_license:['Verify and activate','بررسی و فعال‌سازی','التحقق والتفعيل'],license_invalid:['License could not be verified. Check the code and Worker URL.','لایسنس تأیید نشد؛ کد و آدرس Worker را بررسی کنید.','تعذر التحقق من الترخيص. تحقق من الرمز والرابط.'],license_active:['Premium license activated.','لایسنس Premium فعال شد.','تم تفعيل ترخيص Premium.'],license_endpoint_invalid:['Use a valid HTTPS Worker URL.','آدرس معتبر HTTPS وارد کنید.','أدخل رابط HTTPS صالحًا.'],
+price_title:['Premium subscription','اشتراک پرمیوم','اشتراك بريميوم'],purchase_title:['Request subscription by email','درخواست خرید اشتراک','طلب الاشتراك عبر البريد'],purchase_desc:['Choose a plan and continue with USDT checkout.','برای خرید، فقط ایمیلت را وارد کن؛ موضوع و متن درخواست خودکار ارسال می‌شود.','اختر الخطة وتابع الدفع بعملة USDT.'],purchase_email:['Your email address','ایمیل شما','بريدك الإلكتروني'],purchase_send:['Send purchase request','ارسال درخواست خرید','إرسال طلب الاشتراك'],purchase_wait:['Sending…','در حال ارسال…','جارٍ الإرسال…'],purchase_sent:['Request sent. We will reply to your email.','درخواست ارسال شد؛ برای هماهنگی پرداخت به ایمیلت پاسخ می‌دهیم.','تم إرسال الطلب. سنرد على بريدك الإلكتروني.'],purchase_limit:['Only one purchase request per email every 24 hours.','با هر ایمیل فقط هر ۲۴ ساعت یک درخواست خرید می‌توانی بفرستی.','يمكن إرسال طلب شراء واحد فقط لكل بريد خلال 24 ساعة.'],feedback_title:['Send feedback','ارسال بازخورد','إرسال ملاحظات'],feedback_desc:['Report a problem or suggest an improvement.','ایمیل و توضیحت را بنویس؛ پیام مستقیم برای پشتیبانی ارسال می‌شود.','أبلغ عن مشكلة أو اقترح تحسيناً.'],feedback_email:['Your email','ایمیل شما','بريدك الإلكتروني'],feedback_message:['Describe the issue or suggestion','ایراد یا پیشنهادت را بنویس','اكتب المشكلة أو الاقتراح'],feedback_send:['Send feedback','ارسال بازخورد','إرسال الملاحظات'],feedback_sent:['Feedback sent. Thank you.','بازخورد ارسال شد؛ ممنون.','تم إرسال الملاحظات. شكراً.'],plan_month:['1 month','۱ ماهه','شهر واحد'],plan_quarter:['3 months','۳ ماهه','3 أشهر'],plan_year:['12 months','۱۲ ماهه','12 شهراً'],plan_usdt:['USDT','تتر','USDT'],plan_toman:['Toman','تومان','تومان'],checkout_open:['Open secure checkout','رفتن به پرداخت امن','فتح الدفع الآمن'],checkout_wait:['After paying, return here and check payment status.','بعد از پرداخت به برنامه برگرد و وضعیت را بررسی کن.','بعد الدفع، ارجع إلى هنا وتحقق من الحالة.'],checkout_check:['Check payment','بررسی پرداخت','تحقق من الدفع'],checkout_paid:['Payment confirmed; Premium is activated.','پرداخت تأیید شد و اشتراک فعال شد.','تم تأكيد الدفع وتفعيل الاشتراك.'],checkout_pending:['Payment is not confirmed yet.','پرداخت هنوز تأیید نشده است.','لم يتم تأكيد الدفع بعد.'],feedback_button:['Feedback','بازخورد','ملاحظات'],owner_hidden:['Your email is sent privately; the recipient is not shown.','ایمیل مقصد برای کاربران نمایش داده نمی‌شود.','يتم إرسال البريد بشكل خاص ولا يظهر عنوان المستلم.'],
 add:['Add','افزودن','إضافة'],search:['Search…','جستجو…','بحث…'],launch:['Launch','اجرا','تشغيل'],rename:['Rename','تغییر نام','إعادة تسمية'],
 remove:['Remove from launcher','حذف از لانچر','إزالة من المشغّل'],icon:['Change icon','تغییر آیکون','تغيير الأيقونة'],pin:['Pin','سنجاق','تثبيت'],
 unpin:['Unpin','برداشتن سنجاق','إلغاء التثبيت'],hide:['Hide','پنهان کردن','إخفاء'],unhide:['Show','نمایش','إظهار'],fav:['Favorite','علاقه‌مندی','المفضلة'],
@@ -63,7 +64,7 @@ tzfor:['Timezone for this language','منطقه زمانی این زبان','ا�
 clocknote2:['By default the clock shows the time of the selected language country (Persian: Tehran, English: London, Arabic: Riyadh). Windows system time is never changed.','به‌طور پیش‌فرض ساعت زمان کشور مربوط به زبان را نشان می‌دهد (فارسی: تهران، انگلیسی: لندن، عربی: ریاض). ساعت ویندوز هرگز تغییر نمی‌کند.','افتراضياً تعرض الساعة وقت بلد اللغة المختارة (الفارسية: طهران، الإنجليزية: لندن، العربية: الرياض). لا يتم تغيير وقت ويندوز أبداً.'],
 
 ty_store:['Store app','برنامه استور','تطبيق المتجر'],st_installed:['Installed apps…','برنامه‌های نصب‌شده…','التطبيقات المثبتة…'],st_none:['Could not read installed apps','خواندن برنامه‌های نصب‌شده ممکن نشد','تعذّر قراءة التطبيقات المثبتة'],
-browser:['Workspace','فضای کار','مساحة العمل'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
+browser:['Browser','مرورگر','المتصفح'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
 m_left:['left','مانده','متبقي'],m_end:['ends at','پایان در','ينتهي في'],fx_l:['Scene','صحنه','المشهد'],fx_off:['Off','خاموش','إيقاف'],
 e_mountain:['Mountain road','جاده کوهستانی','طريق جبلي'],e_desert:['Desert','کویر','صحراء'],e_forest:['Forest','جنگل','غابة'],e_snow:['Snowy pass','گردنه برفی','ممر ثلجي'],e_coast:['Coast','ساحل','شاطئ'],e_city:['City','شهر','مدينة'],
 x_sun:['Sunny','آفتابی','مشمس'],x_rain:['Rain','بارانی','ماطر'],x_storm:['Storm','طوفانی','عاصف'],x_fog:['Fog','مه‌آلود','ضباب'],x_snow:['Snow','برفی','ثلج'],x_night:['Night','شب','ليل'],x_sunset:['Sunset','غروب','غروب'],x_neon:['Neon night','شب نئونی','ليل نيون'],
@@ -109,7 +110,7 @@ b_reopen:['Reopen closed tab','بازکردن تب بسته‌شده','إعاد�
 b_aloud:['Read aloud','خواندن با صدا','قراءة بصوت عالٍ'],b_mobile:['Mobile view','نمای موبایل','عرض الجوال'],b_src:['View source','مشاهده سورس','عرض المصدر'],b_pip:['Picture in picture','تصویر در تصویر','صورة داخل صورة'],b_zrst:['Reset zoom','بازنشانی بزرگ‌نمایی','إعادة التكبير'],
 b_apps:['Web apps','برنامه‌های وب','تطبيقات الويب'],b_reload:['Reload','بارگذاری مجدد','إعادة التحميل'],
 ex_quick:['Quick access','دسترسی سریع','وصول سريع'],ex_mod:['Modified','تاریخ تغییر','تاريخ التعديل'],ex_size:['Size','اندازه','الحجم'],ex_win:['Open in Windows Explorer','باز کردن در اکسپلورر ویندوز','فتح في مستكشف ويندوز'],ex_copy:['Copy path','کپی مسیر','نسخ المسار'],
-s_pcin:['Open This PC and folders in','باز کردن رایانه و پوشه‌ها در','فتح هذا الكمبيوتر والمجلدات في'],s_wsp:['Workspace tab','تب فضای کار','تبويب مساحة العمل'],s_winx:['Windows Explorer','اکسپلورر ویندوز','مستكشف ويندوز'],open_ws:['Open in Workspace (web version)','باز کردن در فضای کار (نسخه وب)','فتح في مساحة العمل (نسخة الويب)'],
+s_pcin:['Open This PC and folders in','باز کردن رایانه و پوشه‌ها در','فتح هذا الكمبيوتر والمجلدات في'],s_wsp:['Browser tab','تب مرورگر','تبويب المتصفح'],s_winx:['Windows Explorer','اکسپلورر ویندوز','مستكشف ويندوز'],open_ws:['Open in Browser (web version)','باز کردن در مرورگر (نسخهٔ وب)','فتح في المتصفح (نسخة الويب)'],
 g_title:['Google sync (Drive)','همگام‌سازی گوگل (درایو)','مزامنة جوجل (درايف)'],g_cid:['OAuth client ID','شناسه کلاینت OAuth','معرّف عميل OAuth'],g_cs:['Client secret','رمز کلاینت','سر العميل'],g_in:['Sign in with Google','ورود با گوگل','تسجيل الدخول بجوجل'],g_out:['Sign out','خروج از حساب','تسجيل الخروج'],
 g_ok:['Signed in as','واردشده با','مسجّل باسم'],g_up:['Upload to Drive','ارسال به درایو','رفع إلى درايف'],g_down:['Download from Drive','دریافت از درایو','تنزيل من درايف'],g_done:['Done','انجام شد','تم'],g_err:['Error','خطا','خطأ'],g_overwrite:['Replace local bookmarks, layout and settings with the Drive copy?','نشان‌ها، چیدمان و تنظیمات این دستگاه با نسخه‌ی درایو جایگزین شود؟','استبدال الإشارات والتخطيط والإعدادات المحلية بنسخة درايف؟'],
 g_hint:['Syncs bookmarks, speed dial, layout, theme, saved places and your added apps to a private folder in your Google Drive. Needs an OAuth "Desktop app" client (see README). Chrome Sync itself cannot be used by third-party apps.','نشان‌ها، دسترسی سریع، چیدمان، پوسته، مکان‌های ذخیره‌شده و برنامه‌های افزوده‌شده را در یک پوشه‌ی خصوصی گوگل درایو شما همگام می‌کند. به یک کلاینت OAuth از نوع «Desktop app» نیاز دارد (README). همگام‌سازی خود کروم برای برنامه‌های دیگر ممکن نیست.','تتم مزامنة الإشارات والوصول السريع والتخطيط والمظهر والأماكن المحفوظة وتطبيقاتك المضافة إلى مجلد خاص في Google Drive. يتطلب عميل OAuth من نوع Desktop (راجع README). لا يمكن استخدام مزامنة Chrome نفسها.'],
@@ -131,7 +132,7 @@ an_derived:['Derived from global gold × USD rate; it does not include the Irani
 ms_l:['Control style','سبک کنترل‌ها','نمط التحكم'],ms_ring:['Ring','حلقه‌ای','حلقي'],ms_neon:['Neon','نئونی','نيون'],ms_bar:['Bar','نواری','شريط'],ms_pill:['Pill','کپسولی','حبة'],ms_minimal:['Minimal','مینیمال','بسيط'],
 fxn_dance:['Dancing crowd','رقص گروهی','رقص جماعي'],fxn_club:['Night club','کلاب شبانه','نادٍ ليلي'],fxn_fireworks:['Fireworks','آتش‌بازی','ألعاب نارية'],fxn_tunnel:['Neon tunnel','تونل نئونی','نفق نيون'],fxn_vinyl:['Spinning vinyl','صفحه‌ی گرامافون','أسطوانة دوارة'],fxn_ripples:['Pulse rings','حلقه‌های ضربان','حلقات نابضة'],fxn_birds:['Flock at sunset','پرندگان در غروب','طيور عند الغروب'],fxn_campfire:['Campfire','آتش کمپ','نار المخيم'],
 s_eco:['Power saving','صرفه‌جویی در مصرف','توفير الطاقة'],eco_auto:['Auto (on battery)','خودکار (روی باتری)','تلقائي (على البطارية)'],eco_on:['Always on','همیشه روشن','دائماً'],eco_off:['Off','خاموش','متوقف'],
-defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose SEN Launcher for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و SEN Launcher را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر SEN Launcher لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
+defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Browser tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در در مرورگر باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في المتصفح وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
 };
 T.s_popular = ['Windows Apps', 'برنامه‌های ویندوز', 'تطبيقات ويندوز'];
 const LI = { en: 0, fa: 1, ar: 2 };
@@ -139,7 +140,7 @@ const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details'], SZ = { xl: 96, l: 64, m:
 const SORTS = ['custom', 'name', 'added', 'last', 'count'];
 
 const DEF = () => ({
-  v: 1, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
+  v: 1, license: { plan: 'free' }, accounting: { transactions: [], employees: [], payroll: [], currency: 'USD' }, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
   look: { scheme: 'default', custom: [], layout: { nav: 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [] }, weather: { loc: null, saved: [], cache: null },
   an: { sym: 'XAUUSD', tf: '15m', auto: true, usd: 0, colors: { bg: '#000000', up: '#00c853', dn: '#ff1744', grid: '#141414', tx: '#8a8f98' }, ov: { ob: 1, fvg: 1, liq: 1, str: 1, zone: 1, fc: 1, wick: 1, plan: 1 } },
@@ -150,7 +151,7 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
+  s: { lang: 'fa', theme: 'dark', tray: true, autostart: false, showWeatherHeader: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, licenseEndpoint: '', webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
 let D = DEF(), boot = { pop: [] }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const t = k => { const v = T[k]; return v ? (v[LI[D.s.lang]] || v[0]) : k; };
@@ -171,15 +172,21 @@ const WEBI = [['telegram', 'Telegram Web', 'https://web.telegram.org/', 'telegra
   ['linkedin', 'LinkedIn', 'https://www.linkedin.com/'], ['reddit', 'Reddit', 'https://www.reddit.com/'], ['github', 'GitHub', 'https://github.com/'], ['chatgpt', 'ChatGPT', 'https://chatgpt.com/'], ['netflix', 'Netflix', 'https://www.netflix.com/'], ['twitch', 'Twitch', 'https://www.twitch.tv/']];
 function seed() {
   const has = new Set(D.items.map(i => i.id)), now = Date.now();
-  SYSI.forEach(([id, name, em, ip]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path: '', emoji: em, iconPath: ip || '', widget: 'system', added: now, last: 0, count: 0 }); });
+  if (!api.isMobile) SYSI.forEach(([id, name, em, ip]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path: '', emoji: em, iconPath: ip || '', widget: 'system', added: now, last: 0, count: 0 }); });
   boot.pop.forEach(p => { if (!has.has(p.id)) D.items.push({ id: p.id, name: p.name, type: 'popular', path: '', widget: 'popular', added: now, last: 0, count: 0 }); });
   WEBI.forEach(([id, name, url, gl]) => { if (!has.has('web:' + id)) D.items.push({ id: 'web:' + id, name, type: 'web', path: url, glyph: gl || '', widget: 'web', added: now, last: 0, count: 0 }); });
 }
 function applyLoaded(o) {
   const d = DEF();
   D = { ...d, ...o, s: { ...d.s, ...(o.s || {}), sensors: { ...d.s.sensors, ...((o.s || {}).sensors || {}) } }, tv: { ...(o.tv || {}) } };
+  // Premium must be granted by a future server-verified license, never imported from local data.
+  D.license = { plan: 'free' };
   if (!Array.isArray(D.items)) D.items = []; if (!Array.isArray(D.widgets) || !D.widgets.length) D.widgets = d.widgets;
   D.media = { ...d.media, ...(D.media || {}) };
+  D.accounting = { ...d.accounting, ...(D.accounting || {}) };
+  D.accounting.transactions = Array.isArray(D.accounting.transactions) ? D.accounting.transactions : [];
+  D.accounting.employees = Array.isArray(D.accounting.employees) ? D.accounting.employees : [];
+  D.accounting.payroll = Array.isArray(D.accounting.payroll) ? D.accounting.payroll : [];
   ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], i: -1 }; }); D.media.pos = D.media.pos || {};
   D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(2, Math.max(1, D.cols | 0 || 2));
   seed();
@@ -281,7 +288,8 @@ function collection(items, view, opt = {}) {
 function openWebItem(u) { openWeb(u); }
 const popWeb = it => { const w = WEBI.find(x => 'pop:' + x[0] === it.id); return w ? w[2] : null; };
 async function launch(it) {
-  if (D.s.pcIn !== 'windows' && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
+  if ((api.isMobile || D.license?.plan !== 'premium') && (it.type === 'web' || it.type === 'url')) { const r = await api.launch({ type: it.type, id: it.id, path: it.path }); if (r.ok) { it.count++; it.last = Date.now(); save(); } else toast(r.error || 'Unable to open link'); return; }
+  if (!api.isMobile && D.s.pcIn !== 'windows' && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
   if (it.type === 'web' && D.s.webOpen !== 'system') { it.count++; it.last = Date.now(); save(); openWebItem(it.path); return; }
   const r = await api.launch({ type: it.type, id: it.id, path: it.path });
   if (r.ok) { it.count++; it.last = Date.now(); save(); if (r.web) toast(t('opened_web')); if (tab === 'home') render(); }
@@ -304,13 +312,15 @@ function itemMenu(e, it) {
   document.body.append(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 6) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + 'px';
 }
+const freeAppCount = () => D.items.filter(x => x.type !== 'folder' && !['system', 'popular'].includes(x.type) && !/^(web:|pop:)/.test(String(x.id))).length;
 async function addPaths(list, o = {}) {
   let n = 0; const w = D.widgets.some(x => x.id === o.widget) ? o.widget : null;
   for (const p of list) {
+    if (D.license?.plan !== 'premium' && freeAppCount() >= 5) { showPaywall('limit'); break; }
     const i = await api.info(p);
     if (!i.kind) { toast(t('invalid') + ': ' + p); continue; }
     if (D.s.dupes && D.items.some(x => x.path && x.path.toLowerCase() === i.path.toLowerCase())) { toast(t('dup') + ': ' + i.name); continue; }
-    D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: w, game: !!o.game, added: Date.now(), last: 0, count: 0 }); n++;
+    D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: w, game: !!o.game, fav: !!o.favorite, added: Date.now(), last: 0, count: 0 }); n++;
   }
   if (n) { save(); render(); } return n;
 }
@@ -320,18 +330,19 @@ async function pickStore() {
   return modal(t('st_installed'), close => { const draw = () => { const f = q.value.toLowerCase(); box.replaceChildren(...list.filter(a => a.name.toLowerCase().includes(f)).slice(0, 150).map(a => h('div', { class: 'pi', onclick: () => close(a) }, a.name))); }; q.oninput = draw; draw(); return h('div', { class: 'frm' }, q, box); }, [[t('cancel'), null]]);
 }
 async function addStore(a, wid) {
+  if (D.license?.plan !== 'premium' && freeAppCount() >= 5) { showPaywall('limit'); return; }
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
   D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: D.widgets.some(w => w.id === wid) ? wid : null, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
-async function addDlg() {
-  const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox' });
+async function addDlg(defaults = {}) {
+  const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox', checked: !!defaults.game });
   const ws = sel([['', t('apps_only')], ...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'system').map(w => [w.id, wt(w)])], '', () => {});
   p.onchange = async () => { const i = await api.info(p.value); if (i.kind && !nm.value) nm.value = i.name; };
-  const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked }); close(false); } };
+  const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked || defaults.game, favorite: defaults.favorite }); close(false); } };
   const r = await modal(t('add'), close => h('div', { class: 'frm' }, p, nm,
     h('div', { class: 'row' }, h('button', { onclick: () => multi('files')(close) }, t('browse_f')), h('button', { onclick: () => multi('folder')(close) }, t('browse_d')), h('button', { onclick: async () => { const a = await pickStore(); if (a) { await addStore(a, ws.value); close(false); } } }, t('st_installed'))),
     h('label', {}, g, ' ', t('isgame')), h('label', {}, t('section') + ': ', ws), h('small', {}, t('droptip'))), [[t('cancel'), null], [t('add'), () => true, 'pr']]);
-  if (r && p.value.trim()) addPaths([p.value], { name: nm.value.trim(), widget: ws.value, game: g.checked || tab === 'games' });
+  if (r && p.value.trim()) addPaths([p.value], { name: nm.value.trim(), widget: ws.value, game: g.checked || defaults.game || tab === 'games', favorite: defaults.favorite });
 }
 
 // ---------- dashboard ----------
@@ -376,6 +387,22 @@ function splitter(i) {
 const colBtns = () => h('div', { class: 'row' }, [1, 2].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
 function resetLayout() { const d = DEF(); D.cols = 2; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
 function home() {
+  const categories = [
+    { id: 'games', icon: '🎮', title: t('games'), match: i => !!i.game },
+    { id: 'favs', icon: '⭐', title: t('favs'), match: i => !!i.fav },
+    { id: 'folders', icon: '📁', title: t('folders'), match: i => i.type === 'folder' }
+  ];
+  return h('div', { class: 'home-categories' }, categories.map(c =>
+    h('section', { class: 'card home-category', 'data-home-category': c.id },
+      h('div', { class: 'home-category-head' },
+        h('h2', {}, c.icon + ' ' + c.title),
+        h('button', { onclick: async () => { if (c.id === 'games') return addDlg({ game: true }); if (c.id === 'favs') return addDlg({ favorite: true }); const paths = await api.pick('folder'); if (paths) addPaths(paths); } }, '＋')),
+      h('div', { class: 'wb home-drop', 'data-wid': 'home-' + c.id },
+        collection(D.items.filter(i => !i.hidden && !isWeb(i) && c.match(i)), 'm'))
+    )
+  ));
+}
+function homeLegacy() {
   const cols = h('div', { class: 'cols' }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
   for (let c = 0; c < D.cols; c++) {
     if (c) cols.append(splitter(c - 1));
@@ -423,12 +450,13 @@ document.addEventListener('dragend', () => { drag = null; clearOver(); });
 document.addEventListener('drop', async e => {
   e.preventDefault(); clearOver(); const d = drag; drag = null;
   if (d && d.t === 'w') { const c = e.target.closest('.col'); if (c) moveWidget(d.id, +c.dataset.col, e.clientY, c); }
-  else if (d && d.t === 'i') { const b = e.target.closest('.wb'); if (b) { const r = e.target.closest('[data-iid]'); moveItem(d.id, b.dataset.wid, r && r.dataset.iid); } }
+  else if (d && d.t === 'i') { const category = e.target.closest('[data-home-category]')?.dataset.homeCategory; if (category) { const it = D.items.find(x => x.id === d.id); if (it) { if (category === 'games') it.game = true; if (category === 'favs') it.fav = true; if (category === 'folders' && it.type !== 'folder') return toast(t('invalid')); save(); render(); } } else { const b = e.target.closest('.wb'); if (b) { const r = e.target.closest('[data-iid]'); moveItem(d.id, b.dataset.wid, r && r.dataset.iid); } } }
   else if (e.dataTransfer.files.length) {
     const b = e.target.closest('.wb'), paths = [...e.dataTransfer.files].map(f => api.pathOf(f)).filter(Boolean);
     if (tab === 'video' || tab === 'music') return addMedia(tab, paths);
+    const category = e.target.closest('[data-home-category]')?.dataset.homeCategory;
     const wid = b && !['frequent', 'system'].includes(b.dataset.wid) ? b.dataset.wid : '';
-    const n = await addPaths(paths, { widget: wid, game: tab === 'games' }); if (n) toast('+' + n);
+    const n = await addPaths(paths, { widget: wid, game: category === 'games' || tab === 'games', favorite: category === 'favs' }); if (n) toast('+' + n);
   }
 });
 document.addEventListener('click', e => {
@@ -443,11 +471,11 @@ function listTab() {
   const tv = D.tv[tab] || (D.tv[tab] = { v: D.s.view, o: D.s.sort });
   const F = { all: () => true, web: i => i.type === 'web', games: i => i.game, folders: i => i.type === 'folder', favs: i => i.fav, recent: i => true, freq: i => i.count > 0 };
   const key = tab === 'apps' ? filt : ({ games: 'games', folders: 'folders', favs: 'favs' })[tab];
-  let a = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q)));
+  let a = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (tab !== 'apps' || D.license?.plan === 'premium' || i.type !== 'web' || String(i.id).startsWith('u:')) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q)));
   if (key === 'recent') a = sortItems(a, 'added').slice(0, 40); else if (key === 'freq') a = sortItems(a, 'count'); else a = sortItems(a, tv.o);
   const chips = tab === 'apps' ? ['all', 'web', 'games', 'folders', 'favs', 'recent', 'freq'].map(k => h('button', { class: 'chip' + (filt === k ? ' on' : ''), onclick: () => { filt = k; render(); } }, t({ all: 'f_all', web: 'f_web', games: 'games', folders: 'folders', favs: 'favs', recent: 'f_recent', freq: 'f_freq' }[k]))) : [];
   const s = h('input', { placeholder: t('search'), value: q }); s.oninput = () => { q = s.value.toLowerCase(); const p = $('#lt'); p.replaceChildren(collection(listData(), tv.v)); };
-  const listData = () => { let r = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q))); return key === 'recent' ? sortItems(r, 'added').slice(0, 40) : key === 'freq' ? sortItems(r, 'count') : sortItems(r, tv.o); };
+  const listData = () => { let r = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (tab !== 'apps' || D.license?.plan === 'premium' || i.type !== 'web' || String(i.id).startsWith('u:')) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q))); return key === 'recent' ? sortItems(r, 'added').slice(0, 40) : key === 'freq' ? sortItems(r, 'count') : sortItems(r, tv.o); };
   return h('div', {}, h('div', { class: 'bar2' }, s, chips, sel(VIEWS.map(v => [v, t('v_' + v)]), tv.v, v => { tv.v = v; save(); render(); }), sel(SORTS.map(v => [v, t('o_' + v)]), tv.o, v => { tv.o = v; save(); render(); }), h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add'))),
     h('div', { class: 'card', id: 'lt' }, collection(a, tv.v)));
 }
@@ -470,6 +498,7 @@ function cards() {
 function paintMon() {
   if (document.hidden) return;
   const S = D.s.sensors, m = mon || {}, ch = $('#chips');
+  if (D.license?.plan !== 'premium') { if (ch) ch.replaceChildren(); const panel = $('#mpanel'); if (panel) panel.replaceChildren(); return; }
   if (ch) { const a = []; if (S.cpu) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu) a.push(`GPU ${pc(m.gpu && m.gpu.load)}`); if (S.ram) a.push(`RAM ${pc(m.ram ? m.ram.used / m.ram.total * 100 : null)}`); if (S.net) a.push(m.net ? `↓${B(m.net.d)}/s` : 'NET ' + t('na')); ch.replaceChildren(...a.map(x => h('span', {}, x))); }
   const p = $('#mpanel'); if (p) p.replaceChildren(...cards());
   const g = $('#mtab'); if (g) g.replaceChildren(...cards());
@@ -478,26 +507,253 @@ function paintMon() {
 // ---------- settings ----------
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
+const setMonConfig = (ms, sensors) => D.license?.plan === 'premium' ? api.monCfg(ms, sensors) : Promise.resolve(true);
+const LICENSE_API = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
+const PLAN_META = {
+  month: { months: 1, usdt: 3, toman: 300000 },
+  quarter: { months: 3, usdt: 8, toman: 800000 },
+  year: { months: 12, usdt: 28, toman: 2800000 }
+};
+async function licenseRequest(path, body) {
+  const response = await fetch((D.s.licenseEndpoint || LICENSE_API).replace(/\/+$/, '') + path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.ok === false) throw new Error(result.error || `Request failed (${response.status}).`);
+  return result;
+}
+function licenseDeviceId() {
+  const key = 'esmairo-hub-license-device-id';
+  try {
+    let id = localStorage.getItem(key);
+    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(key, id); }
+    return id;
+  } catch { return 'device-' + Math.random().toString(36).slice(2); }
+}
+function licenseSettingsCard() {
+  const saved = window.__licenseSaved || '';
+  const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseDraft ?? saved, oninput: e => { window.__licenseDraft = e.target.value; } });
+  const persist = async () => {
+    const code = input.value.trim();
+    if (!code) { toast(t('license_ph')); return false; }
+    if (!await api.licenseSave(code)) { toast(t('license_fail')); return false; }
+    window.__licenseSaved = code; window.__licenseDraft = code; D.s.licenseEndpoint = D.s.licenseEndpoint || LICENSE_API; save(); return true;
+  };
+  return h('section', { class: 'card license-card' }, h('h3', {}, t('license')),
+    h('p', { class: 'mu' }, t('license_intro')),
+    h('div', { class: 'license-fields' }, input),
+    h('div', { class: 'license-row' },
+      h('button', { onclick: async () => { if (await persist()) { toast(t('license_saved')); render(); } } }, t('license_save')),
+      h('button', { class: 'pr', onclick: async () => {
+        D.s.licenseEndpoint = D.s.licenseEndpoint || LICENSE_API;
+        if (!await persist()) return;
+        const result = await api.licenseActivate(input.value.trim(), D.s.licenseEndpoint, licenseDeviceId());
+        if (result?.ok && result.plan === 'premium') { D.license = { plan: 'premium', expiresAt: result.expiresAt || null }; save(); toast(t('license_active')); render(); }
+        else { D.license = { plan: 'free' }; save(); toast(result?.error || t('license_invalid')); render(); }
+      } }, t('activate_license'))),
+    saved ? h('small', { class: 'mu' }, (D.s.lang === 'fa' ? 'ذخیره شده: ' : D.s.lang === 'ar' ? 'محفوظ: ' : 'Saved: ') + '••••' + saved.slice(-4)) : null);
+}
+function subscriptionCard() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const order = [['month', t('plan_month')], ['quarter', t('plan_quarter')], ['year', t('plan_year')]];
+  const priceText = id => fa ? `${new Intl.NumberFormat('fa-IR').format(PLAN_META[id].toman)} ${t('plan_toman')}` : `${PLAN_META[id].usdt} ${t('plan_usdt')}`;
+  const planSelect = h('select', { class: 'license-input' }, order.map(([id, label]) => h('option', { value: id }, `${label} · ${priceText(id)}`)));
+  const email = h('input', { type: 'email', class: 'license-input', autocomplete: 'email', placeholder: t('purchase_email'), maxlength: '254' });
+  const status = h('p', { class: 'mu license-status' }, '');
+  const payment = h('div', { class: 'license-payment', hidden: true });
+  let pollBusy = false;
+  const storageKey = 'esmairo-hub-pending-checkout-v1';
+  const readPending = () => { try { const p = JSON.parse(localStorage.getItem(storageKey) || 'null'); return p && p.orderId && p.accessToken ? p : null; } catch { return null; } };
+  const finishCheck = async pending => {
+    status.textContent = t('checkout_wait');
+    try {
+      const state = await licenseRequest('/v1/checkout/status', { orderId: pending.orderId, accessToken: pending.accessToken });
+      if (!state.paid || !state.license) { status.textContent = t('checkout_pending'); return; }
+      if (!await api.licenseSave(state.license)) throw new Error(t('license_fail'));
+      const activated = await api.licenseActivate(state.license, D.s.licenseEndpoint || LICENSE_API, licenseDeviceId());
+      if (!activated?.ok || activated.plan !== 'premium') throw new Error(activated?.error || t('license_invalid'));
+      window.__licenseSaved = state.license; D.license = { plan: 'premium', expiresAt: activated.expiresAt || state.expiresAt || null }; save();
+      localStorage.removeItem(storageKey); if (window.__licensePollTimer) clearInterval(window.__licensePollTimer); window.__licensePollTimer = null; status.textContent = t('checkout_paid'); payment.replaceChildren(); payment.hidden = true; render();
+    } catch (error) { status.textContent = error.message || t('checkout_pending'); }
+  };
+  const poll = async pending => { if (pollBusy) return; pollBusy = true; try { await finishCheck(pending); } finally { pollBusy = false; } };
+  const showPending = pending => {
+    window.__pendingLicenseCheckout = pending;
+    payment.replaceChildren(
+      h('button', { class: 'pr', onclick: async () => { if (api.openExternal) await api.openExternal(pending.checkoutUrl); else window.open(pending.checkoutUrl, '_blank', 'noopener'); } }, t('checkout_open')),
+      h('button', { onclick: () => poll(pending) }, t('checkout_check'))
+    );
+    payment.hidden = false; status.textContent = t('checkout_wait');
+    if (window.__licensePollTimer) clearInterval(window.__licensePollTimer);
+    window.__licensePollTimer = setInterval(() => poll(pending), 15000);
+  };
+  const existingPending = readPending();
+  if (existingPending) showPending(existingPending);
+  const startCheckout = async id => {
+    status.textContent = t('checkout_wait');
+    try {
+      const orderInfo = await licenseRequest('/v1/checkout', { plan: id, deviceId: licenseDeviceId(), appId: 'com.esmairo.hub', language: D.s.lang });
+      const pending = { orderId: orderInfo.orderId, accessToken: orderInfo.accessToken, checkoutUrl: orderInfo.checkoutUrl, createdAt: Date.now() };
+      localStorage.setItem(storageKey, JSON.stringify(pending));
+      showPending(pending);
+    } catch (error) { status.textContent = error.message || t('checkout_pending'); }
+  };
+  const submit = h('button', { class: 'pr', onclick: async () => {
+    const id = planSelect.value;
+    if (fa) {
+      const address = email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { status.textContent = t('purchase_email'); return; }
+      status.textContent = t('purchase_wait');
+      try { await licenseRequest('/v1/purchase-request', { email: address, plan: id, language: 'fa' }); status.textContent = t('purchase_sent'); email.value = ''; }
+      catch (error) { status.textContent = error.message || t('purchase_limit'); }
+      return;
+    }
+    await startCheckout(id);
+  } }, fa ? t('purchase_send') : t('checkout_open'));
+  return h('section', { class: 'card license-card' }, h('h3', {}, t('price_title')), h('p', { class: 'mu' }, t('purchase_desc')),
+    h('div', { class: 'plan-prices' }, order.map(([id, label]) => h('div', { class: 'plan-price' }, h('b', {}, priceText(id)), h('small', {}, label)))),
+    planSelect,
+    fa ? h('div', { class: 'license-fields' }, email, h('small', { class: 'mu' }, t('owner_hidden')), h('small', { class: 'mu' }, t('purchase_limit'))) : null,
+    submit, status, payment);
+}
+function feedbackCard() {
+  const email = h('input', { type: 'email', class: 'license-input', autocomplete: 'email', maxlength: '254', placeholder: t('feedback_email') });
+  const message = h('textarea', { class: 'license-input', rows: '4', maxlength: '4000', placeholder: t('feedback_message') });
+  const status = h('p', { class: 'mu license-status' }, '');
+  const submit = h('button', { class: 'pr', onclick: async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { status.textContent = t('feedback_email'); return; }
+    if (message.value.trim().length < 5) { status.textContent = t('feedback_message'); return; }
+    submit.disabled = true; status.textContent = '…';
+    try { await licenseRequest('/v1/feedback', { email: email.value.trim(), message: message.value.trim(), language: D.s.lang }); status.textContent = t('feedback_sent'); email.value = ''; message.value = ''; }
+    catch (error) { status.textContent = error.message || t('feedback_sent'); }
+    finally { submit.disabled = false; }
+  } }, t('feedback_send'));
+  return h('section', { class: 'card license-card' }, h('h3', {}, t('feedback_title')), h('p', { class: 'mu' }, t('feedback_desc')),
+    h('div', { class: 'license-fields' }, email, message, h('small', { class: 'mu' }, t('owner_hidden'))), submit, status);
+}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   return h('div', { class: 'set' },
+    licenseSettingsCard(),
+    D.license?.plan === 'premium' ? null : subscriptionCard(),
+    feedbackCard(),
     sec(t('g_general'), row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
+      row(t('weather') + ' · ' + t('header'), chk(S.showWeatherHeader, v => set('showWeatherHeader', v))),
       row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); })), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
     sec(t('home'), row(t('cols'), colBtns()), row(t('defview'), sel(VIEWS.map(v => [v, t('v_' + v)]), S.view, v => set('view', v, false))),
       ...D.widgets.map(w => row(wt(w), chk(!w.hidden, v => { w.hidden = !v; save(); }))), row('', h('button', { onclick: resetLayout }, t('resetlayout')))),
-    sec(t('monitor'), row(t('interval'), sel([2, 3, 5, 10, 30].map(n => [String(n), String(n)]), String(S.interval), v => { set('interval', +v, false); api.monCfg(+v * 1000, D.s.sensors); })),
+    sec(t('monitor'), row(t('interval'), sel([2, 3, 5, 10, 30].map(n => [String(n), String(n)]), String(S.interval), v => { set('interval', +v, false); setMonConfig(+v * 1000, D.s.sensors); })),
       row(t('tunit'), sel([['C', '°C'], ['F', '°F']], S.tf, v => set('tf', v))),
-      row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); api.monCfg(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
+      row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); setMonConfig(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
     sec(t('apps'), row(t('dupes'), chk(S.dupes, v => set('dupes', v, false))), row(t('s_pcin'), sel([['workspace', t('s_wsp')], ['windows', t('s_winx')]], S.pcIn, v => set('pcIn', v, false))), row(t('s_webopen'), sel([['builtin', t('s_inbr')], ['system', t('s_sysbr')]], S.webOpen, v => set('webOpen', v, false))), row(t('defsort'), sel(SORTS.map(v => [v, t('o_' + v)]), S.sort, v => set('sort', v, false)))),
+    sec(t('look'), h('p', { class: 'mu' }, t('look')), lookView()),
+    sec(t('license'), h('p', {}, D.s.lang === 'fa' ? 'نسخهٔ رایگان تا ۵ برنامهٔ شخصی را پشتیبانی می‌کند. برای خرید اشتراک، پلن و روش پرداخت را در بالای همین تنظیمات انتخاب کن.' : D.s.lang === 'ar' ? 'تدعم الخطة المجانية حتى 5 تطبيقات شخصية. لشراء الاشتراك، اختر الخطة وطريقة الدفع أعلاه.' : 'The Free plan supports up to 5 personal apps. To subscribe, choose a plan and payment method above.'), h('button', { onclick: () => showPaywall('license') }, D.s.lang === 'fa' ? 'مشاهدهٔ پلن‌ها' : D.s.lang === 'ar' ? 'عرض الخطط' : 'View plans')),
     gsyncSec(), defAppsSec(),
     sec(t('data'), h('div', { class: 'row' },
       h('button', { onclick: async () => { if (await api.jsonSave(D)) toast(t('done')); } }, t('backup')),
-      h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
+      h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); setMonConfig(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o || o.__error) return o && toast(t('invalid')); let n = 0; for (const [k, v] of Object.entries(o)) if (typeof v === 'string') n += await addPaths([v], { name: k }); toast('+' + n); } }, t('imp')),
       h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))));
 }
+let acctTab = 'transactions', acctReportMode = 'month';
+const acctMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const acctMoney = value => {
+  try { return new Intl.NumberFormat(loc(), { style: 'currency', currency: D.accounting.currency || 'USD', maximumFractionDigits: 2 }).format(Number(value) || 0); }
+  catch { return `${Number(value) || 0} ${D.accounting.currency || 'USD'}`; }
+};
+const acctId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+function transactionDialog(existing = null) {
+  const type = sel([['income', t('income')], ['expense', t('expense')]], existing?.type || 'expense', () => {});
+  const amount = h('input', { type: 'number', min: '0.01', step: '0.01', required: true, placeholder: t('amount'), value: existing?.amount ?? '' });
+  const date = h('input', { type: 'date', required: true, value: existing?.date || new Date().toISOString().slice(0, 10) });
+  const category = h('input', { placeholder: t('category'), value: existing?.category || '' });
+  const description = h('input', { placeholder: t('description'), value: existing?.description || '' });
+  return modal(existing ? t('transactions') : t('addTransaction'), close => h('div', { class: 'frm accounting-form' }, type, amount, date, category, description,
+    h('button', { class: 'pr', onclick: () => {
+      const n = Number(String(amount.value).replace(/,/g, ''));
+      if (!Number.isFinite(n) || n <= 0 || !date.value) { toast(t('invalid')); return; }
+      close({ ...(existing || {}), id: existing?.id || acctId(), type: type.value, amount: n, date: date.value, category: category.value.trim(), description: description.value.trim() });
+    } }, t('saveRecord'))), [[t('cancel'), null]]);
+}
+async function addOrEditTransaction(existing = null) {
+  const record = await transactionDialog(existing);
+  if (!record) return;
+  const list = D.accounting.transactions, index = list.findIndex(x => x.id === record.id);
+  if (index >= 0) list[index] = record; else list.push(record);
+  save(); render();
+}
+function employeeDialog(existing = null) {
+  const name = h('input', { required: true, placeholder: t('employee'), value: existing?.name || '' });
+  const position = h('input', { placeholder: t('position'), value: existing?.position || '' });
+  const salary = h('input', { type: 'number', min: '0', step: '0.01', required: true, placeholder: t('salary'), value: existing?.salary ?? '' });
+  return modal(t('addEmployee'), close => h('div', { class: 'frm accounting-form' }, name, position, salary,
+    h('button', { class: 'pr', onclick: () => {
+      const n = Number(String(salary.value).replace(/,/g, ''));
+      if (!name.value.trim() || !Number.isFinite(n) || n < 0) { toast(t('invalid')); return; }
+      close({ ...(existing || {}), id: existing?.id || acctId(), name: name.value.trim(), position: position.value.trim(), salary: n });
+    } }, t('saveRecord'))), [[t('cancel'), null]]);
+}
+async function addOrEditEmployee(existing = null) {
+  const record = await employeeDialog(existing);
+  if (!record) return;
+  const list = D.accounting.employees, index = list.findIndex(x => x.id === record.id);
+  if (index >= 0) list[index] = record; else list.push(record);
+  save(); render();
+}
+function accountingView() {
+  const A = D.accounting, locked = ['invoices', 'customers', 'inventory', 'expenses'];
+  const links = ['transactions', 'reports', 'payroll', ...locked];
+  const tabNav = h('div', { class: 'accounting-tabs' }, links.map(key => h('button', { class: 'acct-tab' + (acctTab === key ? ' on' : '') + (locked.includes(key) ? ' locked' : ''), onclick: () => {
+    if (locked.includes(key)) { showPaywall('tool'); return; }
+    acctTab = key; render();
+  } }, (locked.includes(key) ? '🔒 ' : '') + t(key))));
+  const header = h('div', { class: 'accounting-head card' }, h('div', {}, h('h1', {}, t('accounting')), h('p', { class: 'mu' }, D.s.lang === 'fa' ? 'تراکنش‌ها، گزارش‌ها و حقوق در نسخهٔ رایگان فعال‌اند. داده‌ها فقط روی این دستگاه می‌مانند؛ محاسبهٔ مالیات و ارسال اظهارنامه انجام نمی‌شود.' : D.s.lang === 'ar' ? 'المعاملات والتقارير والرواتب متاحة مجاناً. البيانات محلية ولا تشمل احتساب الضرائب.' : 'Transactions, reports and payroll are included in Free. Data stays on this device; tax filings are not calculated.')),
+    h('label', { class: 'acct-currency' }, t('currency') + ' ', sel([['USD', 'USD'], ['EUR', 'EUR'], ['JPY', 'JPY'], ['IRR', 'IRR'], ['AED', 'AED']], A.currency || 'USD', value => { A.currency = value; save(); render(); })));
+  let content;
+  if (acctTab === 'transactions') {
+    const rows = [...A.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(item => h('div', { class: 'acct-row' },
+      h('div', {}, h('strong', {}, item.description || item.category || t(item.type)), h('small', {}, `${item.date || ''}${item.category ? ' · ' + item.category : ''}`)),
+      h('b', { class: item.type === 'income' ? 'acct-income' : 'acct-expense' }, `${item.type === 'income' ? '+' : '−'}${acctMoney(item.amount)}`),
+      h('button', { title: t('save'), onclick: e => { e.stopPropagation(); addOrEditTransaction(item); } }, '✎'),
+      h('button', { title: t('remove'), onclick: e => { e.stopPropagation(); A.transactions = A.transactions.filter(x => x.id !== item.id); save(); render(); } }, '×')));
+    content = h('section', { class: 'card acct-content' }, h('div', { class: 'acct-section-head' }, h('h2', {}, t('transactions')), h('button', { class: 'pr', onclick: () => addOrEditTransaction() }, '＋ ' + t('addTransaction'))),
+      rows.length ? h('div', { class: 'acct-list' }, rows) : h('p', { class: 'mu' }, t('noRecords')));
+  } else if (acctTab === 'reports') {
+    const month = acctReportMode === 'month' ? A.transactions.filter(x => String(x.date || '').startsWith(acctMonth())) : A.transactions;
+    const income = month.filter(x => x.type === 'income').reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    const costs = month.filter(x => x.type === 'expense').reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    const max = Math.max(income, costs, 1);
+    content = h('section', { class: 'card acct-content' }, h('div', { class: 'acct-section-head' }, h('h2', {}, t('reports')),
+      h('div', { class: 'row' }, h('button', { class: acctReportMode === 'month' ? 'pr' : '', onclick: () => { acctReportMode = 'month'; render(); } }, t('monthly')), h('button', { class: acctReportMode === 'all' ? 'pr' : '', onclick: () => { acctReportMode = 'all'; render(); } }, t('allTime')))),
+      h('div', { class: 'acct-summary' }, [['income', income], ['expense', costs], ['acct_net', income - costs]].map(([label, value]) => h('article', { class: 'acct-stat' }, h('small', {}, label === 'acct_net' ? (D.s.lang === 'fa' ? 'مانده خالص' : 'Net balance') : t(label)), h('strong', { class: label === 'income' ? 'acct-income' : label === 'expense' ? 'acct-expense' : '' }, acctMoney(value))))),
+      h('div', { class: 'acct-bars' }, h('div', {}, h('span', {}, t('income')), h('i', {}, h('b', { style: `width:${income / max * 100}%` }))), h('div', {}, h('span', {}, t('expense')), h('i', {}, h('b', { class: 'expense-bar', style: `width:${costs / max * 100}%` })))));
+  } else if (acctTab === 'payroll') {
+    const month = acctMonth(), currentPayroll = A.payroll.filter(p => p.month === month);
+    const due = A.employees.filter(e => !currentPayroll.some(p => p.employeeId === e.id)).reduce((sum, e) => sum + Number(e.salary || 0), 0);
+    const paidTotal = currentPayroll.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const employees = A.employees.map(employee => {
+      const payment = currentPayroll.find(p => p.employeeId === employee.id);
+      return h('div', { class: 'acct-row' }, h('div', {}, h('strong', {}, employee.name), h('small', {}, employee.position || '—')),
+        h('b', {}, acctMoney(employee.salary)),
+        h('button', { class: payment ? 'acct-paid' : '', onclick: () => {
+          if (payment) A.payroll = A.payroll.filter(p => p.id !== payment.id);
+          else A.payroll.push({ id: acctId(), employeeId: employee.id, month, amount: Number(employee.salary || 0), paidAt: new Date().toISOString() });
+          save(); render();
+        } }, payment ? t('markUnpaid') : t('markPaid')),
+        h('button', { title: t('save'), onclick: () => addOrEditEmployee(employee) }, '✎'),
+        h('button', { title: t('remove'), onclick: () => { A.employees = A.employees.filter(x => x.id !== employee.id); A.payroll = A.payroll.filter(p => p.employeeId !== employee.id); save(); render(); } }, '×'));
+    });
+    content = h('section', { class: 'card acct-content' }, h('div', { class: 'acct-section-head' }, h('h2', {}, t('payroll')), h('button', { class: 'pr', onclick: () => addOrEditEmployee() }, '＋ ' + t('addEmployee'))),
+      h('div', { class: 'acct-summary' }, [[D.s.lang === 'fa' ? 'پرداخت‌شده در این ماه' : 'Paid this month', paidTotal], [D.s.lang === 'fa' ? 'باقی‌ماندهٔ حقوق' : 'Payroll due', due]].map(([label, value]) => h('article', { class: 'acct-stat' }, h('small', {}, label), h('strong', {}, acctMoney(value))))),
+      employees.length ? h('div', { class: 'acct-list' }, employees) : h('p', { class: 'mu' }, t('noRecords')));
+  } else {
+    content = h('section', { class: 'card acct-locked' }, h('div', {}, '🔒'), h('h2', {}, t(acctTab)), h('p', {}, t('lockedAccounting')), h('button', { class: 'pr', onclick: () => showPaywall('tool') }, t('license')));
+  }
+  return h('div', { class: 'accounting-view' }, header, tabNav, content);
+}
+
 async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
   const lc = chk(D.s.local, v => { D.s.local = v; save(); tickClock(); });
@@ -514,7 +770,7 @@ const MEXT = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', 
 const MP = { video: { el: null, pend: null, subs: [], sub: -1, msg: '' }, music: { el: null, pend: null } };
 const mkey = p => p.toLowerCase(), bn = p => p.split(/[\\/]/).pop();
 const fmtT = s => { s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const fileUrl = p => 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+const fileUrl = p => api.isMobile ? api.mediaUrl(p) : 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 const svg = (d, st) => `<svg viewBox="0 0 24 24" width="22" height="22" ${st ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}><path d="${d}"/></svg>`;
 const ICO = { play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
   back: svg('M3 12a9 9 0 109-9M3 4v5h5', 1), fwd: svg('M21 12a9 9 0 11-9-9M21 4v5h-5', 1), vol: svg('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11', 1),
@@ -1323,25 +1579,71 @@ setInterval(() => { if (tab === 'analysis' && !document.hidden && D.an.auto && !
 // ---------- power saving ----------
 const BATT = { low: false }; let ecoLast = null;
 const ecoOn = () => D.s.eco === 'on' || (D.s.eco === 'auto' && BATT.low);
-function applyEco() { const on = ecoOn(); window.SEN_ECO = on; document.documentElement.classList.toggle('eco', on); if (on !== ecoLast) { ecoLast = on; api.monCfg(D.s.interval * 1000 * (on ? 2 : 1), D.s.sensors); } }
+function applyEco() { const on = ecoOn(); window.SEN_ECO = on; document.documentElement.classList.toggle('eco', on); if (on !== ecoLast) { ecoLast = on; setMonConfig(D.s.interval * 1000 * (on ? 2 : 1), D.s.sensors); } }
 if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => { BATT.low = !b.charging && b.level < .5; applyEco(); }; b.addEventListener('chargingchange', u); b.addEventListener('levelchange', u); u(); }).catch(() => {});
 function defAppsSec() { return h('section', { class: 'card' }, h('h3', {}, t('defapps')), h('p', { class: 'mu' }, t('defapps_txt')), h('button', { class: 'pr', onclick: () => api.openDefaults() }, t('defapps_btn'))); }
 api.onOpen(r => {
-  if (r.url) { openWeb(r.url); return; } const lo = String(r.file || '').toLowerCase();
+  if (D.license?.plan !== 'premium' && r.file) { showPaywall('tool'); return; }
+  if (r.url) { if (D.license?.plan !== 'premium') api.launch({ type: 'url', path: r.url }); else openWeb(r.url); return; } const lo = String(r.file || '').toLowerCase();
   if (MEXT.video.some(e => lo.endsWith(e))) { tab = 'video'; addMedia('video', [r.file]); render(); } else if (MEXT.music.some(e => lo.endsWith(e))) { tab = 'music'; addMedia('music', [r.file]); render(); } else api.launch({ type: 'app', id: '', path: r.file });
 });
 
+// ---------- Free / Premium access ----------
+const TOOL_CARDS = [
+  ['gallery','🖼️','gallery',['Browse photos and videos on this device.','عکس‌ها و ویدئوهای این دستگاه را مرور کنید.','تصفح الصور ومقاطع الفيديو على هذا الجهاز.']],
+  ['monitor','📊','monitor',['Live CPU, GPU, memory and disk readings.','پایش زندهٔ CPU، GPU، حافظه و دیسک.','قراءات مباشرة للمعالج والذاكرة والقرص.']],
+  ['weather','⛅','weather',['Forecast, location and air quality.','پیش‌بینی، موقعیت مکانی و کیفیت هوا.','التوقعات والموقع وجودة الهواء.']],
+  ['analysis','📈','analysis',['Charts and educational market analysis.','نمودارها و تحلیل آموزشی بازار.','رسوم بيانية وتحليل تعليمي للسوق.']],
+  ['downloads','⬇️','downloads',['Queue, resume and manage downloads.','صف دانلود، ادامه و مدیریت فایل‌ها.','إدارة التنزيلات واستئنافها.']],
+  ['browser','🌐','browser',['Built-in browser and file workspace.','مرورگر داخلی و فضای فایل‌ها.','متصفح مدمج ومساحة للملفات.']],
+  ['video','🎬','video',['Play and resume video files.','پخش و ادامهٔ ویدئوها.','تشغيل ملفات الفيديو واستئنافها.']],
+  ['music','🎵','music',['Playlists and music scenes.','فهرست پخش و صحنه‌های موسیقی.','قوائم تشغيل ومشاهد موسيقية.']]
+];
+function showPaywall(reason = 'tool') {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const title = reason === 'limit' ? (fa ? 'محدودیت نسخهٔ رایگان' : ar ? 'حد النسخة المجانية' : 'Free plan limit reached') : 'ESMAIRO Hub Premium';
+  const msg = reason === 'limit'
+    ? (fa ? 'در نسخهٔ رایگان حداکثر ۵ برنامهٔ شخصی می‌توانید اضافه کنید. فعال‌سازی Premium پس از اتصال سرویس لایسنس انجام می‌شود.' : ar ? 'تسمح الخطة المجانية بإضافة 5 تطبيقات شخصية فقط.' : 'The Free plan allows up to 5 personal applications.')
+    : (fa ? 'این ابزار در اشتراک Premium فعال می‌شود.' : ar ? 'هذه الميزة متاحة ضمن اشتراك Premium.' : 'This feature is included with Premium.');
+  modal(title, h('div', { class: 'premium-message' }, h('p', {}, msg), h('small', {}, fa ? 'طرح فعلی: رایگان' : ar ? 'الخطة الحالية: مجانية' : 'Current plan: Free')), [[t('done'), true], [fa ? 'دیدن قیمت و خرید' : ar ? 'عرض الأسعار والشراء' : 'View plans', () => { tab = 'settings'; render(); }, 'pr']]);
+}
+function openPremiumTool(id) {
+  if (D.license?.plan !== 'premium') { showPaywall('tool'); return; }
+  tab = id; render();
+}
+let galleryCache = null, galleryBusy = false;
+function galleryView() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const reload = async () => {
+    galleryBusy = true; render();
+    try { galleryCache = await api.galleryList(); } catch { galleryCache = []; }
+    galleryBusy = false; render();
+  };
+  if (galleryCache === null && !galleryBusy) setTimeout(reload, 0);
+  const items = galleryCache || [];
+  return h('div', { class: 'gallery-view' }, h('div', { class: 'gallery-head card' }, h('div', {}, h('h1', {}, t('gallery')), h('p', { class: 'mu' }, api.isMobile ? t('gallery_android') : t('gallery_windows'))),
+    api.isMobile ? h('button', { class: 'pr', onclick: async () => { await reload(); } }, t('gallery_open')) : h('button', { onclick: reload }, fa ? 'به‌روزرسانی' : ar ? 'تحديث' : 'Refresh')),
+    galleryBusy ? h('p', { class: 'mu' }, t('gallery_loading')) : !items.length ? h('section', { class: 'card mu' }, api.isMobile ? t('gallery_permission') + ' ' + t('gallery_empty') : t('gallery_empty')) :
+      h('div', { class: 'gallery-grid' }, items.map(item => h('button', { class: 'gallery-item', title: item.name, onclick: () => api.galleryOpen(item) }, item.thumbnail ? h('img', { src: item.thumbnail, loading: 'lazy', alt: item.name || '' }) : h('span', { class: 'gallery-placeholder' }, item.type === 'video' ? '▶' : '🖼️'), h('span', {}, item.name || ''), item.type === 'video' ? h('small', {}, '▶ Video') : null))));
+}
+function toolsView() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  return h('div', {}, h('div', { class: 'tools-intro card' }, h('h1', {}, fa ? 'ابزارهای ESMAIRO Hub' : ar ? 'أدوات ESMAIRO Hub' : 'ESMAIRO Hub Tools'), h('p', {}, fa ? 'ابزارها در نسخهٔ رایگان قابل مشاهده‌اند؛ برای استفاده به لایسنس Premium نیاز دارید.' : ar ? 'يمكن رؤية الأدوات في النسخة المجانية، ويتطلب استخدامها ترخيص Premium.' : 'Tools are visible in Free; using them requires a Premium license.'), h('span', { class: 'plan-badge' }, fa ? 'رایگان · ۵ برنامه' : ar ? 'مجاني · 5 تطبيقات' : 'FREE · 5 apps')),
+    h('div', { class: 'tool-grid' }, TOOL_CARDS.map(([id, icon, title, desc]) => h('button', { class: 'tool-card', onclick: () => { if (id === 'gallery') { tab = 'gallery'; galleryCache = null; render(); } else openPremiumTool(id); } }, h('span', { class: 'tool-icon' }, icon), h('strong', {}, t(title)), h('small', {}, desc[LI[D.s.lang]] || desc[0]), id === 'gallery' ? null : h('span', { class: 'tool-lock' }, fa ? '🔒 ویژهٔ Premium' : ar ? '🔒 Premium' : '🔒 Premium')))));
+}
+
 // ---------- shell ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
-const TABS = [['home', '🏠'], ['apps', '🗂️'], ['games', '🎮'], ['folders', '📁'], ['favs', '⭐'], ['video', '🎬'], ['music', '🎵'], ['browser', '🌐'], ['downloads', '⬇️'], ['weather', '⛅'], ['analysis', '📈'], ['monitor', '📊'], ['look', '🎨'], ['settings', '⚙️']];
-const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#a046ff"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><g fill="#fff"><rect x="64" y="64" width="56" height="56" rx="14"/><rect x="136" y="64" width="56" height="56" rx="14"/><rect x="64" y="136" width="56" height="56" rx="14"/><rect x="136" y="136" width="56" height="56" rx="14" opacity=".6"/></g></svg>';
+const TABS = [['home', '🏠'], ['apps', '🗂️'], ['accounting', '🧾'], ['tools', '🧰'], ['settings', '⚙️']];
+const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d46b"/><stop offset="1" stop-color="#b8902a"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="62" fill="url(#g)"/><path d="M70 67h116v30H101v31h70v29h-70v32h85v30H70z" fill="#14110a"/><circle cx="185" cy="72" r="11" fill="#fff4c6" opacity=".8"/></svg>' ;
 function render() {
+  if (D.license?.plan !== 'premium' && ['monitor','weather','analysis','downloads','browser','video','music','look'].includes(tab)) { tab = 'tools'; setTimeout(() => showPaywall('tool'), 0); }
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
-  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
+  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; root.dataset.platform = api.isMobile ? 'mobile' : 'desktop'; applyLook(); applyEco();
+  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'tools' ? toolsView() : tab === 'gallery' ? galleryView() : tab === 'accounting' ? accountingView() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
   $('#app').replaceChildren(
-    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>SEN Launcher</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
+    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }), D.s.showWeatherHeader ? h('div', { class: 'weather-header', title: t('weather'), onclick: () => showPaywall('tool') }, '⛅ ' + (D.weather?.cache?.d?.current?.temperature_2m != null ? Math.round(D.weather.cache.d.current.temperature_2m) + '°' : t('weather'))) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, '☰'),
@@ -1356,12 +1658,20 @@ function render() {
 mq.onchange = () => render();
 boot = await api.boot();
 const saved = await api.load(); applyLoaded(saved || {});
+D.s.licenseEndpoint = D.s.licenseEndpoint || LICENSE_API;
+try { window.__licenseSaved = await api.licenseGet() || ''; } catch { window.__licenseSaved = ''; }
 if (!saved) save();
-api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
-api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
+api.prefs(D.s); setMonConfig(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
+if (D.license?.plan === 'premium') api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
 api.onMon(m => { mon = m; paintMon(); });
 setInterval(tickClock, 1000);
 addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });
 render(); applyEco(); api.appReady();
+if (window.__licenseSaved && D.s.licenseEndpoint) {
+  api.licenseActivate(window.__licenseSaved, D.s.licenseEndpoint, licenseDeviceId()).then(result => {
+    if (result?.ok && result.plan === 'premium') { D.license = { plan: 'premium', expiresAt: result.expiresAt || null }; save(); if (tab === 'tools') render(); }
+    else if (D.license?.plan === 'premium') { D.license = { plan: 'free' }; render(); }
+  });
+}
 api.apps().then(async () => { boot = await api.boot(); render(); });
 })();

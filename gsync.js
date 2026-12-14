@@ -24,7 +24,7 @@ module.exports = function ({ app, ipcMain, shell, safeStorage, log }) {
         let port = 0;
         const srv = http.createServer((rq, rs) => {
           const u = new URL(rq.url, 'http://127.0.0.1'), c = u.searchParams.get('code'), e = u.searchParams.get('error');
-          rs.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); rs.end('<meta charset="utf-8"><h2 style="font-family:sans-serif">SEN Launcher ✓ — you can close this tab.</h2>');
+          rs.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); rs.end('<meta charset="utf-8"><h2 style="font-family:sans-serif">ESMAIRO Hub ✓ — you can close this tab.</h2>');
           if (c || e) { srv.close(); c ? res({ code: c, port }) : rej(new Error(e)); }
         });
         srv.listen(0, '127.0.0.1', () => {
