@@ -23,6 +23,7 @@
   "build": {
     "appId": "com.esmairo.hub",
     "productName": "ESMAIRO Hub",
+    "electronLanguages": ["en-US", "fa", "ar"],
     "directories": {
       "output": "dist"
     },
