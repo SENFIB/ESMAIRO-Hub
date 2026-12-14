@@ -33,6 +33,16 @@ The app ships with a full **license system**: a Cloudflare Worker (Durable Objec
 `ESM-XXXX-XXXX-XXXX` — 12 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (60 bits via `crypto.getRandomValues`), single-use, adds whole days.
 Login tokens: HMAC-SHA256 (`TOKEN_SECRET`), 120-day TTL. Panel actions (gen, codes, users, addDays, revoke, delUser, createUser, resetPass, delCode, orders, orderOk, delOrder, setCfg).
 
+### License management (admin panel)
+- **Users/Licenses**: list with status (active / expiring-soon / expired / unlimited / suspended), days remaining and used license codes.
+- **Create**: generate single-use activation codes (custom days or 1/3/6/9/12 months presets) and create users directly (custom days or presets).
+- **Adjust**: +30 days, custom add/subtract, exact days (e.g. 40 or 12), set unlimited, or bring a license back to limited days.
+- **Temporary disable** (⛔): blocks the user without deleting their account; days still tick down while disabled — re-enable anytime from the panel.
+- **Revoke**: deletes the subscription (without deleting the account).
+- **Delete user**: permanently deletes the account — the username is banned and can never be created again.
+- **Orders**: approve/delete manually.
+- **App settings**: brand name (FA/EN/AR), power text (« قدرت گرفته از … »), contact and site URL — shown in the main app.
+
 ### In-app licensing (Electron)
 - On boot the app shows the license page (ورود / ثبت‌نام / کد فعال‌سازی) and saves the token in `%APPDATA%\esmairo-hub\esmairo-hub-license.json`.
 - **Free tier**: only adding apps (up to 5) and folders (up to 1) + the Settings tab; everything else is locked with a "🔒 premium" card.
