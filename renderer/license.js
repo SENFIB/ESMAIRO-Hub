@@ -1,8 +1,8 @@
 // ESMAIRO Hub — license gate.
 // Renders the license page (login / register / redeem), enforces the free/premium
 // tier, and exposes brand config + limits to app.js. No external resources.
-// The base API URL is stored in esmairo-hub-license.json (entered on this page) or the
-// ESMAIRO_LICENSE_API environment variable.
+// The License server (Worker) URL is a fixed default baked into the app — the
+// worker is deployed by the maintainers and the app simply talks to it.
 window.ESMAIRO = (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
@@ -14,11 +14,12 @@ window.ESMAIRO = (() => {
   const LOGO = '<svg width="54" height="54" viewBox="0 0 64 64"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc7a"/><stop offset="1" stop-color="#b8902a"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#eg)"/><g fill="#14110a"><circle cx="32" cy="33" r="7.5"/><circle cx="32" cy="13.5" r="4.5"/><circle cx="49.5" cy="42" r="4.5"/><circle cx="14.5" cy="42" r="4.5"/></g><g stroke="#14110a" stroke-width="3.2" stroke-linecap="round" fill="none"><path d="M32 25.5 L32 18"/><path d="M45 36.5 L36.5 31"/><path d="M19 36.5 L27.5 31"/></g></svg>';
 
   let st = {
-    mode: 'guest',      // 'guest' | 'free' | 'premium' | 'expired'
+    mode: 'guest',      // 'guest' | 'free' | 'premium' | 'expired' | 'suspended'
     brand: DEFAULT_BRAND,
     power: DEFAULT_POWER,
     contact: '', site: '',
-    name: null, token: null, exp: 0, hadSub: false, updated: 0, api: null, offline: false,
+    name: null, token: null, exp: 0, hadSub: false, updated: 0, offline: false,
+    freeMode: false,    // user explicitly chose the free (limited) edition
     locked: false,      // license page is currently rendered
   };
 
@@ -30,7 +31,7 @@ window.ESMAIRO = (() => {
     const cur = await readFile();
     const next = { ...cur, ...patch, updated: Date.now() };
     try { await api.licenseSave(next); } catch {}
-    st.token = next.token || null; st.exp = next.exp || 0; st.hadSub = !!next.hadSub; st.updated = next.updated; st.api = next.api || null;
+    st.token = next.token || null; st.exp = next.exp || 0; st.hadSub = !!next.hadSub; st.updated = next.updated; st.freeMode = !!next.freeMode;
     return next;
   }
 
@@ -71,12 +72,17 @@ window.ESMAIRO = (() => {
     st.token = file.token || null;
     st.exp = file.exp || 0;
     st.hadSub = !!file.hadSub;
-    st.api = file.api || st.api;
+    st.freeMode = !!file.freeMode;
     st.offline = false;
-    if (!st.token) { st.mode = 'guest'; return st.mode; }
+    if (!st.token) {
+      // no token: free if the user explicitly chose the free edition, otherwise guest (gate)
+      st.mode = st.freeMode ? 'free' : 'guest';
+      return st.mode;
+    }
     const now = Date.now();
     if (st.exp <= now) {
-      // expired or never had a subscription
+      // expired / never-paid: free if the user opted into the free edition, else gate
+      if (st.freeMode) { st.mode = 'free'; return st.mode; }
       st.mode = st.hadSub ? 'expired' : 'free';
       return st.mode;
     }
@@ -87,20 +93,23 @@ window.ESMAIRO = (() => {
       st.exp = u.exp || st.exp;
       st.mode = 'suspended';
       st.notice = '⛔ حساب شما موقتاً غیرفعال شده است — با پشتیبان تماس بگیرید';
-      await writeFile({ token: st.token, name: st.name, exp: st.exp, hadSub: st.hadSub, updated: Date.now() });
+      await writeFile({ token: st.token, name: st.name, exp: st.exp, hadSub: st.hadSub, freeMode: st.freeMode, updated: Date.now() });
       return st.mode;
     }
     if (u && !u.unauthorized) {
       st.name = u.name || file.name || null;
       st.exp = u.exp || st.exp;
       st.mode = st.exp > now ? 'premium' : (st.hadSub ? 'expired' : 'free');
-      await writeFile({ token: st.token, name: st.name, exp: st.exp, hadSub: st.mode === 'premium' });
+      if (st.mode === 'premium') st.freeMode = false;
+      await writeFile({ token: st.token, name: st.name, exp: st.exp, hadSub: st.mode === 'premium', freeMode: st.freeMode });
     } else if (u && u.unauthorized) {
       st.mode = st.hadSub ? 'expired' : 'guest';
-      if (st.mode === 'guest') st.token = null;
-      await writeFile({ token: st.mode === 'guest' ? null : st.token, exp: st.mode === 'guest' ? 0 : st.exp, hadSub: st.hadSub });
+      if (st.mode === 'guest') { st.token = null; st.freeMode = false; }
+      await writeFile({ token: st.mode === 'guest' ? null : st.token, exp: st.mode === 'guest' ? 0 : st.exp, hadSub: st.hadSub, freeMode: st.freeMode });
     } else {
       st.offline = true; st.mode = st.exp > now ? 'premium' : (st.hadSub ? 'expired' : 'free');
+      if (st.mode === 'premium') st.freeMode = false;
+      await writeFile({ token: st.token, name: file.name || st.name || null, exp: st.exp, hadSub: st.mode === 'premium', freeMode: st.freeMode });
     }
     return st.mode;
   }
@@ -135,16 +144,15 @@ window.ESMAIRO = (() => {
       ? '<div class="e-ban">⚠️ لایسنس شما منقضی شده است. لطفاً کد جدید وارد کنید یا دوباره وارد شوید.</div>'
       : st.notice
         ? '<div class="e-ban">' + esc(st.notice) + '</div>'
-        : '';
-    const configured = !!st.api;
+        : (st.freeMode ? '<div class="e-ban e-off">نسخه رایگان فعال است — برای دسترسی کامل، کد فعال‌سازی وارد کنید.</div>' : '');
     const tabActive = (id) => (st.tab || 'login') === id ? ' on' : '';
     return `
 <style>
-#gate{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:22px;overflow:auto;background:radial-gradient(900px 480px at 50% -10%,#d4af3722,transparent 60%),radial-gradient(700px 480px at 50% 110%,#7a5cff12,transparent 60%),#0b0b0f;color:#e9e2d3;font-family:inherit;direction:rtl;text-align:center}
+#gate{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:22px;overflow:auto;background:radial-gradient(900px 480px at 50% -10%,#d4af3722,transparent 60%),radial-gradient(700px 480px at 50% 110%,#7a5cff12,transparent 60%),#0b0b0f;color:#e9e2d3;font-family:inherit;direction:rtl;text-align:center}
 #gate .e-card{width:100%;max-width:420px;background:color-mix(in srgb,#17171f 82%,transparent);border:1px solid #ffffff1c;border-radius:20px;padding:22px;box-shadow:0 20px 60px #000c;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:14px}
 #gate h1{font-size:26px;font-weight:800;background:linear-gradient(135deg,#f6dc7a,#d4af37);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0}
 #gate .e-sub{color:#9a9486;margin-top:-8px;font-size:14px}
-#gate svg{filter:drop-shadow(0 8px 24px #d4af3750);margin:0 auto}
+#gate .e-logo{filter:drop-shadow(0 8px 24px #d4af3750);margin:0 auto}
 #gate .e-tabs{display:flex;gap:2px;background:#101016;border:1px solid #ffffff14;border-radius:13px;padding:3px}
 #gate .e-tabs button{flex:1;border:0;background:none;color:#9a9486;font-weight:700;padding:8px 4px;border-radius:10px;cursor:pointer;font-size:13.5px;transition:.2s;font-family:inherit}
 #gate .e-tabs button.on{background:linear-gradient(135deg,#f3d46b,#b8902a);color:#1a1405}
@@ -162,18 +170,13 @@ window.ESMAIRO = (() => {
 #gate .e-note{font-size:12px;color:#7d7768;line-height:1.8}
 #gate .e-foot{font-size:12.5px;color:#8b8578;line-height:2}
 #gate .e-foot b{color:#d4af37;font-weight:800}
-#gate .e-gear{position:fixed;bottom:16px;inset-inline:14px;text-align:center;font-size:11.5px;color:#6f6a5f}
-#gate .e-gear-btn{background:none;border:0;color:#6f6a5f;font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px 10px}
-#gate .e-gear-btn:hover{color:#d4af37}
-#gate .e-api{display:flex;gap:6px}
-#gate .e-api input{direction:ltr;text-align:left;font-size:13px}
-#gate .e-api button{border:1px solid #ffffff22;background:#101016;color:#d4af37;border-radius:10px;padding:8px 12px;cursor:pointer;font-family:inherit;font-size:13px}
-#gate .e-sub{color:#9a9486}
+#gate .e-free{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:none;border:1px dashed #ffffff24;border-radius:13px;padding:11px 14px;color:#d8d2c2;font-weight:700;font-size:13.5px;cursor:pointer;font-family:inherit;transition:.2s}
+#gate .e-free:hover{border-color:#d4af37;color:#f6dc7a;background:#d4af3712}
 #gate .e-help{font-size:12.5px;color:#9a9486;line-height:1.9}
 </style>
 <div id="gate">
   <div class="e-card">
-    ${LOGO}
+    <div class="e-logo">${LOGO}</div>
     <div><h1>${esc(st.brand)}</h1><p class="e-sub">ورود، ثبت‌نام و فعال‌سازی اشتراک</p></div>
     ${notice}
     <div class="e-tabs">
@@ -189,13 +192,10 @@ window.ESMAIRO = (() => {
       <div class="e-err" id="eErr"></div>
       <div class="e-help" id="eHelp"></div>
     </form>
-    <div class="e-foot"><b>${esc(st.power)}</b>${st.contact ? '<br><span>تماس: ' + esc(st.contact) + '</span>' : ''}${st.site ? '<br><a href="${esc(st.site)}" style="color:#d4af37">${esc(st.site)}</a>' : ''}</div>
+    <button class="e-free" id="eFree" type="button">🆓 ادامه با نسخه رایگان · محدودیت‌ها فعال است</button>
+    <div class="e-note">نسخه رایگان: فقط افزودن تا ۵ برنامه و ۱ پوشه؛ سایر بخش‌ها قفل می‌مانند. با وارد کردن کد فعال‌سازی می‌توانید به نسخه کامل ارتقا دهید.</div>
   </div>
-  <div class="e-gear"><button class="e-gear-btn" id="eApiBtn">⚙️ پیکربندی سرویس لایسنس</button></div>
-  <div class="e-card" id="eApiCard" ${configured ? 'hidden' : ''} style="max-width:420px">
-    <div class="e-field"><label>آدرس سرویس لایسنس (Worker)</label><div class="e-api"><input id="eApi" dir="ltr" placeholder="https://esmairo-hub.example.worker.dev" value="${esc(st.api || '')}"><button id="eApiSave" type="button">ذخیره</button></div></div>
-    <p class="e-note">این برنامه با سرور لایسنس داخلی ارتباط دارد. پس از استقرار Worker، آدرس آن را وارد کنید. (در حالت توسعه: https://نام-یوزر.workers.dev — نمونه: https://esmairo-hub.example.workers.dev — فقط سرورهای https)</p>
-  </div>
+  <div class="e-foot"><b>${esc(st.power)}</b>${st.contact ? '<br><span>تماس: ' + esc(st.contact) + '</span>' : ''}${st.site ? '<br><a href="${esc(st.site)}" style="color:#d4af37">${esc(st.site)}</a>' : ''}</div>
 </div>`;
   }
 
@@ -212,13 +212,26 @@ window.ESMAIRO = (() => {
       rate: 'خیلی زیاد تلاش شد — لطفاً چند دقیقه بعد امتحان کنید',
       relogin: 'لطفاً دوباره وارد شوید',
       not_configured: 'سرویس لایسنس پیکربندی نشده',
+      missing_code: 'لطفاً کد فعال‌سازی را وارد کنید',
       offline: 'اتصال برقرار نیست — اینترنت خود را بررسی کنید',
+      server: 'خطای سرور — دوباره امتحان کنید',
       other: 'احتمالاً شما قبل از این وارد شده‌اید؛ دوباره وارد شوید',
       bad_op: 'خطای پیکربندی',
-      bad_api: 'آدرس سرویس لایسنس نامعتبر است (فقط https)',
-      server: 'خطای سرور — دوباره امتحان کنید',
+      banned: 'این نام کاربری ممنوع است',
     };
-    return by[code] || by[String(code || '').toLowerCase()] || (code ? 'خطا (' + code + ')' : 'خطا — دوباره امتحان کنید');
+    return by[code] || by[String(code || '').toLowerCase()] || (code ? 'خطا (' + esc(code) + ')' : 'خطا — دوباره امتحان کنید');
+  }
+
+  // Convert any raw/server response into a humanized Persian message — never surfaces JSON.
+  function describeResult(r) {
+    const d = (r && r.data) || {};
+    const status = r && r.status;
+    if (!status || status === 0) return 'اتصال برقرار نیست — اینترنت خود را بررسی کنید.';
+    if (status === 404) return 'سرویس لایسنس در دسترس نیست — لطفاً اتصال شبکه را بررسی کنید و دوباره تلاش کنید.';
+    if (status === 429) return 'خیلی زیاد تلاش شد — لطفاً چند دقیقه بعد امتحان کنید.';
+    if (status === 401 && d && d.err) return errMsg(d.err);
+    const code = d && (d.err || d.why);
+    return errMsg(code);
   }
 
   function toast(txt) {
@@ -238,17 +251,16 @@ window.ESMAIRO = (() => {
     // wire
     document.querySelectorAll('#gate .e-tabs button').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.e; renderGate(); }));
     const root = document.querySelector('#gate');
-    document.querySelector('#eApiBtn').addEventListener('click', () => { document.querySelector('#eApiCard').hidden = !document.querySelector('#eApiCard').hidden; });
-    const apiSave = document.querySelector('#eApiSave');
-    if (apiSave) apiSave.addEventListener('click', async () => {
-      const v = (document.querySelector('#eApi').value || '').trim();
-      if (v && !/^https:\/\//i.test(v)) { toast('آدرس باید با https:// شروع شود'); return; }
-      st.api = v || null;
-      await writeFile({ api: st.api });
-      const cfgOk = await loadConfig();
-      toast(v ? 'ذخیره شد ✅' + (!cfgOk ? ' (هنوز قابل دسترس نیست — آدرس را چک کنید)' : '') : 'ذخیره شد');
-      renderGate();
+
+    const freeBtn = document.querySelector('#eFree');
+    if (freeBtn) freeBtn.addEventListener('click', async () => {
+      try {
+        const cur = await readFile();
+        await writeFile({ freeMode: true, token: cur.token || null, name: cur.name || null, exp: cur.exp || 0, hadSub: !!cur.hadSub });
+      } catch {}
+      location.reload();
     });
+
     document.querySelector('#eForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const err = document.querySelector('#eErr'), btn = document.querySelector('#eBtn');
@@ -257,29 +269,29 @@ window.ESMAIRO = (() => {
       const pass = (document.querySelector('#ePass').value || '');
       const code = (document.querySelector('#eCode').value || '').trim().toUpperCase();
       err.textContent = ''; btn.disabled = true; btn.textContent = 'در حال …';
-      if (!st.api) { err.textContent = 'ابتدا آدرس سرویس لایسنس را وارد کنید'; btn.disabled = false; btn.textContent = label(); return; }
+      if (mode === 'redeem' && !code) { err.textContent = 'کد فعال‌سازی وارد کنید'; btn.disabled = false; btn.textContent = label(); return; }
+      if (mode !== 'redeem' && (!name || !pass)) { err.textContent = 'نام کاربری و رمز را کامل وارد کنید'; btn.disabled = false; btn.textContent = label(); return; }
       try {
         if (mode === 'login') {
           const r = await call('login', { username: name, password: pass });
           const d = r && r.data;
-          if (r && r.status === 200 && d && d.token) { await writeFile({ token: d.token, name: d.user.name, exp: d.user.exp, hadSub: false, updated: Date.now() }); location.reload(); return; }
-          err.textContent = errMsg(d && (d.err || d.why), 'login');
+          if (r && r.status === 200 && d && d.token) { await writeFile({ token: d.token, name: d.user.name, exp: d.user.exp, hadSub: false, freeMode: false, updated: Date.now() }); location.reload(); return; }
+          err.textContent = describeResult(r);
         } else if (mode === 'register') {
           const r = await call('register', { username: name, password: pass });
           const d = r && r.data;
-          if (r && r.status === 200 && d && d.token) { await writeFile({ token: d.token, name: d.user.name, exp: d.user.exp || 0, hadSub: false, updated: Date.now() }); location.reload(); return; }
-          err.textContent = errMsg(d && (d.err || d.why), 'register');
+          if (r && r.status === 200 && d && d.token) { await writeFile({ token: d.token, name: d.user.name, exp: d.user.exp || 0, hadSub: false, freeMode: false, updated: Date.now() }); location.reload(); return; }
+          err.textContent = describeResult(r);
         } else {
           const r = await call('redeem', { code }, st.token);
           const d = r && r.data;
-          if (r && r.status === 200 && d && d.ok) { await writeFile({ exp: d.user.exp, hadSub: true, updated: Date.now() }); location.reload(); return; }
+          if (r && r.status === 200 && d && d.ok) { await writeFile({ exp: d.user.exp, hadSub: true, freeMode: false, updated: Date.now() }); location.reload(); return; }
           if (r && r.status === 401) err.textContent = 'لطفاً ابتدا وارد شوید یا ثبت‌نام کنید';
-          else err.textContent = errMsg(d && (d.err || d.why), 'redeem');
+          else err.textContent = describeResult(r);
         }
       } catch (e2) { err.textContent = 'اتصال برقرار نیست — اینترنت خود را بررسی کنید'; }
       btn.disabled = false; btn.textContent = label();
     });
-    root.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && i.id === 'eApi') { e.preventDefault(); document.querySelector('#eApiSave').click(); } }));
   }
 
   const showGate = (notice) => {
@@ -320,7 +332,7 @@ window.ESMAIRO = (() => {
     get name() { return st.name; },
     get exp() { return st.exp; },
     get offline() { return st.offline; },
-    get apiUrl() { return st.api; },
+    get freeMode() { return st.freeMode; },
     get hadSub() { return st.hadSub; },
   };
 })();

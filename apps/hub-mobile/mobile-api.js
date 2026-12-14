@@ -5,9 +5,12 @@ import { Browser } from '@capacitor/browser';
 
 const HubNative = registerPlugin('HubNative');
 const APP_LICENSE = 'esmairo-hub-license-v1';
+// The license service (Cloudflare Worker) is a fixed default baked into the app —
+// the app no longer asks the user for a service URL.
+const LICENSE_API_DEFAULT = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
 const fileInfo = new Map();
 // License bridge for this app's in-app license gate (Electron equivalent: window.api licenseGet/Save/Api).
-// The license object ({token, name, exp, hadSub, api, updated}) is stored encrypted at rest via AndroidKeyStore.
+// The license object ({token, name, exp, hadSub, freeMode, updated}) is stored encrypted at rest via AndroidKeyStore.
 async function readLicense() {
   try {
     const result = await HubNative.getLicense();
@@ -113,8 +116,7 @@ window.api = {
   licenseGet: async () => readLicense(),
   licenseSave: async license => writeLicense(license),
   licenseApi: async ({ op, body, auth }) => {
-    const lic = await readLicense();
-    const base = (lic && lic.api) || '';
+    const base = LICENSE_API_DEFAULT;
     if (!base) return { status: 0, data: { err: 'not_configured' } };
     let u;
     try { u = new URL(base); } catch { return { status: 0, data: { err: 'bad_api' } }; }

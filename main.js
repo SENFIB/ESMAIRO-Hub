@@ -146,6 +146,10 @@ ipcMain.handle('data:save', (_, d) => {
   catch (e) { log(e.message); return false; }
 });
 // --------- license (separate file: esmairo-hub-license.json) ---------
+// The license service (Cloudflare Worker) is a fixed default baked into the app;
+// the app no longer asks the user for a service URL. ESMAIRO_LICENSE_API is only
+// an optional app-side override (e.g. for local dev).
+const LICENSE_API_DEFAULT = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
 const licenseRead = () => {
   try { return JSON.parse(fs.readFileSync(LICENSE_FILE(), 'utf8')) || {}; }
   catch (e) { return {}; }
@@ -159,8 +163,7 @@ ipcMain.handle('license:api', async (_, payload) => {
   const { op, body, auth } = payload || {};
   const allowed = ['config', 'register', 'login', 'me', 'redeem'];
   if (!allowed.includes(String(op || ''))) return { error: 'bad_op' };
-  const file = licenseRead();
-  const base = (file && file.api) || (E.ESMAIRO_LICENSE_API || '');
+  const base = (E.ESMAIRO_LICENSE_API || '') || LICENSE_API_DEFAULT;
   if (!base) return { error: 'not_configured' };
   let u;
   try { u = new URL(base); } catch { return { error: 'bad_api' }; }
