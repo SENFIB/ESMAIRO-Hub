@@ -3,7 +3,7 @@
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('node:path');
 
-const ADMIN_URL = 'https://esmairo-hub-admin.pocof5-2302.workers.dev/admin';
+const ADMIN_URL = 'https://esmairo-admin-hub.pocof5-2302.workers.dev/admin';
 const ADMIN_ORIGIN = new URL(ADMIN_URL).origin;
 let windowRef;
 let showingOfflineFallback = false;

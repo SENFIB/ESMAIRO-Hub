@@ -7,7 +7,7 @@ const HubNative = registerPlugin('HubNative');
 const APP_LICENSE = 'esmairo-hub-license-v1';
 // The license service (Cloudflare Worker) is a fixed default baked into the app —
 // the app no longer asks the user for a service URL.
-const LICENSE_API_DEFAULT = 'https://esmairo-hub-admin.pocof5-2302.workers.dev';
+const LICENSE_API_DEFAULT = 'https://esmairo-admin-hub.pocof5-2302.workers.dev';
 const fileInfo = new Map();
 // License bridge for this app's in-app license gate (Electron equivalent: window.api licenseGet/Save/Api).
 // The license object ({token, name, exp, hadSub, freeMode, updated}) is stored encrypted at rest via AndroidKeyStore.

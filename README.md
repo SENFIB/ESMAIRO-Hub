@@ -27,7 +27,7 @@ The app ships with a full **license system**: a Cloudflare Worker (Durable Objec
 ### What was added
 | File | What it does |
 |------|--------------|
-| `wrangler.jsonc` | Worker name `esmairo-hub-admin`, Durable Object `AuthDO`, `public/` assets |
+| `wrangler.jsonc` | Worker name `esmairo-admin-hub`, Durable Object `AuthDO`, `public/` assets |
 | `src/index.js` | Public APIs (`/api/register`, `/login`, `/me`, `/redeem`, `/config`) + admin APIs (`/api/admin/<op>`, `x-admin-key`, constant-time auth, 15 fails/15 min per IP → 429) |
 | `public/admin4.html` | RTL Persian admin panel (users / orders / codes / build / settings), Vazirmatn from CDN, dark + light glass/gold theme, PWA |
 | `public/admin-app.json` | PWA manifest (`ESMAIRO Hub مدیریت`, standalone, RTL) |
