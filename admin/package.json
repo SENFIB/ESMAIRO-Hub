@@ -1,0 +1,32 @@
+{
+  "name": "esmairo-hub-admin",
+  "version": "1.0.0",
+  "description": "ESMAIRO Hub Admin Panel",
+  "main": "main.js",
+  "author": "ESMAIRO Hub",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.esmairo.hub.admin",
+    "productName": "ESMAIRO Hub Admin",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "renderer/**/*"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "../build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "artifactName": "ESMAIRO-Hub-Admin-Setup-${version}.${ext}"
+    }
+  }
+}

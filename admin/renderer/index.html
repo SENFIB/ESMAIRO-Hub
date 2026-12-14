@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESMAIRO Hub Admin</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo"></div>
+      <div>
+        <h1>ESMAIRO Hub — Admin</h1>
+        <p>License &amp; subscription manager</p>
+      </div>
+    </header>
+
+    <!-- Admin login -->
+    <section class="card">
+      <h2>Admin login</h2>
+      <div class="status-line">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText" class="status">checking…</span>
+      </div>
+      <div class="row">
+        <input id="secret" type="password" placeholder="Admin key" autocomplete="off" spellcheck="false">
+        <button id="connectBtn" type="button">Connect</button>
+        <button id="disconnectBtn" type="button" class="ghost">Disconnect</button>
+      </div>
+      <p id="loginHint" class="hint"></p>
+    </section>
+
+    <!-- Create -->
+    <section class="card" id="createCard">
+      <h2>Create license</h2>
+      <input id="newKey" placeholder="Auto-generate — leave empty" autocomplete="off" spellcheck="false">
+      <div class="row wrap">
+        <label class="radio"><input type="radio" name="mode" value="months" checked> Months</label>
+        <select id="months">
+          <option value="1">1 month</option>
+          <option value="3" selected>3 months</option>
+          <option value="6">6 months</option>
+          <option value="9">9 months</option>
+          <option value="12">12 months</option>
+        </select>
+        <label class="radio"><input type="radio" name="mode" value="days"> Days</label>
+        <input id="days" type="number" min="1" max="3650" value="18" style="display:none; width:90px">
+        <label class="radio"><input type="radio" name="mode" value="unlimited"> Unlimited</label>
+      </div>
+      <button id="createBtn" type="button">Create license</button>
+      <div id="createResult" class="result"></div>
+    </section>
+
+    <!-- Subscriptions -->
+    <section class="card">
+      <h2>Subscriptions <button id="refreshBtn" type="button" class="ghost" style="margin-top:0">Refresh</button></h2>
+      <div id="subs" class="subs">No subscriptions yet.</div>
+    </section>
+
+    <!-- Detail -->
+    <section class="card" id="detailCard" style="display:none">
+      <h2>Selected license <span id="detailKey" class="small"></span></h2>
+      <div id="detailBody" class="detail"></div>
+      <div class="grid2">
+        <div class="sub-card">
+          <h3>Add time</h3>
+          <div class="row wrap">
+            <select id="extMonths">
+              <option value="1">+1 month</option>
+              <option value="3">+3 months</option>
+              <option value="6">+6 months</option>
+              <option value="12">+12 months</option>
+            </select>
+            <span class="or">or</span>
+            <input id="extDays" type="number" min="1" max="3650" placeholder="days" style="width:80px">
+            <button id="extendBtn" type="button">Extend</button>
+          </div>
+        </div>
+        <div class="sub-card">
+          <h3>Suspend</h3>
+          <div class="row wrap">
+            <input id="suspDays" type="number" min="1" max="365" placeholder="days" style="width:80px">
+            <label class="radio"><input type="checkbox" id="suspSubtract"> Subtract from remaining days</label>
+            <button id="suspendBtn" type="button">Suspend</button>
+          </div>
+        </div>
+        <div class="sub-card">
+          <h3>Resume / Unsuspend</h3>
+          <button id="unsuspendBtn" type="button">Unsuspend</button>
+        </div>
+        <div class="sub-card">
+          <h3>Unlimited / Limited</h3>
+          <div class="row wrap">
+            <button id="unlimitedBtn" type="button">Make unlimited</button>
+          </div>
+          <div class="row wrap" style="margin-top:6px">
+            <select id="limMonths">
+              <option value="1">+1 month</option>
+              <option value="3">+3 months</option>
+              <option value="6">+6 months</option>
+              <option value="9">+9 months</option>
+              <option value="12">+12 months</option>
+            </select>
+            <span class="or">or</span>
+            <input id="limDays" type="number" min="1" max="3650" placeholder="days" style="width:80px">
+            <button id="limitBtn" type="button">Set limited</button>
+          </div>
+        </div>
+        <div class="sub-card danger">
+          <h3>Delete</h3>
+          <button id="deleteBtn" type="button" class="danger">Delete license</button>
+        </div>
+      </div>
+      <div id="detailResult" class="result"></div>
+    </section>
+
+    <!-- Log -->
+    <section class="card">
+      <h2>Recent activity (this session)</h2>
+      <ul id="log" class="log"></ul>
+    </section>
+
+    <footer>
+      <p>The admin console for the license Worker. The admin key is kept in this session only.</p>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

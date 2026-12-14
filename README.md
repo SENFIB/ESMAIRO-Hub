@@ -1,16 +1,16 @@
-# SEN Launcher
+# ESMAIRO Hub
 Customizable Windows application launcher (Electron). Dashboard with draggable widgets, resizable columns,
 Explorer-style views, FA/EN/AR (RTL) with Persian/Hijri/Gregorian calendars, live hardware monitor.
 
 ## Build the installer (no tools needed on your PC)
 1. Create a new GitHub repository and upload **all files of this folder** (keep `.github/workflows/build.yml`).
 2. Open the **Actions** tab -> **Build Windows installer** -> **Run workflow** (it also runs on every push to `main`).
-3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **SEN-Launcher-Installer** -> unzip -> run `SEN-Launcher-Setup-1.0.0.exe`.
+3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **ESMAIRO-Hub-Installer** -> unzip -> run `ESMAIRO-Hub-Setup-1.0.0.exe`.
 
 ## Use
 - Drag files/folders from Explorer into the window, or use **Add**. Right-click any entry for rename / icon / pin / hide / move / remove.
 - Drag widget titles (⠿) between columns; drag column borders to resize; drag a widget's bottom edge to change its height.
-- Settings -> Data -> **Import patchapss.json** brings in your old entries. Data lives in `%APPDATA%\sen-launcher\sen-data.json`.
+- Settings -> Data -> **Import patchapss.json** brings in your old entries. Data lives in the app's user-data folder (`%APPDATA%`).
 - Removing an entry never uninstalls anything.
 
 ## Limits
@@ -39,7 +39,7 @@ Dev: `npm install && npm run icon && npm start`.
 
 ## v5 notes
 - **Workspace tab** (formerly Browser): web pages *and* a built-in File Explorer ("This PC") as tabs; 1 or 2 columns (panes). Web apps (Telegram Web, Instagram...) and This PC / folders open here. *Native Windows apps (e.g. desktop Telegram) cannot be embedded in a tab by Windows rules; use their web version here or launch them normally.*
-- **Google sync** (Settings): create an OAuth client of type "Desktop app" in Google Cloud Console (APIs & Services -> Credentials), enable the Google Drive API, add your account as a test user, paste Client ID/secret in Settings, sign in. Bookmarks, speed dial, layout, theme, saved places and added apps are stored in your private Drive appDataFolder (`sen-sync.json`) so a future mobile build can read the same file. Chrome Sync itself is not available to third-party apps, and Google often blocks sign-in inside embedded browsers, so sign-in uses your system browser.
+- **Google sync** (Settings): create an OAuth client of type "Desktop app" in Google Cloud Console (APIs & Services -> Credentials), enable the Google Drive API, add your account as a test user, paste Client ID/secret in Settings, sign in. Bookmarks, speed dial, layout, theme, saved places and added apps are stored in your private Drive appDataFolder (`esmiro-sync.json`) so a future mobile build can read the same file. Chrome Sync itself is not available to third-party apps, and Google often blocks sign-in inside embedded browsers, so sign-in uses your system browser.
 - Weather: Open-Meteo forecast averaged over ECMWF, GFS and ICON models, air quality, place search through Open-Meteo + OpenStreetMap, Windows Location.
 
 ## Future platforms (architecture)
@@ -47,5 +47,32 @@ All native work goes through `preload.js` -> `main.js` (the `api` object); the U
 
 ## v6 notes
 - **Analysis tab**: candlestick chart (black background, green/red candles, all colours editable) with smart-money overlays (market structure BOS/CHoCH, order blocks, FVG, liquidity pools EQH/EQL/PDH/PDL, premium/discount + OTE, stop-run markers), a projected "heartbeat" path with an alternative scenario, likely stop-hunt wick zones, multi-timeframe bias, economic calendar and headline sentiment. Data: Binance (crypto), Yahoo Finance (forex, metals, indices, stocks), Google News RSS, ForexFactory calendar mirror, tgju (Iran, best effort). **It is a rule-based educational model. It cannot guarantee profit or prevent loss.**
-- **Default apps**: the installer registers SEN Launcher as an available browser (http/https) and as a viewer for common video/audio files. Windows still requires you to pick it in Settings -> Default apps (button in SEN Launcher Settings). Links/files opened this way arrive in the Workspace / players. Windows has no "default download manager" setting; downloads from the built-in browser and copied links are captured instead (capturing downloads from Chrome/Edge would need a browser extension).
+- **Default apps**: the installer registers ESMAIRO Hub as an available browser (http/https) and as a viewer for common video/audio files. Windows still requires you to pick it in Settings -> Default apps (button in ESMAIRO Hub Settings). Links/files opened this way arrive in the Workspace / players. Windows has no "default download manager" setting; downloads from the built-in browser and copied links are captured instead (capturing downloads from Chrome/Edge would need a browser extension).
 - **Power saving** (Settings): auto on battery; halves monitor polling, lowers scene frame rate/resolution, removes blur and animations.
+
+## License activation
+On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in the app's user-data folder (`%APPDATA%`), so later launches keep working offline. Keys are created and managed in the admin panel (see below) — no need to edit the worker's code. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
+
+## Admin panel (Windows, Android, and the website)
+The admin panel is a full **license & subscription manager** for the license Worker:
+list subscriptions, create licenses (1/3/6/9/12 months, custom days, or unlimited),
+add time, temporarily suspend users (with the option to deduct the suspension days
+from remaining days), unlimited/unlimited→limited, and delete users.
+
+- **Windows**: `ESMAIRO-Hub-Admin-Installer` (Electron) — `admin/`
+- **Android**: `ESMAIRO-Hub-Admin-Android-APK` (Kotlin) — `android/admin/`
+- **Website**: static site on GitHub Pages (`admin/web/`) — deployed by
+  `.github/workflows/admin-site.yml` from the default branch, so pull requests
+  never deploy it.
+
+All three talk to the license Worker with an admin key (`X-Admin-Key` header).
+The Worker must be deployed with a KV namespace (`LICENSES`) and an `ADMIN_KEY`
+secret — see [`license-worker/README.md`](license-worker/README.md) for the
+step-by-step deploy instructions (written in Persian, since the admin does not
+program). Keys are never stored in the repo or committed anywhere.
+
+## Admin panel website (GitHub Pages)
+The site goes live at `https://senfib.github.io/ESMAIRO-Hub/` after a push to
+`main` (or a manual re-run of the workflow). The `admin/web/` site is
+**public** — it only shows data to whoever holds the admin key, and needs it to
+list anything (the admin key lives in the page's session only, never in the repo).
