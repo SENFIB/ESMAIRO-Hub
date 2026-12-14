@@ -1,0 +1,9 @@
+name = "esmairo-hub-license"
+main = "src/index.js"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "esmairo-hub-licenses"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

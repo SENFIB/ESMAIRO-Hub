@@ -14,7 +14,7 @@ const h = (tag, a = {}, ...kids) => {
 // ---------- i18n: [en, fa, ar] ----------
 const T = {
 home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','لایسنس','الترخيص'],header:['Header','سربرگ','الرأس'],gallery:['Gallery','گالری','المعرض'],license_ph:['Enter your license code','کد لایسنس را وارد کنید','أدخل رمز الترخيص'],license_intro:['Save your license code here. It will not unlock Premium until the license server is connected and verifies it.','کد لایسنس را اینجا وارد کنید. تا زمان اتصال و تأیید سرور، Premium فعال نمی‌شود.','أدخل رمز الترخيص هنا. لن يتم تفعيل Premium قبل ربط خادم الترخيص والتحقق منه.'],license_save:['Save license','ذخیرهٔ لایسنس','حفظ الترخيص'],license_saved:['Saved on this device; server verification is still pending.','روی این دستگاه ذخیره شد؛ تأیید سرور هنوز انجام نشده است.','حُفظ على هذا الجهاز، وما زال التحقق من الخادم معلقاً.'],license_fail:['Could not save the license code.','ذخیرهٔ کد لایسنس انجام نشد.','تعذر حفظ رمز الترخيص.'],license_later:['Not now','بعداً','ليس الآن'],gallery_open:['Open phone gallery','باز کردن گالری گوشی','فتح معرض الهاتف'],gallery_empty:['No photos or videos found.','عکس یا ویدئویی پیدا نشد.','لم يتم العثور على صور أو مقاطع.'],gallery_loading:['Loading gallery…','در حال بارگذاری گالری…','جارٍ تحميل المعرض…'],gallery_windows:['Pictures and videos from your Windows folders','عکس‌ها و ویدئوهای پوشه‌های ویندوز','صور ومقاطع من مجلدات ويندوز'],gallery_android:['Phone photos and videos','عکس‌ها و ویدئوهای گوشی','صور ومقاطع الهاتف'],gallery_permission:['Gallery permission is needed to show phone media.','برای نمایش رسانه‌های گوشی باید دسترسی گالری داده شود.','يلزم منح إذن المعرض لعرض وسائط الهاتف.'],gallery_all:['Open','باز کردن','فتح'],
-favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],
+favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],accounting:['Accounting','حسابداری','المحاسبة'],transactions:['Transactions','تراکنش‌ها','المعاملات'],reports:['Reports','گزارش‌ها','التقارير'],payroll:['Payroll','حقوق و دستمزد','الرواتب'],invoices:['Invoices','فاکتورها','الفواتير'],customers:['Customers','مشتریان','العملاء'],inventory:['Inventory','موجودی کالا','المخزون'],expenses:['Expenses','هزینه‌ها','المصروفات'],addTransaction:['Add transaction','ثبت تراکنش','إضافة معاملة'],addEmployee:['Add employee','افزودن کارمند','إضافة موظف'],income:['Income','درآمد','دخل'],expense:['Expense','هزینه','مصروف'],amount:['Amount','مبلغ','المبلغ'],date:['Date','تاریخ','التاريخ'],category:['Category','دسته‌بندی','الفئة'],description:['Description','شرح','الوصف'],saveRecord:['Save record','ذخیره','حفظ'],noRecords:['No records yet','هنوز موردی ثبت نشده','لا توجد سجلات بعد'],monthly:['This month','این ماه','هذا الشهر'],allTime:['All time','از ابتدا','الإجمالي'],salary:['Monthly salary','حقوق ماهانه','الراتب الشهري'],employee:['Employee','کارمند','الموظف'],position:['Position','سمت','المنصب'],paid:['Paid','پرداخت شد','مدفوع'],markPaid:['Mark paid','ثبت پرداخت','تسجيل الدفع'],markUnpaid:['Mark unpaid','لغو پرداخت','إلغاء الدفع'],lockedAccounting:['Available with Premium','با Premium فعال می‌شود','متاح مع Premium'],currency:['Currency','واحد پول','العملة'],license_endpoint:['Cloudflare Worker URL','آدرس Worker کلودفلر','رابط Cloudflare Worker'],license_endpoint_help:['Paste the HTTPS URL of your deployed license Worker. Never paste your admin token here.','آدرس HTTPS مربوط به Worker لایسنس را وارد کنید؛ توکن ادمین را اینجا وارد نکنید.','ألصق رابط HTTPS لـ Worker الترخيص. لا تضع رمز المسؤول هنا.'],activate_license:['Verify and activate','بررسی و فعال‌سازی','التحقق والتفعيل'],license_invalid:['License could not be verified. Check the code and Worker URL.','لایسنس تأیید نشد؛ کد و آدرس Worker را بررسی کنید.','تعذر التحقق من الترخيص. تحقق من الرمز والرابط.'],license_active:['Premium license activated.','لایسنس Premium فعال شد.','تم تفعيل ترخيص Premium.'],license_endpoint_invalid:['Use a valid HTTPS Worker URL.','آدرس معتبر HTTPS وارد کنید.','أدخل رابط HTTPS صالحًا.'],
 add:['Add','افزودن','إضافة'],search:['Search…','جستجو…','بحث…'],launch:['Launch','اجرا','تشغيل'],rename:['Rename','تغییر نام','إعادة تسمية'],
 remove:['Remove from launcher','حذف از لانچر','إزالة من المشغّل'],icon:['Change icon','تغییر آیکون','تغيير الأيقونة'],pin:['Pin','سنجاق','تثبيت'],
 unpin:['Unpin','برداشتن سنجاق','إلغاء التثبيت'],hide:['Hide','پنهان کردن','إخفاء'],unhide:['Show','نمایش','إظهار'],fav:['Favorite','علاقه‌مندی','المفضلة'],
@@ -139,7 +139,7 @@ const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details'], SZ = { xl: 96, l: 64, m:
 const SORTS = ['custom', 'name', 'added', 'last', 'count'];
 
 const DEF = () => ({
-  v: 1, license: { plan: 'free' }, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
+  v: 1, license: { plan: 'free' }, accounting: { transactions: [], employees: [], payroll: [], currency: 'USD' }, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
   look: { scheme: 'default', custom: [], layout: { nav: 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [] }, weather: { loc: null, saved: [], cache: null },
   an: { sym: 'XAUUSD', tf: '15m', auto: true, usd: 0, colors: { bg: '#000000', up: '#00c853', dn: '#ff1744', grid: '#141414', tx: '#8a8f98' }, ov: { ob: 1, fvg: 1, liq: 1, str: 1, zone: 1, fc: 1, wick: 1, plan: 1 } },
@@ -150,7 +150,7 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'fa', theme: 'dark', tray: true, autostart: false, showWeatherHeader: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
+  s: { lang: 'fa', theme: 'dark', tray: true, autostart: false, showWeatherHeader: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, licenseEndpoint: '', webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
 let D = DEF(), boot = { pop: [] }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const t = k => { const v = T[k]; return v ? (v[LI[D.s.lang]] || v[0]) : k; };
@@ -182,6 +182,10 @@ function applyLoaded(o) {
   D.license = { plan: 'free' };
   if (!Array.isArray(D.items)) D.items = []; if (!Array.isArray(D.widgets) || !D.widgets.length) D.widgets = d.widgets;
   D.media = { ...d.media, ...(D.media || {}) };
+  D.accounting = { ...d.accounting, ...(D.accounting || {}) };
+  D.accounting.transactions = Array.isArray(D.accounting.transactions) ? D.accounting.transactions : [];
+  D.accounting.employees = Array.isArray(D.accounting.employees) ? D.accounting.employees : [];
+  D.accounting.payroll = Array.isArray(D.accounting.payroll) ? D.accounting.payroll : [];
   ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], i: -1 }; }); D.media.pos = D.media.pos || {};
   D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(2, Math.max(1, D.cols | 0 || 2));
   seed();
@@ -503,11 +507,37 @@ function paintMon() {
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
 const setMonConfig = (ms, sensors) => D.license?.plan === 'premium' ? api.monCfg(ms, sensors) : Promise.resolve(true);
+function licenseDeviceId() {
+  const key = 'esmairo-hub-license-device-id';
+  try {
+    let id = localStorage.getItem(key);
+    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(key, id); }
+    return id;
+  } catch { return 'device-' + Math.random().toString(36).slice(2); }
+}
 function licenseSettingsCard() {
-  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
-  const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseDraft || '', oninput: e => { window.__licenseDraft = e.target.value; } });
-  const saved = window.__licenseSaved || '';
-  return h('section', { class: 'card license-card' }, h('h3', {}, fa ? 'لایسنس · حساب ادمین' : ar ? 'الترخيص · حساب المسؤول' : 'License · Admin'), h('p', { class: 'mu' }, t('license_intro')), h('div', { class: 'license-row' }, input, h('button', { class: 'pr', onclick: async () => { const ok = await api.licenseSave(input.value); if (!ok) return toast(t('license_fail')); window.__licenseSaved = input.value; window.__licenseDraft = ''; toast(t('license_saved')); render(); } }, t('license_save'))), saved ? h('small', { class: 'mu' }, (fa ? 'ذخیره شده: ' : ar ? 'محفوظ: ' : 'Saved: ') + '••••' + saved.slice(-4)) : null);
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar', saved = window.__licenseSaved || '';
+  const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseDraft ?? saved, oninput: e => { window.__licenseDraft = e.target.value; } });
+  const endpoint = h('input', { type: 'url', class: 'license-input', autocomplete: 'url', placeholder: 'https://your-worker.workers.dev', value: D.s.licenseEndpoint || '' });
+  const persist = async () => {
+    const code = input.value.trim();
+    if (!code) { toast(t('license_ph')); return false; }
+    if (!await api.licenseSave(code)) { toast(t('license_fail')); return false; }
+    window.__licenseSaved = code; window.__licenseDraft = code; D.s.licenseEndpoint = endpoint.value.trim().replace(/\/+$/, ''); save(); return true;
+  };
+  return h('section', { class: 'card license-card' }, h('h3', {}, fa ? 'لایسنس · حساب ادمین' : ar ? 'الترخيص · حساب المسؤول' : 'License · Admin'), h('p', { class: 'mu' }, t('license_intro')),
+    h('div', { class: 'license-fields' }, input, endpoint, h('small', { class: 'mu' }, t('license_endpoint_help'))),
+    h('div', { class: 'license-row' },
+      h('button', { onclick: async () => { if (await persist()) { toast(t('license_saved')); render(); } } }, t('license_save')),
+      h('button', { class: 'pr', onclick: async () => {
+        const url = endpoint.value.trim();
+        try { const parsed = new URL(url); if (parsed.protocol !== 'https:' || !parsed.hostname) throw new Error(); } catch { toast(t('license_endpoint_invalid')); return; }
+        if (!await persist()) return;
+        const result = await api.licenseActivate(input.value.trim(), D.s.licenseEndpoint, licenseDeviceId());
+        if (result?.ok && result.plan === 'premium') { D.license = { plan: 'premium', expiresAt: result.expiresAt || null }; save(); toast(t('license_active')); render(); }
+        else { D.license = { plan: 'free' }; toast(result?.error || t('license_invalid')); render(); }
+      } }, t('activate_license'))),
+    saved ? h('small', { class: 'mu' }, (fa ? 'ذخیره شده: ' : ar ? 'محفوظ: ' : 'Saved: ') + '••••' + saved.slice(-4)) : null);
 }
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
@@ -533,6 +563,103 @@ function settings() {
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o || o.__error) return o && toast(t('invalid')); let n = 0; for (const [k, v] of Object.entries(o)) if (typeof v === 'string') n += await addPaths([v], { name: k }); toast('+' + n); } }, t('imp')),
       h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))));
 }
+let acctTab = 'transactions', acctReportMode = 'month';
+const acctMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const acctMoney = value => {
+  try { return new Intl.NumberFormat(loc(), { style: 'currency', currency: D.accounting.currency || 'USD', maximumFractionDigits: 2 }).format(Number(value) || 0); }
+  catch { return `${Number(value) || 0} ${D.accounting.currency || 'USD'}`; }
+};
+const acctId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+function transactionDialog(existing = null) {
+  const type = sel([['income', t('income')], ['expense', t('expense')]], existing?.type || 'expense', () => {});
+  const amount = h('input', { type: 'number', min: '0.01', step: '0.01', required: true, placeholder: t('amount'), value: existing?.amount ?? '' });
+  const date = h('input', { type: 'date', required: true, value: existing?.date || new Date().toISOString().slice(0, 10) });
+  const category = h('input', { placeholder: t('category'), value: existing?.category || '' });
+  const description = h('input', { placeholder: t('description'), value: existing?.description || '' });
+  return modal(existing ? t('transactions') : t('addTransaction'), close => h('div', { class: 'frm accounting-form' }, type, amount, date, category, description,
+    h('button', { class: 'pr', onclick: () => {
+      const n = Number(String(amount.value).replace(/,/g, ''));
+      if (!Number.isFinite(n) || n <= 0 || !date.value) { toast(t('invalid')); return; }
+      close({ ...(existing || {}), id: existing?.id || acctId(), type: type.value, amount: n, date: date.value, category: category.value.trim(), description: description.value.trim() });
+    } }, t('saveRecord'))), [[t('cancel'), null]]);
+}
+async function addOrEditTransaction(existing = null) {
+  const record = await transactionDialog(existing);
+  if (!record) return;
+  const list = D.accounting.transactions, index = list.findIndex(x => x.id === record.id);
+  if (index >= 0) list[index] = record; else list.push(record);
+  save(); render();
+}
+function employeeDialog(existing = null) {
+  const name = h('input', { required: true, placeholder: t('employee'), value: existing?.name || '' });
+  const position = h('input', { placeholder: t('position'), value: existing?.position || '' });
+  const salary = h('input', { type: 'number', min: '0', step: '0.01', required: true, placeholder: t('salary'), value: existing?.salary ?? '' });
+  return modal(t('addEmployee'), close => h('div', { class: 'frm accounting-form' }, name, position, salary,
+    h('button', { class: 'pr', onclick: () => {
+      const n = Number(String(salary.value).replace(/,/g, ''));
+      if (!name.value.trim() || !Number.isFinite(n) || n < 0) { toast(t('invalid')); return; }
+      close({ ...(existing || {}), id: existing?.id || acctId(), name: name.value.trim(), position: position.value.trim(), salary: n });
+    } }, t('saveRecord'))), [[t('cancel'), null]]);
+}
+async function addOrEditEmployee(existing = null) {
+  const record = await employeeDialog(existing);
+  if (!record) return;
+  const list = D.accounting.employees, index = list.findIndex(x => x.id === record.id);
+  if (index >= 0) list[index] = record; else list.push(record);
+  save(); render();
+}
+function accountingView() {
+  const A = D.accounting, locked = ['invoices', 'customers', 'inventory', 'expenses'];
+  const links = ['transactions', 'reports', 'payroll', ...locked];
+  const tabNav = h('div', { class: 'accounting-tabs' }, links.map(key => h('button', { class: 'acct-tab' + (acctTab === key ? ' on' : '') + (locked.includes(key) ? ' locked' : ''), onclick: () => {
+    if (locked.includes(key)) { showPaywall('tool'); return; }
+    acctTab = key; render();
+  } }, (locked.includes(key) ? '🔒 ' : '') + t(key))));
+  const header = h('div', { class: 'accounting-head card' }, h('div', {}, h('h1', {}, t('accounting')), h('p', { class: 'mu' }, D.s.lang === 'fa' ? 'تراکنش‌ها، گزارش‌ها و حقوق در نسخهٔ رایگان فعال‌اند. داده‌ها فقط روی این دستگاه می‌مانند؛ محاسبهٔ مالیات و ارسال اظهارنامه انجام نمی‌شود.' : D.s.lang === 'ar' ? 'المعاملات والتقارير والرواتب متاحة مجاناً. البيانات محلية ولا تشمل احتساب الضرائب.' : 'Transactions, reports and payroll are included in Free. Data stays on this device; tax filings are not calculated.')),
+    h('label', { class: 'acct-currency' }, t('currency') + ' ', sel([['USD', 'USD'], ['EUR', 'EUR'], ['JPY', 'JPY'], ['IRR', 'IRR'], ['AED', 'AED']], A.currency || 'USD', value => { A.currency = value; save(); render(); })));
+  let content;
+  if (acctTab === 'transactions') {
+    const rows = [...A.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(item => h('div', { class: 'acct-row' },
+      h('div', {}, h('strong', {}, item.description || item.category || t(item.type)), h('small', {}, `${item.date || ''}${item.category ? ' · ' + item.category : ''}`)),
+      h('b', { class: item.type === 'income' ? 'acct-income' : 'acct-expense' }, `${item.type === 'income' ? '+' : '−'}${acctMoney(item.amount)}`),
+      h('button', { title: t('save'), onclick: e => { e.stopPropagation(); addOrEditTransaction(item); } }, '✎'),
+      h('button', { title: t('remove'), onclick: e => { e.stopPropagation(); A.transactions = A.transactions.filter(x => x.id !== item.id); save(); render(); } }, '×')));
+    content = h('section', { class: 'card acct-content' }, h('div', { class: 'acct-section-head' }, h('h2', {}, t('transactions')), h('button', { class: 'pr', onclick: () => addOrEditTransaction() }, '＋ ' + t('addTransaction'))),
+      rows.length ? h('div', { class: 'acct-list' }, rows) : h('p', { class: 'mu' }, t('noRecords')));
+  } else if (acctTab === 'reports') {
+    const month = acctReportMode === 'month' ? A.transactions.filter(x => String(x.date || '').startsWith(acctMonth())) : A.transactions;
+    const income = month.filter(x => x.type === 'income').reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    const costs = month.filter(x => x.type === 'expense').reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    const max = Math.max(income, costs, 1);
+    content = h('section', { class: 'card acct-content' }, h('div', { class: 'acct-section-head' }, h('h2', {}, t('reports')),
+      h('div', { class: 'row' }, h('button', { class: acctReportMode === 'month' ? 'pr' : '', onclick: () => { acctReportMode = 'month'; render(); } }, t('monthly')), h('button', { class: acctReportMode === 'all' ? 'pr' : '', onclick: () => { acctReportMode = 'all'; render(); } }, t('allTime')))),
+      h('div', { class: 'acct-summary' }, [['income', income], ['expense', costs], ['acct_net', income - costs]].map(([label, value]) => h('article', { class: 'acct-stat' }, h('small', {}, label === 'acct_net' ? (D.s.lang === 'fa' ? 'مانده خالص' : 'Net balance') : t(label)), h('strong', { class: label === 'income' ? 'acct-income' : label === 'expense' ? 'acct-expense' : '' }, acctMoney(value))))),
+      h('div', { class: 'acct-bars' }, h('div', {}, h('span', {}, t('income')), h('i', {}, h('b', { style: `width:${income / max * 100}%` }))), h('div', {}, h('span', {}, t('expense')), h('i', {}, h('b', { class: 'expense-bar', style: `width:${costs / max * 100}%` })))));
+  } else if (acctTab === 'payroll') {
+    const month = acctMonth(), currentPayroll = A.payroll.filter(p => p.month === month);
+    const due = A.employees.filter(e => !currentPayroll.some(p => p.employeeId === e.id)).reduce((sum, e) => sum + Number(e.salary || 0), 0);
+    const paidTotal = currentPayroll.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const employees = A.employees.map(employee => {
+      const payment = currentPayroll.find(p => p.employeeId === employee.id);
+      return h('div', { class: 'acct-row' }, h('div', {}, h('strong', {}, employee.name), h('small', {}, employee.position || '—')),
+        h('b', {}, acctMoney(employee.salary)),
+        h('button', { class: payment ? 'acct-paid' : '', onclick: () => {
+          if (payment) A.payroll = A.payroll.filter(p => p.id !== payment.id);
+          else A.payroll.push({ id: acctId(), employeeId: employee.id, month, amount: Number(employee.salary || 0), paidAt: new Date().toISOString() });
+          save(); render();
+        } }, payment ? t('markUnpaid') : t('markPaid')),
+        h('button', { title: t('save'), onclick: () => addOrEditEmployee(employee) }, '✎'),
+        h('button', { title: t('remove'), onclick: () => { A.employees = A.employees.filter(x => x.id !== employee.id); A.payroll = A.payroll.filter(p => p.employeeId !== employee.id); save(); render(); } }, '×'));
+    });
+    content = h('section', { class: 'card acct-content' }, h('div', { class: 'acct-section-head' }, h('h2', {}, t('payroll')), h('button', { class: 'pr', onclick: () => addOrEditEmployee() }, '＋ ' + t('addEmployee'))),
+      h('div', { class: 'acct-summary' }, [[D.s.lang === 'fa' ? 'پرداخت‌شده در این ماه' : 'Paid this month', paidTotal], [D.s.lang === 'fa' ? 'باقی‌ماندهٔ حقوق' : 'Payroll due', due]].map(([label, value]) => h('article', { class: 'acct-stat' }, h('small', {}, label), h('strong', {}, acctMoney(value))))),
+      employees.length ? h('div', { class: 'acct-list' }, employees) : h('p', { class: 'mu' }, t('noRecords')));
+  } else {
+    content = h('section', { class: 'card acct-locked' }, h('div', {}, '🔒'), h('h2', {}, t(acctTab)), h('p', {}, t('lockedAccounting')), h('button', { class: 'pr', onclick: () => showPaywall('tool') }, t('license')));
+  }
+  return h('div', { class: 'accounting-view' }, header, tabNav, content);
+}
+
 async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
   const lc = chk(D.s.local, v => { D.s.local = v; save(); tickClock(); });
@@ -1413,14 +1540,14 @@ function toolsView() {
 
 // ---------- shell ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
-const TABS = [['home', '🏠'], ['apps', '🗂️'], ['tools', '🧰'], ['settings', '⚙️']];
+const TABS = [['home', '🏠'], ['apps', '🗂️'], ['accounting', '🧾'], ['tools', '🧰'], ['settings', '⚙️']];
 const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d46b"/><stop offset="1" stop-color="#b8902a"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="62" fill="url(#g)"/><path d="M70 67h116v30H101v31h70v29h-70v32h85v30H70z" fill="#14110a"/><circle cx="185" cy="72" r="11" fill="#fff4c6" opacity=".8"/></svg>' ;
 function render() {
   if (D.license?.plan !== 'premium' && ['monitor','weather','analysis','downloads','browser','video','music','look'].includes(tab)) { tab = 'tools'; setTimeout(() => showPaywall('tool'), 0); }
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; root.dataset.platform = api.isMobile ? 'mobile' : 'desktop'; applyLook(); applyEco();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'tools' ? toolsView() : tab === 'gallery' ? galleryView() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
+  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'tools' ? toolsView() : tab === 'gallery' ? galleryView() : tab === 'accounting' ? accountingView() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
   $('#app').replaceChildren(
     h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }), D.s.showWeatherHeader ? h('div', { class: 'weather-header', title: t('weather'), onclick: () => showPaywall('tool') }, '⛅ ' + (D.weather?.cache?.d?.current?.temperature_2m != null ? Math.round(D.weather.cache.d.current.temperature_2m) + '°' : t('weather'))) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
@@ -1445,6 +1572,12 @@ api.onMon(m => { mon = m; paintMon(); });
 setInterval(tickClock, 1000);
 addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });
 render(); applyEco(); api.appReady();
+if (window.__licenseSaved && D.s.licenseEndpoint) {
+  api.licenseActivate(window.__licenseSaved, D.s.licenseEndpoint, licenseDeviceId()).then(result => {
+    if (result?.ok && result.plan === 'premium') { D.license = { plan: 'premium', expiresAt: result.expiresAt || null }; save(); if (tab === 'tools') render(); }
+    else if (D.license?.plan === 'premium') { D.license = { plan: 'free' }; render(); }
+  });
+}
 setTimeout(async () => {
   const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseSaved || '' });
   const value = await modal(D.s.lang === 'fa' ? 'ورود لایسنس · ESMAIRO Hub' : D.s.lang === 'ar' ? 'إدخال الترخيص · ESMAIRO Hub' : 'Enter license · ESMAIRO Hub', h('div', { class: 'license-prompt' }, h('p', {}, t('license_intro')), input), [[t('license_later'), null], [t('license_save'), () => input.value.trim(), 'pr']]);

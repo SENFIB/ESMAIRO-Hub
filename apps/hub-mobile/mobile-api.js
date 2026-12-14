@@ -92,5 +92,13 @@ window.api = {
   galleryOpen: async item => HubNative.openMedia({ uri: item.uri, mimeType: item.mimeType || (item.type === 'video' ? 'video/*' : 'image/*') }),
   licenseGet: async () => { const result = await HubNative.getLicense(); return result.license || ''; },
   licenseSave: async license => { const result = await HubNative.saveLicense({ license }); return !!result.saved; },
-  licenseActivate: async () => ({ ok: false, error: 'اتصال سرور اعتبارسنجی لایسنس هنوز تنظیم نشده است.' })
+  licenseActivate: async (license, endpoint, deviceId) => {
+    try {
+      const base = new URL(String(endpoint || ''));
+      if (base.protocol !== 'https:') throw new Error('HTTPS Worker URL required');
+      const response = await fetch(base.toString().replace(/\/+$/, '') + '/v1/activate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ license, deviceId, appId: 'com.esmairo.hub' }) });
+      const result = await response.json();
+      return response.ok ? result : { ok: false, error: result.error || 'License verification failed.' };
+    } catch (error) { return { ok: false, error: String(error?.message || error) }; }
+  }
 };

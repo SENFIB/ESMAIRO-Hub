@@ -141,7 +141,23 @@ ipcMain.handle('license:save', (_, value) => {
   try { if (!safeStorage.isEncryptionAvailable()) return false; fs.writeFileSync(LICENSE_FILE(), safeStorage.encryptString(String(value || '').trim())); return true; }
   catch (error) { log('license save ' + error.message); return false; }
 });
-ipcMain.handle('license:activate', async () => ({ ok: false, error: 'License verification API is not configured.' }));
+ipcMain.handle('license:activate', async (_, license, endpoint, deviceId) => {
+  let target;
+  try {
+    target = new URL(String(endpoint || ''));
+    if (target.protocol !== 'https:' || !target.hostname || target.username || target.password) return { ok: false, error: 'A valid HTTPS Worker URL is required.' };
+  } catch { return { ok: false, error: 'A valid HTTPS Worker URL is required.' }; }
+  const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(target.toString().replace(/\/+$/, '') + '/v1/activate', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
+      body: JSON.stringify({ license: String(license || ''), deviceId: String(deviceId || ''), appId: 'com.esmairo.hub' })
+    });
+    const result = await response.json().catch(() => ({}));
+    return response.ok ? result : { ok: false, error: result.error || 'License verification failed.' };
+  } catch (error) { return { ok: false, error: error.name === 'AbortError' ? 'License server timed out.' : 'Could not reach the license server.' }; }
+  finally { clearTimeout(timeout); }
+});
 ipcMain.handle('json:open', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled) return null;
@@ -184,7 +200,15 @@ ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(1500, ms | 0); if 
 // ---------- media helpers ----------
 const MEDIA = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg'], music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'] };
 let FF = null;
-try { FF = require('@ffmpeg-installer/ffmpeg').path.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep); if (!fs.existsSync(FF)) FF = null; } catch (e) { log('ffmpeg ' + e.message); }
+try {
+  const packaged = process.env.ESMAIRO_FFMPEG_PATH || null;
+  if (packaged && fs.existsSync(packaged)) FF = packaged;
+  if (!FF) {
+    const probe = cp.spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', ['ffmpeg'], { encoding: 'utf8', windowsHide: true });
+    const candidate = String(probe.stdout || '').split(/\r?\n/).find(Boolean);
+    if (candidate && fs.existsSync(candidate.trim())) FF = candidate.trim();
+  }
+} catch (e) { log('ffmpeg probe ' + e.message); }
 const ff = args => new Promise(res => {
   if (!FF) return res({ code: -1, err: 'noffmpeg' });
   let err = ''; const c = cp.spawn(FF, args, { windowsHide: true });

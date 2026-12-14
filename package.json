@@ -11,12 +11,14 @@
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
-    "systeminformation": "^5.23.5",
-    "@ffmpeg-installer/ffmpeg": "^1.1.0"
+    "systeminformation": "^5.23.5"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.1.8"
   },
   "build": {
     "appId": "com.esmairo.hub",
@@ -49,9 +51,6 @@
       "artifactName": "ESMAIRO-Hub-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
     },
-    "asarUnpack": [
-      "node_modules/@ffmpeg-installer/**/*"
-    ],
     "fileAssociations": [
       {
         "ext": [
