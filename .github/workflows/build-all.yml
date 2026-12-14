@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
 jobs:
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
