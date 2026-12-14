@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Talks to the ESMIRO Hub license Worker (admin-managed endpoints). */
+/** Talks to the ESMAIRO Hub license Worker (admin-managed endpoints). */
 object WorkerApi {
     const val BASE = "https://esmairo-hub-license.pocof5-2302.workers.dev"
 
@@ -30,7 +30,7 @@ object WorkerApi {
         conn.connectTimeout = 15000
         conn.readTimeout = 15000
         conn.requestMethod = method
-        conn.setRequestProperty("User-Agent", "ESMIRO Hub Admin Android")
+        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Admin Android")
         conn.setRequestProperty("Accept", "application/json")
         conn.setRequestProperty("x-admin-key", adminKey)
         if (body != null) {

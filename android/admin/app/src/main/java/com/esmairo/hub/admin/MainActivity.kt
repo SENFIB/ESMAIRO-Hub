@@ -21,7 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** ESMIRO Hub Admin (Android) — full license & subscription manager. */
+/** ESMAIRO Hub Admin (Android) — full license & subscription manager. */
 class MainActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences("esmairo_admin", Context.MODE_PRIVATE) }
