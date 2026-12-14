@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { FileOpener } from '@capacitor-community/file-opener';
+import { Browser } from '@capacitor/browser';
 
 const HubNative = registerPlugin('HubNative');
 const fileInfo = new Map();
@@ -13,6 +14,7 @@ const mapFile = file => {
 };
 window.api = {
   isMobile: true,
+  openExternal: async url => { try { const target = new URL(String(url || '')); if (target.protocol !== 'https:') return { ok: false }; await Browser.open({ url: target.toString() }); return { ok: true }; } catch (error) { return { ok: false, error: String(error?.message || error) }; } },
   load: async () => { try { return JSON.parse(localStorage.getItem('esmairo-hub-mobile-data-v1') || 'null'); } catch { return null; } },
   save: async data => { try { localStorage.setItem('esmairo-hub-mobile-data-v1', JSON.stringify(data)); return true; } catch { return false; } },
   boot: async () => ({ pop: [] }),

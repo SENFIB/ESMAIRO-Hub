@@ -124,6 +124,10 @@ ipcMain.handle('pick', async (_, k) => {
   }
   return r.filePaths;
 });
+ipcMain.handle('open:external', async (_, value) => {
+  try { const target = new URL(String(value || '')); if (target.protocol !== 'https:' || target.username || target.password) return { ok: false, error: 'Only safe HTTPS links can be opened.' }; return await ext(target.toString()); }
+  catch { return { ok: false, error: 'Invalid external URL.' }; }
+});
 ipcMain.handle('data:load', () => {
   try { return JSON.parse(fs.readFileSync(F(), 'utf8')); }
   catch (e) { if (fs.existsSync(F())) try { fs.copyFileSync(F(), F() + '.corrupt'); } catch {} return null; }

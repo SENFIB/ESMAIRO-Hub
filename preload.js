@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer: r, webUtils } = require('electron');
 const i = n => (...a) => r.invoke(n, ...a);
 contextBridge.exposeInMainWorld('api', {
-  load: i('data:load'), save: i('data:save'), icon: i('icon'), info: i('path:info'),
+  load: i('data:load'), save: i('data:save'), icon: i('icon'), info: i('path:info'), openExternal: i('open:external'),
   licenseGet: i('license:get'), licenseSave: i('license:save'), licenseActivate: i('license:activate'), galleryList: i('gallery:list'), galleryOpen: i('gallery:open'),
   launch: i('launch'), pick: i('pick'), boot: i('boot'), jsonOpen: i('json:open'),
   jsonSave: i('json:save'), prefs: i('prefs'), openDate: i('opendate'), setTitle: i('app:title'),

@@ -15,6 +15,7 @@ const h = (tag, a = {}, ...kids) => {
 const T = {
 home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','لایسنس','الترخيص'],header:['Header','سربرگ','الرأس'],gallery:['Gallery','گالری','المعرض'],license_ph:['Enter your license code','کد لایسنس را وارد کنید','أدخل رمز الترخيص'],license_intro:['Save your license code here. It will not unlock Premium until the license server is connected and verifies it.','کد لایسنس را اینجا وارد کنید. تا زمان اتصال و تأیید سرور، Premium فعال نمی‌شود.','أدخل رمز الترخيص هنا. لن يتم تفعيل Premium قبل ربط خادم الترخيص والتحقق منه.'],license_save:['Save license','ذخیرهٔ لایسنس','حفظ الترخيص'],license_saved:['Saved on this device; server verification is still pending.','روی این دستگاه ذخیره شد؛ تأیید سرور هنوز انجام نشده است.','حُفظ على هذا الجهاز، وما زال التحقق من الخادم معلقاً.'],license_fail:['Could not save the license code.','ذخیرهٔ کد لایسنس انجام نشد.','تعذر حفظ رمز الترخيص.'],license_later:['Not now','بعداً','ليس الآن'],gallery_open:['Open phone gallery','باز کردن گالری گوشی','فتح معرض الهاتف'],gallery_empty:['No photos or videos found.','عکس یا ویدئویی پیدا نشد.','لم يتم العثور على صور أو مقاطع.'],gallery_loading:['Loading gallery…','در حال بارگذاری گالری…','جارٍ تحميل المعرض…'],gallery_windows:['Pictures and videos from your Windows folders','عکس‌ها و ویدئوهای پوشه‌های ویندوز','صور ومقاطع من مجلدات ويندوز'],gallery_android:['Phone photos and videos','عکس‌ها و ویدئوهای گوشی','صور ومقاطع الهاتف'],gallery_permission:['Gallery permission is needed to show phone media.','برای نمایش رسانه‌های گوشی باید دسترسی گالری داده شود.','يلزم منح إذن المعرض لعرض وسائط الهاتف.'],gallery_all:['Open','باز کردن','فتح'],
 favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],accounting:['Accounting','حسابداری','المحاسبة'],transactions:['Transactions','تراکنش‌ها','المعاملات'],reports:['Reports','گزارش‌ها','التقارير'],payroll:['Payroll','حقوق و دستمزد','الرواتب'],invoices:['Invoices','فاکتورها','الفواتير'],customers:['Customers','مشتریان','العملاء'],inventory:['Inventory','موجودی کالا','المخزون'],expenses:['Expenses','هزینه‌ها','المصروفات'],addTransaction:['Add transaction','ثبت تراکنش','إضافة معاملة'],addEmployee:['Add employee','افزودن کارمند','إضافة موظف'],income:['Income','درآمد','دخل'],expense:['Expense','هزینه','مصروف'],amount:['Amount','مبلغ','المبلغ'],date:['Date','تاریخ','التاريخ'],category:['Category','دسته‌بندی','الفئة'],description:['Description','شرح','الوصف'],saveRecord:['Save record','ذخیره','حفظ'],noRecords:['No records yet','هنوز موردی ثبت نشده','لا توجد سجلات بعد'],monthly:['This month','این ماه','هذا الشهر'],allTime:['All time','از ابتدا','الإجمالي'],salary:['Monthly salary','حقوق ماهانه','الراتب الشهري'],employee:['Employee','کارمند','الموظف'],position:['Position','سمت','المنصب'],paid:['Paid','پرداخت شد','مدفوع'],markPaid:['Mark paid','ثبت پرداخت','تسجيل الدفع'],markUnpaid:['Mark unpaid','لغو پرداخت','إلغاء الدفع'],lockedAccounting:['Available with Premium','با Premium فعال می‌شود','متاح مع Premium'],currency:['Currency','واحد پول','العملة'],license_endpoint:['Cloudflare Worker URL','آدرس Worker کلودفلر','رابط Cloudflare Worker'],license_endpoint_help:['Paste the HTTPS URL of your deployed license Worker. Never paste your admin token here.','آدرس HTTPS مربوط به Worker لایسنس را وارد کنید؛ توکن ادمین را اینجا وارد نکنید.','ألصق رابط HTTPS لـ Worker الترخيص. لا تضع رمز المسؤول هنا.'],activate_license:['Verify and activate','بررسی و فعال‌سازی','التحقق والتفعيل'],license_invalid:['License could not be verified. Check the code and Worker URL.','لایسنس تأیید نشد؛ کد و آدرس Worker را بررسی کنید.','تعذر التحقق من الترخيص. تحقق من الرمز والرابط.'],license_active:['Premium license activated.','لایسنس Premium فعال شد.','تم تفعيل ترخيص Premium.'],license_endpoint_invalid:['Use a valid HTTPS Worker URL.','آدرس معتبر HTTPS وارد کنید.','أدخل رابط HTTPS صالحًا.'],
+price_title:['Premium subscription','اشتراک پرمیوم','اشتراك بريميوم'],purchase_title:['Request subscription by email','درخواست خرید اشتراک','طلب الاشتراك عبر البريد'],purchase_desc:['Choose a plan and continue with USDT checkout.','برای خرید، فقط ایمیلت را وارد کن؛ موضوع و متن درخواست خودکار ارسال می‌شود.','اختر الخطة وتابع الدفع بعملة USDT.'],purchase_email:['Your email address','ایمیل شما','بريدك الإلكتروني'],purchase_send:['Send purchase request','ارسال درخواست خرید','إرسال طلب الاشتراك'],purchase_wait:['Sending…','در حال ارسال…','جارٍ الإرسال…'],purchase_sent:['Request sent. We will reply to your email.','درخواست ارسال شد؛ برای هماهنگی پرداخت به ایمیلت پاسخ می‌دهیم.','تم إرسال الطلب. سنرد على بريدك الإلكتروني.'],purchase_limit:['Only one purchase request per email every 24 hours.','با هر ایمیل فقط هر ۲۴ ساعت یک درخواست خرید می‌توانی بفرستی.','يمكن إرسال طلب شراء واحد فقط لكل بريد خلال 24 ساعة.'],feedback_title:['Send feedback','ارسال بازخورد','إرسال ملاحظات'],feedback_desc:['Report a problem or suggest an improvement.','ایمیل و توضیحت را بنویس؛ پیام مستقیم برای پشتیبانی ارسال می‌شود.','أبلغ عن مشكلة أو اقترح تحسيناً.'],feedback_email:['Your email','ایمیل شما','بريدك الإلكتروني'],feedback_message:['Describe the issue or suggestion','ایراد یا پیشنهادت را بنویس','اكتب المشكلة أو الاقتراح'],feedback_send:['Send feedback','ارسال بازخورد','إرسال الملاحظات'],feedback_sent:['Feedback sent. Thank you.','بازخورد ارسال شد؛ ممنون.','تم إرسال الملاحظات. شكراً.'],plan_month:['1 month','۱ ماهه','شهر واحد'],plan_quarter:['3 months','۳ ماهه','3 أشهر'],plan_year:['12 months','۱۲ ماهه','12 شهراً'],plan_usdt:['USDT','تتر','USDT'],plan_toman:['Toman','تومان','تومان'],checkout_open:['Open secure checkout','رفتن به پرداخت امن','فتح الدفع الآمن'],checkout_wait:['After paying, return here and check payment status.','بعد از پرداخت به برنامه برگرد و وضعیت را بررسی کن.','بعد الدفع، ارجع إلى هنا وتحقق من الحالة.'],checkout_check:['Check payment','بررسی پرداخت','تحقق من الدفع'],checkout_paid:['Payment confirmed; Premium is activated.','پرداخت تأیید شد و اشتراک فعال شد.','تم تأكيد الدفع وتفعيل الاشتراك.'],checkout_pending:['Payment is not confirmed yet.','پرداخت هنوز تأیید نشده است.','لم يتم تأكيد الدفع بعد.'],feedback_button:['Feedback','بازخورد','ملاحظات'],owner_hidden:['Your email is sent privately; the recipient is not shown.','ایمیل مقصد برای کاربران نمایش داده نمی‌شود.','يتم إرسال البريد بشكل خاص ولا يظهر عنوان المستلم.'],
 add:['Add','افزودن','إضافة'],search:['Search…','جستجو…','بحث…'],launch:['Launch','اجرا','تشغيل'],rename:['Rename','تغییر نام','إعادة تسمية'],
 remove:['Remove from launcher','حذف از لانچر','إزالة من المشغّل'],icon:['Change icon','تغییر آیکون','تغيير الأيقونة'],pin:['Pin','سنجاق','تثبيت'],
 unpin:['Unpin','برداشتن سنجاق','إلغاء التثبيت'],hide:['Hide','پنهان کردن','إخفاء'],unhide:['Show','نمایش','إظهار'],fav:['Favorite','علاقه‌مندی','المفضلة'],
@@ -507,6 +508,20 @@ function paintMon() {
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
 const setMonConfig = (ms, sensors) => D.license?.plan === 'premium' ? api.monCfg(ms, sensors) : Promise.resolve(true);
+const LICENSE_API = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
+const PLAN_META = {
+  month: { months: 1, usdt: 3, toman: 300000 },
+  quarter: { months: 3, usdt: 8, toman: 800000 },
+  year: { months: 12, usdt: 28, toman: 2800000 }
+};
+async function licenseRequest(path, body) {
+  const response = await fetch((D.s.licenseEndpoint || LICENSE_API).replace(/\/+$/, '') + path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.ok === false) throw new Error(result.error || `Request failed (${response.status}).`);
+  return result;
+}
 function licenseDeviceId() {
   const key = 'esmairo-hub-license-device-id';
   try {
@@ -516,34 +531,113 @@ function licenseDeviceId() {
   } catch { return 'device-' + Math.random().toString(36).slice(2); }
 }
 function licenseSettingsCard() {
-  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar', saved = window.__licenseSaved || '';
+  const saved = window.__licenseSaved || '';
   const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseDraft ?? saved, oninput: e => { window.__licenseDraft = e.target.value; } });
-  const endpoint = h('input', { type: 'url', class: 'license-input', autocomplete: 'url', placeholder: 'https://your-worker.workers.dev', value: D.s.licenseEndpoint || '' });
   const persist = async () => {
     const code = input.value.trim();
     if (!code) { toast(t('license_ph')); return false; }
     if (!await api.licenseSave(code)) { toast(t('license_fail')); return false; }
-    window.__licenseSaved = code; window.__licenseDraft = code; D.s.licenseEndpoint = endpoint.value.trim().replace(/\/+$/, ''); save(); return true;
+    window.__licenseSaved = code; window.__licenseDraft = code; D.s.licenseEndpoint = D.s.licenseEndpoint || LICENSE_API; save(); return true;
   };
-  return h('section', { class: 'card license-card' }, h('h3', {}, fa ? 'لایسنس · حساب ادمین' : ar ? 'الترخيص · حساب المسؤول' : 'License · Admin'), h('p', { class: 'mu' }, t('license_intro')),
-    h('div', { class: 'license-fields' }, input, endpoint, h('small', { class: 'mu' }, t('license_endpoint_help'))),
+  return h('section', { class: 'card license-card' }, h('h3', {}, t('license')),
+    h('p', { class: 'mu' }, t('license_intro')),
+    h('div', { class: 'license-fields' }, input),
     h('div', { class: 'license-row' },
       h('button', { onclick: async () => { if (await persist()) { toast(t('license_saved')); render(); } } }, t('license_save')),
       h('button', { class: 'pr', onclick: async () => {
-        const url = endpoint.value.trim();
-        try { const parsed = new URL(url); if (parsed.protocol !== 'https:' || !parsed.hostname) throw new Error(); } catch { toast(t('license_endpoint_invalid')); return; }
+        D.s.licenseEndpoint = D.s.licenseEndpoint || LICENSE_API;
         if (!await persist()) return;
         const result = await api.licenseActivate(input.value.trim(), D.s.licenseEndpoint, licenseDeviceId());
         if (result?.ok && result.plan === 'premium') { D.license = { plan: 'premium', expiresAt: result.expiresAt || null }; save(); toast(t('license_active')); render(); }
-        else { D.license = { plan: 'free' }; toast(result?.error || t('license_invalid')); render(); }
+        else { D.license = { plan: 'free' }; save(); toast(result?.error || t('license_invalid')); render(); }
       } }, t('activate_license'))),
-    saved ? h('small', { class: 'mu' }, (fa ? 'ذخیره شده: ' : ar ? 'محفوظ: ' : 'Saved: ') + '••••' + saved.slice(-4)) : null);
+    saved ? h('small', { class: 'mu' }, (D.s.lang === 'fa' ? 'ذخیره شده: ' : D.s.lang === 'ar' ? 'محفوظ: ' : 'Saved: ') + '••••' + saved.slice(-4)) : null);
+}
+function subscriptionCard() {
+  const fa = D.s.lang === 'fa', ar = D.s.lang === 'ar';
+  const order = [['month', t('plan_month')], ['quarter', t('plan_quarter')], ['year', t('plan_year')]];
+  const priceText = id => fa ? `${new Intl.NumberFormat('fa-IR').format(PLAN_META[id].toman)} ${t('plan_toman')}` : `${PLAN_META[id].usdt} ${t('plan_usdt')}`;
+  const planSelect = h('select', { class: 'license-input' }, order.map(([id, label]) => h('option', { value: id }, `${label} · ${priceText(id)}`)));
+  const email = h('input', { type: 'email', class: 'license-input', autocomplete: 'email', placeholder: t('purchase_email'), maxlength: '254' });
+  const status = h('p', { class: 'mu license-status' }, '');
+  const payment = h('div', { class: 'license-payment', hidden: true });
+  let pollBusy = false;
+  const storageKey = 'esmairo-hub-pending-checkout-v1';
+  const readPending = () => { try { const p = JSON.parse(localStorage.getItem(storageKey) || 'null'); return p && p.orderId && p.accessToken ? p : null; } catch { return null; } };
+  const finishCheck = async pending => {
+    status.textContent = t('checkout_wait');
+    try {
+      const state = await licenseRequest('/v1/checkout/status', { orderId: pending.orderId, accessToken: pending.accessToken });
+      if (!state.paid || !state.license) { status.textContent = t('checkout_pending'); return; }
+      if (!await api.licenseSave(state.license)) throw new Error(t('license_fail'));
+      const activated = await api.licenseActivate(state.license, D.s.licenseEndpoint || LICENSE_API, licenseDeviceId());
+      if (!activated?.ok || activated.plan !== 'premium') throw new Error(activated?.error || t('license_invalid'));
+      window.__licenseSaved = state.license; D.license = { plan: 'premium', expiresAt: activated.expiresAt || state.expiresAt || null }; save();
+      localStorage.removeItem(storageKey); if (window.__licensePollTimer) clearInterval(window.__licensePollTimer); window.__licensePollTimer = null; status.textContent = t('checkout_paid'); payment.replaceChildren(); payment.hidden = true; render();
+    } catch (error) { status.textContent = error.message || t('checkout_pending'); }
+  };
+  const poll = async pending => { if (pollBusy) return; pollBusy = true; try { await finishCheck(pending); } finally { pollBusy = false; } };
+  const showPending = pending => {
+    window.__pendingLicenseCheckout = pending;
+    payment.replaceChildren(
+      h('button', { class: 'pr', onclick: async () => { if (api.openExternal) await api.openExternal(pending.checkoutUrl); else window.open(pending.checkoutUrl, '_blank', 'noopener'); } }, t('checkout_open')),
+      h('button', { onclick: () => poll(pending) }, t('checkout_check'))
+    );
+    payment.hidden = false; status.textContent = t('checkout_wait');
+    if (window.__licensePollTimer) clearInterval(window.__licensePollTimer);
+    window.__licensePollTimer = setInterval(() => poll(pending), 15000);
+  };
+  const existingPending = readPending();
+  if (existingPending) showPending(existingPending);
+  const startCheckout = async id => {
+    status.textContent = t('checkout_wait');
+    try {
+      const orderInfo = await licenseRequest('/v1/checkout', { plan: id, deviceId: licenseDeviceId(), appId: 'com.esmairo.hub', language: D.s.lang });
+      const pending = { orderId: orderInfo.orderId, accessToken: orderInfo.accessToken, checkoutUrl: orderInfo.checkoutUrl, createdAt: Date.now() };
+      localStorage.setItem(storageKey, JSON.stringify(pending));
+      showPending(pending);
+    } catch (error) { status.textContent = error.message || t('checkout_pending'); }
+  };
+  const submit = h('button', { class: 'pr', onclick: async () => {
+    const id = planSelect.value;
+    if (fa) {
+      const address = email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { status.textContent = t('purchase_email'); return; }
+      status.textContent = t('purchase_wait');
+      try { await licenseRequest('/v1/purchase-request', { email: address, plan: id, language: 'fa' }); status.textContent = t('purchase_sent'); email.value = ''; }
+      catch (error) { status.textContent = error.message || t('purchase_limit'); }
+      return;
+    }
+    await startCheckout(id);
+  } }, fa ? t('purchase_send') : t('checkout_open'));
+  return h('section', { class: 'card license-card' }, h('h3', {}, t('price_title')), h('p', { class: 'mu' }, t('purchase_desc')),
+    h('div', { class: 'plan-prices' }, order.map(([id, label]) => h('div', { class: 'plan-price' }, h('b', {}, priceText(id)), h('small', {}, label)))),
+    planSelect,
+    fa ? h('div', { class: 'license-fields' }, email, h('small', { class: 'mu' }, t('owner_hidden')), h('small', { class: 'mu' }, t('purchase_limit'))) : null,
+    submit, status, payment);
+}
+function feedbackCard() {
+  const email = h('input', { type: 'email', class: 'license-input', autocomplete: 'email', maxlength: '254', placeholder: t('feedback_email') });
+  const message = h('textarea', { class: 'license-input', rows: '4', maxlength: '4000', placeholder: t('feedback_message') });
+  const status = h('p', { class: 'mu license-status' }, '');
+  const submit = h('button', { class: 'pr', onclick: async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { status.textContent = t('feedback_email'); return; }
+    if (message.value.trim().length < 5) { status.textContent = t('feedback_message'); return; }
+    submit.disabled = true; status.textContent = '…';
+    try { await licenseRequest('/v1/feedback', { email: email.value.trim(), message: message.value.trim(), language: D.s.lang }); status.textContent = t('feedback_sent'); email.value = ''; message.value = ''; }
+    catch (error) { status.textContent = error.message || t('feedback_sent'); }
+    finally { submit.disabled = false; }
+  } }, t('feedback_send'));
+  return h('section', { class: 'card license-card' }, h('h3', {}, t('feedback_title')), h('p', { class: 'mu' }, t('feedback_desc')),
+    h('div', { class: 'license-fields' }, email, message, h('small', { class: 'mu' }, t('owner_hidden'))), submit, status);
 }
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   return h('div', { class: 'set' },
     licenseSettingsCard(),
+    D.license?.plan === 'premium' ? null : subscriptionCard(),
+    feedbackCard(),
     sec(t('g_general'), row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
       row(t('weather') + ' · ' + t('header'), chk(S.showWeatherHeader, v => set('showWeatherHeader', v))),
@@ -555,7 +649,7 @@ function settings() {
       row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); setMonConfig(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
     sec(t('apps'), row(t('dupes'), chk(S.dupes, v => set('dupes', v, false))), row(t('s_pcin'), sel([['workspace', t('s_wsp')], ['windows', t('s_winx')]], S.pcIn, v => set('pcIn', v, false))), row(t('s_webopen'), sel([['builtin', t('s_inbr')], ['system', t('s_sysbr')]], S.webOpen, v => set('webOpen', v, false))), row(t('defsort'), sel(SORTS.map(v => [v, t('o_' + v)]), S.sort, v => set('sort', v, false)))),
     sec(t('look'), h('p', { class: 'mu' }, t('look')), lookView()),
-    sec(t('license'), h('p', {}, D.s.lang === 'fa' ? 'نسخهٔ رایگان: حداکثر ۵ برنامهٔ شخصی. ابزارهای Premium قفل هستند؛ سرویس تأیید لایسنس هنوز متصل نشده است.' : D.s.lang === 'ar' ? 'الخطة المجانية: 5 تطبيقات شخصية. أدوات Premium مقفلة ولم يتم ربط خدمة الترخيص بعد.' : 'Free plan: up to 5 personal apps. Premium tools are locked; license verification is not connected yet.'), h('button', { onclick: () => showPaywall('license') }, D.s.lang === 'fa' ? 'مدیریت لایسنس' : D.s.lang === 'ar' ? 'إدارة الترخيص' : 'Manage license')),
+    sec(t('license'), h('p', {}, D.s.lang === 'fa' ? 'نسخهٔ رایگان تا ۵ برنامهٔ شخصی را پشتیبانی می‌کند. برای خرید اشتراک، پلن و روش پرداخت را در بالای همین تنظیمات انتخاب کن.' : D.s.lang === 'ar' ? 'تدعم الخطة المجانية حتى 5 تطبيقات شخصية. لشراء الاشتراك، اختر الخطة وطريقة الدفع أعلاه.' : 'The Free plan supports up to 5 personal apps. To subscribe, choose a plan and payment method above.'), h('button', { onclick: () => showPaywall('license') }, D.s.lang === 'fa' ? 'مشاهدهٔ پلن‌ها' : D.s.lang === 'ar' ? 'عرض الخطط' : 'View plans')),
     gsyncSec(), defAppsSec(),
     sec(t('data'), h('div', { class: 'row' },
       h('button', { onclick: async () => { if (await api.jsonSave(D)) toast(t('done')); } }, t('backup')),
@@ -1510,8 +1604,8 @@ function showPaywall(reason = 'tool') {
   const title = reason === 'limit' ? (fa ? 'محدودیت نسخهٔ رایگان' : ar ? 'حد النسخة المجانية' : 'Free plan limit reached') : 'ESMAIRO Hub Premium';
   const msg = reason === 'limit'
     ? (fa ? 'در نسخهٔ رایگان حداکثر ۵ برنامهٔ شخصی می‌توانید اضافه کنید. فعال‌سازی Premium پس از اتصال سرویس لایسنس انجام می‌شود.' : ar ? 'تسمح الخطة المجانية بإضافة 5 تطبيقات شخصية فقط.' : 'The Free plan allows up to 5 personal applications.')
-    : (fa ? 'این ابزار در نسخهٔ Premium فعال می‌شود. اتصال و تأیید لایسنس Cloudflare هنوز پیکربندی نشده است.' : ar ? 'هذه الأداة متاحة في Premium. لم يتم إعداد خدمة ترخيص Cloudflare بعد.' : 'This feature is Premium. The Cloudflare license service is not configured yet.');
-  modal(title, h('div', { class: 'premium-message' }, h('p', {}, msg), h('small', {}, fa ? 'طرح فعلی: رایگان' : ar ? 'الخطة الحالية: مجانية' : 'Current plan: Free')), [[t('done'), true, 'pr']]);
+    : (fa ? 'این ابزار در اشتراک Premium فعال می‌شود.' : ar ? 'هذه الميزة متاحة ضمن اشتراك Premium.' : 'This feature is included with Premium.');
+  modal(title, h('div', { class: 'premium-message' }, h('p', {}, msg), h('small', {}, fa ? 'طرح فعلی: رایگان' : ar ? 'الخطة الحالية: مجانية' : 'Current plan: Free')), [[t('done'), true], [fa ? 'دیدن قیمت و خرید' : ar ? 'عرض الأسعار والشراء' : 'View plans', () => { tab = 'settings'; render(); }, 'pr']]);
 }
 function openPremiumTool(id) {
   if (D.license?.plan !== 'premium') { showPaywall('tool'); return; }
@@ -1564,6 +1658,7 @@ function render() {
 mq.onchange = () => render();
 boot = await api.boot();
 const saved = await api.load(); applyLoaded(saved || {});
+D.s.licenseEndpoint = D.s.licenseEndpoint || LICENSE_API;
 try { window.__licenseSaved = await api.licenseGet() || ''; } catch { window.__licenseSaved = ''; }
 if (!saved) save();
 api.prefs(D.s); setMonConfig(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
@@ -1578,10 +1673,5 @@ if (window.__licenseSaved && D.s.licenseEndpoint) {
     else if (D.license?.plan === 'premium') { D.license = { plan: 'free' }; render(); }
   });
 }
-setTimeout(async () => {
-  const input = h('input', { type: 'password', class: 'license-input', autocomplete: 'off', placeholder: t('license_ph'), value: window.__licenseSaved || '' });
-  const value = await modal(D.s.lang === 'fa' ? 'ورود لایسنس · ESMAIRO Hub' : D.s.lang === 'ar' ? 'إدخال الترخيص · ESMAIRO Hub' : 'Enter license · ESMAIRO Hub', h('div', { class: 'license-prompt' }, h('p', {}, t('license_intro')), input), [[t('license_later'), null], [t('license_save'), () => input.value.trim(), 'pr']]);
-  if (value) { const ok = await api.licenseSave(value); if (ok) { window.__licenseSaved = value; toast(t('license_saved')); } else toast(t('license_fail')); }
-}, 250);
 api.apps().then(async () => { boot = await api.boot(); render(); });
 })();

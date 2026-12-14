@@ -1,73 +1,65 @@
-# ESMAIRO Hub license service (Cloudflare Worker + D1)
+# ESMAIRO Hub license, checkout, and contact Worker
 
-This Worker issues one-time, high-entropy license codes, stores only their SHA-256 hashes in D1, checks expiry/revocation, and limits the number of devices per license. The desktop and Android apps call `POST /v1/activate` over HTTPS. Premium access is never granted from imported app data.
+This Worker serves license activation, manual license issuing, Persian purchase requests, feedback email, and USDT checkout. It uses the D1 database bound as `DB`. The shared renderer is used by both the Windows Hub and Android Hub app.
 
-> This is a practical first sales backend, not a substitute for a payment provider or a guarantee against a modified client. Payment collection is manual: issue a code only after confirming payment. Never put `ADMIN_TOKEN` in the app, repository, screenshots, or customer-facing instructions.
+## Initial prices
 
-## Deploy it to your Cloudflare account
+Prices are editable in `src/index.js` (`PLANS`) and `renderer/app.js` (`PLAN_META`):
 
-Requirements: a Cloudflare account with Workers and D1 enabled, Node.js 20+, and `npm`.
+| Term | Persian UI | English/Arabic UI |
+|---|---:|---:|
+| 1 month | 300,000 toman | 3 USDT |
+| 3 months | 800,000 toman | 8 USDT |
+| 12 months | 2,800,000 toman | 28 USDT |
 
-1. Open a terminal at this folder and authenticate Wrangler:
-   ```sh
-   npx wrangler login
-   ```
-2. Create the D1 database:
-   ```sh
-   npx wrangler d1 create esmairo-hub-licenses
-   ```
-   Copy the returned database UUID into `wrangler.toml`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
-3. Create the tables in the remote database:
-   ```sh
-   npx wrangler d1 execute esmairo-hub-licenses --remote --file=./schema.sql
-   ```
-4. Create a long, private admin token locally, then add it as a Cloudflare Worker secret. Do not commit the token or put it in the app:
-   ```sh
-   openssl rand -hex 32
-   npx wrangler secret put ADMIN_TOKEN
-   ```
-   Save the generated value in your password manager, then paste it only into Wrangler's secure prompt. You will need the same token for issuing/revoking codes. If OpenSSL isn't available, generate a random 32-byte token with a password manager.
-5. Deploy:
-   ```sh
-   npx wrangler deploy
-   ```
-   Wrangler prints a URL like `https://esmairo-hub-license.<your-subdomain>.workers.dev`. Check it:
-   ```sh
-   curl https://esmairo-hub-license.<your-subdomain>.workers.dev/health
-   ```
-6. In ESMAIRO Hub, open **Settings → License**, paste that HTTPS Worker URL, enter a license code, and choose **Verify and activate**. Entering a code alone does not enable Premium.
+These are starter prices, not a live currency conversion. Persian users submit a fixed purchase request by email; payment is arranged manually. English and Arabic users use the NOWPayments USDT checkout. Lifetime access is not offered.
 
-Optional: attach a custom domain to the Worker in Cloudflare when you are ready to use a branded license URL. The app accepts any HTTPS Worker/custom-domain URL entered by the owner; it never needs your Cloudflare login credentials.
+## Existing Cloudflare setup
 
-## Issue a license after payment
+The production Worker name is `esmairo-hub-license`; D1 binding name is `DB`, and the database is `esmairo-hub-licenses`. The app's default API URL is `https://esmairo-hub-license.pocof5-2302.workers.dev`.
 
-Use the Worker URL and the admin token from your own secure terminal. `expiresAt` may be omitted for a perpetual license; `maxDevices` defaults to one and is capped at 20. The raw code is shown only once—copy it immediately and deliver it privately to the paid customer.
+For an existing D1 database, run the contents of `migrations/001_sales_and_subscription.sql` **once** in its Cloudflare D1 Console before deploying the updated Worker. It adds the pending/active license state, checkout orders, and email rate-limit tables. Do not re-run the `ALTER TABLE` statement after it succeeds.
 
-PowerShell example:
+To update the Worker without local developer tools: open Cloudflare Dashboard → Workers & Pages → `esmairo-hub-license` → Edit code; replace the editor contents with `src/index.js` from this repository, then Save and deploy. Existing binding `DB` and `ADMIN_TOKEN` should remain configured.
 
-```powershell
-$base = 'https://esmairo-hub-license.<your-subdomain>.workers.dev'
-$body = @{ customer = 'customer@example.com'; maxDevices = 1; expiresAt = '2027-12-13T00:00:00Z' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "$base/admin/licenses" `
-  -Headers @{ Authorization = "Bearer $env:HUB_ADMIN_TOKEN" } `
-  -ContentType 'application/json' -Body $body
-```
+## Required Worker secrets
 
-Set `$env:HUB_ADMIN_TOKEN` in that terminal from your password manager first. For a perpetual license, omit `expiresAt` from `$body`. Keep the resulting code in your own order records; the service deliberately cannot recover a lost raw code.
+Keep all values in Cloudflare **Settings → Variables and Secrets**; never add them to the app or GitHub.
 
-## Manage licenses
+- `ADMIN_TOKEN`: current admin bearer token. Used by the browser license admin page at `/admin`.
+- `LICENSE_SIGNING_SECRET`: a new random secret (at least 32 random bytes). Used to derive the paid order's license code without storing plaintext codes in D1.
+- `NOWPAYMENTS_API_KEY`: the merchant API key from NOWPayments.
+- `NOWPAYMENTS_IPN_SECRET`: the matching IPN/webhook secret from NOWPayments.
+- `MAIL_SCRIPT_URL`: deployed Google Apps Script Web App URL ending in `/exec`.
+- `MAIL_SHARED_SECRET`: random shared secret, also stored in Apps Script Script Properties.
 
-- List metadata (no raw license codes): `GET /admin/licenses`
-- List a code's activated devices: `GET /admin/licenses/<license-id>/devices`
-- Revoke a code immediately: `POST /admin/licenses/<license-id>/revoke`
-- Remove a device activation to free a seat: `DELETE /admin/licenses/<license-id>/devices/<device-id>`
+After changing secrets, save/deploy if the dashboard asks. The Worker creates NOWPayments invoices for USDT on the TRC20 network, verifies signed `finished` notifications, grants the selected number of calendar months, and lets the app retrieve and activate the code on the device that started checkout. The customer returns to the app and taps **Check payment** after the hosted payment completes. Configure the receiving/payout wallet in the NOWPayments account; payments are processed by that service, not sent directly from Cloudflare to a wallet.
 
-All admin routes require `Authorization: Bearer <ADMIN_TOKEN>`. The ID comes from the issue response/list response. Keep the admin token private.
+## Email relay using the owner's Gmail account
 
-## API expected by the app
+The recipient address is deliberately **not** in the app or Worker source. `email-sender/Code.gs` is a Google Apps Script relay; it gets the private recipient from Script Properties and sends the fixed purchase email or feedback email using the owner's Gmail account.
 
-- `POST /v1/activate` with `{ "license": "ESM-…", "deviceId": "…", "appId": "com.esmairo.hub" }`
-- Success: `{ "ok": true, "plan": "premium", "expiresAt": null, "appId": "com.esmairo.hub" }`
-- The service rejects invalid/revoked/expired codes, another app ID, and activations beyond the device limit.
+1. While signed into the intended Gmail account, create a project at `script.google.com` and paste `email-sender/Code.gs` into `Code.gs`.
+2. In **Project Settings → Script Properties**, add `MAIL_TO` (the owner's private inbox) and `MAIL_SHARED_SECRET` (a random secret).
+3. Deploy as **Web app**, execute as the owner, and allow access to **Anyone**. The secret check in `doPost` prevents untrusted callers from sending mail. Authorize Gmail sending when Google prompts.
+4. Copy the web app `/exec` URL into Cloudflare secret `MAIL_SCRIPT_URL`; set the same `MAIL_SHARED_SECRET` as a Cloudflare secret.
 
-Use Cloudflare's Worker logs and D1 dashboard for operations. There is no automatic checkout yet; connect a payment provider/webhook separately before promising automated purchases. Do not describe the current UI-only feature gates as tamper-proof DRM: client-side controls can be patched, so keep paid value in server-backed services where appropriate.
+The Persian purchase endpoint accepts only an email and a plan ID; subject/body and recipient are created server-side. Each normalized email can send one request per 24 hours. Feedback accepts an email and message; it is rate-limited per email. Neither endpoint returns or exposes the destination inbox.
+
+## Manual Toman orders
+
+Persian users submit a purchase request. After arranging card payment manually, open `https://esmairo-hub-license.pocof5-2302.workers.dev/admin` in a browser, enter `ADMIN_TOKEN`, select the term, and issue a code. The raw code is displayed once; copy it and send it privately to the buyer. No PowerShell, Git, or Node.js is needed on the owner's computer.
+
+## API overview
+
+- `GET /health` — public health check.
+- `GET /v1/plans?language=fa|en|ar` — localized prices.
+- `POST /v1/activate` — verify a license and bind a device.
+- `POST /v1/purchase-request` — Persian purchase request; rate-limited per email for 24 hours.
+- `POST /v1/feedback` — feedback relay.
+- `POST /v1/checkout` — create an English/Arabic USDT invoice.
+- `POST /v1/payments/nowpayments/ipn` — signed NOWPayments status callback.
+- `POST /v1/checkout/status` — verify a private order token and retrieve/activate its code after payment.
+- `/admin` — browser page for manually issuing licenses; API routes beneath `/admin/` require the bearer token.
+
+Payment automation remains inactive until NOWPayments credentials and the email relay URL/shared secret are configured. Never send admin, payment, or mail secrets in chat.
