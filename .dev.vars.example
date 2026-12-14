@@ -1,0 +1,11 @@
+# Copy this file to ".dev.vars" and fill in your own values.
+# .dev.vars is git-ignored and must never be committed.
+#
+# Generate a strong random secret, e.g.:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+# Held by the admin (used for the x-admin-key header). Keep it secret.
+ADMIN_KEY=change-me-to-a-long-random-string
+
+# Signs login tokens (HMAC-SHA256). Generate a long random value.
+TOKEN_SECRET=change-me-to-a-long-random-value

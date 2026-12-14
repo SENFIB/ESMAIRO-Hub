@@ -1,6 +1,6 @@
-// SEN Analysis engine: smart-money-concepts (structure, order blocks, FVG, liquidity, premium/discount) + projected path + canvas candlestick chart.
+// ESMAIRO Hub Analysis engine: smart-money-concepts (structure, order blocks, FVG, liquidity, premium/discount) + projected path + canvas candlestick chart.
 // Educational tool: a rule-based model, NOT a prediction guarantee and NOT financial advice.
-window.SENAN = (function () {
+window.ESMAIROAN = (function () {
 const sum = a => a.reduce((x, y) => x + y, 0), mean = a => sum(a) / (a.length || 1), sgn = v => v > 0 ? 1 : v < 0 ? -1 : 0, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ema = (v, n) => { const k = 2 / (n + 1), o = []; let e = v[0]; for (let i = 0; i < v.length; i++) { e = i ? v[i] * k + e * (1 - k) : v[0]; o.push(e); } return o; };
 const atrArr = (c, n = 14) => ema(c.map((x, i) => i ? Math.max(x.h - x.l, Math.abs(x.h - c[i - 1].c), Math.abs(x.l - c[i - 1].c)) : x.h - x.l), n);

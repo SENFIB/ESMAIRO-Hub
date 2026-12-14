@@ -1,6 +1,6 @@
 /* anchor.js - گزارش بارش ۶ ساعت آینده با مجری کارتونی (FA / EN / AR) */
 (() => {
-  const KEY = 'sen.anchorLang';
+  const KEY = 'esmairo-hub.anchorLang';
   const pad = n => String(n).padStart(2, '0');
   const toFa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
   const ICO = { dry: '☀️', light: '🌦️', mid: '🌧️', heavy: '⛈️', snow: '❄️', storm: '🌩️' };
@@ -242,7 +242,7 @@
   async function open({ lat, lon, appLang: al } = {}) {
     ensure().classList.add('on');
     appLang = norm(al || document.documentElement.lang || 'fa');
-    pref = localStorage.getItem(KEY) || 'app';
+    pref = localStorage.getItem(KEY) || localStorage.getItem('sen.anchorLang') || 'app';
     lang = pref === 'app' ? appLang : norm(pref);
     setNote(TXT[lang].ui.loading);
     try {
@@ -254,5 +254,5 @@
     }
   }
 
-  window.SENANCHOR = { open, close };
+  window.ESMAIROANCHOR = { open, close };
 })();

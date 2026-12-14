@@ -17,5 +17,6 @@ contextBridge.exposeInMainWorld('api', {
   mkSub: i('mk:sub'), mkUnsub: i('mk:unsub'), onMkTick: f => r.on('mk:tick', (_, d) => f(d)),
   appReady: i('app:ready'), openDefaults: i('app:defaults'),
   onOpen: f => r.on('app:open', (_, d) => f(d)),
-  pathOf: f => webUtils.getPathForFile(f)
+  pathOf: f => webUtils.getPathForFile(f),
+  licenseGet: i('license:load'), licenseSave: i('license:save'), licenseApi: i('license:api')
 });

@@ -24,7 +24,7 @@ module.exports = function ({ app, ipcMain, shell, safeStorage, log }) {
         let port = 0;
         const srv = http.createServer((rq, rs) => {
           const u = new URL(rq.url, 'http://127.0.0.1'), c = u.searchParams.get('code'), e = u.searchParams.get('error');
-          rs.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); rs.end('<meta charset="utf-8"><h2 style="font-family:sans-serif">SEN Launcher ✓ — you can close this tab.</h2>');
+          rs.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); rs.end('<meta charset="utf-8"><h2 style="font-family:sans-serif">ESMAIRO Hub ✓ — you can close this tab.</h2>');
           if (c || e) { srv.close(); c ? res({ code: c, port }) : rej(new Error(e)); }
         });
         srv.listen(0, '127.0.0.1', () => {
@@ -40,13 +40,23 @@ module.exports = function ({ app, ipcMain, shell, safeStorage, log }) {
       return { email };
     } catch (e) { return { error: e.message }; }
   });
-  const findId = async tk => { const r = await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=' + encodeURIComponent("name='sen-sync.json'"), { headers: { Authorization: 'Bearer ' + tk } }); const j = await r.json(); return j.files && j.files[0]; };
+  const findId = async tk => {
+    for (const n of ["name='esmairo-hub-sync.json'", "name='sen-sync.json'"]) {
+      const r = await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=' + encodeURIComponent(n), { headers: { Authorization: 'Bearer ' + tk } });
+      const j = await r.json();
+      if (j.files && j.files[0]) return j.files[0];
+    }
+    return null;
+  };
   ipcMain.handle('g:pull', async () => { try { const tk = await token(), f = await findId(tk); if (!f) return { data: null }; const r = await fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media', { headers: { Authorization: 'Bearer ' + tk } }); return { data: await r.json() }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('g:push', async (_, obj) => {
     try {
       const tk = await token(), f = await findId(tk), body = JSON.stringify(obj);
-      if (f) { const r = await fetch('https://www.googleapis.com/upload/drive/v3/files/' + f.id + '?uploadType=media', { method: 'PATCH', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body }); return r.ok ? { ok: true } : { error: 'HTTP ' + r.status }; }
-      const bd = 'sen' + Date.now(), mp = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'sen-sync.json', parents: ['appDataFolder'] })}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`;
+      if (f) { const r = await fetch('https://www.googleapis.com/upload/drive/v3/files/' + f.id + '?uploadType=media', { method: 'PATCH', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body });
+        if (r.ok) { try { await fetch('https://www.googleapis.com/drive/v3/files/' + f.id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'esmairo-hub-sync.json' }) }); } catch {} return { ok: true }; }
+        return { error: 'HTTP ' + r.status };
+      }
+      const bd = 'esmairo-hub' + Date.now(), mp = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'esmairo-hub-sync.json', parents: ['appDataFolder'] })}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`;
       const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'multipart/related; boundary=' + bd }, body: mp });
       return r.ok ? { ok: true } : { error: 'HTTP ' + r.status };
     } catch (e) { return { error: e.message }; }

@@ -1,4 +1,4 @@
-# Generates build/icon.ico and renderer/logo.png for DEXORA (needs: pip install pillow)
+# Generates build/icon.ico and renderer/logo.png for ESMAIRO Hub (needs: pip install pillow)
 from PIL import Image, ImageDraw
 import os
 
@@ -20,7 +20,7 @@ im.paste(g, (0, 0), mask)
 
 d = ImageDraw.Draw(im)
 d.rounded_rectangle((14, 14, S - 14, S - 14), 52, outline=(120, 170, 255, 95), width=3)
-# Sleek geometric DEXORA crystal / D-portal emblem
+# Sleek geometric ESMAIRO Hub emblem
 d.polygon([(74, 56), (148, 56), (196, 128), (148, 200), (74, 200)], fill=(255, 255, 255, 240))
 d.polygon([(102, 88), (138, 88), (164, 128), (138, 168), (102, 168)], fill=(32, 42, 108, 255))
 d.polygon([(74, 106), (126, 128), (74, 150)], fill=(0, 230, 195, 245))
