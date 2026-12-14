@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ESMAIRO Hub — License</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #111318; color: #e8e8ea;
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  .box { background: #1a1d24; padding: 26px 24px; border-radius: 14px; width: 100%; max-width: 340px;
+         box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  .badge { width: 44px; height: 44px; border-radius: 12px;
+           background: linear-gradient(135deg,#5b6cff,#a046ff); margin-bottom: 12px; }
+  h2 { margin: 0 0 4px; font-size: 18px; }
+  p  { margin: 0 0 16px; font-size: 12px; color: #9aa0aa; line-height: 1.5; }
+  input { width: 100%; padding: 11px 12px; border-radius: 9px; border: 1px solid #333;
+          background: #0e1014; color: #fff; font-size: 14px; letter-spacing: .5px; }
+  input:focus { outline: none; border-color: #5b6cff; }
+  button { margin-top: 14px; width: 100%; padding: 11px; border: 0; border-radius: 9px;
+           background: #4f7cff; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button:active { transform: translateY(1px); }
+  .err { color: #ff6b6b; font-size: 12px; min-height: 16px; margin-top: 9px; }
+  .hint { color: #6f7681; font-size: 11px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="badge"></div>
+    <h2>ESMAIRO Hub</h2>
+    <p>Enter your license key to activate. Activation is cached, so you can use the app offline afterwards.</p>
+    <input id="k" placeholder="ESMAIRO-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+    <div class="err" id="e"></div>
+    <button id="b">Activate</button>
+    <div class="hint">Demo key: ESMAIRO-DEMO-0000-0000-0000</div>
+  </div>
+<script>
+  const setErr = m => { document.getElementById('e').textContent = m || ''; };
+  const send = async () => {
+    const key = document.getElementById('k').value;
+    setErr('');
+    const r = await window.api.licenseSubmit(key);
+    if (r && r.ok) { /* main process closes this window */ }
+    else setErr((r && r.error) || 'Invalid key.');
+  };
+  window.api.onLicenseInit(d => {
+    if (d && d.presetKey) { document.getElementById('k').value = d.presetKey; }
+    const inp = document.getElementById('k'); inp.focus(); inp.select();
+  });
+  document.getElementById('b').onclick = send;
+  document.getElementById('k').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+</script>
+</body>
+</html>

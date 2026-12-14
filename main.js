@@ -7,8 +7,8 @@ app.commandLine.appendSwitch('disable-component-update'); app.commandLine.append
 
 let win, tray, quitting = false, toTray = true, timer = null, busy = false, interval = 2000;
 const U = () => app.getPath('userData');
-const F = () => path.join(U(), 'sen-data.json');
-const log = m => { try { fs.appendFileSync(path.join(U(), 'sen.log'), `${new Date().toISOString()} ${m}\n`); } catch {} };
+const F = () => path.join(U(), 'esmiro-data.json');
+const log = m => { try { fs.appendFileSync(path.join(U(), 'esmiro.log'), `${new Date().toISOString()} ${m}\n`); } catch {} };
 const E = process.env;
 const env = s => String(s || '').replace(/%([^%]+)%/g, (m, k) => E[k] || m);
 const PF = E.ProgramFiles || 'C:\\Program Files', PF86 = E['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
@@ -120,12 +120,12 @@ ipcMain.handle('json:open', async () => {
   try { return JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch { return { __error: 1 }; }
 });
 ipcMain.handle('json:save', async (_, d) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: 'dexora-backup.json' });
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'esmiro-hub-backup.json' });
   if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(d, null, 2)); return true;
 });
 ipcMain.handle('prefs', (_, p) => { toTray = !!p.tray; app.setLoginItemSettings({ openAtLogin: !!p.autostart }); return true; });
 ipcMain.handle('opendate', () => ext('ms-settings:dateandtime'));
-ipcMain.handle('app:title', (_, title) => { const t = String(title || 'DEXORA').trim() || 'DEXORA'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
+ipcMain.handle('app:title', (_, title) => { const t = String(title || 'ESMAIRO Hub').trim() || 'ESMAIRO Hub'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
 
 // ---- hardware monitor ----
 ipcMain.handle('mon:static', async () => {
@@ -273,7 +273,7 @@ const NETOK = ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'air-qualit
 ipcMain.handle('net:json', async (_, url) => {
   try {
     const u = new URL(url); if (u.protocol !== 'https:' || !NETOK.includes(u.hostname)) return { error: 'blocked' };
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000), r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'DEXORA/2.0 (Windows desktop app)' } }); clearTimeout(tm);
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000), r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub/2.0 (Windows desktop app)' } }); clearTimeout(tm);
     return r.ok ? { data: await r.json() } : { error: 'http ' + r.status };
   } catch (e) { return { error: e.message }; }
 });
@@ -309,7 +309,7 @@ function hook(s) {
 }
 const hooked = new Set(['persist:sen-web', 'sen-private']);
 ipcMain.handle('br:part', (_, p) => { if (!hooked.has(p)) { hooked.add(p); hook(session.fromPartition(p)); } return true; });
-ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'DEXORA'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
+ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'ESMAIRO Hub'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
 ipcMain.handle('fs:list', (_, p) => {
   try {
     const items = fs.readdirSync(p, { withFileTypes: true }).slice(0, 4000).map(e => { let s = null; try { s = fs.statSync(path.join(p, e.name)); } catch {} return { n: e.name, d: e.isDirectory() || !!(s && s.isDirectory()), s: s && !s.isDirectory() ? s.size : 0, m: s ? s.mtimeMs : 0 }; });
@@ -442,7 +442,7 @@ ipcMain.handle('mk:json', async (_, url) => { try { return { data: await getUrl(
 function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'DEXORA',
+    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'ESMAIRO Hub',
     icon: path.join(__dirname, 'renderer', 'logo.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false }
   });
@@ -452,8 +452,8 @@ function create() {
   win.on('close', e => { if (!quitting && toTray) { e.preventDefault(); win.hide(); } });
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'renderer', 'logo.png')).resize({ width: 16 }));
-    tray.setToolTip('DEXORA');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show DEXORA', click: () => win.show() }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
+    tray.setToolTip('ESMAIRO Hub');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show ESMAIRO Hub', click: () => win.show() }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
     tray.on('click', () => win.show());
   } catch (e) { log('tray ' + e.message); }
 }
@@ -469,4 +469,57 @@ openArgs(process.argv);
 app.on('second-instance', (e, argv) => { if (win) { win.show(); win.focus(); } openArgs(argv); });
 app.on('before-quit', () => { quitting = true; stopMkStream(); });
 app.on('window-all-closed', () => { stopMkStream(); app.quit(); });
-app.whenReady().then(() => { hook(session.fromPartition('persist:sen-web')); hook(session.fromPartition('sen-private')); create(); });
+// ---------- license gate (ESMAIRO Hub) ----------
+const LICENSE_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
+const LICENSE_FILE = path.join(U(), 'esmiro-license.json');
+const loadLicense = () => { try { return JSON.parse(fs.readFileSync(LICENSE_FILE, 'utf8')); } catch { return null; } };
+const saveLicense = d => { try { fs.writeFileSync(LICENSE_FILE, JSON.stringify(d)); } catch (e) { log('saveLicense ' + e.message); } };
+async function checkKey(key) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(LICENSE_URL + '/check?key=' + encodeURIComponent(key), { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
+    return await r.json().catch(() => ({ ok: false, error: 'bad response' }));
+  } finally { clearTimeout(tm); }
+}
+let licenseWin = null, licenseDone = null;
+function showLicenseWindow(presetKey = '') {
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = v => { if (settled) return; settled = true; licenseDone = null; if (licenseWin && !licenseWin.isDestroyed()) licenseWin.close(); resolve(v); };
+    licenseDone = finish;
+    licenseWin = new BrowserWindow({
+      width: 420, height: 330, resizable: false, center: true, title: 'ESMAIRO Hub — License',
+      backgroundColor: '#111318',
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
+    });
+    licenseWin.loadFile(path.join(__dirname, 'renderer', 'license.html'));
+    licenseWin.webContents.once('did-finish-load', () => { try { licenseWin.webContents.send('license:init', { presetKey }); } catch {} });
+    licenseWin.once('closed', () => finish(false));
+  });
+}
+ipcMain.handle('license:submit', async (_, key) => {
+  key = String(key || '').trim();
+  if (!key) return { ok: false, error: 'Please enter a license key.' };
+  let res;
+  try { res = await checkKey(key); } catch (e) { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
+  if (res && res.ok) { saveLicense({ key, valid: true, activatedAt: Date.now() }); if (licenseDone) licenseDone(true); return { ok: true }; }
+  return { ok: false, error: (res && res.error) || 'Invalid license key.' };
+});
+async function licenseGate() {
+  const lic = loadLicense();
+  if (lic && lic.valid && lic.key) {
+    try {
+      const res = await checkKey(lic.key);
+      if (res && res.ok) { saveLicense({ ...lic, valid: true }); return true; }
+    } catch { return true; } // offline: trust cached activation
+  }
+  return await showLicenseWindow(lic && lic.key ? lic.key : '');
+}
+app.whenReady().then(async () => {
+  hook(session.fromPartition('persist:sen-web'));
+  hook(session.fromPartition('sen-private'));
+  let licensed = true;
+  try { licensed = await licenseGate(); } catch (e) { log('license gate error: ' + e.message); licensed = true; }
+  if (!licensed) { app.quit(); return; }
+  create();
+});

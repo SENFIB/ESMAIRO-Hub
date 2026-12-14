@@ -1,0 +1,12 @@
+name = "esmairo-hub-license"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+# ---- Optional: store license keys in KV instead of hardcoding -------------
+# 1) Create a namespace:  wrangler kv namespace create LICENSES
+# 2) Paste the returned id below, then uncomment.
+# 3) Put keys with:  wrangler kv key put --binding=LICENSES "ESMAIRO-PRO-XXXX" '{"active":true,"plan":"pro","expires":null}'
+#
+# [[kv_namespaces]]
+# binding = "LICENSES"
+# id = "REPLACE_WITH_YOUR_KV_ID"

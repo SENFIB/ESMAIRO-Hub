@@ -1,4 +1,4 @@
-// SEN scenic effects: procedural canvas scenes (car on the road in different weather/environments/cameras)
+// ESMAIRO Hub scenic effects: procedural canvas scenes (car on the road in different weather/environments/cameras)
 (function () {
 const hex = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 const h2 = n => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
