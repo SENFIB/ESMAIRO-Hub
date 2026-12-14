@@ -1,6 +1,6 @@
 {
   "appId": "com.sen.party.admin",
-  "appName": "ESMAIRO Hub",
+  "appName": "ESMAIRO Hub Admin",
   "webDir": "www",
   "server": {
     "url": "https://senparty.efmfib-1373.workers.dev/admin",

@@ -44,7 +44,7 @@ function offlinePage() {
 function createWindow() {
   Menu.setApplicationMenu(null);
   windowRef = new BrowserWindow({
-    title: 'ESMAIRO Hub',
+    title: 'ESMAIRO Hub Admin',
     width: 1280,
     height: 820,
     minWidth: 420,
@@ -66,7 +66,7 @@ function createWindow() {
   });
   windowRef.webContents.on('page-title-updated', event => {
     event.preventDefault();
-    windowRef.setTitle('ESMAIRO Hub');
+    windowRef.setTitle('ESMAIRO Hub Admin');
   });
   windowRef.webContents.on('will-navigate', (event, url) => {
     if (showingOfflineFallback && url.startsWith('data:text/html')) return;
