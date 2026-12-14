@@ -1,5 +1,5 @@
 // ESMAIRO Hub admin PWA service worker — offline shell + cache-first assets.
-const CACHE = 'esmairo-hub-admin-v1';
+const CACHE = 'esmairo-hub-admin-v2';
 const ASSETS = ['/admin', '/admin4', '/admin4.html', '/admin-app.json', '/admin-icon.svg', '/admin-sw.js'];
 
 self.addEventListener('install', (e) => {

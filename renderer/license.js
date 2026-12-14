@@ -82,6 +82,14 @@ window.ESMAIRO = (() => {
     }
     // token exists; verify online (fall back to local exp when offline)
     const u = await meOnline();
+    if (u && u.suspended) {
+      st.name = u.name || file.name || null;
+      st.exp = u.exp || st.exp;
+      st.mode = 'suspended';
+      st.notice = '⛔ حساب شما موقتاً غیرفعال شده است — با پشتیبان تماس بگیرید';
+      await writeFile({ token: st.token, name: st.name, exp: st.exp, hadSub: st.hadSub, updated: Date.now() });
+      return st.mode;
+    }
     if (u && !u.unauthorized) {
       st.name = u.name || file.name || null;
       st.exp = u.exp || st.exp;
@@ -100,7 +108,7 @@ window.ESMAIRO = (() => {
   // ---------------- helpers exposed to app.js ----------------
   const isPremium = () => st.mode === 'premium';
   const isFree = () => st.mode === 'free';
-  const isGuest = () => st.mode === 'guest' || st.mode === 'expired';
+  const isGuest = () => st.mode === 'guest' || st.mode === 'expired' || st.mode === 'suspended';
   const isGated = () => st.locked;
   const isFreeTier = () => st.mode === 'free';
 
@@ -284,14 +292,14 @@ window.ESMAIRO = (() => {
   async function boot() {
     await loadConfig();
     const mode = await resolve();
-    if (mode === 'guest' || mode === 'expired') { showGate(); return 'gate'; }
+    if (mode === 'guest' || mode === 'expired' || mode === 'suspended') { showGate(); return 'gate'; }
     return mode === 'premium' ? 'premium' : 'free';
   }
 
   async function check() {
     if (st.locked) return 'gate';
     const mode = await resolve();
-    if (mode === 'guest' || mode === 'expired') { showGate(); return 'gate'; }
+    if (mode === 'guest' || mode === 'expired' || mode === 'suspended') { showGate(); return 'gate'; }
     return mode === 'premium' ? 'premium' : 'free';
   }
 

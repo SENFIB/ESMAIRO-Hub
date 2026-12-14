@@ -121,6 +121,7 @@ h3{font-size:16px;margin-bottom:6px}
         <div class="field"><label>تعداد روز اشتراک</label><input id="gDays" type="number" value="30" min="1" max="3650"></div>
         <div class="field"><label>تعداد کد (حداکثر ۱۰۰)</label><input id="gCount" type="number" value="1" min="1" max="100"></div>
       </div>
+      <div class="field"><label>مدت سریع (ماه) — برای ورود سریع</label><div class="seg" id="gMonths"><button data-m="1" data-t="gDays">۱ ماه</button><button data-m="3" data-t="gDays">۳ ماه</button><button data-m="6" data-t="gDays">۶ ماه</button><button data-m="9" data-t="gDays">۹ ماه</button><button data-m="12" data-t="gDays">۱۲ ماه</button></div></div>
       <button class="btn" id="gGo">ساخت کد</button>
       <textarea id="gOut" class="hide" readonly style="margin-top:10px"></textarea>
       <button id="gCopy" class="hide" style="margin-top:8px">📋 کپی همه</button>
@@ -132,6 +133,7 @@ h3{font-size:16px;margin-bottom:6px}
         <div class="field"><label>رمز (حداقل ۶ کاراکتر)</label><input id="cPass" dir="ltr" autocomplete="off"></div>
       </div>
       <div class="field"><label>روز اشتراک (۰ = بدون اشتراک، ۳۶۵۰۰ = نامحدود)</label><input id="cDays" type="number" value="30" min="0"></div>
+      <div class="field"><label>مدت سریع (ماه)</label><div class="seg" id="cMonths"><button data-m="1" data-t="cDays">۱ ماه</button><button data-m="3" data-t="cDays">۳ ماه</button><button data-m="6" data-t="cDays">۶ ماه</button><button data-m="9" data-t="cDays">۹ ماه</button><button data-m="12" data-t="cDays">۱۲ ماه</button></div></div>
       <button class="btn" id="cGo">ساخت کاربر</button>
       <div class="err" id="cErr"></div>
     </div>
@@ -188,7 +190,7 @@ const fa=(n)=>Number(n).toLocaleString('fa-IR');
 const en=(s)=>String(s).replace(/[۰-۹]/g,(d)=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,(d)=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const DAY=864e5,UNL=20000,SOON=7,ORD=3*36e5;
 let key=sessionStorage.getItem('esm-ak')||'',users=[],codes=[],orders=[],flt='all',cflt='free',q='';
-const ERR={taken:'این نام کاربری قبلاً هست',bad_username:'نام کاربری باید ۳ تا ۲۰ حرف باشد',short_pass:'رمز حداقل ۶ کاراکتر باشد',nf:'پیدا نشد',net:'اتصال برقرار نیست',unauthorized:'کلید اشتباه است',server:'خطای سرور',done:'این سفارش قبلاً پرداخت شده'};
+const ERR={banned:'این نام کاربری حذف شده و مسدود است (قابل بازسازی نیست)',taken:'این نام کاربری قبلاً هست',bad_username:'نام کاربری باید ۳ تا ۲۰ حرف باشد',short_pass:'رمز حداقل ۶ کاراکتر باشد',nf:'پیدا نشد',net:'اتصال برقرار نیست',unauthorized:'کلید اشتباه است',server:'خطای سرور',done:'این سفارش قبلاً پرداخت شده'};
 function toast(m){const s=$('#toast span');s.textContent=m;s.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>s.classList.remove('on'),2200)}
 async function call(op,body){
   try{
@@ -269,6 +271,7 @@ async function load(){
 async function reload(){if(await load())render();else logout()}
 function info(u){
   const now=Date.now(),left=(u.exp-now)/DAY;
+  if(u.suspended){const d=Math.max(0,Math.ceil(left));return{st:'suspended',cls:'b-warn',txt:'⛔ غیرفعال موقت',days:d};}
   if(u.exp<=now)return{st:'expired',cls:'b-bad',txt:'منقضی / بدون اشتراک',days:0};
   if(left>UNL)return{st:'unl',cls:'b-unl',txt:'نامحدود ∞',days:Infinity};
   const d=Math.ceil(left);
@@ -276,13 +279,14 @@ function info(u){
 }
 const dateFa=(t)=>new Date(t).toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});
 const dtFa=(t)=>new Date(t).toLocaleString('fa-IR',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const match=(i)=>flt==='all'||(flt==='active'&&i.st!=='expired')||flt===i.st;
+const match=(i)=>flt==='all'||(flt==='active'&&(i.st==='active'||i.st==='soon'||i.st==='unl'))||flt===i.st;
 const codesOf=(u)=>codes.filter((c)=>c.used&&String(c.used.by).toLowerCase()===u.name.toLowerCase());
 const empty=(t)=>`<p class="muted" style="text-align:center;padding:30px">${t}</p>`;
 function renderStats(){
-  const c={all:users.length,active:0,expired:0,soon:0,unl:0};
-  users.forEach((u)=>{const i=info(u);if(i.st==='expired')c.expired++;else c.active++;if(i.st==='soon')c.soon++;if(i.st==='unl')c.unl++});
-  $('#stats').innerHTML=[['all','همه'],['active','فعال'],['soon','رو به پایان'],['expired','منقضی'],['unl','نامحدود']].map(([k,n])=>`<div class="stat${flt===k?' on':''}" data-f="${k}"><b>${fa(c[k])}</b><span class="muted">${n}</span></div>`).join('');
+  const c={all:users.length,active:0,expired:0,soon:0,unl:0,suspended:0};
+  users.forEach((u)=>{const i=info(u);if(i.st==='suspended')c.suspended++;else if(i.st==='expired')c.expired++;if(i.st==='soon')c.soon++;if(i.st==='unl')c.unl++});
+  c.active=c.all-c.expired-c.suspended;
+  $('#stats').innerHTML=[['all','همه'],['active','فعال'],['suspended','⛔ موقت'],['soon','رو به پایان'],['expired','منقضی'],['unl','نامحدود']].map(([k,n])=>`<div class="stat${flt===k?' on':''}" data-f="${k}"><b>${fa(c[k])}</b><span class="muted">${n}</span></div>`).join('');
 }
 function renderUsers(){
   const list=users.map((u)=>({u,i:info(u)})).filter(({u,i})=>match(i)&&(!q||u.name.toLowerCase().includes(q)||codesOf(u).some((c)=>c.code.toLowerCase().includes(q))))
@@ -295,9 +299,9 @@ function renderUsers(){
     const tr=u.tr&&!u.paid?'<span class="badge b-warn">🎁 آزمایشی</span>':'';
     const lic=cs.length?cs.map((c)=>`<span class="cd"><code>${esc(c.code)}</code><small>${fa(c.days)} روز · ${dateFa(c.used.at)}</small><button data-cc="${esc(c.code)}">کپی</button></span>`).join(''):'<span class="muted">بدون کد (ثبت‌نام رایگان یا اشتراک دستی)</span>';
     return `<div class="glass u"><div class="uh"><span class="un" dir="auto">${n}</span><span class="row">${tr}<span class="badge ${i.cls}">${i.txt}</span></span></div>
-<div class="info"><span>مانده: <b>${left}</b></span><span>پایان: <b>${exp}</b></span><span>ساخت حساب: <b>${dateFa(u.created)}</b></span></div>
+<div class="info"><span>مانده: <b>${left}</b></span><span>پایان: <b>${exp}</b></span><span>ساخت حساب: <b>${dateFa(u.created)}</b></span>${u.suspended?`<span>وقفهٔ: <b>${dateFa(u.suspFrom||u.exp)}</b></span>`:''}</div>
 <div class="lic"><b>🔑 کد لایسنس:</b> ${lic}</div>
-<div class="acts" data-u="${n}"><button data-a="add30">+۳۰ روز</button><button data-a="custom">روز دلخواه (اضافه)</button><button data-a="exact">${i.st==='unl'?'⏳ برگرداندن به محدود':'📅 تنظیم دقیق روز'}</button><button data-a="unl">∞ نامحدود</button><button data-a="pass">رمز جدید</button><button data-a="revoke" class="danger">لغو اشتراک</button><button data-a="del" class="danger">حذف کاربر</button></div></div>`;
+<div class="acts" data-u="${n}"><button data-a="add30">+۳۰ روز</button><button data-a="custom">روز دلخواه (اضافه)</button><button data-a="exact">${i.st==='unl'?'⏳ برگرداندن به محدود':'📅 تنظیم دقیق روز'}</button><button data-a="unl">∞ نامحدود</button><button data-a="tmp">${u.suspended?'✅ فعال کن':'⛔ موقتاً غیرفعال کن'}</button><button data-a="pass">رمز جدید</button><button data-a="revoke" class="danger">لغو اشتراک</button><button data-a="del" class="danger">حذف کاربر</button></div></div>`;
   }).join('');
 }
 function renderCodes(){
@@ -346,8 +350,12 @@ async function act(a,name){
   }else if(a==='pass'){
     const v=prompt('رمز جدید برای «'+name+'» (حداقل ۶ کاراکتر)');if(v===null)return;
     r=await call('resetPass',{u:name,p:v});
+  }else if(a==='tmp'){
+    const susp=!!(u&&u.suspended);
+    if(!confirm(susp?'کاربر «'+name+'» دوباره فعال شود؟':'⛔ «'+name+'» موقتاً غیرفعال شود؟ روزهای مانده همچنان کم می‌شود و کاربر نمی‌تواند برنامه را باز کند. بعداً می‌توانید دوباره فعال کنید.'))return;
+    r=await call(susp?'resume':'suspend',{u:name});
   }else if(a==='revoke'){if(!confirm('اشتراک «'+name+'» لغو شود؟'))return;r=await call('revoke',{u:name})}
-  else if(a==='del'){if(!confirm('کاربر «'+name+'» برای همیشه حذف شود؟'))return;r=await call('delUser',{u:name})}
+  else if(a==='del'){if(!confirm('کاربر «'+name+'» برای همیشه حذف شود؟ نام کاربری و لایسنس این کاربر دیگر هیچ‌گاه ساخته نمی‌شوند.'))return;r=await call('delUser',{u:name})}
   if(r&&r.err){toast(ERR[r.err]||'خطا');return}
   toast('انجام شد ✅');reload();
 }
@@ -387,6 +395,7 @@ $('#tCodes').addEventListener('click',async(e)=>{
   const d=e.target.closest('button[data-cd]');
   if(d&&confirm('این کد حذف شود؟')){await call('delCode',{code:d.dataset.cd});toast('حذف شد');reload()}
 });
+['gMonths','cMonths'].forEach((id)=>{const el=document.getElementById(id);if(!el)return;el.addEventListener('click',(e)=>{const b=e.target.closest('button[data-m]');if(!b)return;const t=document.getElementById(b.dataset.t);if(!t)return;const m=+b.dataset.m;t.value=String(m===12?365:m*30);})});
 $('#copyFree').onclick=()=>{const l=codes.filter((c)=>!c.used).map((c)=>c.code);if(!l.length){toast('کد آزادی نیست');return}copy(l.join('\n'))};
 $('#gGo').onclick=async()=>{
   const btn=$('#gGo');btn.disabled=true;

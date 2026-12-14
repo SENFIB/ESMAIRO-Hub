@@ -89,7 +89,7 @@ async function api(req, env, url) {
       return json({ err: 'unauthorized' }, 401);
     }
     const op = p.slice(11);
-    const ADMIN_OPS = ['gen', 'codes', 'users', 'addDays', 'revoke', 'delUser', 'createUser', 'resetPass', 'delCode', 'orders', 'orderOk', 'delOrder', 'setCfg'];
+    const ADMIN_OPS = ['gen', 'codes', 'users', 'addDays', 'revoke', 'delUser', 'createUser', 'resetPass', 'delCode', 'orders', 'orderOk', 'delOrder', 'setCfg', 'suspend', 'resume'];
     if (!ADMIN_OPS.includes(op)) return json({ err: 'nf' }, 404);
     const r = await rpc(env, { ...body, op });
     if (op === 'setCfg') CC.v = null;
@@ -165,8 +165,8 @@ export class AuthDO {
       e.n++;
       if (this.rl.size > 3000) for (const [x, v] of this.rl) if (now - v.t > 3600e3) this.rl.delete(x);
     };
-    const pub = (u) => ({ name: u.name, exp: u.exp, active: u.exp > now, created: u.created, trial: !!(u.tr && !u.paid) });
-    const adm = (u) => ({ name: u.name, exp: u.exp, active: u.exp > now, created: u.created, tr: !!u.tr, paid: !!u.paid });
+    const pub = (u) => ({ name: u.name, exp: u.exp, active: !u.susp && u.exp > now, suspended: !!u.susp, created: u.created, trial: !!(u.tr && !u.paid) });
+    const adm = (u) => ({ name: u.name, exp: u.exp, active: !u.susp && u.exp > now, suspended: !!u.susp, suspFrom: u.susp ? u.susp.from : 0, created: u.created, tr: !!u.tr, paid: !!u.paid });
     const newSv = () => b64u(crypto.getRandomValues(new Uint8Array(9)));
     const other = (u) => !!(u.sv && String(b.s || '') !== u.sv);
     const check = (n, p) => {
@@ -205,6 +205,7 @@ export class AuthDO {
       case 'register': {
         if (b.ip && over('reg:' + b.ip, 10, 3600e3)) return { err: 'rate' };
         const e = check(b.u, b.p); if (e) return { err: e };
+        if (await st.get('b:' + String(b.u).trim().toLowerCase())) return { err: 'banned' };
         if (await st.get(key(b.u))) return { err: 'taken' };
         const u = await make(b.u, b.p, 0);
         if (b.ip) hit('reg:' + b.ip, 3600e3);
@@ -311,9 +312,26 @@ export class AuthDO {
         u.exp = 0; u.tr = 1; await st.put(key(b.u), u);
         return { ok: 1 };
       }
-      case 'delUser': await st.delete(key(b.u)); return { ok: 1 };
+      case 'delUser': {
+        const nm = String(b.u || '').trim().toLowerCase();
+        if (!nm) return { err: 'nf' };
+        await st.delete(key(nm));
+        await st.put('b:' + nm, { at: now });
+        return { ok: 1, banned: 1 };
+      }
+      case 'suspend': {
+        const u = await st.get(key(b.u)); if (!u) return { err: 'nf' };
+        u.susp = { from: now }; await st.put(key(b.u), u);
+        return { ok: 1, user: adm(u) };
+      }
+      case 'resume': {
+        const u = await st.get(key(b.u)); if (!u) return { err: 'nf' };
+        delete u.susp; await st.put(key(b.u), u);
+        return { ok: 1, user: adm(u) };
+      }
       case 'createUser': {
         const e = check(b.u, b.p); if (e) return { err: e };
+        if (await st.get('b:' + String(b.u).trim().toLowerCase())) return { err: 'banned' };
         if (await st.get(key(b.u))) return { err: 'taken' };
         const days = Math.max(0, parseInt(b.days) || 0), u = await make(b.u, b.p, days);
         if (days > 0) { u.paid = 1; await st.put(key(b.u), u); }
