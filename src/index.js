@@ -83,14 +83,18 @@ async function api(req, env, url) {
 
   // ---- admin API (x-admin-key + rate limit) ----
   if (p.startsWith('/api/admin/')) {
-    if ((await rpc(env, { op: 'arl', ip })).lock) return json({ err: 'rate' }, 429);
-    if (!env.ADMIN_KEY || !safeEq(req.headers.get('x-admin-key') || '', env.ADMIN_KEY)) {
-      await rpc(env, { op: 'arh', ip });
-      return json({ err: 'unauthorized' }, 401);
-    }
     const op = p.slice(11);
     const ADMIN_OPS = ['gen', 'codes', 'users', 'addDays', 'revoke', 'delUser', 'createUser', 'resetPass', 'delCode', 'orders', 'orderOk', 'delOrder', 'setCfg', 'suspend', 'resume'];
     if (!ADMIN_OPS.includes(op)) return json({ err: 'nf' }, 404);
+    const authed = !!env.ADMIN_KEY && safeEq(req.headers.get('x-admin-key') || '', env.ADMIN_KEY);
+    if (!authed) {
+      // wrong key: throttle per-IP; the legitimate admin (correct key) always passes
+      if ((await rpc(env, { op: 'arl', ip })).lock) return json({ err: 'rate' }, 429);
+      if (!env.ADMIN_KEY) return json({ err: 'unauthorized' }, 401);
+      await rpc(env, { op: 'arh', ip });
+      return json({ err: 'unauthorized' }, 401);
+    }
+    // the correct key is never locked out by prior wrong attempts
     const r = await rpc(env, { ...body, op });
     if (op === 'setCfg') CC.v = null;
     return json(r);

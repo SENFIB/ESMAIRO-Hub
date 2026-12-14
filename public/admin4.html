@@ -190,7 +190,7 @@ const fa=(n)=>Number(n).toLocaleString('fa-IR');
 const en=(s)=>String(s).replace(/[۰-۹]/g,(d)=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,(d)=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const DAY=864e5,UNL=20000,SOON=7,ORD=3*36e5;
 let key=sessionStorage.getItem('esm-ak')||'',users=[],codes=[],orders=[],flt='all',cflt='free',q='';
-const ERR={banned:'این نام کاربری حذف شده و مسدود است (قابل بازسازی نیست)',taken:'این نام کاربری قبلاً هست',bad_username:'نام کاربری باید ۳ تا ۲۰ حرف باشد',short_pass:'رمز حداقل ۶ کاراکتر باشد',nf:'پیدا نشد',net:'اتصال برقرار نیست',unauthorized:'کلید اشتباه است',server:'خطای سرور',done:'این سفارش قبلاً پرداخت شده'};
+const ERR={rate:'خیلی زیاد تلاش شد — چند دقیقه صبر کنید و دوباره امتحان کنید',banned:'این نام کاربری حذف شده و مسدود است (قابل بازسازی نیست)',taken:'این نام کاربری قبلاً هست',bad_username:'نام کاربری باید ۳ تا ۲۰ حرف باشد',short_pass:'رمز حداقل ۶ کاراکتر باشد',nf:'پیدا نشد',net:'اتصال برقرار نیست',unauthorized:'کلید اشتباه است',server:'خطای سرور',done:'این سفارش قبلاً پرداخت شده'};
 function toast(m){const s=$('#toast span');s.textContent=m;s.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>s.classList.remove('on'),2200)}
 async function call(op,body){
   try{
