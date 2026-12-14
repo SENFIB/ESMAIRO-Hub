@@ -7,6 +7,58 @@ Explorer-style views, FA/EN/AR (RTL) with Persian/Hijri/Gregorian calendars, liv
 2. Open the **Actions** tab -> **Build Windows installer** -> **Run workflow** (it also runs on every push to `main`).
 3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **SEN-Launcher-Installer** -> unzip -> run `SEN-Launcher-Setup-1.0.0.exe`.
 
+
+## ESMAIRO Hub — License backend + admin panel (new)
+
+The app ships with a **license system** (Cloudflare Worker) and a **Persian / RTL admin panel** (`/admin`, a PWA).
+The main repo is **not** rebranded — the app keeps its `SEN Launcher` / `DEXORA` identity; only the admin panel is branded **ESMAIRO Hub**.
+
+### What was added (new files only — existing SEN Launcher structure is untouched)
+| File | What it does |
+|------|--------------|
+| `wrangler.jsonc` | Worker name `esmairo-hub`, Durable Object `AuthDO`, `public/` assets |
+| `src/index.js` | Public APIs (`/api/register`, `/login`, `/me`, `/redeem`, `/config`) + admin APIs (`/api/admin/<op>`, `x-admin-key`, constant-time auth, 15 fails/15 min per IP → 429) |
+| `public/admin4.html` | RTL Persian admin panel (users / orders / codes / build / settings), Vazirmatn from CDN, dark + light glass/gold theme, PWA |
+| `public/admin-app.json` | PWA manifest (`ESMAIRO Hub مدیریت`, standalone, RTL) |
+| `public/admin-icon.svg` | ESMAIRO-Hub gold hub logo |
+| `public/admin-sw.js` | Service worker (offline shell, cache-first) |
+| `renderer/license.js` | In-app license gate: login / register / redeem page, Free (5 apps + 1 folder, settings open) vs Premium (everything) |
+| `renderer/app.js` / `index.html` | License gate wiring + locked-tab overlay (minimal, non-breaking changes) |
+| `main.js` / `preload.js` | `sen-license.json` storage + `license:api` IPC (HTTPS-only, server URL from settings or `ESMAIRO_LICENSE_API`) |
+| `.dev.vars.example` | Template for local dev secrets (never commit `.dev.vars`) |
+
+### License codes
+`ESM-XXXX-XXXX-XXXX` — 12 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (60 bits via `crypto.getRandomValues`), single-use, adds whole days.
+Login tokens: HMAC-SHA256 (`/TOKEN_SECRET`), 120-day TTL. Panel actions (gen, codes, users, addDays, revoke, delUser, createUser, resetPass, delCode, orders, orderOk, delOrder, setCfg).
+
+### In-app licensing (Electron)
+- On boot the app shows the license page (ورود / ثبت‌نام / کد فعال‌سازی) and saves the token in `%APPDATA%\sen-launcher\sen-license.json`.
+- **Free tier**: only adding apps (up to 5) and folders (up to 1) + the Settings tab; everything else is locked with a "🔒 premium" card.
+- **Premium**: valid license (`exp > now`) → full app. On expiry the app falls back to the license page (re-login / redeem).
+- Settings (always open) shows the brand/status, the power text and a button to manage the license.
+- The panel Settings tab edits **the main app's** name, power text, contact and site — read by the app from `/api/config`.
+- License API base URL is set in the license page (⚙️ پیکربندی) or via `ESMAIRO_LICENSE_API` env var.
+
+### Local development
+```bash
+cp .dev.vars.example .dev.vars   # then fill in ADMIN_KEY + TOKEN_SECRET (NOT committed)
+npx wrangler dev                 # local Worker on http://127.0.0.1:8787
+```
+- Panel: `http://127.0.0.1:8787/admin` — enter `ADMIN_KEY` to open the panel.
+- Electron app: set the license API URL in the app's license page (it defaults to env `ESMAIRO_LICENSE_API`).
+- `wrangler.jsonc` and the panel are new — no existing repo files are modified except `main.js`, `preload.js`, `renderer/app.js`, `renderer/index.html` and the README.
+
+### Production deploy (needs your Cloudflare account — NOT done here)
+```bash
+npx wrangler deploy
+npx wrangler secret put ADMIN_KEY
+npx wrangler secret put TOKEN_SECRET
+```
+**Required secrets (never commit):** `ADMIN_KEY` (panel key) and `TOKEN_SECRET` (token signing).
+App-side env var: `ESMAIRO_LICENSE_API` (base URL of the deployed worker, e.g. `https://<name>.workers.dev`).
+Optional: `CONTACT_TEXT` (contact text shown on the license page). TURN is **not required** — the license system has no WebRTC.
+After deploy, open the app, set the API URL, register/login, and use the panel to generate codes/users and configure the brand.
+
 ## Use
 - Drag files/folders from Explorer into the window, or use **Add**. Right-click any entry for rename / icon / pin / hide / move / remove.
 - Drag widget titles (⠿) between columns; drag column borders to resize; drag a widget's bottom edge to change its height.

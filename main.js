@@ -114,6 +114,40 @@ ipcMain.handle('data:save', (_, d) => {
   try { const t = F() + '.tmp'; fs.writeFileSync(t, JSON.stringify(d)); fs.renameSync(t, F()); return true; }
   catch (e) { log(e.message); return false; }
 });
+// --------- license (separate file: sen-license.json) ---------
+const LICENSE_FILE = () => path.join(U(), 'sen-license.json');
+const licenseRead = () => {
+  try { return JSON.parse(fs.readFileSync(LICENSE_FILE(), 'utf8')) || {}; }
+  catch (e) { return {}; }
+};
+ipcMain.handle('license:load', () => licenseRead());
+ipcMain.handle('license:save', (_, d) => {
+  try { const t = LICENSE_FILE() + '.tmp'; fs.writeFileSync(t, JSON.stringify(d || {})); fs.renameSync(t, LICENSE_FILE()); return true; }
+  catch (e) { log(e.message); return false; }
+});
+ipcMain.handle('license:api', async (_, payload) => {
+  const { op, body, auth } = payload || {};
+  const allowed = ['config', 'register', 'login', 'me', 'redeem'];
+  if (!allowed.includes(String(op || ''))) return { error: 'bad_op' };
+  const file = licenseRead();
+  const base = (file && file.api) || (E.ESMAIRO_LICENSE_API || '');
+  if (!base) return { error: 'not_configured' };
+  let u;
+  try { u = new URL(base); } catch { return { error: 'bad_api' }; }
+  if (u.protocol !== 'https:') return { error: 'bad_api' };
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(new URL('/api/' + op, u), {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'content-type': 'application/json', ...(auth ? { authorization: 'Bearer ' + auth } : {}) },
+      body: JSON.stringify(body || {})
+    });
+    const d = await r.json().catch(() => ({}));
+    return { status: r.status, data: d };
+  } catch (e) { return { error: 'offline' }; }
+  finally { clearTimeout(tm); }
+});
+
 ipcMain.handle('json:open', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled) return null;

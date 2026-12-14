@@ -1,4 +1,5 @@
 (async () => {
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const h = (tag, a = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -309,6 +310,7 @@ async function addPaths(list, o = {}) {
   for (const p of list) {
     const i = await api.info(p);
     if (!i.kind) { toast(t('invalid') + ': ' + p); continue; }
+    if (window.ESMAIRO && isFreeAddBlocked(i.kind)) { toast(addBlocked(i.kind)); continue; }
     if (D.s.dupes && D.items.some(x => x.path && x.path.toLowerCase() === i.path.toLowerCase())) { toast(t('dup') + ': ' + i.name); continue; }
     D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: w, game: !!o.game, added: Date.now(), last: 0, count: 0 }); n++;
   }
@@ -320,6 +322,7 @@ async function pickStore() {
   return modal(t('st_installed'), close => { const draw = () => { const f = q.value.toLowerCase(); box.replaceChildren(...list.filter(a => a.name.toLowerCase().includes(f)).slice(0, 150).map(a => h('div', { class: 'pi', onclick: () => close(a) }, a.name))); }; q.oninput = draw; draw(); return h('div', { class: 'frm' }, q, box); }, [[t('cancel'), null]]);
 }
 async function addStore(a, wid) {
+  if (window.ESMAIRO && isFreeAddBlocked('app')) { toast(addBlocked('app')); return; }
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
   D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: D.widgets.some(w => w.id === wid) ? wid : null, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
@@ -375,6 +378,23 @@ function splitter(i) {
 }
 const colBtns = () => h('div', { class: 'row' }, [1, 2].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
 function resetLayout() { const d = DEF(); D.cols = 2; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
+function isFreeAddBlocked(kind) {
+  const ESM2 = window.ESMAIRO;
+  if (!ESM2 || !ESM2.isFreeTier()) return false;
+  const lim = ESM2.limits();
+  if (kind === 'folder') return lim.folders.cur >= lim.folders.max;
+  return lim.apps.cur >= lim.apps.max;
+}
+function addBlocked(kind) {
+  return kind === 'folder'
+    ? '🔒 در نسخهٔ رایگان فقط ۱ پوشه مجاز است — برای رفع محدودیت لایسنس Premium فعال کنید'
+    : '🔒 در نسخهٔ رایگان فقط ۵ برنامه مجاز است — برای رفع محدودیت لایسنس Premium فعال کنید';
+}
+function addBtn() {
+  const free = window.ESMAIRO && window.ESMAIRO.isFreeTier();
+  const lim = (window.ESMAIRO && window.ESMAIRO.limits()) || null;
+  return h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add') + (free ? ' ‹' + lim.apps.cur + '/' + lim.apps.max + '›' : ''));
+}
 function home() {
   const cols = h('div', { class: 'cols' }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
   for (let c = 0; c < D.cols; c++) {
@@ -384,10 +404,10 @@ function home() {
       h('button', { class: 'colbtn', onclick: () => { D.colc[c] = !cc; save(); render(); } }, cc ? (rtl ? '«' : '»') : (rtl ? '»' : '«')),
       cc ? null : D.widgets.filter(w => !w.hidden && Math.min(w.col, D.cols - 1) === c).map(widgetEl)));
   }
-  return h('div', {}, h('div', { class: 'bar2' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
-    h('button', { onclick: async () => { const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, '▦ ' + t('newgroup')),
+  return h('div', {}, h('div', { class: 'bar2' }, addBtn(), h('span', {}, t('cols') + ':'), colBtns(),
+    h('button', { onclick: async () => { if (window.ESMAIRO && window.ESMAIRO.isFreeTier()) { toast('🔒 این ویژگی در نسخهٔ رایگان قفل است'); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, '▦ ' + t('newgroup')),
     h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
-    h('button', { onclick: resetLayout }, t('resetlayout'))), cols);
+    h('button', { onclick: () => { if (window.ESMAIRO && window.ESMAIRO.isFreeTier()) { toast('🔒 این ویژگی در نسخهٔ رایگان قفل است'); return; } resetLayout(); } }, t('resetlayout'))), cols);
 }
 function moveWidget(id, col, y, colEl) {
   const w = D.widgets.find(x => x.id === id); if (!w) return;
@@ -448,7 +468,7 @@ function listTab() {
   const chips = tab === 'apps' ? ['all', 'web', 'games', 'folders', 'favs', 'recent', 'freq'].map(k => h('button', { class: 'chip' + (filt === k ? ' on' : ''), onclick: () => { filt = k; render(); } }, t({ all: 'f_all', web: 'f_web', games: 'games', folders: 'folders', favs: 'favs', recent: 'f_recent', freq: 'f_freq' }[k]))) : [];
   const s = h('input', { placeholder: t('search'), value: q }); s.oninput = () => { q = s.value.toLowerCase(); const p = $('#lt'); p.replaceChildren(collection(listData(), tv.v)); };
   const listData = () => { let r = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q))); return key === 'recent' ? sortItems(r, 'added').slice(0, 40) : key === 'freq' ? sortItems(r, 'count') : sortItems(r, tv.o); };
-  return h('div', {}, h('div', { class: 'bar2' }, s, chips, sel(VIEWS.map(v => [v, t('v_' + v)]), tv.v, v => { tv.v = v; save(); render(); }), sel(SORTS.map(v => [v, t('o_' + v)]), tv.o, v => { tv.o = v; save(); render(); }), h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add'))),
+  return h('div', {}, h('div', { class: 'bar2' }, s, chips, sel(VIEWS.map(v => [v, t('v_' + v)]), tv.v, v => { tv.v = v; save(); render(); }), sel(SORTS.map(v => [v, t('o_' + v)]), tv.o, v => { tv.o = v; save(); render(); }), addBtn()),
     h('div', { class: 'card', id: 'lt' }, collection(a, tv.v)));
 }
 
@@ -478,6 +498,21 @@ function paintMon() {
 // ---------- settings ----------
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
+function licenseSection() {
+  const ESM2 = window.ESMAIRO, premium = ESM2.isPremium(), free = ESM2.isFreeTier();
+  const now = Date.now(), exp = ESM2.exp || 0;
+  const days = exp > now ? Math.ceil((exp - now) / 864e5) : 0;
+  const lim = ESM2.limits();
+  return h('section', { class: 'card' }, h('h3', {}, '📄 برند و لایسنس'),
+    row('نام برنامه', h('span', { style: 'font-weight:800' }, ESM2.refreshBrand())),
+    row('حساب کاربری', h('span', {}, ESM2.name || '—')),
+    row('وضعیت اشتراک', h('span', { style: premium ? 'color:#4cc38a;font-weight:700' : 'color:#ffb54a;font-weight:700' }, premium ? '✅ فعال' + (days ? ' · ' + days + ' روز مانده' : '') : (exp > 0 ? '⚠️ منقضی شده' : 'رایگان — بدون اشتراک'))),
+    ...(free ? [row('حدود رایگان', h('span', { style: 'color:var(--muted)' }, `${lim.apps.cur}/۵ برنامه · ${lim.folders.cur}/۱ پوشه`))] : []),
+    h('div', { class: 'row', style: 'gap:8px;padding-top:8px' },
+      h('button', { class: 'pr', onclick: () => ESM2.showGate() }, '🔑 لایسنس و کد فعال‌سازی'),
+      ESM2.site() ? h('button', { onclick: () => api.launch({ type: 'web', id: '', path: ESM2.site() }) }, '🌐 سایت سازنده') : null)
+  );
+}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
@@ -492,11 +527,15 @@ function settings() {
       row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); api.monCfg(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
     sec(t('apps'), row(t('dupes'), chk(S.dupes, v => set('dupes', v, false))), row(t('s_pcin'), sel([['workspace', t('s_wsp')], ['windows', t('s_winx')]], S.pcIn, v => set('pcIn', v, false))), row(t('s_webopen'), sel([['builtin', t('s_inbr')], ['system', t('s_sysbr')]], S.webOpen, v => set('webOpen', v, false))), row(t('defsort'), sel(SORTS.map(v => [v, t('o_' + v)]), S.sort, v => set('sort', v, false)))),
     gsyncSec(), defAppsSec(),
+    licenseSection(),
     sec(t('data'), h('div', { class: 'row' },
       h('button', { onclick: async () => { if (await api.jsonSave(D)) toast(t('done')); } }, t('backup')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o || o.__error) return o && toast(t('invalid')); let n = 0; for (const [k, v] of Object.entries(o)) if (typeof v === 'string') n += await addPaths([v], { name: k }); toast('+' + n); } }, t('imp')),
-      h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))));
+      h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset'))))),
+    h('div', { style: 'text-align:center;margin:22px 0 6px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.9' },
+      h('div', { style: 'font-size:13px;color:#d4af37;font-weight:800' }, '✦ ' + (window.ESMAIRO ? window.ESMAIRO.refreshPower() : 'قدرت گرفته از اسماعیل') + ' ✦'),
+      (window.ESMAIRO && window.ESMAIRO.contact()) ? h('span', {}, window.ESMAIRO.contact()) : null)
 }
 async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
@@ -1335,22 +1374,57 @@ api.onOpen(r => {
 const mq = matchMedia('(prefers-color-scheme: dark)');
 const TABS = [['home', '🏠'], ['apps', '🗂️'], ['games', '🎮'], ['folders', '📁'], ['favs', '⭐'], ['video', '🎬'], ['music', '🎵'], ['browser', '🌐'], ['downloads', '⬇️'], ['weather', '⛅'], ['analysis', '📈'], ['monitor', '📊'], ['look', '🎨'], ['settings', '⚙️']];
 const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#a046ff"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><g fill="#fff"><rect x="64" y="64" width="56" height="56" rx="14"/><rect x="136" y="64" width="56" height="56" rx="14"/><rect x="64" y="136" width="56" height="56" rx="14"/><rect x="136" y="136" width="56" height="56" rx="14" opacity=".6"/></g></svg>';
+const LOCKED_TABS = ['apps', 'games', 'folders', 'favs', 'video', 'music', 'browser', 'downloads', 'weather', 'analysis', 'monitor', 'look'];
+const brand = () => (window.ESMAIRO ? window.ESMAIRO.refreshBrand() : 'SEN Launcher');
+const isLockedTab = (k) => window.ESMAIRO && window.ESMAIRO.isFreeTier() && LOCKED_TABS.includes(k);
+function lockCard() {
+  const lim = (window.ESMAIRO && window.ESMAIRO.limits()) || { apps: { cur: 0, max: 5 }, folders: { cur: 0, max: 1 } };
+  const el = h('div', { class: 'gate-card' });
+  el.style.cssText = 'max-width:520px;margin:8vh auto 0;text-align:center;padding:38px 34px;border-radius:20px;background:color-mix(in srgb,var(--card) 85%,transparent);border:1px solid #ffffff1c;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px #0009;display:flex;flex-direction:column;gap:12px;align-items:center';
+  el.append(
+    h('div', { style: 'font-size:56px;line-height:1' }, '🔒'),
+    h('h2', { style: 'margin:0;font-size:21px;font-weight:800;color:var(--text)' }, 'این بخش در نسخهٔ رایگان قفل است'),
+    h('p', { class: 'mu', style: 'margin:0;font-size:14px;line-height:1.9;color:var(--muted)' }, 'در نسخهٔ رایگان فقط افزودن «برنامه» (تا ۵ مورد) و «پوشه» (تا۱ مورد) فعال است و تنظیمات همیشه باز است.'),
+    h('div', { style: 'font-size:13px;color:var(--muted);letter-spacing:.3px' }, `برنامه‌ها: ${lim.apps.cur} / ${lim.apps.max}  ·  پوشه‌ها: ${lim.folders.cur} / ${lim.folders.max}`),
+    h('button', { class: 'pr', style: 'margin-top:6px;font-weight:800;padding:11px 22px;border-radius:12px;border:0;color:#1a1405;background:linear-gradient(135deg,#f6dc7a,#b8902a);cursor:pointer;font-size:14.5px', onclick: () => window.ESMAIRO.showGate() }, '🔑 فعال‌سازی لایسنس')
+  );
+  return el;
+}
 function render() {
+  if (window.ESMAIRO && window.ESMAIRO.isGated()) return;
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
+  const lockedTab = isLockedTab(tab);
+  const main = lockedTab ? h('main', {}, lockCard()) : h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
   $('#app').replaceChildren(
-    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>SEN Launcher</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
+    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>' + esc(brand()) + '</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, '☰'),
-      TABS.map(([k, ic]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, ic, h('span', { class: 'l' }, t(k))))), main);
+      TABS.map(([k, ic]) => h('button', { class: (tab === k ? 'on' : '') + (isLockedTab(k) ? ' lck' : ''), title: isLockedTab(k) ? 'قفل — نسخهٔ رایگان' : '', onclick: () => { tab = k; q = ''; render(); } }, ic, h('span', { class: 'l' }, isLockedTab(k) ? '🔒 ' : '', t(k))))), main);
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); paintMon();
   if (tab === 'browser') { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
   if (tab === 'weather') wxEnter();
 }
+
+// ---------- license gate ----------
+const ESM = window.ESMAIRO;
+if (!ESM) {
+  const app = document.querySelector('#app');
+  if (app) {
+    app.innerHTML = '<div style="max-width:420px;margin:14vh auto;text-align:center;padding:30px;border-radius:20px;background:#16161d;border:1px solid #ffffff22;color:#f1ece0;direction:rtl"><h2 style="margin:0 0 12px;color:#d4af37">به‌روزرسانی لایسنس</h2><p style="color:#9a9486;line-height:2">میزبان سرویس لایسنس در دسترس نیست و بارگذاری مقدماتی ناکام مانده است.<br>لطفاً برنامه را دوباره اجرا کنید.</p></div>';
+  }
+  return;
+}
+const gate = await ESM.boot();
+if (gate === 'gate') return; // license page is already rendered into #app
+ESM.setMode(gate);
+window.ESMAIRO_ITEMS = () => ({
+  apps: D.items.filter(i => !i.hidden && !builtin(i) && i.type !== 'folder').length,
+  folders: D.items.filter(i => !i.hidden && !builtin(i) && i.type === 'folder').length
+});
 
 // ---------- start ----------
 mq.onchange = () => render();
@@ -1362,6 +1436,8 @@ api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
 api.onMon(m => { mon = m; paintMon(); });
 setInterval(tickClock, 1000);
 addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });
-render(); applyEco(); api.appReady();
+render(); applyEco(); api.appReady(); api.setTitle(brand()); document.title = brand();
 api.apps().then(async () => { boot = await api.boot(); render(); });
+setInterval(async () => { const g = await window.ESMAIRO.check(); if (g === 'gate') return; if (!window.ESMAIRO.isGated()) render(); }, 60000);
+document.addEventListener('visibilitychange', async () => { if (!document.hidden) { const g = await window.ESMAIRO.check(); if (g !== 'gate') render(); } });
 })();
