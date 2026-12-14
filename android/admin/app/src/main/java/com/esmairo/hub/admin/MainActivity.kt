@@ -1,6 +1,7 @@
 package com.esmairo.hub.admin
 
 import android.app.AlertDialog
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -23,7 +24,7 @@ import java.util.Locale
 /** ESMIRO Hub Admin (Android) — full license & subscription manager. */
 class MainActivity : AppCompatActivity() {
 
-    private val prefs by lazy { getSharedPreferences("esmairo_admin", MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences("esmairo_admin", Context.MODE_PRIVATE) }
 
     private lateinit var statusText: TextView
     private lateinit var secretInput: EditText
