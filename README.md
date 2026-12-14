@@ -52,3 +52,17 @@ All native work goes through `preload.js` -> `main.js` (the `api` object); the U
 
 ## License activation
 On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in `%APPDATA%\\esmiro-hub\\esmiro-license.json`, so later launches keep working offline. To add or change keys, edit `VALID_KEYS` in `license-worker/worker.js` and redeploy the worker. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
+
+## Admin panel website (GitHub Pages)
+The admin panel also ships as a static website (`admin/web/` — no build step):
+the same validation UI as the desktop admin, talking directly to the license
+Worker. `.github/workflows/admin-site.yml` deploys it with GitHub Pages.
+
+To go live:
+1. On GitHub → repo **Settings → Pages** → Source: **GitHub Actions**. (The token
+   used in automated workflows cannot enable Pages itself — this is the one manual step.)
+2. Push to `main` (or re-run the workflow). The site goes live at
+   `https://senfib.github.io/ESMAIRO-Hub/`.
+
+Note: this site is public by design — it only shows Worker status and validates
+license keys (the same data the Worker exposes to anyone). No keys are stored here.

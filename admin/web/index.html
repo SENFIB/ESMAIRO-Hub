@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESMIRO Hub Admin</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo"></div>
+      <div>
+        <h1>ESMIRO Hub — Admin</h1>
+        <p>License key validation &amp; service status</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Worker status</h2>
+      <div id="status" class="status">checking…</div>
+      <button id="refresh" type="button">Refresh status</button>
+    </section>
+
+    <section class="card">
+      <h2>Validate a license key</h2>
+      <input id="key" placeholder="ESMAIRO-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button id="check" type="button">Validate</button>
+        <button id="demo" type="button" class="ghost">Fill demo key</button>
+      </div>
+      <div id="result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Recent checks (this session)</h2>
+      <ul id="log" class="log"></ul>
+    </section>
+
+    <footer>
+      <p>This page talks directly to the license Worker the desktop app uses.<br>No keys are stored by this page.</p>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
