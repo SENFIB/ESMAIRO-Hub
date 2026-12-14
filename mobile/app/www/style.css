@@ -1,0 +1,15 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0e1014; color: #e8e8ea; }
+.app { max-width: 520px; margin: 0 auto; padding: 22px 16px 60px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.logo { width: 40px; height: 40px; border-radius: 11px; background: linear-gradient(135deg, #5b6cff, #a046ff); flex: none; }
+h1 { margin: 0; font-size: 19px; }
+.sub { color: #9aa0aa; font-size: 13px; margin: 0 0 18px; }
+.card { background: #161a21; border: 1px solid #232833; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+.card h2 { margin: 0 0 10px; font-size: 13px; color: #c7ccd6; }
+.status { font-size: 15px; }
+button { margin-top: 12px; padding: 10px 16px; border: 0; border-radius: 9px; background: #4f7cff; color: #fff; font-size: 14px; font-weight: 600; }
+.links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.links a { display: block; padding: 12px; background: #0e1014; border-radius: 10px; color: #cdd3df; text-decoration: none; font-size: 14px; text-align: center; }
+.links a:active { background: #1c2230; }
+.note { color: #6f7681; font-size: 11px; line-height: 1.5; }

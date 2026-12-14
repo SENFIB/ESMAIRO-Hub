@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ESMIRO Hub</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header><div class="logo"></div><h1>ESMIRO Hub</h1></header>
+  <p class="sub">Mobile preview (Android) — web shell of the workspace launcher.</p>
+  <section class="card">
+    <h2>Weather (Open-Meteo)</h2>
+    <div id="weather" class="status">loading…</div>
+    <button id="refresh">Refresh</button>
+  </section>
+  <section class="card">
+    <h2>Quick links</h2>
+    <div class="links">
+      <a href="https://open.spotify.com">Spotify</a>
+      <a href="https://web.telegram.org">Telegram</a>
+      <a href="https://www.youtube.com">YouTube</a>
+      <a href="https://discord.com/app">Discord</a>
+    </div>
+  </section>
+  <p class="note">Note: this Android build is a Capacitor web shell. Windows-native features (launching .exe apps, local file explorer, ffmpeg playback) are not available on Android.</p>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
