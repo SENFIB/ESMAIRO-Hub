@@ -1,6 +1,7 @@
 name = "esmairo-hub-license"
 main = "src/index.js"
 compatibility_date = "2026-12-13"
+account_id = "838f6a334a0e2b34091a39f8ec199b84"
 workers_dev = true
 
 [[d1_databases]]
