@@ -188,7 +188,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun statusColor(s: WorkerApi.Subscription): Int = when {
-        s.suspensionUntil != null && s.suspensionUntil!! > Date.now() -> amber
+        s.suspensionUntil != null && s.suspensionUntil!! > System.currentTimeMillis() -> amber
         s.status == "expired" -> red
         s.status == "unlimited" -> green
         s.status == "built-in" -> Color.parseColor("#7C8CFF")
@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun statusLabel(s: WorkerApi.Subscription): String = when {
-        s.suspensionUntil != null && s.suspensionUntil!! > Date.now() -> "SUSPENDED"
+        s.suspensionUntil != null && s.suspensionUntil!! > System.currentTimeMillis() -> "SUSPENDED"
         s.status == "expired" -> "EXPIRED"
         s.status == "unlimited" -> "UNLIMITED"
         s.status == "built-in" -> "BUILT-IN"
