@@ -299,7 +299,7 @@ function renderUsers(){
     const tr=u.tr&&!u.paid?'<span class="badge b-warn">🎁 آزمایشی</span>':'';
     const lic=cs.length?cs.map((c)=>`<span class="cd"><code>${esc(c.code)}</code><small>${fa(c.days)} روز · ${dateFa(c.used.at)}</small><button data-cc="${esc(c.code)}">کپی</button></span>`).join(''):'<span class="muted">بدون کد (ثبت‌نام رایگان یا اشتراک دستی)</span>';
     return `<div class="glass u"><div class="uh"><span class="un" dir="auto">${n}</span><span class="row">${tr}<span class="badge ${i.cls}">${i.txt}</span></span></div>
-<div class="info"><span>مانده: <b>${left}</b></span><span>پایان: <b>${exp}</b></span><span>ساخت حساب: <b>${dateFa(u.created)}</b></span>${u.suspended?`<span>وقفهٔ: <b>${dateFa(u.suspFrom||u.exp)}</b></span>`:''}</div>
+<div class="info"><span>مانده: <b>${left}</b></span><span>پایان: <b>${exp}</b></span><span>ساخت حساب: <b>${dateFa(u.created)}</b></span>${u.suspended?`<span>⛔ وقفه: <b>${dateFa(u.suspFrom||u.exp)}</b>${u.suspFrom?` · ${fa(Math.max(0,Math.floor((Date.now()-u.suspFrom)/DAY)))} روز پیش`:''}</span>`:''}</div>
 <div class="lic"><b>🔑 کد لایسنس:</b> ${lic}</div>
 <div class="acts" data-u="${n}"><button data-a="add30">+۳۰ روز</button><button data-a="custom">روز دلخواه (اضافه)</button><button data-a="exact">${i.st==='unl'?'⏳ برگرداندن به محدود':'📅 تنظیم دقیق روز'}</button><button data-a="unl">∞ نامحدود</button><button data-a="tmp">${u.suspended?'✅ فعال کن':'⛔ موقتاً غیرفعال کن'}</button><button data-a="pass">رمز جدید</button><button data-a="revoke" class="danger">لغو اشتراک</button><button data-a="del" class="danger">حذف کاربر</button></div></div>`;
   }).join('');
@@ -352,12 +352,13 @@ async function act(a,name){
     r=await call('resetPass',{u:name,p:v});
   }else if(a==='tmp'){
     const susp=!!(u&&u.suspended);
-    if(!confirm(susp?'کاربر «'+name+'» دوباره فعال شود؟':'⛔ «'+name+'» موقتاً غیرفعال شود؟ روزهای مانده همچنان کم می‌شود و کاربر نمی‌تواند برنامه را باز کند. بعداً می‌توانید دوباره فعال کنید.'))return;
+    if(!confirm(susp?'کاربر «'+name+'» دوباره فعال شود؟ روزهای وقفه (روزهای گذشته) از اشتراک کسر می‌شود.':'⛔ «'+name+'» موقتاً غیرفعال شود؟ کاربر نمی‌تواند برنامه را باز کند. هنگام فعال کردن مجدد، روزهای گذشته وقفه از اشتراک کسر می‌شود.'))return;
     r=await call(susp?'resume':'suspend',{u:name});
   }else if(a==='revoke'){if(!confirm('اشتراک «'+name+'» لغو شود؟'))return;r=await call('revoke',{u:name})}
   else if(a==='del'){if(!confirm('کاربر «'+name+'» برای همیشه حذف شود؟ نام کاربری و لایسنس این کاربر دیگر هیچ‌گاه ساخته نمی‌شوند.'))return;r=await call('delUser',{u:name})}
   if(r&&r.err){toast(ERR[r.err]||'خطا');return}
-  toast('انجام شد ✅');reload();
+  if(r&&r.deducted>0)toast('⛔ '+fa(r.deducted)+' روز از اشتراک کسر شد (روزهای وقفه) ✅');
+  else toast('انجام شد ✅');reload();
 }
 const copy=async(t)=>{try{await navigator.clipboard.writeText(t);toast('کپی شد ✅')}catch{toast('کپی نشد؛ دستی کپی کن')}};
 $('#keyGo').onclick=enter;

@@ -325,13 +325,24 @@ export class AuthDO {
       }
       case 'suspend': {
         const u = await st.get(key(b.u)); if (!u) return { err: 'nf' };
-        u.susp = { from: now }; await st.put(key(b.u), u);
+        // keep the original suspension start — never reset it (would hide elapsed days)
+        if (!u.susp) { u.susp = { from: now }; await st.put(key(b.u), u); }
         return { ok: 1, user: adm(u) };
       }
       case 'resume': {
         const u = await st.get(key(b.u)); if (!u) return { err: 'nf' };
+        if (!u.susp || !u.susp.from) return { ok: 1, user: adm(u), deducted: 0 };
+        // elapsed days since suspension start are deducted from the remaining days on resume
+        const elapsed = now - u.susp.from;
+        const deducted = Math.floor(elapsed / 864e5);
+        let applied = 0;
+        // unlimited licenses (> 20,000 days left) are not deducted
+        if (deducted > 0 && u.exp > 0 && (u.exp - now) / 864e5 <= 20000) {
+          u.exp = Math.max(0, u.exp - deducted * 864e5);
+          applied = deducted;
+        }
         delete u.susp; await st.put(key(b.u), u);
-        return { ok: 1, user: adm(u) };
+        return { ok: 1, user: adm(u), deducted: applied };
       }
       case 'createUser': {
         const e = check(b.u, b.p); if (e) return { err: e };
