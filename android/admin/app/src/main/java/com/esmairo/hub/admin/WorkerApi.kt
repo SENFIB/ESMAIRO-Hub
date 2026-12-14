@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Talks to the ESMAIRO Hub license Worker (admin-managed endpoints). */
+/** Talks to the اسمایرو پارتی license Worker (admin-managed endpoints). */
 object WorkerApi {
     const val BASE = "https://esmairo-hub-license.pocof5-2302.workers.dev"
 
@@ -60,6 +60,7 @@ object WorkerApi {
 
     data class Subscription(
         val key: String,
+        val name: String,
         val plan: String,
         val createdAt: Long?,
         val expiresAt: Long?,
@@ -91,6 +92,7 @@ object WorkerApi {
         val suspension = if (j.has("suspension") && !j.isNull("suspension")) j.optJSONObject("suspension") else null
         return Subscription(
             key = j.optString("key", "?"),
+            name = j.optString("name", ""),
             plan = j.optString("plan", "pro"),
             createdAt = longOrNull(j, "createdAt"),
             expiresAt = longOrNull(j, "expiresAt"),

@@ -131,6 +131,7 @@ function licenseView(lic) {
   }
   return {
     key: lic.key,
+    name: lic.name || null,
     plan: lic.plan,
     createdAt: lic.createdAt,
     expiresAt: lic.unlimited ? null : lic.expiresAt,
@@ -167,6 +168,8 @@ async function createLicense(request, env, url) {
   if (body === null) return json({ ok: false, error: "Body must be JSON." }, 400);
 
   const plan = body && typeof body.plan === "string" && body.plan.trim() ? body.plan.trim().toLowerCase().slice(0, 32) : "pro";
+  const name =
+    body && typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 64) : null;
 
   let key = null;
   if (body.key !== undefined && body.key !== null && body.key !== "") {
@@ -195,6 +198,7 @@ async function createLicense(request, env, url) {
 
   const lic = {
     key,
+    name,
     plan,
     createdAt: Date.now(),
     expiresAt,
@@ -337,6 +341,7 @@ async function listKeys(request, env) {
 
   const demo = {
     key: "ESMAIRO-DEMO-0000-0000-0000",
+    name: "کد پیش‌فرض (دمو)",
     plan: "pro",
     createdAt: null,
     expiresAt: null,
