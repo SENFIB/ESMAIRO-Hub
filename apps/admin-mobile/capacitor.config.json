@@ -1,13 +1,13 @@
 {
-  "appId": "com.sen.party.admin",
+  "appId": "com.esmairo.hub.admin",
   "appName": "ESMAIRO Hub Admin",
   "webDir": "www",
   "server": {
-    "url": "https://senparty.efmfib-1373.workers.dev/admin",
+    "url": "https://esmairo-hub-license.pocof5-2302.workers.dev/admin",
     "cleartext": false,
     "androidScheme": "https",
     "allowNavigation": [
-      "senparty.efmfib-1373.workers.dev"
+      "esmairo-hub-license.pocof5-2302.workers.dev"
     ]
   }
 }

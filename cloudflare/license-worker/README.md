@@ -46,9 +46,11 @@ The recipient address is deliberately **not** in the app or Worker source. `emai
 
 The Persian purchase endpoint accepts only an email and a plan ID; subject/body and recipient are created server-side. Each normalized email can send one request per 24 hours. Feedback accepts an email and message; it is rate-limited per email. Neither endpoint returns or exposes the destination inbox.
 
-## Manual Toman orders
+## ESMAIRO Hub Admin app and manual Toman orders
 
-Persian users submit a purchase request. After arranging card payment manually, open `https://esmairo-hub-license.pocof5-2302.workers.dev/admin` in a browser, enter `ADMIN_TOKEN`, select the term, and issue a code. The raw code is displayed once; copy it and send it privately to the buyer. No PowerShell, Git, or Node.js is needed on the owner's computer.
+`apps/admin-desktop` and `apps/admin-mobile` are the separate **ESMAIRO Hub Admin** companion apps. They load this Worker’s `/admin` panel and are not the old Party Admin service. The Admin panel can issue, list, and revoke licenses. It keeps the admin token in memory for the current session only.
+
+Persian users submit a purchase request. After arranging card payment manually, open the dedicated ESMAIRO Hub Admin app (or `https://esmairo-hub-license.pocof5-2302.workers.dev/admin` in a browser), enter `ADMIN_TOKEN`, select the term, and issue a code. The raw code is displayed once; copy it and send it privately to the buyer. No PowerShell, Git, or Node.js is needed on the owner's computer.
 
 ## API overview
 

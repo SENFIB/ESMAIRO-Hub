@@ -15,7 +15,6 @@ const h = (tag, a = {}, ...kids) => {
 const T = {
 home:['Home','خانه','الرئيسية'],apps:['Applications','برنامه‌ها','التطبيقات'],games:['Games','بازی‌ها','الألعاب'],folders:['Folders','پوشه‌ها','المجلدات'],tools:['Tools','ابزارها','الأدوات'],license:['License','لایسنس','الترخيص'],header:['Header','سربرگ','الرأس'],gallery:['Gallery','گالری','المعرض'],license_ph:['Enter your license code','کد لایسنس را وارد کنید','أدخل رمز الترخيص'],license_intro:['Save your license code here. It will not unlock Premium until the license server is connected and verifies it.','کد لایسنس را اینجا وارد کنید. تا زمان اتصال و تأیید سرور، Premium فعال نمی‌شود.','أدخل رمز الترخيص هنا. لن يتم تفعيل Premium قبل ربط خادم الترخيص والتحقق منه.'],license_save:['Save license','ذخیرهٔ لایسنس','حفظ الترخيص'],license_saved:['Saved on this device; server verification is still pending.','روی این دستگاه ذخیره شد؛ تأیید سرور هنوز انجام نشده است.','حُفظ على هذا الجهاز، وما زال التحقق من الخادم معلقاً.'],license_fail:['Could not save the license code.','ذخیرهٔ کد لایسنس انجام نشد.','تعذر حفظ رمز الترخيص.'],license_later:['Not now','بعداً','ليس الآن'],gallery_open:['Open phone gallery','باز کردن گالری گوشی','فتح معرض الهاتف'],gallery_empty:['No photos or videos found.','عکس یا ویدئویی پیدا نشد.','لم يتم العثور على صور أو مقاطع.'],gallery_loading:['Loading gallery…','در حال بارگذاری گالری…','جارٍ تحميل المعرض…'],gallery_windows:['Pictures and videos from your Windows folders','عکس‌ها و ویدئوهای پوشه‌های ویندوز','صور ومقاطع من مجلدات ويندوز'],gallery_android:['Phone photos and videos','عکس‌ها و ویدئوهای گوشی','صور ومقاطع الهاتف'],gallery_permission:['Gallery permission is needed to show phone media.','برای نمایش رسانه‌های گوشی باید دسترسی گالری داده شود.','يلزم منح إذن المعرض لعرض وسائط الهاتف.'],gallery_all:['Open','باز کردن','فتح'],
 favs:['Favorites','علاقه‌مندی‌ها','المفضلة'],monitor:['System Monitor','مانیتور سیستم','مراقب النظام'],settings:['Settings','تنظیمات','الإعدادات'],accounting:['Accounting','حسابداری','المحاسبة'],transactions:['Transactions','تراکنش‌ها','المعاملات'],reports:['Reports','گزارش‌ها','التقارير'],payroll:['Payroll','حقوق و دستمزد','الرواتب'],invoices:['Invoices','فاکتورها','الفواتير'],customers:['Customers','مشتریان','العملاء'],inventory:['Inventory','موجودی کالا','المخزون'],expenses:['Expenses','هزینه‌ها','المصروفات'],addTransaction:['Add transaction','ثبت تراکنش','إضافة معاملة'],addEmployee:['Add employee','افزودن کارمند','إضافة موظف'],income:['Income','درآمد','دخل'],expense:['Expense','هزینه','مصروف'],amount:['Amount','مبلغ','المبلغ'],date:['Date','تاریخ','التاريخ'],category:['Category','دسته‌بندی','الفئة'],description:['Description','شرح','الوصف'],saveRecord:['Save record','ذخیره','حفظ'],noRecords:['No records yet','هنوز موردی ثبت نشده','لا توجد سجلات بعد'],monthly:['This month','این ماه','هذا الشهر'],allTime:['All time','از ابتدا','الإجمالي'],salary:['Monthly salary','حقوق ماهانه','الراتب الشهري'],employee:['Employee','کارمند','الموظف'],position:['Position','سمت','المنصب'],paid:['Paid','پرداخت شد','مدفوع'],markPaid:['Mark paid','ثبت پرداخت','تسجيل الدفع'],markUnpaid:['Mark unpaid','لغو پرداخت','إلغاء الدفع'],lockedAccounting:['Available with Premium','با Premium فعال می‌شود','متاح مع Premium'],currency:['Currency','واحد پول','العملة'],license_endpoint:['Cloudflare Worker URL','آدرس Worker کلودفلر','رابط Cloudflare Worker'],license_endpoint_help:['Paste the HTTPS URL of your deployed license Worker. Never paste your admin token here.','آدرس HTTPS مربوط به Worker لایسنس را وارد کنید؛ توکن ادمین را اینجا وارد نکنید.','ألصق رابط HTTPS لـ Worker الترخيص. لا تضع رمز المسؤول هنا.'],activate_license:['Verify and activate','بررسی و فعال‌سازی','التحقق والتفعيل'],license_invalid:['License could not be verified. Check the code and Worker URL.','لایسنس تأیید نشد؛ کد و آدرس Worker را بررسی کنید.','تعذر التحقق من الترخيص. تحقق من الرمز والرابط.'],license_active:['Premium license activated.','لایسنس Premium فعال شد.','تم تفعيل ترخيص Premium.'],license_endpoint_invalid:['Use a valid HTTPS Worker URL.','آدرس معتبر HTTPS وارد کنید.','أدخل رابط HTTPS صالحًا.'],
-admin_panel:['Admin panel','پنل ادمین','لوحة الإدارة'],admin_panel_help:['Manage ESMAIRO Hub licenses from this app. Admin credentials are kept only in memory for this session.','مدیریت لایسنس‌های ESMAIRO Hub از داخل همین برنامه؛ توکن فقط موقتاً در حافظه می‌ماند و ذخیره نمی‌شود.','إدارة تراخيص ESMAIRO Hub من داخل التطبيق؛ لا يُحفظ الرمز ويظل في الذاكرة لهذه الجلسة فقط.'],admin_open:['Open admin panel','باز کردن پنل ادمین','فتح لوحة الإدارة'],admin_token:['Cloudflare admin token','توکن ادمین Cloudflare','رمز مسؤول Cloudflare'],admin_login:['Connect','ورود','دخول'],admin_buyer:['Buyer email/name','ایمیل یا نام خریدار','بريد/اسم المشتري'],admin_term:['Subscription duration','مدت اشتراک','مدة الاشتراك'],admin_devices:['Devices','دستگاه','الأجهزة'],admin_issue:['Issue license','صدور لایسنس','إصدار ترخيص'],admin_refresh:['Refresh licenses','به‌روزرسانی فهرست','تحديث التراخيص'],admin_revoke:['Revoke','لغو','إلغاء'],admin_revoked:['Revoked','لغو شده','ملغي'],admin_copy:['Copy code','کپی کد','نسخ الرمز'],admin_created:['License created; copy it now. It is shown once.','لایسنس ساخته شد؛ همین حالا کپی‌اش کن. فقط یک‌بار نمایش داده می‌شود.','تم إنشاء الترخيص؛ انسخه الآن، سيظهر مرة واحدة فقط.'],admin_no_licenses:['No licenses found.','هنوز لایسنسی ثبت نشده.','لا توجد تراخيص بعد.'],admin_signed_out:['Enter the admin token to continue.','برای ادامه توکن ادمین را وارد کن.','أدخل رمز المسؤول للمتابعة.'],
 price_title:['Premium subscription','اشتراک پرمیوم','اشتراك بريميوم'],purchase_title:['Request subscription by email','درخواست خرید اشتراک','طلب الاشتراك عبر البريد'],purchase_desc:['Choose a plan and continue with USDT checkout.','برای خرید، فقط ایمیلت را وارد کن؛ موضوع و متن درخواست خودکار ارسال می‌شود.','اختر الخطة وتابع الدفع بعملة USDT.'],purchase_email:['Your email address','ایمیل شما','بريدك الإلكتروني'],purchase_send:['Send purchase request','ارسال درخواست خرید','إرسال طلب الاشتراك'],purchase_wait:['Sending…','در حال ارسال…','جارٍ الإرسال…'],purchase_sent:['Request sent. We will reply to your email.','درخواست ارسال شد؛ برای هماهنگی پرداخت به ایمیلت پاسخ می‌دهیم.','تم إرسال الطلب. سنرد على بريدك الإلكتروني.'],purchase_limit:['Only one purchase request per email every 24 hours.','با هر ایمیل فقط هر ۲۴ ساعت یک درخواست خرید می‌توانی بفرستی.','يمكن إرسال طلب شراء واحد فقط لكل بريد خلال 24 ساعة.'],feedback_title:['Send feedback','ارسال بازخورد','إرسال ملاحظات'],feedback_desc:['Report a problem or suggest an improvement.','ایمیل و توضیحت را بنویس؛ پیام مستقیم برای پشتیبانی ارسال می‌شود.','أبلغ عن مشكلة أو اقترح تحسيناً.'],feedback_email:['Your email','ایمیل شما','بريدك الإلكتروني'],feedback_message:['Describe the issue or suggestion','ایراد یا پیشنهادت را بنویس','اكتب المشكلة أو الاقتراح'],feedback_send:['Send feedback','ارسال بازخورد','إرسال الملاحظات'],feedback_sent:['Feedback sent. Thank you.','بازخورد ارسال شد؛ ممنون.','تم إرسال الملاحظات. شكراً.'],plan_month:['1 month','۱ ماهه','شهر واحد'],plan_quarter:['3 months','۳ ماهه','3 أشهر'],plan_year:['12 months','۱۲ ماهه','12 شهراً'],plan_usdt:['USDT','تتر','USDT'],plan_toman:['Toman','تومان','تومان'],checkout_open:['Open secure checkout','رفتن به پرداخت امن','فتح الدفع الآمن'],checkout_wait:['After paying, return here and check payment status.','بعد از پرداخت به برنامه برگرد و وضعیت را بررسی کن.','بعد الدفع، ارجع إلى هنا وتحقق من الحالة.'],checkout_check:['Check payment','بررسی پرداخت','تحقق من الدفع'],checkout_paid:['Payment confirmed; Premium is activated.','پرداخت تأیید شد و اشتراک فعال شد.','تم تأكيد الدفع وتفعيل الاشتراك.'],checkout_pending:['Payment is not confirmed yet.','پرداخت هنوز تأیید نشده است.','لم يتم تأكيد الدفع بعد.'],feedback_button:['Feedback','بازخورد','ملاحظات'],owner_hidden:['Your email is sent privately; the recipient is not shown.','ایمیل مقصد برای کاربران نمایش داده نمی‌شود.','يتم إرسال البريد بشكل خاص ولا يظهر عنوان المستلم.'],
 add:['Add','افزودن','إضافة'],search:['Search…','جستجو…','بحث…'],launch:['Launch','اجرا','تشغيل'],rename:['Rename','تغییر نام','إعادة تسمية'],
 remove:['Remove from launcher','حذف از لانچر','إزالة من المشغّل'],icon:['Change icon','تغییر آیکون','تغيير الأيقونة'],pin:['Pin','سنجاق','تثبيت'],
@@ -632,72 +631,6 @@ function feedbackCard() {
   return h('section', { class: 'card license-card' }, h('h3', {}, t('feedback_title')), h('p', { class: 'mu' }, t('feedback_desc')),
     h('div', { class: 'license-fields' }, email, message, h('small', { class: 'mu' }, t('owner_hidden'))), submit, status);
 }
-async function adminRequest(path, token, method = 'GET', body = null) {
-  const headers = { authorization: `Bearer ${token}` };
-  if (body != null) headers['content-type'] = 'application/json';
-  const response = await fetch((D.s.licenseEndpoint || LICENSE_API).replace(/\/+$/, '') + path, {
-    method, headers, body: body == null ? undefined : JSON.stringify(body)
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result.ok === false) throw new Error(result.error || `Request failed (${response.status}).`);
-  return result;
-}
-function openHubAdminPanel() {
-  const tokenInput = h('input', { class: 'license-input', type: 'password', autocomplete: 'off', placeholder: t('admin_token') });
-  const status = h('p', { class: 'mu license-status' }, t('admin_signed_out'));
-  const authBox = h('div', { class: 'license-fields' }, tokenInput);
-  const buyer = h('input', { class: 'license-input', type: 'email', maxlength: '160', placeholder: t('admin_buyer') });
-  const months = h('select', { class: 'license-input' }, [[1, '1'], [3, '3'], [6, '6'], [12, '12'], [24, '24']].map(([v, label]) => h('option', { value: String(v) }, `${label} ${D.s.lang === 'fa' ? 'ماه' : D.s.lang === 'ar' ? 'شهر' : 'months'}`)));
-  const devices = h('select', { class: 'license-input' }, [1, 2, 3, 5, 10, 20].map(n => h('option', { value: String(n) }, `${n}`)));
-  const licenseList = h('div', { class: 'admin-license-list' });
-  const issueCode = h('pre', { class: 'admin-issued-code', hidden: true });
-  const panel = h('div', { class: 'admin-session', hidden: true },
-    h('div', { class: 'license-fields' }, h('label', {}, t('admin_buyer')), buyer, h('label', {}, t('admin_term')), months, h('label', {}, t('admin_devices')), devices),
-    h('div', { class: 'license-row' },
-      h('button', { class: 'pr', onclick: async () => {
-        if (!token) return;
-        status.textContent = '…'; issueCode.hidden = true;
-        try {
-          const result = await adminRequest('/admin/licenses', token, 'POST', { customer: buyer.value.trim(), durationMonths: Number(months.value), maxDevices: Number(devices.value) });
-          issueCode.textContent = result.license; issueCode.hidden = false; status.textContent = t('admin_created'); await refreshList();
-        } catch (error) { status.textContent = error.message; }
-      } }, t('admin_issue')),
-      h('button', { onclick: async () => { try { await navigator.clipboard.writeText(issueCode.textContent); status.textContent = t('done'); } catch { status.textContent = issueCode.textContent; } } }, t('admin_copy')),
-      h('button', { onclick: () => refreshList() }, t('admin_refresh'))),
-    issueCode, licenseList);
-  let token = '';
-  const refreshList = async () => {
-    if (!token) return;
-    try {
-      const result = await adminRequest('/admin/licenses', token);
-      const rows = result.licenses || [];
-      licenseList.replaceChildren(...(rows.length ? rows.map(item => {
-        const expiry = item.expiresAt == null ? (D.s.lang === 'fa' ? 'نامشخص' : D.s.lang === 'ar' ? 'غير محدد' : 'Unknown') : new Date(Number(item.expiresAt)).toLocaleDateString(D.s.lang);
-        const state = item.revokedAt ? t('admin_revoked') : (item.status || 'active');
-        return h('div', { class: 'admin-license-row' },
-          h('div', {}, h('b', {}, item.customer || item.id.slice(0, 8)), h('small', {}, `${state} · ${expiry} · ${item.activatedDevices || 0}/${item.maxDevices || 1}`)),
-          !item.revokedAt ? h('button', { onclick: async () => {
-            if (!await yes(D.s.lang === 'fa' ? 'این لایسنس فوراً لغو شود؟' : D.s.lang === 'ar' ? 'إلغاء هذا الترخيص فوراً؟' : 'Revoke this license now?')) return;
-            try { await adminRequest(`/admin/licenses/${encodeURIComponent(item.id)}/revoke`, token, 'POST'); await refreshList(); status.textContent = t('done'); }
-            catch (error) { status.textContent = error.message; }
-          } }, t('admin_revoke')) : null);
-      }) : [h('p', { class: 'mu' }, t('admin_no_licenses'))]));
-    } catch (error) { status.textContent = error.message; }
-  };
-  const connect = h('button', { class: 'pr', onclick: async () => {
-    const candidate = tokenInput.value.trim();
-    if (!candidate) { status.textContent = t('admin_signed_out'); return; }
-    status.textContent = '…';
-    try { await adminRequest('/admin/licenses', candidate); token = candidate; tokenInput.value = ''; authBox.hidden = true; panel.hidden = false; await refreshList(); }
-    catch (error) { token = ''; status.textContent = error.message; }
-  } }, t('admin_login'));
-  const content = h('div', { class: 'admin-panel-content' }, h('p', { class: 'mu' }, t('admin_panel_help')), authBox, connect, panel, status);
-  modal(t('admin_panel'), content, [[t('done'), true, 'pr']]);
-}
-function adminPanelCard() {
-  return h('section', { class: 'card license-card' }, h('h3', {}, t('admin_panel')), h('p', { class: 'mu' }, t('admin_panel_help')),
-    h('button', { class: 'pr', onclick: openHubAdminPanel }, t('admin_open')));
-}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
@@ -705,7 +638,6 @@ function settings() {
     licenseSettingsCard(),
     D.license?.plan === 'premium' ? null : subscriptionCard(),
     feedbackCard(),
-    adminPanelCard(),
     sec(t('g_general'), row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
       row(t('weather') + ' · ' + t('header'), chk(S.showWeatherHeader, v => set('showWeatherHeader', v))),

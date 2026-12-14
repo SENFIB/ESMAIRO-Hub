@@ -143,6 +143,8 @@ test('manual admin page is browser-based and never embeds the admin token or rec
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /type="password"/);
+  assert.match(html, /صدور کد/);
+  assert.match(html, /لغو لایسنس/);
   assert.equal(html.includes(env.ADMIN_TOKEN), false);
   assert.equal(html.includes('MAIL_TO'), false);
 });
