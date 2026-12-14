@@ -93,7 +93,7 @@ jobs:
           export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
       - run: cd mobile/admin && npm install
-      - run: cp -r ../../admin/renderer/* www/
+      - run: cp -r admin/renderer/* mobile/admin/www/
       - run: cd mobile/admin && npx cap add android
       - run: cd mobile/admin && npx cap sync
       - run: cd mobile/admin/android && chmod +x gradlew && ./gradlew assembleDebug
