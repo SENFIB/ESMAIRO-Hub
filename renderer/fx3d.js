@@ -1,8 +1,8 @@
 /* fx3d.js - 256 صحنه سه‌بعدی (پرسپکتیو) روی Canvas. بعد از scenes.js بارگذاری شود. */
 (() => {
-  const BASE = window.SENFX;
-  if (!BASE || window.__SEN3D) return;
-  window.__SEN3D = true;
+  const BASE = window.ESMAIROFX;
+  if (!BASE || window.__ESMAIRO3D) return;
+  window.__ESMAIRO3D = true;
 
   const BASEN = BASE.count;
   const TAU = Math.PI * 2;
@@ -136,7 +136,7 @@
       const rx = 1 + 0.2 * Math.sin(t * 0.4), ry = t * 0.7 * st.sp;
       const pt = (u, v) => { const k = Rr + r * Math.cos(v); return [k * Math.cos(u), r * Math.sin(v), k * Math.sin(u)]; };
       const P = (u, v) => { const q = rotY(rotX(pt(u, v), rx), ry), k = S / (D + q[2]); return [cx + q[0] * k, cy + q[1] * k, q[2]]; };
-      const dA = zavg => 0.3 + 0.35 * ((zavg(zavg) => zavg)(zavg) / 2.8 + 1) / 2;
+      const dA = zavg => 0.3 + 0.35 * ((zavg / 2.8 + 1) / 2);
       ctx.lineWidth = 1.3;
       for (let j = 0; j < U; j++) {
         ctx.beginPath(); let zs = 0;
@@ -342,7 +342,7 @@
     return { k: 'x3d' + g, name: `${FAMS[f]} ${Math.floor(rem / SPEED.length) + 1}.${rem % SPEED.length + 1}` };
   });
 
-  window.SENFX = {
+  window.ESMAIROFX = {
     count: BASEN + N3,
     meta: [...BASE.meta, ...META3],
     create(canvas, spec, playing) {

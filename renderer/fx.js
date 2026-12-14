@@ -1,4 +1,4 @@
-// SEN scenic effects: procedural canvas scenes (car on the road in different weather/environments/cameras)
+// ESMAIRO Hub scenic effects: procedural canvas scenes (car on the road in different weather/environments/cameras)
 (function () {
 const hex = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 const h2 = n => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
@@ -236,7 +236,7 @@ function createRoad(canvas, spec, playing) {
   function frame(now) {
     if (!canvas.isConnected) { if (++miss > 40) return; raf = requestAnimationFrame(frame); return; }
     miss = 0;
-    if (document.hidden || now - last < (playing() ? (window.SEN_ECO ? 90 : 42) : 200)) { raf = requestAnimationFrame(frame); return; }
+    if (document.hidden || now - last < (playing() ? (window.ESMAIRO_ECO ? 90 : 42) : 200)) { raf = requestAnimationFrame(frame); return; }
     const cw = Math.max(240, Math.round((canvas.clientWidth | 0) * .8)), ch = Math.max(120, Math.round((canvas.clientHeight || 300) * .8));
     if (canvas.width !== cw || canvas.height !== ch || !st.rain) { canvas.width = cw; canvas.height = ch; init(cw, ch); }
     const dt = Math.min(.06, (now - last) / 1000); last = now; const d = dt * (playing() ? 1 : .12);
@@ -544,8 +544,8 @@ function createNew(canvas, sc, playing) {
   function frame(now) {
     if (!canvas.isConnected) { if (++miss > 40) return; raf = requestAnimationFrame(frame); return; } miss = 0;
     const pl = playing();
-    if (document.hidden || now - last < (pl ? (window.SEN_ECO ? 90 : 41) : 200)) { raf = requestAnimationFrame(frame); return; }
-    const cw = Math.max(240, Math.round((canvas.clientWidth || 600) * .8)), ch = Math.max(120, Math.round((canvas.clientHeight || 300) * (window.SEN_ECO ? .55 : .8)));
+    if (document.hidden || now - last < (pl ? (window.ESMAIRO_ECO ? 90 : 41) : 200)) { raf = requestAnimationFrame(frame); return; }
+    const cw = Math.max(240, Math.round((canvas.clientWidth || 600) * .8)), ch = Math.max(120, Math.round((canvas.clientHeight || 300) * (window.ESMAIRO_ECO ? .55 : .8)));
     if (canvas.width !== cw || canvas.height !== ch || !st.ready) { canvas.width = cw; canvas.height = ch; st.ready = 1; sc.init(cw, ch, st); }
     const dt = Math.min(.08, (now - last) / 1000); last = now;
     st.time += dt * (pl ? 1 : .25); st.e += ((pl ? .55 + .45 * Math.sin(st.time * 2.3) * Math.sin(st.time * .7 + 1) : .12) - st.e) * Math.min(1, dt * 4);
@@ -558,5 +558,5 @@ function create(canvas, spec, playing) {
   if (typeof spec === 'number') { if (spec < NEW.length) return createNew(canvas, NEW[spec], playing); spec = SC[0]; }
   return createRoad(canvas, spec, playing);
 }
-window.SENFX = { count: NEW.length + ROAD.length, meta: KEYS.map(k => ({ k })), create };
+window.ESMAIROFX = { count: NEW.length + ROAD.length, meta: KEYS.map(k => ({ k })), create };
 })();

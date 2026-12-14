@@ -1,4 +1,4 @@
-// SEN Download Manager engine: segmented multi-connection downloads, resume, queue, speed limit, scheduler, clipboard watcher
+// ESMAIRO Hub Download Manager engine: segmented multi-connection downloads, resume, queue, speed limit, scheduler, clipboard watcher
 const fs = require('fs'), path = require('path'), http = require('http'), https = require('https');
 module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) {
   const FILE = () => path.join(app.getPath('userData'), 'downloads.json');
@@ -9,7 +9,11 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
   let saveT = null;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(FILE() + '.tmp', JSON.stringify({ cfg, jobs: jobs.map(strip) })); fs.renameSync(FILE() + '.tmp', FILE()); } catch (e) { log('dm save ' + e.message); } }, 800); };
   try { const d = JSON.parse(fs.readFileSync(FILE(), 'utf8')); cfg = { ...cfg, ...d.cfg, sched: { ...cfg.sched, ...((d.cfg || {}).sched || {}) } }; jobs = d.jobs || []; jobs.forEach(j => { if (j.status === 'downloading' || j.status === 'queued') j.status = 'paused'; }); } catch {}
-  if (!cfg.dir) cfg.dir = path.join(app.getPath('downloads'), 'SEN');
+  if (!cfg.dir) {
+    const legacyDir = path.join(app.getPath('downloads'), 'SEN'), newDir = path.join(app.getPath('downloads'), 'ESMAIRO Hub');
+    if (fs.existsSync(legacyDir) && !fs.existsSync(newDir)) { try { fs.renameSync(legacyDir, newDir); } catch {} }
+    cfg.dir = newDir;
+  }
   const light = j => ({ id: j.id, url: j.url, name: j.name, cat: j.cat, size: j.size, got: j.got, speed: j.speed || 0, status: j.status, error: j.error, added: j.added, done: j.done, file: j.file, conn: j.conn, resumable: j.resumable });
   const send = (ch, d) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, d); };
   let pushT = null; const push = () => { if (pushT) return; pushT = setTimeout(() => { pushT = null; send('dm:all', jobs.map(light)); }, 150); };
@@ -65,7 +69,7 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
   function prepare(j) {
     if (!j.dirSet || !j.dir) { j.cat = j.catSet ? j.cat : catOf(j.name); j.dir = path.join(cfg.dir, j.cat); }
     fs.mkdirSync(j.dir, { recursive: true });
-    j.part = path.join(j.dir, j.name + '.sen');
+    j.part = path.join(j.dir, j.name + '.esmairo');
     if (j.got > 0 && !fs.existsSync(j.part)) { j.segs = []; j.got = 0; }
     if (!j.segs || !j.segs.length) {
       if (j.resumable && j.size > 0) { const n = Math.max(1, Math.min(j.conn, Math.ceil(j.size / (512 * 1024)))), L = Math.ceil(j.size / n); j.segs = Array.from({ length: n }, (_, i) => { const a = i * L; return { a, b: Math.min(j.size - 1, a + L - 1), p: a, done: false, r: 0 }; }); }

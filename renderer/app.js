@@ -132,7 +132,7 @@ an_derived:['Derived from global gold × USD rate; it does not include the Irani
 ms_l:['Control style','سبک کنترل‌ها','نمط التحكم'],ms_ring:['Ring','حلقه‌ای','حلقي'],ms_neon:['Neon','نئونی','نيون'],ms_bar:['Bar','نواری','شريط'],ms_pill:['Pill','کپسولی','حبة'],ms_minimal:['Minimal','مینیمال','بسيط'],
 fxn_dance:['Dancing crowd','رقص گروهی','رقص جماعي'],fxn_club:['Night club','کلاب شبانه','نادٍ ليلي'],fxn_fireworks:['Fireworks','آتش‌بازی','ألعاب نارية'],fxn_tunnel:['Neon tunnel','تونل نئونی','نفق نيون'],fxn_vinyl:['Spinning vinyl','صفحه‌ی گرامافون','أسطوانة دوارة'],fxn_ripples:['Pulse rings','حلقه‌های ضربان','حلقات نابضة'],fxn_birds:['Flock at sunset','پرندگان در غروب','طيور عند الغروب'],fxn_campfire:['Campfire','آتش کمپ','نار المخيم'],
 s_eco:['Power saving','صرفه‌جویی در مصرف','توفير الطاقة'],eco_auto:['Auto (on battery)','خودکار (روی باتری)','تلقائي (على البطارية)'],eco_on:['Always on','همیشه روشن','دائماً'],eco_off:['Off','خاموش','متوقف'],
-defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose SEN Launcher for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و SEN Launcher را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر SEN Launcher لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
+defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
 };
 T.s_popular = ['Windows Apps', 'برنامه‌های ویندوز', 'تطبيقات ويندوز'];
 const LI = { en: 0, fa: 1, ar: 2 };
@@ -677,7 +677,7 @@ function scenePicker() {
       const f = q.value.trim().toLowerCase(), out = [];
       const put = (i, label) => { if (!f || label.toLowerCase().includes(f)) out.push(h('button', { class: 'sc' + (D.s.fx === i ? ' on' : ''), onclick: () => pick(i) }, label)); };
       put(-2, t('fx_auto')); put(-1, t('fx_off'));
-      for (let i = 0; i < SENFX.count; i++) put(i, fxName(i));
+      for (let i = 0; i < ESMAIROFX.count; i++) put(i, fxName(i));
       grid.replaceChildren(...out);
     };
     q.oninput = draw; draw();
@@ -716,7 +716,7 @@ function scenePicker() {
 //   const shufB = ib(ICO.shuf, () => { S.shuf = !S.shuf; render(); }, S.shuf ? 'on' : '', null, t('shuf'));
 //   const sceneBtn = ib(ICO.scene, () => scenePicker(), '', null, t('fx_l'));
 //   // const pick = i => () => { D.s.fx = i; save(); render(); };
-//   // const sceneBtn = ib(ICO.scene, e => popMenu(e, [[(D.s.fx === -2 ? '● ' : '○ ') + t('fx_auto'), pick(-2)], [(D.s.fx === -1 ? '● ' : '○ ') + t('fx_off'), pick(-1)], ...Array.from({ length: SENFX.count }, (_, i) => [(D.s.fx === i ? '● ' : '○ ') + fxName(i), pick(i)])]), '', null, t('fx_l'));
+//   // const sceneBtn = ib(ICO.scene, e => popMenu(e, [[(D.s.fx === -2 ? '● ' : '○ ') + t('fx_auto'), pick(-2)], [(D.s.fx === -1 ? '● ' : '○ ') + t('fx_off'), pick(-1)], ...Array.from({ length: ESMAIROFX.count }, (_, i) => [(D.s.fx === i ? '● ' : '○ ') + fxName(i), pick(i)])]), '', null, t('fx_l'));
 //   const styleBtn = ib(ICO.style, e => popMenu(e, ['ring', 'neon', 'bar', 'pill', 'minimal'].map(x => [(style === x ? '● ' : '○ ') + t('ms_' + x), () => { D.s.mstyle = x; save(); render(); }])), '', null, t('ms_l'));
 //   if (style === 'bar' || style === 'pill' || style === 'minimal') {
 //     return h('div', { class: 'ctl mc row1 ' + style }, h('div', { class: 'grp' }, ib(ICO.prev, step(-1)), playB, ib(ICO.next, step(1))), cur, sw, tot,
@@ -774,7 +774,7 @@ function autoHide(el) {
   ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(ev => el.addEventListener(ev, wake)); el.addEventListener('fullscreenchange', wake);
 }
 let FXSTOP = null;
-const fxName = i => { const m = SENFX.meta[i], k = 'fxn_' + m.k; return T[k] ? t(k) : (m.name || m.k); };
+const fxName = i => { const m = ESMAIROFX.meta[i], k = 'fxn_' + m.k; return T[k] ? t(k) : (m.name || m.k); };
 const dirOf = p => p.replace(/[\\/][^\\/]*$/, '');
 function removeGroup(k, d) { const M = D.media[k], cur = M.i >= 0 ? M.list[M.i] : null; savePos(k); M.list = M.list.filter(p => dirOf(p) !== d); if (cur && !M.list.includes(cur)) { stopEl(k); MP[k].pend = null; M.i = -1; } else M.i = cur ? M.list.indexOf(cur) : -1; save(); render(); }
 function plView(k) {
@@ -796,8 +796,8 @@ function plView(k) {
 const FXMAP = [[/rain|lofi|chill|study|jazz|coffee|piano|sad|slow|باران|غم|تنهایی/i, 'lofi'], [/night|city|neon|club|dance|disco|remix|شب|شهر/i, 'skyline'], [/synth|retro|80s|drive|wave/i, 'synth'], [/space|star|cosmic|orbit|moon|universe|ستاره|فضا|ماه/i, 'galaxy'], [/solar|planet/i, 'solar'], [/fly|sky|cloud|wing|plane|air|travel|آسمان|پرواز/i, 'plane'], [/snow|winter|north|aurora|ice|cold|برف|زمستان/i, 'aurora'], [/sea|ocean|beach|summer|sunset|دریا|ساحل|غروب/i, 'ocean'], [/bass|drop|edm|rave|hip|rap|trap|beat|electro|techno/i, 'eq'], [/love|romantic|spring|flower|sakura|rose|heart|عشق|دل|بهار|گل/i, 'sakura'], [/dream|psyche|trip|lava|fire/i, 'lava'], [/code|hack|matrix|cyber|digital|robot/i, 'matrix'], [/forest|fairy|magic|firefly|nature|folk|acoustic|جنگل|طبیعت/i, 'fireflies'], [/deep|dive|blue|whale|water|عمق/i, 'deep'], [/speed|fast|warp|race|run|power|rock|metal/i, 'warp']];
 function autoFx(p) {
   const name = (p || '').split(/[\\/]/).slice(-3).join(' ');
-  for (const [re, k] of FXMAP) if (re.test(name)) return SENFX.meta.findIndex(m => m.k === k);
-  let hh = 0; for (const ch of name) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0; return hh % SENFX.count;
+  for (const [re, k] of FXMAP) if (re.test(name)) return ESMAIROFX.meta.findIndex(m => m.k === k);
+  let hh = 0; for (const ch of name) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0; return hh % ESMAIROFX.count;
 }
 function mediaView(k) {
   const S = MP[k], M = D.media[k], cur = M.i >= 0 ? M.list[M.i] : null;
@@ -813,7 +813,7 @@ function mediaView(k) {
     autoHide(vw); player = h('div', {}, vw, err);
   } else {
     const fxi = D.s.fx === -2 ? autoFx(cur) : D.s.fx, cv = h('canvas', { class: 'fxc' });
-    if (FXSTOP) FXSTOP(); FXSTOP = fxi >= 0 ? SENFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null;
+    if (FXSTOP) FXSTOP(); FXSTOP = fxi >= 0 ? ESMAIROFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null;
     const ap = h('div', { class: 'card ap', id: 'ap' }, h('div', { class: 'fxw' }, fxi >= 0 ? cv : h('div', { class: 'big' }, '🎵'), h('div', { class: 'fxt' }, cur ? bn(cur) : '—')),
       h('div', { id: 'n-music', class: 'nv' }, noticeEl('music') || ''), err, ctlBar('music'));
     autoHide(ap); player = ap;
@@ -845,7 +845,7 @@ const toUrl = s => {
   return (ENG[D.b.engine] || ENG.google) + encodeURIComponent(s);
 };
 const bcur = () => BR.tabs[BR.cur[BR.ap]];
-const partOf = c => c.priv ? 'sen-private' : c.ct ? 'persist:sen-ct-' + c.ct : 'persist:sen-web';
+const partOf = c => c.priv ? 'esmairo-private' : c.ct ? 'persist:esmairo-ct-' + c.ct : 'persist:esmairo-web';
 const mobileUA = () => 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) ' + ((boot.ua || '').match(/Chrome\/[\d.]+/) || ['Chrome/130.0.0.0'])[0] + ' Mobile Safari/537.36';
 const DARKCSS = 'html{filter:invert(1) hue-rotate(180deg)!important}img,video,canvas,picture{filter:invert(1) hue-rotate(180deg)!important}';
 const READER = `(function(){const a=document.querySelector('article')||document.querySelector('main')||document.body;const ps=[...a.querySelectorAll('h1,h2,h3,p,li,blockquote,img')].filter(e=>e.tagName==='IMG'?e.width>200:/^H/.test(e.tagName)||e.textContent.trim().length>30);const t=document.title;document.body.innerHTML='';document.body.style.cssText='max-width:720px;margin:40px auto;padding:0 20px;font:19px/1.8 Georgia,serif;background:#faf8f3;color:#222';const h=document.createElement('h1');h.textContent=t;document.body.append(h);ps.forEach(e=>{const c=e.cloneNode(true);if(c.tagName==='IMG')c.style.maxWidth='100%';document.body.append(c)})})()`;
@@ -1135,7 +1135,7 @@ function weatherView() {
     W.saved.map((x, i) => h('button', { class: 'chip', onclick: () => setLoc({ ...x }), oncontextmenu: e => { e.preventDefault(); W.saved.splice(i, 1); save(); render(); } }, (x.name || '').split(',')[0])));
   if (!d) return h('div', {}, head, h('div', { class: 'card' }, WX.busy ? '…' : (WX.err || '…')));
   const c = d.current, day = !!c.is_day, [em, lab] = WC(c.weather_code), dl = d.daily;
-  const cv = h('canvas', {}); SENFX.create(cv, ['mountain', WS(c.weather_code, day), 'none'], () => true);
+  const cv = h('canvas', {}); ESMAIROFX.create(cv, ['mountain', WS(c.weather_code, day), 'none'], () => true);
   let hi = d.hourly.time.findIndex(x => x >= c.time.slice(0, 13)); if (hi < 0) hi = 0;
   const wv = v => { const u = W.wu || 'kmh'; return u === 'ms' ? (v / 3.6).toFixed(1) + ' m/s' : u === 'mph' ? Math.round(v / 1.609) + ' mph' : Math.round(v) + ' km/h'; };
   const stat = (l, v) => h('div', { class: 'wxs' }, h('small', {}, l), h('b', {}, v));
@@ -1292,7 +1292,7 @@ async function anAux(sym, force) {
   if (force || AN.newsSym !== sym || Date.now() - AN.newsAt > 6e5) {
     const r = await api.mkText('https://news.google.com/rss/search?q=' + encodeURIComponent((AN_NQ[sym] || sym) + ' when:2d') + '&hl=en-US&gl=US&ceid=US:en'); AN.news = [];
     if (r.data) { try { const x = new DOMParser().parseFromString(r.data, 'text/xml'); AN.news = [...x.querySelectorAll('item')].slice(0, 12).map(i => ({ t: (i.querySelector('title') || {}).textContent || '', u: (i.querySelector('link') || {}).textContent || '' })); } catch {} }
-    AN.sent = SENAN.sentiment(AN.news.map(n => n.t)); AN.newsAt = Date.now(); AN.newsSym = sym;
+    AN.sent = ESMAIROAN.sentiment(AN.news.map(n => n.t)); AN.newsAt = Date.now(); AN.newsSym = sym;
   }
   if (force || !AN.calAll || Date.now() - AN.calAt > 1.8e6) { const r = await api.mkJson('https://nfs.faireconomy.media/ff_calendar_thisweek.json'); if (Array.isArray(r.data)) AN.calAll = r.data.map(e => ({ t: Date.parse(e.date), title: e.title, cur: e.country, imp: e.impact })); AN.calAt = Date.now(); }
 }
@@ -1307,10 +1307,10 @@ async function anLoad(quiet) {
     if (iran) { const u = usdToman(); if (!u) { AN.err = t('an_usd'); AN.busy = false; AN.c = []; paintAn(); return; } const k = sym === 'IRCOIN' ? u / 31.1035 * 7.3197 : u / 31.1035 * .75; c = c.map(x => ({ ...x, o: x.o * k, h: x.h * k, l: x.l * k, c: x.c * k })); }
     const hmap = { '1m': '15m', '5m': '1h', '15m': '4h', '30m': '4h', '1h': '1d', '4h': '1d', '1d': '1w' };
     const [h2] = await Promise.all([api.mkCandles(real, hmap[tf] || '1d'), anAux(sym, !quiet)]);
-    AN.htf = h2 && h2.candles ? SENAN.trendOf(h2.candles) : 0;
+    AN.htf = h2 && h2.candles ? ESMAIROAN.trendOf(h2.candles) : 0;
     const calEv = (AN.calAll || []).filter(e => /High|Medium/i.test(e.imp) && symCurs(sym).has(e.cur) && e.t > Date.now() - 36e5 && e.t < Date.now() + 48 * 36e5).sort((a, b) => a.t - b.t).slice(0, 8);
     AN.calEv = calEv; AN.c = c; AN.at = Date.now(); AN.err = '';
-    AN.an = SENAN.analyze(c, { tf, htfTrend: AN.htf, news: AN.sent.score * .8, cal: calEv });
+    AN.an = ESMAIROAN.analyze(c, { tf, htfTrend: AN.htf, news: AN.sent.score * .8, cal: calEv });
   } catch (e) { AN.err = e.message; }
   AN.busy = false; if (AN.chart && AN.c.length) AN.chart.set(AN.c, AN.an); paintAn();
 }
@@ -1344,7 +1344,7 @@ function anView() {
   const reload = () => { A.sym = symIn.value.trim() || A.sym; save(); AN.c = []; AN.an = null; anLoad(); };
   const OVS = [['ob', 'OB'], ['fvg', 'FVG'], ['liq', t('an_o_liq')], ['str', t('an_o_str')], ['zone', t('an_o_zone')], ['fc', t('an_o_fc')], ['wick', t('an_o_wick')], ['plan', t('an_o_plan')]];
   const cv = h('canvas', { class: 'anc' });
-  AN.chart = SENAN.chart(cv, { fmt: x => fmtc({ month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }, tzv()).format(x), onHover: c => { const e = $('#anhov'); if (e) e.textContent = `${fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(c.t)}  O ${fmtP(c.o)}  H ${fmtP(c.h)}  L ${fmtP(c.l)}  C ${fmtP(c.c)}`; } });
+  AN.chart = ESMAIROAN.chart(cv, { fmt: x => fmtc({ month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }, tzv()).format(x), onHover: c => { const e = $('#anhov'); if (e) e.textContent = `${fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(c.t)}  O ${fmtP(c.o)}  H ${fmtP(c.h)}  L ${fmtP(c.l)}  C ${fmtP(c.c)}`; } });
   AN.chart.setColors(A.colors); AN.chart.setOv(A.ov); if (AN.c.length) AN.chart.set(AN.c, AN.an);
   if (!AN.c.length && !AN.busy && !AN.err) setTimeout(() => anLoad(), 0);
   const colors = AN.col ? h('div', { class: 'bar2 cpg2' }, [['bg', 'c_bg'], ['up', 'an_c_up'], ['dn', 'an_c_dn'], ['grid', 'an_c_grid'], ['tx', 'c_tx']].map(([k, l]) => h('label', { class: 'cpk' }, t(l), h('input', { type: 'color', value: A.colors[k], oninput: e => { A.colors[k] = e.target.value; AN.chart.setColors(A.colors); save(); } }))),
@@ -1362,7 +1362,7 @@ setInterval(() => { if (tab === 'analysis' && !document.hidden && D.an.auto && !
 // ---------- power saving ----------
 const BATT = { low: false }; let ecoLast = null;
 const ecoOn = () => D.s.eco === 'on' || (D.s.eco === 'auto' && BATT.low);
-function applyEco() { const on = ecoOn(); window.SEN_ECO = on; document.documentElement.classList.toggle('eco', on); if (on !== ecoLast) { ecoLast = on; api.monCfg(D.s.interval * 1000 * (on ? 2 : 1), D.s.sensors); } }
+function applyEco() { const on = ecoOn(); window.ESMAIRO_ECO = on; document.documentElement.classList.toggle('eco', on); if (on !== ecoLast) { ecoLast = on; api.monCfg(D.s.interval * 1000 * (on ? 2 : 1), D.s.sensors); } }
 if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => { BATT.low = !b.charging && b.level < .5; applyEco(); }; b.addEventListener('chargingchange', u); b.addEventListener('levelchange', u); u(); }).catch(() => {});
 function defAppsSec() { return h('section', { class: 'card' }, h('h3', {}, t('defapps')), h('p', { class: 'mu' }, t('defapps_txt')), h('button', { class: 'pr', onclick: () => api.openDefaults() }, t('defapps_btn'))); }
 api.onOpen(r => {
@@ -1375,7 +1375,7 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 const TABS = [['home', '🏠'], ['apps', '🗂️'], ['games', '🎮'], ['folders', '📁'], ['favs', '⭐'], ['video', '🎬'], ['music', '🎵'], ['browser', '🌐'], ['downloads', '⬇️'], ['weather', '⛅'], ['analysis', '📈'], ['monitor', '📊'], ['look', '🎨'], ['settings', '⚙️']];
 const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#a046ff"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><g fill="#fff"><rect x="64" y="64" width="56" height="56" rx="14"/><rect x="136" y="64" width="56" height="56" rx="14"/><rect x="64" y="136" width="56" height="56" rx="14"/><rect x="136" y="136" width="56" height="56" rx="14" opacity=".6"/></g></svg>';
 const LOCKED_TABS = ['apps', 'games', 'folders', 'favs', 'video', 'music', 'browser', 'downloads', 'weather', 'analysis', 'monitor', 'look'];
-const brand = () => (window.ESMAIRO ? window.ESMAIRO.refreshBrand() : 'SEN Launcher');
+const brand = () => (window.ESMAIRO ? window.ESMAIRO.refreshBrand() : 'ESMAIRO Hub');
 const isLockedTab = (k) => window.ESMAIRO && window.ESMAIRO.isFreeTier() && LOCKED_TABS.includes(k);
 function lockCard() {
   const lim = (window.ESMAIRO && window.ESMAIRO.limits()) || { apps: { cur: 0, max: 5 }, folders: { cur: 0, max: 1 } };

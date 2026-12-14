@@ -1,7 +1,7 @@
 // ESMAIRO Hub — license gate.
 // Renders the license page (login / register / redeem), enforces the free/premium
 // tier, and exposes brand config + limits to app.js. No external resources.
-// The base API URL is stored in sen-license.json (entered on this page) or the
+// The base API URL is stored in esmairo-hub-license.json (entered on this page) or the
 // ESMAIRO_LICENSE_API environment variable.
 window.ESMAIRO = (() => {
   'use strict';
@@ -9,7 +9,7 @@ window.ESMAIRO = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const DAY = 864e5;
   const FREE_APPS = 5, FREE_FOLDERS = 1;
-  const DEFAULT_BRAND = 'SEN Launcher';
+  const DEFAULT_BRAND = 'ESMAIRO Hub';
   const DEFAULT_POWER = 'قدرت گرفته از اسماعیل';
   const LOGO = '<svg width="54" height="54" viewBox="0 0 64 64"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc7a"/><stop offset="1" stop-color="#b8902a"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#eg)"/><g fill="#14110a"><circle cx="32" cy="33" r="7.5"/><circle cx="32" cy="13.5" r="4.5"/><circle cx="49.5" cy="42" r="4.5"/><circle cx="14.5" cy="42" r="4.5"/></g><g stroke="#14110a" stroke-width="3.2" stroke-linecap="round" fill="none"><path d="M32 25.5 L32 18"/><path d="M45 36.5 L36.5 31"/><path d="M19 36.5 L27.5 31"/></g></svg>';
 

@@ -1,6 +1,6 @@
 // renderer/scenes.js — 1020 generated music scenes (12 types x 17 palettes x 5 motions)
 (function () {
-  const base = window.SENFX;
+  const base = window.ESMAIROFX;
   if (!base) return;
   const ORIG = base.count;
   const TYPES = ['Starfield', 'Waves', 'Rain', 'Particles', 'Grid', 'Aurora', 'Equalizer', 'Rings', 'Blobs', 'Constellation', 'Snow', 'Fireflies'];
@@ -180,7 +180,7 @@
       if (!alive) return;
       if (!canvas.isConnected) { alive = false; return; }
       raf = requestAnimationFrame(loop);
-      const live = !playing || playing(), fps = live ? (window.SEN_ECO ? 15 : 30) : 3;
+      const live = !playing || playing(), fps = live ? (window.ESMAIRO_ECO ? 15 : 30) : 3;
       if (now - last < 1000 / fps) return;
       const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
       if (live) tt += dt * M.s;
@@ -190,7 +190,7 @@
     return () => { alive = false; cancelAnimationFrame(raf); };
   }
 
-  window.SENFX = {
+  window.ESMAIROFX = {
     count: ORIG + GEN,
     meta: [...base.meta.slice(0, ORIG), ...Array.from({ length: GEN }, (_, g) => ({ k: 'gen' + g, name: `${TYPES[Math.floor(g / PER)]} ${Math.floor(g / MO.length) % PAL.length + 1}·${g % MO.length + 1}` }))],
     create: (canvas, spec, playing) => (typeof spec === 'number' && spec >= ORIG) ? gen(canvas, spec - ORIG, playing) : base.create(canvas, spec, playing)
