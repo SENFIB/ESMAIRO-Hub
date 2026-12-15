@@ -25,7 +25,11 @@ const VALID_KEYS = new Set([
 ]); // built-in demo key — always valid, cannot be deleted
 
 const PREFIX = "license:";
+const USER_PREFIX = "user:";
+const POWERED_BY_KEY = "settings:powered-by";
+const DEFAULT_POWERED_BY = "اسماعیل";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const PBKDF2_ITERATIONS = 100000;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -46,6 +50,36 @@ function randSeg() {
 
 function generateKey() {
   return `ESMAIRO-${randSeg()}-${randSeg()}-${randSeg()}-${randSeg()}`;
+}
+
+function randBytesHex(n) {
+  const arr = new Uint8Array(n);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBuf(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+async function hashPassword(password, saltHex) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: hexToBuf(saltHex), iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    key,
+    256
+  );
+  return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function validName(value) {
+  const s = String(value == null ? "" : value).trim();
+  if (s.length < 1 || s.length > 64) return null;
+  if (/[\\/]/.test(s)) return null;
+  return s;
 }
 
 function normalizeKey(value) {
@@ -131,6 +165,7 @@ function licenseView(lic) {
   }
   return {
     key: lic.key,
+    name: lic.name || null,
     plan: lic.plan,
     createdAt: lic.createdAt,
     expiresAt: lic.unlimited ? null : lic.expiresAt,
@@ -167,6 +202,8 @@ async function createLicense(request, env, url) {
   if (body === null) return json({ ok: false, error: "Body must be JSON." }, 400);
 
   const plan = body && typeof body.plan === "string" && body.plan.trim() ? body.plan.trim().toLowerCase().slice(0, 32) : "pro";
+  const name =
+    body && typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 64) : null;
 
   let key = null;
   if (body.key !== undefined && body.key !== null && body.key !== "") {
@@ -195,6 +232,7 @@ async function createLicense(request, env, url) {
 
   const lic = {
     key,
+    name,
     plan,
     createdAt: Date.now(),
     expiresAt,
@@ -337,6 +375,7 @@ async function listKeys(request, env) {
 
   const demo = {
     key: "ESMAIRO-DEMO-0000-0000-0000",
+    name: "کد پیش‌فرض (دمو)",
     plan: "pro",
     createdAt: null,
     expiresAt: null,
@@ -347,6 +386,127 @@ async function listKeys(request, env) {
   };
 
   return json({ ok: true, keys: [demo, ...licenses] });
+}
+
+async function getUser(env, name) {
+  const raw = await env.LICENSES.get(USER_PREFIX + name, "json");
+  if (!raw || typeof raw !== "object" || typeof raw.name !== "string") return null;
+  return raw;
+}
+
+async function listUsers(request, env) {
+  if (!isAdmin(request, env)) return unauthorized();
+  if (!env.LICENSES) return adminNotConfigured();
+  const list = await env.LICENSES.list({ prefix: USER_PREFIX });
+  const users = [];
+  for (const item of list.keys) {
+    const raw = await env.LICENSES.get(item.name, "json");
+    if (raw && typeof raw.name === "string") {
+      users.push({ name: raw.name, createdAt: raw.createdAt || null });
+    }
+  }
+  users.sort((a, b) => a.name.localeCompare(b.name));
+  return json({ ok: true, users });
+}
+
+async function createUser(request, env) {
+  if (!isAdmin(request, env)) return unauthorized();
+  if (!env.LICENSES) return adminNotConfigured();
+  const body = await parseBody(request);
+  if (body === null) return json({ ok: false, error: "Body must be JSON." }, 400);
+
+  const name = validName(body.name);
+  if (!name) return json({ ok: false, error: "Name must be 1–64 characters (no / or \\)." }, 400);
+
+  const password = body.password;
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+    return json({ ok: false, error: "Password must be 8–128 characters." }, 400);
+  }
+
+  if (await getUser(env, name)) {
+    return json({ ok: false, error: "This user already exists." }, 409);
+  }
+
+  const salt = randBytesHex(16);
+  const hash = await hashPassword(password, salt);
+  const user = {
+    name,
+    createdAt: Date.now(),
+    password: { algo: "pbkdf2-sha256", salt, hash, iterations: PBKDF2_ITERATIONS },
+  };
+  await env.LICENSES.put(USER_PREFIX + name, JSON.stringify(user));
+  return json({ ok: true, user: { name: user.name, createdAt: user.createdAt } });
+}
+
+async function changeUserPassword(request, env, name) {
+  if (!isAdmin(request, env)) return unauthorized();
+  if (!env.LICENSES) return adminNotConfigured();
+  const nm = validName(name);
+  if (!nm) return json({ ok: false, error: "Invalid user name." }, 400);
+
+  const body = await parseBody(request);
+  if (body === null) return json({ ok: false, error: "Body must be JSON." }, 400);
+
+  const password = body.password;
+  if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+    return json({ ok: false, error: "Password must be 8–128 characters." }, 400);
+  }
+
+  const user = await getUser(env, nm);
+  if (!user) return json({ ok: false, error: "User not found." }, 404);
+
+  const salt = randBytesHex(16);
+  const hash = await hashPassword(password, salt);
+  const updated = {
+    ...user,
+    password: { algo: "pbkdf2-sha256", salt, hash, iterations: PBKDF2_ITERATIONS },
+    passwordChangedAt: Date.now(),
+  };
+  await env.LICENSES.put(USER_PREFIX + nm, JSON.stringify(updated));
+  return json({ ok: true, user: { name: updated.name, passwordChangedAt: updated.passwordChangedAt } });
+}
+
+async function setLicense(request, env, url, key) {
+  if (!isAdmin(request, env)) return unauthorized();
+  if (!env.LICENSES) return adminNotConfigured();
+  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key cannot be modified." }, 409);
+
+  const lic = await readLicense(env, key);
+  if (!lic) return json({ ok: false, error: "License not found." }, 404);
+
+  const body = await parseBody(request);
+  const months = normMonths(body && body.months);
+  const days = normDays(body && body.days);
+  if (months === null && days === null) {
+    return json({ ok: false, error: "Provide months (1–1200) or days (1–3650)." }, 400);
+  }
+
+  lic.unlimited = false;
+  lic.expiresAt = months !== null ? addMonths(Date.now(), months) : addDays(Date.now(), days);
+  await writeLicense(env, lic);
+  return json({ ok: true, license: licenseView(lic) });
+}
+
+async function publicSettings(env) {
+  try {
+    if (!env.LICENSES) return json({ ok: true, poweredByName: DEFAULT_POWERED_BY });
+    const raw = await env.LICENSES.get(POWERED_BY_KEY, "json");
+    if (!raw || !raw.poweredByName) return json({ ok: true, poweredByName: DEFAULT_POWERED_BY });
+    return json({ ok: true, poweredByName: raw.poweredByName });
+  } catch (_) {
+    return json({ ok: true, poweredByName: DEFAULT_POWERED_BY });
+  }
+}
+
+async function setPoweredBy(request, env) {
+  if (!isAdmin(request, env)) return unauthorized();
+  if (!env.LICENSES) return adminNotConfigured();
+  const body = await parseBody(request);
+  if (body === null) return json({ ok: false, error: "Body must be JSON." }, 400);
+  const name = validName(body.poweredByName);
+  if (!name) return json({ ok: false, error: "Powered-by name must be 1–64 characters (no / or \\)." }, 400);
+  await env.LICENSES.put(POWERED_BY_KEY, JSON.stringify({ poweredByName: name, updatedAt: Date.now() }));
+  return json({ ok: true, poweredByName: name });
 }
 
 export default {
@@ -378,7 +538,33 @@ export default {
         return json(res);
       }
 
+      // Public settings (powered-by) — read-only, no admin key
+      if (pathname === "/public/settings") {
+        if (request.method === "GET") return await publicSettings(env);
+        return json({ ok: false, error: "Method not allowed." }, 405);
+      }
+
       // Admin endpoints
+      if (pathname === "/admin/settings") {
+        if (request.method === "POST") return await setPoweredBy(request, env);
+        return json({ ok: false, error: "Method not allowed." }, 405);
+      }
+
+      if (pathname === "/admin/users") {
+        if (request.method === "GET") return await listUsers(request, env);
+        if (request.method === "POST") return await createUser(request, env);
+        return json({ ok: false, error: "Method not allowed." }, 405);
+      }
+
+      if (pathname.startsWith("/admin/users/")) {
+        const rest = pathname.slice("/admin/users/".length);
+        const parts = rest.split("/");
+        const namePart = decodeURIComponent(parts[0] || "");
+        const action = parts.slice(1).join("/").toLowerCase();
+        if (action === "password" && request.method === "POST") return await changeUserPassword(request, env, namePart);
+        return json({ ok: false, error: "Unknown action." }, 404);
+      }
+
       if (pathname === "/admin/keys") {
         if (request.method === "GET") return await listKeys(request, env);
         if (request.method === "POST") return await createLicense(request, env, url);
@@ -396,6 +582,7 @@ export default {
         if (action === "unsuspend" && request.method === "POST") return await unsuspendLicense(request, env, url, key);
         if (action === "unlimited" && request.method === "POST") return await unlimitedLicense(request, env, url, key);
         if (action === "limit" && request.method === "POST") return await limitLicense(request, env, url, key);
+        if (action === "set" && request.method === "POST") return await setLicense(request, env, url, key);
         if (action === "" && request.method === "DELETE") return await deleteLicense(request, env, url, key);
 
         return json({ ok: false, error: "Unknown admin action." }, 404);

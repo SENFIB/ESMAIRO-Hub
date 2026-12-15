@@ -67,6 +67,15 @@ button.pr,.chip.on,.rb.on{background:linear-gradient(180deg,color-mix(in srgb,va
 .empty{padding:22px;text-align:center;color:var(--mu)}
 .card{padding:14px}.card h3{margin:0 0 8px}.card+.card{margin-top:12px}
 .set{display:grid;gap:14px;max-width:760px}.srow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--bd);gap:10px}
+/* ===== Powered-by footer + feedback ===== */
+.poweredby{text-align:center;font-size:12.5px;color:var(--mu);margin:20px 0 0;letter-spacing:.2px}
+.poweredby b{color:var(--ac);font-weight:800}
+.fb{display:grid;gap:8px}
+.fb-subj{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
+.fb-subj b{color:var(--tx);font-weight:700}
+.fb-text{width:100%;min-height:92px;direction:inherit;margin:2px 0 0;text-align:start}
+.fb-save:disabled{opacity:.55;cursor:default}
+
 .mcard b{font-size:20px}.mcard small{display:block;color:var(--mu);margin:2px 0 6px}.bar{height:8px;background:var(--hv);border-radius:9px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--ac);transition:width .25s}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 

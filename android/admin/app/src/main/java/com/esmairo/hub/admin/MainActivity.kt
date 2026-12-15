@@ -21,7 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** ESMAIRO Hub Admin (Android) — full license & subscription manager. */
+/** اسمایرو هاب — پنل مدیریت لایسنس‌ها (اندروید) */
 class MainActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences("esmairo_admin", Context.MODE_PRIVATE) }
@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var secretInput: EditText
     private lateinit var connectBtn: Button
     private lateinit var disconnectBtn: Button
+    private lateinit var newNameInput: EditText
     private lateinit var newKeyInput: EditText
     private lateinit var modeSpinner: Spinner
     private lateinit var monthsSpinner: Spinner
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity() {
         secretInput = findViewById(R.id.secretInput)
         connectBtn = findViewById(R.id.connectBtn)
         disconnectBtn = findViewById(R.id.disconnectBtn)
+        newNameInput = findViewById(R.id.newNameInput)
         newKeyInput = findViewById(R.id.newKeyInput)
         modeSpinner = findViewById(R.id.modeSpinner)
         monthsSpinner = findViewById(R.id.monthsSpinner)
@@ -105,7 +107,7 @@ class MainActivity : AppCompatActivity() {
         refreshBtn = findViewById(R.id.refreshBtn)
 
         // --- spinners ---
-        val modes = arrayOf("Months", "Days", "Unlimited")
+        val modes = arrayOf("ماه", "روز", "نامحدود")
         modeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, modes).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
@@ -120,13 +122,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val monthLabels = months.map { "$it month" + if (it > 1) "s" else "" }.toTypedArray()
+        val monthLabels = months.map { "$it ماه" }.toTypedArray()
         monthsSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, monthLabels).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
         monthsSpinner.setSelection(1) // 3 months
 
-        val extLabels = months.map { "+$it month" + if (it > 1) "s" else "" }.toTypedArray()
+        val extLabels = months.map { "+$it ماه" }.toTypedArray()
         extMonthsSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, extLabels).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
@@ -151,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             secretInput.setText(adminKey)
             loadSubs(true)
         } else {
-            setStatus("Not connected — enter the admin key", red)
+            setStatus("متصل نشده — کلید ادمین را وارد کنید", red)
         }
     }
 
@@ -196,16 +198,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun statusLabel(s: WorkerApi.Subscription): String = when {
-        s.suspensionUntil != null && s.suspensionUntil!! > System.currentTimeMillis() -> "SUSPENDED"
-        s.status == "expired" -> "EXPIRED"
-        s.status == "unlimited" -> "UNLIMITED"
-        s.status == "built-in" -> "BUILT-IN"
-        else -> "ACTIVE"
+        s.suspensionUntil != null && s.suspensionUntil!! > System.currentTimeMillis() -> "معوق"
+        s.status == "expired" -> "منقضی"
+        s.status == "unlimited" -> "نامحدود"
+        s.status == "built-in" -> "پیش‌فرض"
+        else -> "فعال"
     }
 
     private fun remainingText(s: WorkerApi.Subscription): String = when {
-        s.unlimited -> "Unlimited"
-        s.remainingDays != null -> "${s.remainingDays} days left"
+        s.unlimited -> "نامحدود"
+        s.remainingDays != null -> "${s.remainingDays} روز باقی"
         else -> "—"
     }
 
@@ -220,7 +222,7 @@ class MainActivity : AppCompatActivity() {
             subsContainer.removeAllViews()
             if (subs.isEmpty()) {
                 val p = TextView(this)
-                p.text = "No subscriptions — connect to load."
+                p.text = "لایسنسی وجود ندارد — برای بارگذاری، وارد شوید."
                 p.setTextColor(gray)
                 p.textSize = 12f
                 subsContainer.addView(p)
@@ -248,6 +250,14 @@ class MainActivity : AppCompatActivity() {
                 meta.setTextColor(statusColor(s))
                 meta.setPadding(0, 6, 0, 0)
 
+                if (s.name.isNotBlank()) {
+                    val nameView = TextView(this)
+                    nameView.setText(s.name)
+                    nameView.textSize = 12f
+                    nameView.setTextColor(Color.parseColor("#9AA4B2"))
+                    row.addView(nameView)
+                }
+
                 row.addView(keyView)
                 row.addView(meta)
 
@@ -266,12 +276,12 @@ class MainActivity : AppCompatActivity() {
                 return@runOnUiThread
             }
             detailCard.visibility = View.VISIBLE
-            selectedKeyText.text = s.key
+            selectedKeyText.text = if (s.name.isNotBlank()) "${s.name} — ${s.key}" else s.key
             selectedKeyText.setTextColor(white)
             detailStatusText.text = statusDetail(s)
             detailStatusText.setTextColor(statusColor(s))
-            val expiry = if (s.unlimited) "never" else fmtDateTime(s.expiresAt)
-            detailExpiresText.text = "Expires: $expiry"
+            val expiry = if (s.unlimited) "همیشه" else fmtDateTime(s.expiresAt)
+            detailExpiresText.text = "منقضی در: $expiry"
 
             unsuspendBtn.visibility = if (s.suspensionUntil != null) View.VISIBLE else View.GONE
             unlimitedBtn.visibility = if (s.suspensionUntil == null && !s.unlimited) View.VISIBLE else View.GONE
@@ -303,7 +313,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- data loads ----------
 
     private fun loadSubs(announce: Boolean) {
-        setStatus("checking…", gray)
+        setStatus("در حال بررسی…", gray)
         val activity = this
         Thread {
             try {
@@ -313,29 +323,29 @@ class MainActivity : AppCompatActivity() {
                         adminKey = ""
                         prefs.edit().remove("adminKey").apply()
                         secretInput.text.clear()
-                        setStatus("Invalid admin key", red)
-                        addLog("Connect lost: invalid key", false)
+                        setStatus("کلید ادمین نامعتبر", red)
+                        addLog("اتصال قطع شد: کلید نامعتبر", false)
                     }
                     return@Thread
                 }
                 val body = r.body
                 if (!body.optBoolean("ok")) {
                     if (guardThread(activity)) activity.runOnUiThread {
-                        setStatus("Worker error: " + body.optString("error", "unknown"), red)
-                        if (announce) addLog("Load failed: " + body.optString("error", "unknown"), false)
+                        setStatus("خطای ورکر: " + body.optString("error", "ناشناخته"), red)
+                        if (announce) addLog("بارگذاری ناموفق: " + body.optString("error", "ناشناخته"), false)
                     }
                     return@Thread
                 }
                 val subsList = extractSubs(body)
                 if (guardThread(activity)) activity.runOnUiThread {
                     subs = subsList
-                    setStatus("Worker online — ${subs.size} subscription(s)", green)
+                    setStatus("ورکر آنلاین — ${subs.size} لایسنس", green)
                     renderList()
                     renderDetail()
-                    if (announce) addLog("Subscriptions loaded", true)
+                    if (announce) addLog("لایسنس‌ها بارگذاری شد", true)
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { setStatus("Cannot reach the Worker", red) }
+                if (guardThread(activity)) activity.runOnUiThread { setStatus("ورکر در دسترس نیست", red) }
             }
         }.start()
     }
@@ -343,11 +353,11 @@ class MainActivity : AppCompatActivity() {
     private fun connect() {
         val key = secretInput.text.toString().trim()
         if (key.isBlank()) {
-            setStatus("Enter the admin key", red)
+            setStatus("کلید ادمین را وارد کنید", red)
             return
         }
         adminKey = key
-        setStatus("connecting…", gray)
+        setStatus("در حال اتصال…", gray)
         val activity = this
         Thread {
             try {
@@ -357,16 +367,16 @@ class MainActivity : AppCompatActivity() {
                         prefs.edit().remove("adminKey").apply()
                         secretInput.text.clear()
                         adminKey = ""
-                        setStatus("Invalid admin key", red)
-                        addLog("Connect failed: invalid key", false)
+                        setStatus("کلید ادمین نامعتبر", red)
+                        addLog("اتصال ناموفق: کلید نامعتبر", false)
                     }
                     return@Thread
                 }
                 val body = r.body
                 if (!body.optBoolean("ok")) {
                     if (guardThread(activity)) activity.runOnUiThread {
-                        setStatus("Cannot connect: " + body.optString("error", "unknown"), red)
-                        addLog("Connect failed: " + body.optString("error", "unknown"), false)
+                        setStatus("اتصال ناموفق: " + body.optString("error", "ناشناخته"), red)
+                        addLog("اتصال ناموفق: " + body.optString("error", "ناشناخته"), false)
                     }
                     return@Thread
                 }
@@ -374,13 +384,13 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("adminKey", adminKey).apply()
                 if (guardThread(activity)) activity.runOnUiThread {
                     subs = subsList
-                    setStatus("Worker online — ${subs.size} subscription(s)", green)
+                    setStatus("ورکر آنلاین — ${subs.size} لایسنس", green)
                     renderList()
                     renderDetail()
-                    addLog("Connected", true)
+                    addLog("متصل شد", true)
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { setStatus("Cannot reach the Worker", red) }
+                if (guardThread(activity)) activity.runOnUiThread { setStatus("ورکر در دسترس نیست", red) }
             }
         }.start()
     }
@@ -393,30 +403,32 @@ class MainActivity : AppCompatActivity() {
         selectedKey = null
         renderList()
         renderDetail()
-        setStatus("Disconnected", gray)
-        addLog("Disconnected", false)
+        setStatus("قطع شد", gray)
+        addLog("قطع شد", false)
     }
 
     // ---------- actions ----------
 
     private fun createLicense() {
         val mode = modeSpinner.selectedItemPosition
+        val name = newNameInput.text.toString().trim()
         val key = newKeyInput.text.toString().trim()
         val body = JSONObject()
         body.put("plan", "pro")
+        if (name.isNotBlank()) body.put("name", name)
         if (key.isNotBlank()) body.put("key", key)
         if (mode == 0) body.put("months", months[monthsSpinner.selectedItemPosition])
         else if (mode == 1) {
             val d = daysInput.text.toString().toIntOrNull()
             if (d == null || d < 1) {
-                createResult.text = "Enter days (1–3650)"
+                createResult.text = "روز (۱ تا ۳۶۵۰) را وارد کنید"
                 createResult.setTextColor(red)
                 return
             }
             body.put("days", d)
         } else if (mode == 2) body.put("unlimited", true)
 
-        createResult.text = "creating…"
+        createResult.text = "در حال ساخت…"
         createResult.setTextColor(gray)
         val activity = this
         Thread {
@@ -426,20 +438,21 @@ class MainActivity : AppCompatActivity() {
                     val ok = r.body.optBoolean("ok")
                     val newKey = r.body.optJSONObject("license")?.optString("key")
                     if (ok) {
-                        createResult.text = "Created $newKey ✓"
+                        createResult.text = "ساخت شد: $newKey ✓"
                         createResult.setTextColor(green)
+                        newNameInput.text.clear()
                         newKeyInput.text.clear()
-                        addLog("Created $newKey", true)
+                        addLog("ساخت شد: $newKey", true)
                         loadSubs(false)
                     } else {
-                        createResult.text = r.body.optString("error", "Create failed")
+                        createResult.text = r.body.optString("error", "ساخت ناموفق")
                         createResult.setTextColor(red)
-                        addLog("Create failed: " + r.body.optString("error", "unknown"), false)
+                        addLog("ساخت ناموفق: " + r.body.optString("error", "ناشناخته"), false)
                     }
                 }
             } catch (e: Exception) {
                 if (guardThread(activity)) activity.runOnUiThread {
-                    createResult.text = "Network error"
+                    createResult.text = "خطای شبکه"
                     createResult.setTextColor(red)
                 }
             }
@@ -452,7 +465,7 @@ class MainActivity : AppCompatActivity() {
         val body = JSONObject()
         if (days != null && days >= 1) body.put("days", days)
         else body.put("months", months[extMonthsSpinner.selectedItemPosition])
-        detailResult.text = "extending…"
+        detailResult.text = "در حال تمدید…"
         detailResult.setTextColor(gray)
         val activity = this
         Thread {
@@ -460,18 +473,18 @@ class MainActivity : AppCompatActivity() {
                 val r = WorkerApi.adminPost("/admin/keys/${WorkerApi.encodeKey(key)}/extend", body, adminKey)
                 if (guardThread(activity)) activity.runOnUiThread {
                     if (r.body.optBoolean("ok")) {
-                        detailResult.text = "Extended ✓"
+                        detailResult.text = "تمدید شد ✓"
                         detailResult.setTextColor(green)
-                        addLog("Extended $key", true)
+                        addLog("تمدید شد: $key", true)
                         loadSubs(false)
                     } else {
-                        detailResult.text = r.body.optString("error", "Failed")
+                        detailResult.text = r.body.optString("error", "ناموفق")
                         detailResult.setTextColor(red)
-                        addLog("Extend failed: " + r.body.optString("error", "unknown"), false)
+                        addLog("تمدید ناموفق: " + r.body.optString("error", "ناشناخته"), false)
                     }
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "Network error" }
+                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "خطای شبکه" }
             }
         }.start()
     }
@@ -480,14 +493,14 @@ class MainActivity : AppCompatActivity() {
         val key = selectedKey ?: return
         val days = suspDaysInput.text.toString().toIntOrNull()
         if (days == null || days < 1) {
-            detailResult.text = "Enter suspension days (1+)"
+            detailResult.text = "روزهای تعلیق (۱+) را وارد کنید"
             detailResult.setTextColor(red)
             return
         }
         val body = JSONObject()
         body.put("days", days)
         body.put("subtractDays", suspSubtract.isChecked)
-        detailResult.text = "suspending…"
+        detailResult.text = "در حال تعلیق…"
         detailResult.setTextColor(gray)
         val activity = this
         Thread {
@@ -495,25 +508,25 @@ class MainActivity : AppCompatActivity() {
                 val r = WorkerApi.adminPost("/admin/keys/${WorkerApi.encodeKey(key)}/suspend", body, adminKey)
                 if (guardThread(activity)) activity.runOnUiThread {
                     if (r.body.optBoolean("ok")) {
-                        detailResult.text = "Suspended ✓"
+                        detailResult.text = "معلّق شد ✓"
                         detailResult.setTextColor(green)
-                        addLog("Suspended $key", true)
+                        addLog("معلّق شد: $key", true)
                         loadSubs(false)
                     } else {
-                        detailResult.text = r.body.optString("error", "Failed")
+                        detailResult.text = r.body.optString("error", "ناموفق")
                         detailResult.setTextColor(red)
-                        addLog("Suspend failed: " + r.body.optString("error", "unknown"), false)
+                        addLog("تعلیق ناموفق: " + r.body.optString("error", "ناشناخته"), false)
                     }
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "Network error" }
+                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "خطای شبکه" }
             }
         }.start()
     }
 
     private fun unsuspendSub() {
         val key = selectedKey ?: return
-        detailResult.text = "resuming…"
+        detailResult.text = "در حال رفع تعلیق…"
         detailResult.setTextColor(gray)
         val activity = this
         Thread {
@@ -521,24 +534,24 @@ class MainActivity : AppCompatActivity() {
                 val r = WorkerApi.adminPost("/admin/keys/${WorkerApi.encodeKey(key)}/unsuspend", JSONObject(), adminKey)
                 if (guardThread(activity)) activity.runOnUiThread {
                     if (r.body.optBoolean("ok")) {
-                        detailResult.text = "Unsuspended ✓"
+                        detailResult.text = "رفع تعلیق شد ✓"
                         detailResult.setTextColor(green)
-                        addLog("Unsuspended $key", true)
+                        addLog("رفع تعلیق: $key", true)
                         loadSubs(false)
                     } else {
-                        detailResult.text = r.body.optString("error", "Failed")
+                        detailResult.text = r.body.optString("error", "ناموفق")
                         detailResult.setTextColor(red)
                     }
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "Network error" }
+                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "خطای شبکه" }
             }
         }.start()
     }
 
     private fun makeUnlimited() {
         val key = selectedKey ?: return
-        detailResult.text = "updating…"
+        detailResult.text = "در حال به‌روزرسانی…"
         detailResult.setTextColor(gray)
         val activity = this
         Thread {
@@ -546,17 +559,17 @@ class MainActivity : AppCompatActivity() {
                 val r = WorkerApi.adminPost("/admin/keys/${WorkerApi.encodeKey(key)}/unlimited", JSONObject(), adminKey)
                 if (guardThread(activity)) activity.runOnUiThread {
                     if (r.body.optBoolean("ok")) {
-                        detailResult.text = "Now unlimited ✓"
+                        detailResult.text = "حالا نامحدود ✓"
                         detailResult.setTextColor(green)
-                        addLog("Unlimited: $key", true)
+                        addLog("نامحدود: $key", true)
                         loadSubs(false)
                     } else {
-                        detailResult.text = r.body.optString("error", "Failed")
+                        detailResult.text = r.body.optString("error", "ناموفق")
                         detailResult.setTextColor(red)
                     }
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "Network error" }
+                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "خطای شبکه" }
             }
         }.start()
     }
@@ -567,7 +580,7 @@ class MainActivity : AppCompatActivity() {
         val body = JSONObject()
         if (days != null && days >= 1) body.put("days", days)
         else body.put("months", months[limMonthsSpinner.selectedItemPosition])
-        detailResult.text = "updating…"
+        detailResult.text = "در حال به‌روزرسانی…"
         detailResult.setTextColor(gray)
         val activity = this
         Thread {
@@ -575,17 +588,17 @@ class MainActivity : AppCompatActivity() {
                 val r = WorkerApi.adminPost("/admin/keys/${WorkerApi.encodeKey(key)}/limit", body, adminKey)
                 if (guardThread(activity)) activity.runOnUiThread {
                     if (r.body.optBoolean("ok")) {
-                        detailResult.text = "Limited ✓"
+                        detailResult.text = "محدود شد ✓"
                         detailResult.setTextColor(green)
-                        addLog("Limited: $key", true)
+                        addLog("محدود: $key", true)
                         loadSubs(false)
                     } else {
-                        detailResult.text = r.body.optString("error", "Failed")
+                        detailResult.text = r.body.optString("error", "ناموفق")
                         detailResult.setTextColor(red)
                     }
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "Network error" }
+                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "خطای شبکه" }
             }
         }.start()
     }
@@ -593,10 +606,10 @@ class MainActivity : AppCompatActivity() {
     private fun confirmDelete() {
         val key = selectedKey ?: return
         AlertDialog.Builder(this)
-            .setTitle("Delete license")
-            .setMessage("Delete $key? This cannot be undone.")
-            .setPositiveButton("Delete") { _, _ -> deleteSub(key) }
-            .setNegativeButton("Cancel", null)
+            .setTitle("حذف لایسنس")
+            .setMessage("$key حذف شود؟ این قابل برگشت نیست.")
+            .setPositiveButton("حذف") { _, _ -> deleteSub(key) }
+            .setNegativeButton("لغو", null)
             .show()
     }
 
@@ -607,19 +620,19 @@ class MainActivity : AppCompatActivity() {
                 val r = WorkerApi.adminDelete("/admin/keys/${WorkerApi.encodeKey(key)}", adminKey)
                 if (guardThread(activity)) activity.runOnUiThread {
                     if (r.body.optBoolean("ok")) {
-                        addLog("Deleted $key", true)
+                        addLog("حذف شد: $key", true)
                         selectedKey = null
-                        detailResult.text = "Deleted ✓"
+                        detailResult.text = "حذف شد ✓"
                         detailResult.setTextColor(green)
                         loadSubs(false)
                     } else {
-                        detailResult.text = r.body.optString("error", "Failed")
+                        detailResult.text = r.body.optString("error", "ناموفق")
                         detailResult.setTextColor(red)
-                        addLog("Delete failed: " + r.body.optString("error", "unknown"), false)
+                        addLog("حذف ناموفق: " + r.body.optString("error", "ناشناخته"), false)
                     }
                 }
             } catch (e: Exception) {
-                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "Network error" }
+                if (guardThread(activity)) activity.runOnUiThread { detailResult.text = "خطای شبکه" }
             }
         }.start()
     }

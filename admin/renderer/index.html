@@ -1,130 +1,262 @@
 <!doctype html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ESMAIRO Hub Admin</title>
+<meta name="theme-color" content="#0e1014">
+<title>اسمایرو هاب — پنل مدیریت</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
-    <header>
-      <div class="logo"></div>
-      <div>
-        <h1>ESMAIRO Hub — Admin</h1>
-        <p>License &amp; subscription manager</p>
+
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">🚀</div>
+        <div class="brand-text">
+          <h1>اسمایرو هاب</h1>
+          <span>پنل مدیریت لایسنس</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="refreshBtn" class="icon-btn" title="بروزرسانی" aria-label="بروزرسانی">🔄</button>
+        <button id="themeBtn" class="icon-btn" title="تغییر تم" aria-label="تغییر تم">🌓</button>
+        <button id="logoutBtn" class="icon-btn" title="خروج" aria-label="خروج">🚪</button>
       </div>
     </header>
 
-    <!-- Admin login -->
-    <section class="card">
-      <h2>Admin login</h2>
-      <div class="status-line">
-        <span id="statusDot" class="dot"></span>
-        <span id="statusText" class="status">checking…</span>
-      </div>
-      <div class="row">
-        <input id="secret" type="password" placeholder="Admin key" autocomplete="off" spellcheck="false">
-        <button id="connectBtn" type="button">Connect</button>
-        <button id="disconnectBtn" type="button" class="ghost">Disconnect</button>
+    <!-- Tabs -->
+    <nav class="tabs" id="tabs" role="tablist">
+      <button class="tab active" data-tab="licenses" role="tab">👤 لایسنس‌ها</button>
+      <button class="tab" data-tab="orders" role="tab">🛒 سفارشات</button>
+      <button class="tab" data-tab="codes" role="tab">🔑 کدها</button>
+      <button class="tab" data-tab="create" role="tab">➕ ساخت</button>
+      <button class="tab" data-tab="settings" role="tab">⚙️ تنظیمات</button>
+    </nav>
+
+    <!-- Connection status -->
+    <div id="statusLine" class="status-line" hidden>
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">در حال اتصال…</span>
+    </div>
+
+    <!-- Login gate -->
+    <section id="loginCard" class="card login-card">
+      <h2>ورود به پنل</h2>
+      <p class="muted">برای ورود، کلید ادمین خود را وارد کنید. کلید در این جلسه نگه‌داشته می‌شود، نه در حافظهٔ مرورگر.</p>
+      <div class="login-row">
+        <input id="secretInput" type="password" placeholder="کلید ادمین…" autocomplete="off" spellcheck="false">
+        <button id="connectBtn" class="btn btn-primary">ورود</button>
       </div>
       <p id="loginHint" class="hint"></p>
     </section>
 
-    <!-- Create -->
-    <section class="card" id="createCard">
-      <h2>Create license</h2>
-      <input id="newKey" placeholder="Auto-generate — leave empty" autocomplete="off" spellcheck="false">
-      <div class="row wrap">
-        <label class="radio"><input type="radio" name="mode" value="months" checked> Months</label>
-        <select id="months">
-          <option value="1">1 month</option>
-          <option value="3" selected>3 months</option>
-          <option value="6">6 months</option>
-          <option value="9">9 months</option>
-          <option value="12">12 months</option>
-        </select>
-        <label class="radio"><input type="radio" name="mode" value="days"> Days</label>
-        <input id="days" type="number" min="1" max="3650" value="18" style="display:none; width:90px">
-        <label class="radio"><input type="radio" name="mode" value="unlimited"> Unlimited</label>
-      </div>
-      <button id="createBtn" type="button">Create license</button>
-      <div id="createResult" class="result"></div>
-    </section>
+    <!-- Licenses tab -->
+    <main id="tab-licenses" class="tab-panel" hidden>
+      <div id="statsRow" class="stats-row"></div>
+      <div id="subsList" class="sub-list"></div>
+    </main>
 
-    <!-- Subscriptions -->
-    <section class="card">
-      <h2>Subscriptions <button id="refreshBtn" type="button" class="ghost" style="margin-top:0">Refresh</button></h2>
-      <div id="subs" class="subs">No subscriptions yet.</div>
-    </section>
+    <!-- Orders tab -->
+    <main id="tab-orders" class="tab-panel" hidden>
+      <p class="muted orders-intro">هر لایسنس ساخته‌شده یک سفارش است — تاریخ ساخت اولین سفارش است.</p>
+      <div id="ordersList" class="orders-list"></div>
+    </main>
 
-    <!-- Detail -->
-    <section class="card" id="detailCard" style="display:none">
-      <h2>Selected license <span id="detailKey" class="small"></span></h2>
-      <div id="detailBody" class="detail"></div>
-      <div class="grid2">
-        <div class="sub-card">
-          <h3>Add time</h3>
-          <div class="row wrap">
-            <select id="extMonths">
-              <option value="1">+1 month</option>
-              <option value="3">+3 months</option>
-              <option value="6">+6 months</option>
-              <option value="12">+12 months</option>
+    <!-- Codes tab -->
+    <main id="tab-codes" class="tab-panel" hidden>
+      <div id="codesList" class="codes-list"></div>
+    </main>
+
+    <!-- Create tab -->
+    <main id="tab-create" class="tab-panel" hidden>
+      <form id="createForm" class="card create-form">
+        <h2>➕ ساخت کد فعالسازی</h2>
+        <label class="field">
+          <span>نام کاربر (اختیاری)</span>
+          <input type="text" id="newName" maxlength="64" placeholder="مثلاً «محمد»">
+        </label>
+        <label class="field">
+          <span>کلید (اختیاری — خالی = تولید خودکار)</span>
+          <input type="text" id="newKey" maxlength="64" placeholder="ESMAIRO-XXXX-…" spellcheck="false">
+        </label>
+        <div class="duration-group">
+          <span class="duration-title">مدت زمان</span>
+          <div class="duration-row">
+            <label class="radio"><input type="radio" name="mode" value="months" checked> ماه</label>
+            <select id="createMonths">
+              <option value="1">۱ ماه</option>
+              <option value="3" selected>۳ ماه</option>
+              <option value="6">۶ ماه</option>
+              <option value="9">۹ ماه</option>
+              <option value="12">۱۲ ماه</option>
             </select>
-            <span class="or">or</span>
-            <input id="extDays" type="number" min="1" max="3650" placeholder="days" style="width:80px">
-            <button id="extendBtn" type="button">Extend</button>
+            <label class="radio"><input type="radio" name="mode" value="days"> روز</label>
+            <input type="number" id="createDays" min="1" max="3650" value="18" placeholder="روز">
+            <label class="radio"><input type="radio" name="mode" value="unlimited"> نامحدود</label>
           </div>
         </div>
-        <div class="sub-card">
-          <h3>Suspend</h3>
-          <div class="row wrap">
-            <input id="suspDays" type="number" min="1" max="365" placeholder="days" style="width:80px">
-            <label class="radio"><input type="checkbox" id="suspSubtract"> Subtract from remaining days</label>
-            <button id="suspendBtn" type="button">Suspend</button>
-          </div>
-        </div>
-        <div class="sub-card">
-          <h3>Resume / Unsuspend</h3>
-          <button id="unsuspendBtn" type="button">Unsuspend</button>
-        </div>
-        <div class="sub-card">
-          <h3>Unlimited / Limited</h3>
-          <div class="row wrap">
-            <button id="unlimitedBtn" type="button">Make unlimited</button>
-          </div>
-          <div class="row wrap" style="margin-top:6px">
-            <select id="limMonths">
-              <option value="1">+1 month</option>
-              <option value="3">+3 months</option>
-              <option value="6">+6 months</option>
-              <option value="9">+9 months</option>
-              <option value="12">+12 months</option>
-            </select>
-            <span class="or">or</span>
-            <input id="limDays" type="number" min="1" max="3650" placeholder="days" style="width:80px">
-            <button id="limitBtn" type="button">Set limited</button>
-          </div>
-        </div>
-        <div class="sub-card danger">
-          <h3>Delete</h3>
-          <button id="deleteBtn" type="button" class="danger">Delete license</button>
-        </div>
-      </div>
-      <div id="detailResult" class="result"></div>
-    </section>
+        <button type="submit" class="btn btn-primary btn-block">➕ ساخت لایسنس</button>
+        <p id="createHint" class="hint"></p>
+      </form>
 
-    <!-- Log -->
-    <section class="card">
-      <h2>Recent activity (this session)</h2>
-      <ul id="log" class="log"></ul>
-    </section>
+      <form id="createUserForm" class="card create-form">
+        <h2>👤 ساخت کاربر</h2>
+        <p class="muted small">نام و رمز کاربر را وارد کنید — رمز همیشه هش‌شده ذخیره می‌شود، هرگز متن‌روشن.</p>
+        <label class="field">
+          <span>نام کاربر</span>
+          <input type="text" id="newUserName" maxlength="64" placeholder="مثلاً «محمد»">
+        </label>
+        <label class="field">
+          <span>رمز عبور (حداقل ۸ کاراکتر)</span>
+          <input type="password" id="newUserPassword" minlength="8" maxlength="128" placeholder="••••••••" autocomplete="new-password">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">➕ ساخت کاربر</button>
+        <p id="userHint" class="hint"></p>
+      </form>
 
-    <footer>
-      <p>The admin console for the license Worker. The admin key is kept in this session only.</p>
+      <form id="changePasswordForm" class="card create-form">
+        <h2>🔑 تغییر رمز عبور کاربر</h2>
+        <p class="muted small">نام کاربر را انتخاب کنید و رمز جدید را وارد کنید.</p>
+        <label class="field">
+          <span>کاربر</span>
+          <select id="changePasswordUser"></select>
+        </label>
+        <label class="field">
+          <span>رمز عبور جدید (حداقل ۸ کاراکتر)</span>
+          <input type="password" id="newUserPassword2" minlength="8" maxlength="128" placeholder="••••••••" autocomplete="new-password">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">🔑 تغییر رمز</button>
+        <p id="passwordHint" class="hint"></p>
+      </form>
+    </main>
+
+    <!-- Settings tab -->
+    <main id="tab-settings" class="tab-panel" hidden>
+      <section class="card">
+        <h2>اتصال Worker</h2>
+        <p class="muted">آدرس Worker: <code id="workerUrl"></code></p>
+        <p class="muted">وضعیت: <strong id="workerState">—</strong></p>
+        <button id="testConnBtn" class="btn" type="button">🔌 تست اتصال</button>
+      </section>
+
+      <section class="card">
+        <h2>کلید ادمین</h2>
+        <p class="muted">کلید در این جلسه نگه‌داشته می‌شود و هرگز در GitHub یا بیرون پنهان نیست.</p>
+        <div class="login-row">
+          <input id="settingsSecret" type="password" placeholder="کلید ادمین…" autocomplete="off" spellcheck="false">
+          <button id="settingsConnectBtn" class="btn btn-primary">اتصال</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>قدرت گرفته از (Powered by)</h2>
+        <p class="muted">این متن در پایین بخش تنظیمات اپ اصلی نمایش داده می‌شود. نام فقط به این اسم تغییر می‌کند و روی سه زبان فارسی / انگلیسی / عربی است.</p>
+        <div class="login-row">
+          <input id="poweredByName" type="text" maxlength="64" placeholder="اسماعیل" autocomplete="off" spellcheck="false">
+          <button id="savePoweredByBtn" class="btn btn-primary">ذخیره</button>
+        </div>
+        <div class="pb-preview">
+          <div class="pb-line"><span class="pb-lang">FA</span><span id="pbPreviewFa">قدرت گرفته از اسماعیل</span></div>
+          <div class="pb-line"><span class="pb-lang">EN</span><span id="pbPreviewEn">Powered by اسماعیل</span></div>
+          <div class="pb-line"><span class="pb-lang">AR</span><span id="pbPreviewAr">مُشغَّل بواسطة أسماعيل</span></div>
+        </div>
+        <p id="poweredByHint" class="hint"></p>
+      </section>
+
+      <section class="card">
+        <h2>🎨 ظاهر پنل</h2>
+        <p class="muted">رنگ‌ها و فونت را برای هر قسمت جدا جدا تنظیم کنید — تغییرات فوراً اعمال می‌شوند.</p>
+        <div class="appearance-grid">
+          <div class="field-color">
+            <span>پس‌زمینه صفحه</span>
+            <input type="color" id="apBg" value="#0e1014">
+          </div>
+          <div class="field-color">
+            <span>رنگ کارت</span>
+            <input type="color" id="apCard" value="#191d27">
+          </div>
+          <div class="field-color">
+            <span>رنگ متن اصلی</span>
+            <input type="color" id="apText" value="#e9ecf4">
+          </div>
+          <div class="field-color">
+            <span>رنگ متن ثانویه</span>
+            <input type="color" id="apMuted" value="#8b93a8">
+          </div>
+          <div class="field-color">
+            <span>رنگ آکسنت (برجسته)</span>
+            <input type="color" id="apAccent" value="#34d399">
+          </div>
+          <div class="field-color">
+            <span>رنگ خطر / خطا</span>
+            <input type="color" id="apDanger" value="#f87171">
+          </div>
+          <div class="field-color">
+            <span>رنگ هشدار</span>
+            <input type="color" id="apWarn" value="#fbbf24">
+          </div>
+          <div class="field-color">
+            <span>رنگ آخری حاشیه</span>
+            <input type="color" id="apBorder" value="#334155">
+          </div>
+        </div>
+        <label class="field">
+          <span>فونت</span>
+          <select id="apFont">
+            <option value="default">پیش‌فرض (system/Vazir)</option>
+            <option value="vazir">Vazirmatn (پیشنهاد)</option>
+            <option value="arabic">Noto Naskh Arabic</option>
+            <option value="serif">Serif</option>
+            <option value="mono">Monospace</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>اندازه فونت: <b id="apFontSizeVal">1rem</b></span>
+          <input type="range" id="apFontSize" min="0.85" max="1.3" step="0.05" value="1">
+        </label>
+        <div class="login-row">
+          <button id="resetAppearanceBtn" class="btn" type="button">↩️ بازنشانی ظاهر پیش‌فرض</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p class="foot-line"><span class="muted">پنل مدیریت لایسنس · کلید ادمین در این جلسهٔ مرورگر نگه‌داشته می‌شود</span></p>
+      <p class="pb-line-preview" id="pbLineFa">قدرت گرفته از <b id="pbNameFa">اسماعیل</b></p>
+      <p class="pb-line-preview" id="pbLineEn">Powered by <b id="pbNameEn">اسماعیل</b></p>
+      <p class="pb-line-preview" id="pbLineAr" dir="rtl">مُشغَّل بواسطة <b id="pbNameAr">اسماعیل</b></p>
     </footer>
   </div>
+
+  <!-- License detail modal -->
+  <div id="detailModal" class="modal-overlay" hidden>
+    <div class="modal card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="detailTitle">لایسنس</h2>
+        <button id="detailClose" class="icon-btn" title="بستن">✕</button>
+      </div>
+      <div id="detailBody"></div>
+      <div class="modal-actions">
+        <div class="login-row">
+          <input type="number" id="quickDays" min="1" max="3650" placeholder="روز" class="input-narrow">
+          <button id="quickExtendBtn" class="btn" type="button">+ اضافه</button>
+          <button id="quickSetBtn" class="btn btn-primary" type="button">تنظیم دقیق روز</button>
+        </div>
+        <div class="sub-actions">
+          <button class="btn-action" id="btnExtend30">+۳۰ روز</button>
+          <button class="btn-action" id="btnUnlimited">∞ نامحدود</button>
+          <button class="btn-action" id="btnLimit">⏳ برگرداندن به محدود</button>
+          <button class="btn-action warn" id="btnSuspend">⏸️ تعلیق</button>
+          <button class="btn-action" id="btnUnsuspend">▶️ رفع تعلیق</button>
+          <button class="btn-action danger" id="btnDelete">حذف کاربر</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
   <script src="app.js"></script>
 </body>
 </html>

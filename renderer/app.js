@@ -131,6 +131,11 @@ an_derived:['Derived from global gold × USD rate; it does not include the Irani
 ms_l:['Control style','سبک کنترل‌ها','نمط التحكم'],ms_ring:['Ring','حلقه‌ای','حلقي'],ms_neon:['Neon','نئونی','نيون'],ms_bar:['Bar','نواری','شريط'],ms_pill:['Pill','کپسولی','حبة'],ms_minimal:['Minimal','مینیمال','بسيط'],
 fxn_dance:['Dancing crowd','رقص گروهی','رقص جماعي'],fxn_club:['Night club','کلاب شبانه','نادٍ ليلي'],fxn_fireworks:['Fireworks','آتش‌بازی','ألعاب نارية'],fxn_tunnel:['Neon tunnel','تونل نئونی','نفق نيون'],fxn_vinyl:['Spinning vinyl','صفحه‌ی گرامافون','أسطوانة دوارة'],fxn_ripples:['Pulse rings','حلقه‌های ضربان','حلقات نابضة'],fxn_birds:['Flock at sunset','پرندگان در غروب','طيور عند الغروب'],fxn_campfire:['Campfire','آتش کمپ','نار المخيم'],
 s_eco:['Power saving','صرفه‌جویی در مصرف','توفير الطاقة'],eco_auto:['Auto (on battery)','خودکار (روی باتری)','تلقائي (على البطارية)'],eco_on:['Always on','همیشه روشن','دائماً'],eco_off:['Off','خاموش','متوقف'],
+poweredby:['Powered by','قدرت گرفته از','مُشغَّل بواسطة'],
+feedback:['Feedback','بازخورد','ملاحظات'],fb_subj:['Subject','موضوع','الموضوع'],fb_fixed:['Feedback & suggestions','بازخورد و پیشنهاد‌ها','ملاحظات واقتراحات'],
+fb_ph:['Write your feedback…','بازخوردتان را اینجا بنویسید…','اكتب ملاحظاتك هنا…'],fb_send:['Save','ذخیره','حفظ'],
+fb_saved:['Feedback saved on this device','بازخورد محلی این دستگاه ذخیره شد','تم حفظ الملاحظات على هذا الجهاز'],
+fb_empty:['Please write something first','لطفاً ابتدا چیزی بنویسید','اكتب شيئًا أولاً'],fb_failed:['Could not save feedback','ذخیره‌ی بازخورد ممکن نشد','تعذّر حفظ الملاحظات'],
 defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
 };
 T.s_popular = ['Windows Apps', 'برنامه‌های ویندوز', 'تطبيقات ويندوز'];
@@ -152,7 +157,7 @@ const DEF = () => ({
   ],
   s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
-let D = DEF(), boot = { pop: [] }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
+let D = DEF(), boot = { pop: [] }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false; let pbName = 'اسماعیل';
 const t = k => { const v = T[k]; return v ? (v[LI[D.s.lang]] || v[0]) : k; };
 let st; const save = () => { clearTimeout(st); st = setTimeout(() => api.save(D), 250); };
 const dn = it => it.renamed || it.type !== 'system' ? it.name : t('sys_' + it.id.slice(4));
@@ -478,6 +483,27 @@ function paintMon() {
 // ---------- settings ----------
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
+function feedbackSec() {
+  const ta = h('textarea', { class: 'fb-text', rows: 4, placeholder: t('fb_ph') });
+  const btn = h('button', { class: 'pr fb-save', onclick: async () => {
+    const v = ta.value.trim();
+    if (!v) { toast(t('fb_empty')); return; }
+    btn.disabled = true;
+    try {
+      const r = await api.fbSave({ subject: t('fb_fixed'), message: v });
+      if (r && r.ok) { ta.value = ''; toast(t('fb_saved')); } else toast(t('fb_failed'));
+    } catch (e) { toast(t('fb_failed')); }
+    btn.disabled = false;
+  } }, t('fb_send'));
+  return h('section', { class: 'card fb' },
+    h('h3', {}, t('feedback')),
+    h('p', { class: 'fb-subj' }, h('span', { class: 'mu' }, t('fb_subj') + ': '), h('b', {}, t('fb_fixed'))),
+    ta,
+    h('div', { class: 'ma' }, btn));
+}
+function poweredByLine() {
+  return h('p', { class: 'poweredby' }, h('span', {}, t('poweredby') + ' '), h('b', {}, pbName));
+}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
@@ -496,7 +522,9 @@ function settings() {
       h('button', { onclick: async () => { if (await api.jsonSave(D)) toast(t('done')); } }, t('backup')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o || o.__error) return o && toast(t('invalid')); let n = 0; for (const [k, v] of Object.entries(o)) if (typeof v === 'string') n += await addPaths([v], { name: k }); toast('+' + n); } }, t('imp')),
-      h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))));
+      h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))),
+    feedbackSec(),
+    poweredByLine());
 }
 async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
@@ -1364,4 +1392,5 @@ setInterval(tickClock, 1000);
 addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });
 render(); applyEco(); api.appReady();
 api.apps().then(async () => { boot = await api.boot(); render(); });
+api.poweredBy().then(r => { if (r && r.ok && r.name && r.name !== pbName) { pbName = r.name; if (tab === 'settings') render(); } }).catch(() => {});
 })();

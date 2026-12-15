@@ -18,5 +18,6 @@ contextBridge.exposeInMainWorld('api', {
   appReady: i('app:ready'), openDefaults: i('app:defaults'),
   onOpen: f => r.on('app:open', (_, d) => f(d)),
   licenseSubmit: i('license:submit'), onLicenseInit: f => r.on('license:init', (_, d) => f(d)),
+  poweredBy: i('settings:poweredby'), fbSave: i('feedback:add'),
   pathOf: f => webUtils.getPathForFile(f)
 });
