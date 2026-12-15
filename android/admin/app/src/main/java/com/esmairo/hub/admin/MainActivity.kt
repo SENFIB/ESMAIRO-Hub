@@ -21,7 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** اسمایرو پارتی — پنل مدیریت لایسنس‌ها (اندروید) */
+/** اسمایرو هاب — پنل مدیریت لایسنس‌ها (اندروید) */
 class MainActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences("esmairo_admin", Context.MODE_PRIVATE) }

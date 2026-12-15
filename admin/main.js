@@ -1,4 +1,4 @@
-// اسمایرو پارتی — پنل مدیریت (Windows Electron)
+// اسمایرو هاب — پنل مدیریت (Windows Electron)
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -6,7 +6,7 @@ let win;
 function create() {
   win = new BrowserWindow({
     width: 1100, height: 800, minWidth: 880, minHeight: 600,
-    backgroundColor: '#0e1014', title: 'اسمایرو پارتی — پنل مدیریت',
+    backgroundColor: '#0e1014', title: 'اسمایرو هاب — پنل مدیریت',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));

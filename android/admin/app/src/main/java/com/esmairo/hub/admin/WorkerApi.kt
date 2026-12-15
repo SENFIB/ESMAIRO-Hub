@@ -5,7 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Talks to the اسمایرو پارتی license Worker (admin-managed endpoints). */
+/** Talks to the اسمایرو هاب license Worker (admin-managed endpoints). */
 object WorkerApi {
     const val BASE = "https://esmairo-hub-license.pocof5-2302.workers.dev"
 
