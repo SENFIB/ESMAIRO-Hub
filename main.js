@@ -124,6 +124,32 @@ ipcMain.handle('json:save', async (_, d) => {
   if (r.canceled) return false; fs.writeFileSync(r.filePath, JSON.stringify(d, null, 2)); return true;
 });
 ipcMain.handle('prefs', (_, p) => { toTray = !!p.tray; app.setLoginItemSettings({ openAtLogin: !!p.autostart }); return true; });
+
+// ---------- local feedback (App Data) + powered-by settings ----------
+const FEEDBACK_FILE = path.join(U(), 'esmiro-feedback.json');
+ipcMain.handle('feedback:add', (_, item) => {
+  try {
+    const msg = String(item && item.message != null ? item.message : '').trim();
+    if (!msg) return { ok: false, error: 'empty' };
+    let arr = [];
+    try { arr = JSON.parse(fs.readFileSync(FEEDBACK_FILE, 'utf8')); if (!Array.isArray(arr)) arr = []; } catch {}
+    arr.push({ subject: String(item && item.subject != null ? item.subject : '').slice(0, 200), message: msg.slice(0, 8000), createdAt: Date.now() });
+    try { fs.writeFileSync(FEEDBACK_FILE, JSON.stringify(arr, null, 2)); } catch (e) { log('feedback write ' + e.message); return { ok: false, error: e.message }; }
+    return { ok: true, count: arr.length };
+  } catch (e) { log('feedback ' + e.message); return { ok: false, error: e.message }; }
+});
+const PB_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/public/settings';
+ipcMain.handle('settings:poweredby', async () => {
+  try {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(PB_URL, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
+    clearTimeout(tm);
+    if (!r.ok) return { ok: false, error: 'http ' + r.status };
+    const j = await r.json().catch(() => null);
+    const name = j && typeof j.poweredByName === 'string' ? j.poweredByName.trim().slice(0, 64) : '';
+    return { ok: true, name: name || 'اسماعیل' };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('opendate', () => ext('ms-settings:dateandtime'));
 ipcMain.handle('app:title', (_, title) => { const t = String(title || 'ESMAIRO Hub').trim() || 'ESMAIRO Hub'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
 
