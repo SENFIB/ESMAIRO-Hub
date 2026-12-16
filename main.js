@@ -496,6 +496,45 @@ app.on('window-all-closed', () => { stopMkStream(); app.quit(); });
 const LICENSE_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
 const FREE_MAX_APPS = 5;
 const LICENSE_FILE = path.join(U(), 'esmiro-license.json');
+const BRANDING_FILE = path.join(U(), 'esmiro-branding.json');
+const DEFAULT_BRANDING = {
+  en: 'Powered by Esmaeil',
+  fa: 'قدرت گرفته از اسماعیل',
+  ar: 'مدعوم من إسماعيل',
+};
+
+const sanitizeBranding = raw => {
+  const pick = (v, fb) => {
+    const s = String(v || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 120);
+    return s || fb;
+  };
+  const b = raw && typeof raw === 'object' ? raw : {};
+  return {
+    en: pick(b.en, DEFAULT_BRANDING.en),
+    fa: pick(b.fa, DEFAULT_BRANDING.fa),
+    ar: pick(b.ar, DEFAULT_BRANDING.ar),
+  };
+};
+const loadBranding = () => { try { return sanitizeBranding(JSON.parse(fs.readFileSync(BRANDING_FILE, 'utf8'))); } catch { return { ...DEFAULT_BRANDING }; } };
+const saveBranding = b => { try { fs.writeFileSync(BRANDING_FILE, JSON.stringify(b)); } catch (e) { log('saveBranding ' + e.message); } };
+let brandingState = loadBranding();
+const broadcastBranding = () => {
+  try { if (win && !win.isDestroyed()) win.webContents.send('branding:changed', brandingState); } catch {}
+};
+async function refreshBranding() {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(LICENSE_URL + '/meta', { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
+    const j = await r.json().catch(() => null);
+    if (j && j.ok && j.poweredBy) {
+      brandingState = sanitizeBranding(j.poweredBy);
+      saveBranding(brandingState);
+      broadcastBranding();
+    }
+  } catch {} finally { clearTimeout(tm); }
+  return brandingState;
+}
+ipcMain.handle('branding:refresh', () => refreshBranding());
 
 const normalizeLicKey = k => String(k || '').trim().toUpperCase().replace(/\s+/g, '-');
 const isRealLicKey = k => Boolean(normalizeLicKey(k));
@@ -587,5 +626,6 @@ app.whenReady().then(async () => {
   hook(session.fromPartition('persist:sen-web'));
   hook(session.fromPartition('sen-private'));
   try { await refreshLicenseState(); } catch (e) { log('license check error: ' + e.message); }
+  refreshBranding().catch(() => {});
   create();
 });

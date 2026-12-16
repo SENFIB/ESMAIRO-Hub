@@ -6,6 +6,9 @@ import org.json.JSONArray
 /** Persists license status, language, and user-added home apps (enforces 5-app cap in Free mode). */
 object LicenseStore {
     const val FREE_MAX_APPS = 5
+    const val DEFAULT_POWERED_EN = "Powered by Esmaeil"
+    const val DEFAULT_POWERED_FA = "قدرت گرفته از اسماعیل"
+    const val DEFAULT_POWERED_AR = "مدعوم من إسماعيل"
 
     private const val PREFS = "esmairo_license"
     private const val KEY = "key"
@@ -14,6 +17,9 @@ object LicenseStore {
     private const val EXPIRES = "expires"
     private const val LANG = "lang"
     private const val SAVED_APPS = "saved_apps"
+    private const val POWERED_EN = "powered_en"
+    private const val POWERED_FA = "powered_fa"
+    private const val POWERED_AR = "powered_ar"
 
     fun normalizeKey(raw: String?): String {
         return (raw ?: "").trim().uppercase().replace(Regex("\\s+"), "-")
@@ -112,5 +118,22 @@ object LicenseStore {
     fun removeSavedApp(context: Context, pkg: String) {
         val list = loadSavedApps(context)
         if (list.remove(pkg)) saveSavedApps(context, list)
+    }
+
+    fun saveBranding(context: Context, en: String, fa: String, ar: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(POWERED_EN, en.trim().ifEmpty { DEFAULT_POWERED_EN }.take(120))
+            .putString(POWERED_FA, fa.trim().ifEmpty { DEFAULT_POWERED_FA }.take(120))
+            .putString(POWERED_AR, ar.trim().ifEmpty { DEFAULT_POWERED_AR }.take(120))
+            .apply()
+    }
+
+    fun loadPoweredBy(context: Context, lang: String): String {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return when (lang) {
+            "fa" -> p.getString(POWERED_FA, DEFAULT_POWERED_FA)?.ifBlank { DEFAULT_POWERED_FA } ?: DEFAULT_POWERED_FA
+            "ar" -> p.getString(POWERED_AR, DEFAULT_POWERED_AR)?.ifBlank { DEFAULT_POWERED_AR } ?: DEFAULT_POWERED_AR
+            else -> p.getString(POWERED_EN, DEFAULT_POWERED_EN)?.ifBlank { DEFAULT_POWERED_EN } ?: DEFAULT_POWERED_EN
+        }
     }
 }

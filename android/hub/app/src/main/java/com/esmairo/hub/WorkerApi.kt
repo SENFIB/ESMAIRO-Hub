@@ -53,4 +53,34 @@ object WorkerApi {
             false
         }
     }
+
+    data class Branding(val en: String, val fa: String, val ar: String)
+
+    fun fetchMeta(): Branding? {
+        return try {
+            val conn = URL(BASE + "/meta").openConnection() as HttpURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android")
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return null
+            }
+            val body = conn.inputStream.bufferedReader().readText()
+            conn.disconnect()
+            val pb = JSONObject(body).optJSONObject("poweredBy") ?: return null
+            val en = pb.optString("en", "").trim()
+            val fa = pb.optString("fa", "").trim()
+            val ar = pb.optString("ar", "").trim()
+            if (en.isEmpty() && fa.isEmpty() && ar.isEmpty()) null
+            else Branding(
+                en = en.ifEmpty { LicenseStore.DEFAULT_POWERED_EN },
+                fa = fa.ifEmpty { LicenseStore.DEFAULT_POWERED_FA },
+                ar = ar.ifEmpty { LicenseStore.DEFAULT_POWERED_AR }
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

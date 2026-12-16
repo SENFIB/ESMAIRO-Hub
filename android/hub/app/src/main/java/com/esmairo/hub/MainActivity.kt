@@ -90,12 +90,34 @@ class MainActivity : AppCompatActivity() {
         applyDirectionAndStrings()
         refreshUi()
         verifyLicenseOnline(showFeedback = false)
+        refreshBrandingOnline()
     }
 
     override fun onResume() {
         super.onResume()
         applyDirectionAndStrings()
         refreshUi()
+        refreshBrandingOnline()
+    }
+
+    private fun refreshBrandingOnline() {
+        Thread {
+            val b = WorkerApi.fetchMeta() ?: return@Thread
+            LicenseStore.saveBranding(this, b.en, b.fa, b.ar)
+            runOnUiThread {
+                val lang = LicenseStore.loadLang(this)
+                findViewById<TextView>(R.id.setPoweredByText).text = LicenseStore.loadPoweredBy(this, lang)
+            }
+        }.start()
+    }
+
+    private fun getAppVersionName(): String {
+        return try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
+        } catch (_: Exception) {
+            "1.0"
+        }
     }
 
     private fun openLicenseScreen() {
@@ -180,7 +202,8 @@ class MainActivity : AppCompatActivity() {
             "removed" to arrayOf("License removed. Free mode active.", "لایسنس حذف شد. حالت محدود فعال است.", "تمت إزالة الترخيص."),
             "offline" to arrayOf("Server unreachable (offline?).", "سرور در دسترس نیست.", "تعذّر الاتصال بالخادم."),
             "pick_app" to arrayOf("Select an app to add", "یک برنامه برای افزودن انتخاب کنید", "اختر تطبيقاً لإضافته"),
-            "remove_btn" to arrayOf("Remove", "حذف", "إزالة")
+            "remove_btn" to arrayOf("Remove", "حذف", "إزالة"),
+            "app_version" to arrayOf("App version", "نسخهٔ برنامه", "إصدار التطبيق")
         )
         val idx = when (lang) { "fa" -> 1; "ar" -> 2; else -> 0 }
         return table[key]?.get(idx) ?: key
@@ -205,6 +228,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.setRemoveBtn).text = tr("remove_lic")
         findViewById<TextView>(R.id.setLangHeading).text = tr("lang_heading")
         findViewById<TextView>(R.id.setAboutText).text = tr("about")
+        findViewById<TextView>(R.id.setVersionText).text = locDigits("${tr("app_version")}: ESMAIRO Hub ${getAppVersionName()}")
+        findViewById<TextView>(R.id.setPoweredByText).text = LicenseStore.loadPoweredBy(this, lang)
         findViewById<Button>(R.id.tabHome).text = tr("home")
         findViewById<Button>(R.id.tabSettings).text = tr("settings")
         updateLangButtons(lang)

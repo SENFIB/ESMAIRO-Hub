@@ -161,6 +161,7 @@ T.lic_removed = ['License removed. Switched to Free (limited) mode.', 'لایس�
 T.lic_key_label = ['Enter your license key (issued in ESMAIRO Hub Admin)', 'کلید لایسنس خود را وارد کنید (ساخته‌شده در پنل ادمین)', 'أدخل مفتاح الترخيص (المُنشأ في لوحة الإدارة)'];
 T.lic_key_hint = ['Enter a license key from ESMAIRO Hub Admin (never enter ADMIN_KEY).', 'کلید لایسنس دریافتی از پنل مدیریت ESMAIRO Hub را وارد کنید (ADMIN_KEY را نزنید).', 'أدخل مفتاح الترخيص من لوحة إدارة ESMAIRO Hub (لا تُدخل ADMIN_KEY).'];
 T.lic_locked_toast = ['Tools are locked. Activate a valid license key.', 'بخش ابزار قفل است. کلید لایسنس معتبر را فعال کنید.', 'الأدوات مقفلة. فعّل مفتاح ترخيص صالحاً.'];
+T.app_version = ['App version', 'نسخهٔ برنامه', 'إصدار التطبيق'];
 const LI = { en: 0, fa: 1, ar: 2 };
 const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details'], SZ = { xl: 96, l: 64, m: 48, s: 28, list: 20, details: 20 };
 const SORTS = ['custom', 'name', 'added', 'last', 'count'];
@@ -181,6 +182,10 @@ const DEF = () => ({
   ],
   s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
+const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
+let BRANDING = { ...DEFAULT_BRANDING };
+let APP_VER = '2.0.0';
+const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensed = () => Boolean(LIC && LIC.licensed);
 const freeMaxApps = () => (LIC && Number(LIC.maxFreeApps)) || 5;
@@ -631,7 +636,11 @@ function settings() {
       h('button', { onclick: async () => { if (await api.jsonSave(D)) toast(t('done')); } }, t('backup')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); render(); } }, t('restore')),
       h('button', { onclick: async () => { const o = await api.jsonOpen(); if (!o || o.__error) return o && toast(t('invalid')); let n = 0; for (const [k, v] of Object.entries(o)) if (typeof v === 'string') n += await addPaths([v], { name: k }); toast('+' + n); } }, t('imp')),
-      h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))));
+      h('button', { onclick: async () => { if (await yes(t('reset') + '?')) { D = DEF(); seed(); save(); render(); } } }, t('reset')))),
+    h('section', { class: 'card app-footer-brand' },
+      h('div', { class: 'app-ver' }, `${t('app_version')}: ESMAIRO Hub ${APP_VER}`),
+      h('div', { class: 'app-powered', dir: 'auto' }, brandingText())
+    ));
 }
 async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
@@ -1551,14 +1560,17 @@ function render() {
 mq.onchange = () => render();
 boot = await api.boot();
 if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5 };
+if (boot && boot.appVersion) APP_VER = boot.appVersion;
+if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
 api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && TOOL_KEYS.has(tab)) tab = 'tools'; render(); } });
+api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
 const saved = await api.load(); applyLoaded(saved || {});
 if (!saved) save();
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
 api.monStatic().then(i => { monInfo = i || {}; if (isLicensed()) paintMon(); });
 api.onMon(m => { mon = m; if (isLicensed()) paintMon(); });
 setInterval(tickClock, 1000);
-addEventListener('focus', async () => { boot = await api.boot(); if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5 }; if (tab === 'home') render(); });
+addEventListener('focus', async () => { boot = await api.boot(); if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5 }; if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding }; api.brandingRefresh().catch(() => {}); if (tab === 'home' || tab === 'settings') render(); });
 render(); applyEco(); api.appReady();
 api.apps().then(async () => { boot = await api.boot(); render(); });
 })();

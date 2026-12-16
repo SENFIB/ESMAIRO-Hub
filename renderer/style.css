@@ -361,3 +361,6 @@ main.anm{padding:10px 14px;overflow-x:hidden;overflow-y:auto}
 .lic-err{color:#f87171;font-size:12.5px;margin-top:6px;min-height:18px}
 .nav-lock{margin-inline-start:auto;font-size:12px;opacity:.8}
 nav.mini .nav-lock{display:none}
+.app-footer-brand{text-align:center;padding:18px 16px;border-color:color-mix(in srgb,var(--ac) 28%,var(--bd))}
+.app-footer-brand .app-ver{font-size:12.5px;color:var(--mu);margin-bottom:6px}
+.app-footer-brand .app-powered{font-size:14px;font-weight:700;color:var(--tx);letter-spacing:.15px}
