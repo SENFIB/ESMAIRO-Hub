@@ -1,0 +1,8 @@
+{
+  "name": "esmairo-hub-license",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "node deploy.mjs"
+  }
+}

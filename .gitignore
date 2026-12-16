@@ -8,3 +8,4 @@ renderer/logo.png
 .env
 .env.*
 *.log
+.wrangler.deploy.toml

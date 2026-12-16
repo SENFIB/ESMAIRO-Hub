@@ -1,0 +1,41 @@
+name: Deploy License Worker (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'license-worker/worker.js'
+      - 'license-worker/deploy.mjs'
+      - 'license-worker/package.json'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Cloudflare auto-deploy secrets
+        id: check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_ID: ${{ secrets.LICENSES_KV_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$KV_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Worker deploy: add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and LICENSES_KV_ID in GitHub Repository Secrets (or connect Cloudflare Workers Builds directly to this repo)."
+          fi
+      - name: Deploy Worker from GitHub
+        if: steps.check.outputs.ready == 'true'
+        working-directory: license-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LICENSES_KV_ID: ${{ secrets.LICENSES_KV_ID }}
+        run: node deploy.mjs
