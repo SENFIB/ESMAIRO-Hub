@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/icon.ico
+build/icon-admin.ico
+renderer/logo.png
+.cache/
+.venv/
+.env
+.env.*
+*.log

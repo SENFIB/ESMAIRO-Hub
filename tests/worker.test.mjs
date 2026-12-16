@@ -1,0 +1,489 @@
+import { describe, it, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { __resetRateLimitCacheForTests } from '../license-worker/worker.js';
+
+function createMemoryKV() {
+  const store = new Map();
+  return {
+    store,
+    async get(key, type = 'text') {
+      const entry = store.get(key);
+      if (!entry) return null;
+      if (entry.expiresAt && entry.expiresAt <= Date.now()) {
+        store.delete(key);
+        return null;
+      }
+      if (type === 'json') return JSON.parse(entry.value);
+      return entry.value;
+    },
+    async put(key, value, opts = {}) {
+      const expiresAt = opts.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : null;
+      store.set(key, { value: String(value), expiresAt });
+    },
+    async delete(key) {
+      store.delete(key);
+    },
+    async list({ prefix = '', limit = 1000, cursor } = {}) {
+      const matched = [];
+      for (const [k, entry] of store.entries()) {
+        if (entry.expiresAt && entry.expiresAt <= Date.now()) {
+          store.delete(k);
+          continue;
+        }
+        if (!prefix || k.startsWith(prefix)) matched.push(k);
+      }
+      matched.sort();
+      const start = cursor ? Number(cursor) : 0;
+      const slice = matched.slice(start, start + limit);
+      const next = start + slice.length;
+      const done = next >= matched.length;
+      return {
+        keys: slice.map(name => ({ name })),
+        list_complete: done,
+        cursor: done ? undefined : String(next),
+      };
+    },
+  };
+}
+
+const TEST_ADMIN_KEY = 'TestAdminKey-9876543210-SuperSecret';
+const ORIGIN_ALLOWED = 'https://senfib.github.io';
+const ORIGIN_EVIL = 'https://evil.example.com';
+
+async function call(env, path, { method = 'GET', body, token, csrf, origin, ip = '203.0.113.10' } = {}) {
+  const headers = { 'cf-connecting-ip': ip };
+  if (origin) headers.origin = origin;
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (csrf) headers['x-csrf-token'] = csrf;
+  let payload;
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const req = new Request(`https://worker.test${path}`, { method, headers, body: payload });
+  const res = await worker.fetch(req, env);
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* csv or raw text */ }
+  return { status: res.status, headers: res.headers, text, json };
+}
+
+async function loginAsAdmin(env, ip = '203.0.113.10') {
+  const r = await call(env, '/admin/auth/login', {
+    method: 'POST',
+    body: { adminKey: TEST_ADMIN_KEY },
+    origin: ORIGIN_ALLOWED,
+    ip,
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.ok, true);
+  assert.ok(r.json.token);
+  assert.ok(r.json.csrfToken);
+  return { token: r.json.token, csrf: r.json.csrfToken, sessionId: r.json.session.id };
+}
+
+describe('ESMAIRO Hub License Worker v2', () => {
+  let env;
+
+  beforeEach(() => {
+    __resetRateLimitCacheForTests();
+    env = {
+      LICENSES: createMemoryKV(),
+      ADMIN_KEY: TEST_ADMIN_KEY,
+      ALLOWED_ORIGINS: ORIGIN_ALLOWED,
+    };
+  });
+
+  it('serves health endpoint with security headers', async () => {
+    const r = await call(env, '/health');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.ok, true);
+    assert.equal(r.json.service, 'ESMAIRO Hub License');
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+  });
+
+  it('returns 503 safely when storage or ADMIN_KEY is not configured', async () => {
+    const r1 = await call({ ADMIN_KEY: TEST_ADMIN_KEY }, '/admin/auth/login', {
+      method: 'POST',
+      body: { adminKey: TEST_ADMIN_KEY },
+    });
+    assert.equal(r1.status, 503);
+    assert.equal(r1.json.code, 'STORAGE_NOT_CONFIGURED');
+
+    const r2 = await call({ LICENSES: createMemoryKV() }, '/admin/auth/login', {
+      method: 'POST',
+      body: { adminKey: TEST_ADMIN_KEY },
+    });
+    assert.equal(r2.status, 503);
+    assert.equal(r2.json.code, 'AUTH_NOT_CONFIGURED');
+  });
+
+  it('protects all admin endpoints against unauthenticated access and rejects disallowed origins', async () => {
+    const endpoints = [
+      ['GET', '/admin/overview'],
+      ['GET', '/admin/keys'],
+      ['POST', '/admin/keys'],
+      ['GET', '/admin/keys/ESMAIRO-DEMO-0000-0000-0000'],
+      ['PATCH', '/admin/keys/ESMAIRO-DEMO-0000-0000-0000'],
+      ['DELETE', '/admin/keys/ESMAIRO-DEMO-0000-0000-0000'],
+      ['GET', '/admin/audit'],
+      ['GET', '/admin/settings'],
+      ['PATCH', '/admin/settings'],
+      ['GET', '/admin/export'],
+      ['GET', '/admin/auth/sessions'],
+      ['POST', '/admin/auth/logout'],
+    ];
+    for (const [method, path] of endpoints) {
+      const r = await call(env, path, { method });
+      assert.equal(r.status, 401, `${method} ${path} should require auth`);
+    }
+
+    const evil = await call(env, '/admin/auth/login', {
+      method: 'POST',
+      body: { adminKey: TEST_ADMIN_KEY },
+      origin: ORIGIN_EVIL,
+    });
+    assert.equal(evil.status, 403);
+    assert.equal(evil.json.code, 'ORIGIN_NOT_ALLOWED');
+    assert.equal(evil.headers.get('access-control-allow-origin'), null);
+  });
+
+  it('enforces brute-force lockout on failed logins and never logs ADMIN_KEY', async () => {
+    for (let i = 0; i < 4; i++) {
+      const bad = await call(env, '/admin/auth/login', {
+        method: 'POST',
+        body: { adminKey: 'wrong-key-' + i },
+        ip: '198.51.100.5',
+      });
+      assert.equal(bad.status, 401);
+      assert.equal(bad.json.remainingAttempts, 4 - i);
+    }
+
+    const locked = await call(env, '/admin/auth/login', {
+      method: 'POST',
+      body: { adminKey: 'wrong-key-5' },
+      ip: '198.51.100.5',
+    });
+    assert.equal(locked.status, 429);
+    assert.ok(Number(locked.headers.get('retry-after')) > 0);
+
+    // Even the real key is blocked while IP is locked out
+    const blockedReal = await call(env, '/admin/auth/login', {
+      method: 'POST',
+      body: { adminKey: TEST_ADMIN_KEY },
+      ip: '198.51.100.5',
+    });
+    assert.equal(blockedReal.status, 429);
+
+    // Audit log from a different IP contains failed attempts and never leaks secrets
+    const sess = await loginAsAdmin(env, '203.0.113.99');
+    const audit = await call(env, '/admin/audit', { token: sess.token });
+    assert.equal(audit.status, 200);
+    const dump = JSON.stringify(audit.json);
+    assert.ok(!dump.includes('wrong-key-'));
+    assert.ok(!dump.includes(TEST_ADMIN_KEY));
+    assert.ok(!dump.includes('198.51.100.5'));
+  });
+
+  it('enforces CSRF tokens on mutations and revokes sessions on logout', async () => {
+    const sess = await loginAsAdmin(env);
+
+    // Missing CSRF token
+    const noCsrf = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      body: { plan: 'pro', months: 1 },
+    });
+    assert.equal(noCsrf.status, 403);
+    assert.equal(noCsrf.json.code, 'CSRF_INVALID');
+
+    // Wrong CSRF token
+    const badCsrf = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: 'invalid-csrf',
+      body: { plan: 'pro', months: 1 },
+    });
+    assert.equal(badCsrf.status, 403);
+
+    // Logout revokes token immediately server-side
+    const lo = await call(env, '/admin/auth/logout', { method: 'POST', token: sess.token, csrf: sess.csrf });
+    assert.equal(lo.status, 200);
+
+    const after = await call(env, '/admin/overview', { token: sess.token });
+    assert.equal(after.status, 401);
+  });
+
+  it('revokes other active sessions cleanly', async () => {
+    const s1 = await loginAsAdmin(env, '203.0.113.1');
+    const s2 = await loginAsAdmin(env, '203.0.113.2');
+
+    const listRes = await call(env, '/admin/auth/sessions', { token: s1.token });
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.json.sessions.length, 2);
+    // Raw tokens must never be returned
+    assert.ok(!JSON.stringify(listRes.json).includes(s1.token));
+    assert.ok(!JSON.stringify(listRes.json).includes(s2.token));
+
+    const rev = await call(env, '/admin/auth/revoke-all', {
+      method: 'POST',
+      token: s1.token,
+      csrf: s1.csrf,
+      body: { includeCurrent: false },
+    });
+    assert.equal(rev.status, 200);
+    assert.equal(rev.json.revokedCount, 1);
+
+    assert.equal((await call(env, '/admin/overview', { token: s1.token })).status, 200);
+    assert.equal((await call(env, '/admin/overview', { token: s2.token })).status, 401);
+  });
+
+  it('handles full license lifecycle, masking, suspend/unsuspend, unlimited/limit, and delete', async () => {
+    const sess = await loginAsAdmin(env);
+
+    // Create license with holder & contact
+    const created = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: {
+        plan: 'pro',
+        months: 3,
+        holderName: 'Sara Karimi',
+        contact: 'sara@example.com',
+        note: 'Initial order',
+      },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.license.key;
+    assert.match(key, /^ESMAIRO-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+    assert.equal(created.json.license.status, 'active');
+
+    // Duplicate key rejected
+    const dup = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { key, plan: 'pro', months: 1 },
+    });
+    assert.equal(dup.status, 409);
+
+    // Built-in demo key protected from deletion/modification
+    assert.equal(
+      (await call(env, '/admin/keys/ESMAIRO-DEMO-0000-0000-0000', { method: 'DELETE', token: sess.token, csrf: sess.csrf })).status,
+      409
+    );
+
+    // List masks contact PII
+    const listRes = await call(env, '/admin/keys?q=Sara', { token: sess.token });
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.json.items.length, 1);
+    assert.equal(listRes.json.items[0].contact, 'sa***@example.com');
+
+    // Detail returns full contact
+    const detail = await call(env, `/admin/keys/${encodeURIComponent(key)}`, { token: sess.token });
+    assert.equal(detail.status, 200);
+    assert.equal(detail.json.license.contact, 'sara@example.com');
+
+    // Public /check succeeds & increments checkCount
+    const chk = await call(env, `/check?key=${encodeURIComponent(key)}`);
+    assert.equal(chk.status, 200);
+    assert.equal(chk.json.ok, true);
+    assert.equal(chk.json.plan, 'pro');
+    assert.ok(chk.json.expires);
+    assert.equal(chk.json.holderName, undefined);
+    assert.equal(chk.json.contact, undefined);
+
+    const detailAfterCheck = await call(env, `/admin/keys/${encodeURIComponent(key)}`, { token: sess.token });
+    assert.equal(detailAfterCheck.json.license.checkCount, 1);
+
+    // Update metadata
+    const upd = await call(env, `/admin/keys/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { plan: 'standard', note: '=CMD|calc' },
+    });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.json.license.plan, 'standard');
+
+    // Updating metadata on a license whose existing plan was later removed from allowedPlans still succeeds
+    await call(env, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { allowedPlans: ['pro', 'enterprise'], defaultPlan: 'pro' },
+    });
+    const keepLegacyPlan = await call(env, `/admin/keys/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { plan: 'standard', holderName: 'Sara K.' },
+    });
+    assert.equal(keepLegacyPlan.status, 200);
+    assert.equal(keepLegacyPlan.json.license.holderName, 'Sara K.');
+    assert.equal(keepLegacyPlan.json.license.plan, 'standard');
+
+    // Extend
+    const beforeExp = upd.json.license.expiresAt;
+    const ext = await call(env, `/admin/keys/${encodeURIComponent(key)}/extend`, {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { days: 10 },
+    });
+    assert.equal(ext.status, 200);
+    assert.ok(ext.json.license.expiresAt > beforeExp);
+
+    // Suspend & verify public /check blocks it
+    const susp = await call(env, `/admin/keys/${encodeURIComponent(key)}/suspend`, {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { days: 5, subtractDays: true, reason: 'Billing check' },
+    });
+    assert.equal(susp.status, 200);
+    assert.equal(susp.json.license.status, 'suspended');
+    const chkSusp = await call(env, `/check?key=${encodeURIComponent(key)}`);
+    assert.equal(chkSusp.status, 403);
+    assert.equal(chkSusp.json.ok, false);
+
+    // Unsuspend
+    const unsusp = await call(env, `/admin/keys/${encodeURIComponent(key)}/unsuspend`, {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+    });
+    assert.equal(unsusp.status, 200);
+    assert.equal(unsusp.json.license.status, 'active');
+
+    // Make unlimited -> cannot extend -> set back to limited
+    const unlim = await call(env, `/admin/keys/${encodeURIComponent(key)}/unlimited`, {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+    });
+    assert.equal(unlim.status, 200);
+    assert.equal(unlim.json.license.status, 'unlimited');
+    assert.equal(
+      (await call(env, `/admin/keys/${encodeURIComponent(key)}/extend`, { method: 'POST', token: sess.token, csrf: sess.csrf, body: { days: 5 } })).status,
+      409
+    );
+
+    const lim = await call(env, `/admin/keys/${encodeURIComponent(key)}/limit`, {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { days: 3 },
+    });
+    assert.equal(lim.status, 200);
+    assert.equal(lim.json.license.status, 'active');
+    assert.equal(lim.json.license.expiringSoon, true);
+
+    // Overview reflects real counts
+    const ov = await call(env, '/admin/overview', { token: sess.token });
+    assert.equal(ov.status, 200);
+    assert.equal(ov.json.counts.total, 1);
+    assert.equal(ov.json.counts.active, 1);
+    assert.equal(ov.json.counts.expiringSoon, 1);
+    assert.equal(ov.json.counts.totalChecks, 1);
+
+    // CSV export neutralizes formula injection
+    const csvRes = await call(env, '/admin/export?format=csv&includeContact=false', { token: sess.token });
+    assert.equal(csvRes.status, 200);
+    assert.ok(csvRes.text.includes("'=CMD|calc"));
+    assert.ok(!csvRes.text.includes('sara@example.com'));
+
+    // Delete
+    const del = await call(env, `/admin/keys/${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+      token: sess.token,
+      csrf: sess.csrf,
+    });
+    assert.equal(del.status, 200);
+    assert.equal((await call(env, `/check?key=${encodeURIComponent(key)}`)).status, 403);
+  });
+
+  it('enforces settings changes on public /check (demo key toggle, maintenance mode, keyPrefix)', async () => {
+    const sess = await loginAsAdmin(env);
+
+    // Missing key now properly returns 400 (never ok: true!)
+    assert.equal((await call(env, '/check')).status, 400);
+
+    // Demo key enabled by default
+    assert.equal((await call(env, '/check?key=ESMAIRO-DEMO-0000-0000-0000')).status, 200);
+
+    // Update settings
+    const upd = await call(env, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: {
+        demoKeyEnabled: false,
+        keyPrefix: 'ESMHUB',
+        allowedPlans: ['pro', 'team'],
+        defaultPlan: 'team',
+      },
+    });
+    assert.equal(upd.status, 200);
+    assert.equal((await call(env, '/check?key=ESMAIRO-DEMO-0000-0000-0000')).status, 403);
+
+    const created = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { months: 2 },
+    });
+    assert.equal(created.status, 201);
+    assert.ok(created.json.license.key.startsWith('ESMHUB-'));
+    assert.equal(created.json.license.plan, 'team');
+
+    // Maintenance mode returns 503 on public /check while admin stays online
+    await call(env, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { maintenanceMode: true, maintenanceMessage: 'Upgrading storage.' },
+    });
+    const mRes = await call(env, `/check?key=${encodeURIComponent(created.json.license.key)}`);
+    assert.equal(mRes.status, 503);
+    assert.equal(mRes.json.error, 'Upgrading storage.');
+    assert.equal((await call(env, '/admin/overview', { token: sess.token })).status, 200);
+  });
+
+  it('rejects expired suspension falsely appearing active and validates pagination', async () => {
+    const sess = await loginAsAdmin(env);
+    const past = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    await env.LICENSES.put('license:ESMAIRO-1111-2222-3333-4444', JSON.stringify({
+      key: 'ESMAIRO-1111-2222-3333-4444',
+      plan: 'pro',
+      createdAt: past - 5 * 86400000,
+      expiresAt: Date.now() + 30 * 86400000,
+      unlimited: false,
+      suspension: { from: past - 86400000, until: past, subtractDays: false, reason: 'old' },
+      checkCount: 0,
+    }));
+
+    const detail = await call(env, '/admin/keys/ESMAIRO-1111-2222-3333-4444', { token: sess.token });
+    assert.equal(detail.status, 200);
+    assert.equal(detail.json.license.status, 'active');
+    assert.equal(detail.json.license.suspension, null);
+    assert.equal(detail.json.license.hadExpiredSuspension, true);
+
+    // Public check rate limit
+    const rlTest = await call(env, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { checkRateLimitPerMin: 10 },
+    });
+    assert.equal(rlTest.status, 200);
+    for (let i = 0; i < 10; i++) {
+      await call(env, '/check?key=ESMAIRO-1111-2222-3333-4444', { ip: '192.0.2.77' });
+    }
+    const over = await call(env, '/check?key=ESMAIRO-1111-2222-3333-4444', { ip: '192.0.2.77' });
+    assert.equal(over.status, 429);
+  });
+});

@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "admin/web/**"
+      - "admin/**"
       - ".github/workflows/admin-site.yml"
   workflow_dispatch:
 
@@ -25,6 +25,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: admin/web
+          path: admin
       - id: deployment
         uses: actions/deploy-pages@v4

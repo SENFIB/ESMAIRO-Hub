@@ -53,26 +53,30 @@ All native work goes through `preload.js` -> `main.js` (the `api` object); the U
 ## License activation
 On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in the app's user-data folder (`%APPDATA%`), so later launches keep working offline. Keys are created and managed in the admin panel (see below) — no need to edit the worker's code. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
 
-## Admin panel (Windows, Android, and the website)
-The admin panel is a full **license & subscription manager** for the license Worker:
-list subscriptions, create licenses (1/3/6/9/12 months, custom days, or unlimited),
-add time, temporarily suspend users (with the option to deduct the suspension days
-from remaining days), unlimited/unlimited→limited, and delete users.
+## Admin panel (single web codebase + optional packaged shells)
+The previous duplicated native Electron/Android/web admin UIs have been removed and replaced with **one unified, responsive, installable (PWA) web admin panel** in **`admin/`** deployed to GitHub Pages by `.github/workflows/admin-site.yml`.
 
-- **Windows**: `ESMAIRO-Hub-Admin-Installer` (Electron) — `admin/`
-- **Android**: `ESMAIRO-Hub-Admin-Android-APK` (Kotlin) — `android/admin/`
-- **Website**: static site on GitHub Pages (`admin/web/`) — deployed by
-  `.github/workflows/admin-site.yml` from the default branch, so pull requests
-  never deploy it.
+For convenience, `.github/workflows/build-all.yml` also packages all 4 downloadable builds:
+- **`ESMAIRO-Hub-Installer`** (Main Windows Electron `.exe`)
+- **`ESMAIRO-Hub-Admin-Installer`** (`admin-desktop/` — thin Electron shell hosting `admin/`, zero duplicated UI)
+- **`ESMAIRO-Hub-Android-APK`** (Main Android Kotlin `.apk`)
+- **`ESMAIRO-Hub-Admin-Android-APK`** (`android/admin/` — thin Kotlin WebView shell copying `admin/` at build time, zero duplicated UI)
 
-All three talk to the license Worker with an admin key (`X-Admin-Key` header).
-The Worker must be deployed with a KV namespace (`LICENSES`) and an `ADMIN_KEY`
-secret — see [`license-worker/README.md`](license-worker/README.md) for the
-step-by-step deploy instructions (written in Persian, since the admin does not
-program). Keys are never stored in the repo or committed anywhere.
+Capabilities (backed directly by `license-worker/worker.js` and Cloudflare KV):
+- **Secure session authentication**: `ADMIN_KEY` is submitted only once at sign-in to receive a revocable server-side opaque session token + CSRF token (constant-time SHA-256 verification, per-IP brute-force lockout, and server-side session revocation on sign-out).
+- **Overview dashboard**: real KPI counts (total, active, unlimited, expiring soon, suspended, expired, 24h checks, active sessions), plan distribution chart, expiring-soon watchlist, quick key check, and recent audit activity.
+- **Licenses & subscriptions manager**: search, status/plan filters, sorting, server-side pagination, create (auto/custom key, plan, months/days/unlimited, optional holder/contact/note), edit metadata, extend, suspend (with elapsed-day deduction option and reason), unsuspend, unlimited/limited switching, live client-response verification, delete with confirmation dialogs, and formula-injection-safe CSV/JSON export.
+- **Audit log**: persistent server-side trail of sensitive admin events with search, action/outcome filters, and pagination (no secrets logged).
+- **Settings & security**: toggle built-in demo key, toggle maintenance mode with custom message, configure key prefix, allowed plans, default plan/duration, expiring-soon threshold, session TTL, login lockout limit, public `/check` rate limit, and revoke active admin sessions.
+- **Languages & themes**: English (LTR), Persian (RTL, Persian calendar), Arabic (RTL, Hijri calendar), plus Dark/Light themes matching **ESMAIRO Hub**.
 
-## Admin panel website (GitHub Pages)
-The site goes live at `https://senfib.github.io/ESMAIRO-Hub/` after a push to
-`main` (or a manual re-run of the workflow). The `admin/web/` site is
-**public** — it only shows data to whoever holds the admin key, and needs it to
-list anything (the admin key lives in the page's session only, never in the repo).
+See [`license-worker/README.md`](license-worker/README.md) for Cloudflare Worker deployment instructions (written in Persian). Keys are never stored in the repo or committed anywhere.
+
+### Local development & tests
+```bash
+# Run automated backend & UI verification tests
+node --test tests/*.test.mjs
+
+# Run the panel locally against the real Worker handler (persisted in .cache/)
+ADMIN_KEY="replace-with-local-random-key" node tools/admin-dev-server.mjs
+```

@@ -2,18 +2,22 @@ name = "esmairo-hub-license"
 main = "worker.js"
 compatibility_date = "2024-09-23"
 
-# ---- KV namespace (license store) -----------------------------------------
+# ---- Environment Variables ------------------------------------------------
+# Comma-separated browser origins allowed to call /admin/* endpoints.
+# Update if you host the ESMAIRO Hub admin panel on a custom domain.
+[vars]
+ALLOWED_ORIGINS = "https://senfib.github.io"
+
+# ---- KV namespace (license, session, settings & audit store) --------------
 # 1) Create the namespace:   wrangler kv namespace create LICENSES
 # 2) Paste the returned id below:
 # [[kv_namespaces]]
 # binding = "LICENSES"
 # id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
-# 3) Deploy: wrangler deploy   (or paste this file back into the Cloudflare dashboard)
-#
-# 4) Set the ADMIN_KEY secret (wrangler secret put ADMIN_KEY) with a long
-#    random string — this is the key the admin panel uses to manage licenses.
-#
-# 5) For the dashboard method (Workers → Edit code → Save & Deploy), the KV
-#    binding and the ADMIN_KEY secret are configured in the Worker Settings:
-#    Settings → Variables and Secrets → Add Secret (name: ADMIN_KEY)
-#    and Settings → KV namespaces → Bind → binding name: LICENSES
+# 3) Set the ADMIN_KEY secret (at least 16-32 random characters, NEVER commit):
+#    wrangler secret put ADMIN_KEY
+# 4) Deploy: wrangler deploy
+#    (Or paste worker.js in Cloudflare Dashboard -> Workers & Pages ->
+#     esmairo-hub-license -> Edit code -> Save & Deploy, then configure
+#     the LICENSES KV binding, ADMIN_KEY secret, and ALLOWED_ORIGINS var in
+#     Settings -> Variables and Secrets.)

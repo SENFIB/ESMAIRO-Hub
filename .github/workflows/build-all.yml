@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  # ---------------- Admin panel tests ----------------
+  admin-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test tests/*.test.mjs
+
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
     runs-on: windows-latest
@@ -23,7 +32,7 @@ jobs:
           name: ESMAIRO-Hub-Installer
           path: dist/*.exe
 
-  # ---------------- Windows admin panel (Electron NSIS) ----------------
+  # ---------------- Windows admin panel (thin Electron shell for admin/) ----------------
   admin-windows:
     runs-on: windows-latest
     steps:
@@ -34,12 +43,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pillow
       - run: python scripts/make_icon.py
-      - run: cd admin && npm install
-      - run: cd admin && npx electron-builder --win nsis --publish never
+      - run: cd admin-desktop && npm install
+      - run: cd admin-desktop && npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Admin-Installer
-          path: admin/dist/*.exe
+          path: admin-desktop/dist/*.exe
 
   # ---------------- Android app (native Kotlin) ----------------
   app-android:
@@ -71,7 +80,7 @@ jobs:
           name: ESMAIRO-Hub-Android-APK
           path: android/hub/app/build/outputs/apk/debug/app-debug.apk
 
-  # ---------------- Android admin panel (native Kotlin) ----------------
+  # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:
     runs-on: ubuntu-latest
     timeout-minutes: 35

@@ -1,0 +1,315 @@
+// ESMAIRO Hub — Worker Settings & Active Sessions View
+
+import { BUILT_IN_DEMO_KEY } from '../config.js';
+import { getSettings, listSessions, revokeAllSessions, revokeSession, updateSettings } from '../api.js';
+import { t } from '../i18n.js';
+import { icon } from '../icons.js';
+import { confirmDialog, skeletonRows, stateBox, toast } from '../ui.js';
+import { clear, fmtDateTime, h, ltr } from '../utils.js';
+
+export function createSettingsView({ onUpdated, onSignedOut }) {
+  const container = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
+
+  async function load() {
+    clear(container);
+    container.appendChild(h('div', { class: 'card' }, skeletonRows(6)));
+
+    const [setRes, sessRes] = await Promise.all([getSettings(), listSessions()]);
+    clear(container);
+
+    if (!setRes.ok) {
+      if (setRes.status === 401) return;
+      container.appendChild(h('div', { class: 'card' },
+        stateBox({
+          iconName: 'alertTriangle',
+          title: t('errGeneric'),
+          description: setRes.error,
+          actionLabel: t('retry'),
+          onAction: () => load(),
+        })
+      ));
+      return;
+    }
+
+    const s = setRes.data.settings;
+    const meta = setRes.data.meta || {};
+    let allowedPlans = Array.isArray(s.allowedPlans) ? [...s.allowedPlans] : ['pro'];
+    if (onUpdated) onUpdated(Date.now());
+
+    // Switch helper
+    const makeSwitch = (checked, labelText) => {
+      const inp = h('input', { type: 'checkbox', checked, 'aria-label': labelText });
+      const wrap = h('label', { class: 'switch' }, inp, h('span', { class: 'switch-slider' }));
+      return { inp, wrap };
+    };
+
+    const demoSw = makeSwitch(s.demoKeyEnabled, t('setDemoTitle'));
+    const maintSw = makeSwitch(s.maintenanceMode, t('setMaintTitle'));
+    const maintMsg = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 200, value: s.maintenanceMessage || '' });
+
+    const keyPrefix = h('input', { type: 'text', class: 'input mono', maxlength: 12, value: s.keyPrefix || 'ESMAIRO' });
+    const defaultPlanSel = h('select', { class: 'select' });
+    const defaultMonths = h('input', { type: 'number', min: 1, max: 120, class: 'input tabular', value: String(s.defaultDurationMonths || 3) });
+    const expiringDays = h('input', { type: 'number', min: 1, max: 90, class: 'input tabular', value: String(s.expiringSoonDays || 7) });
+
+    const sessionTtl = h('input', { type: 'number', min: 1, max: 168, class: 'input tabular', value: String(s.sessionTtlHours || 12) });
+    const maxLogin = h('input', { type: 'number', min: 3, max: 20, class: 'input tabular', value: String(s.maxLoginAttempts || 5) });
+    const checkRl = h('input', { type: 'number', min: 10, max: 600, class: 'input tabular', value: String(s.checkRateLimitPerMin || 60) });
+
+    // Allowed plans editor
+    const tagsWrap = h('div', { class: 'tag-list' });
+    const addPlanInput = h('input', { type: 'text', class: 'input mono', maxlength: 32, placeholder: t('addPlanPh') });
+
+    function syncPlansUI() {
+      clear(tagsWrap);
+      for (const p of allowedPlans) {
+        const rmBtn = allowedPlans.length > 1
+          ? h('button', {
+              type: 'button',
+              'aria-label': `Remove ${p}`,
+              onclick: () => {
+                allowedPlans = allowedPlans.filter(x => x !== p);
+                syncPlansUI();
+              },
+            }, '×')
+          : null;
+        tagsWrap.appendChild(h('span', { class: 'tag' }, p, rmBtn));
+      }
+      const prevDef = defaultPlanSel.value || s.defaultPlan;
+      clear(defaultPlanSel);
+      for (const p of allowedPlans) {
+        defaultPlanSel.appendChild(h('option', { value: p, selected: p === prevDef }, p.toUpperCase()));
+      }
+      if (!allowedPlans.includes(defaultPlanSel.value) && allowedPlans[0]) {
+        defaultPlanSel.value = allowedPlans[0];
+      }
+    }
+    syncPlansUI();
+
+    const addPlan = () => {
+      const slug = addPlanInput.value.trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(slug)) {
+        toast(t('errInvalidPlanSlug'), 'bad');
+        return;
+      }
+      if (!allowedPlans.includes(slug)) {
+        allowedPlans.push(slug);
+        syncPlansUI();
+      }
+      addPlanInput.value = '';
+    };
+
+    const saveBtn = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('check', 'icon-xs'), t('save'));
+
+    const form = h('form', {
+      style: 'display:flex;flex-direction:column;gap:16px',
+      onsubmit: async e => {
+        e.preventDefault();
+
+        // Confirm critical toggles
+        if (!s.maintenanceMode && maintSw.inp.checked) {
+          const ok = await confirmDialog({
+            title: t('maintConfirmTitle'),
+            message: t('maintConfirmMsg'),
+            confirmLabel: t('confirm'),
+          });
+          if (!ok) return;
+        }
+        if (s.demoKeyEnabled && !demoSw.inp.checked) {
+          const ok = await confirmDialog({
+            title: t('demoOffConfirmTitle'),
+            message: t('demoOffConfirmMsg'),
+            confirmLabel: t('confirm'),
+          });
+          if (!ok) return;
+        }
+
+        const payload = {
+          demoKeyEnabled: demoSw.inp.checked,
+          maintenanceMode: maintSw.inp.checked,
+          maintenanceMessage: maintMsg.value.trim(),
+          allowedPlans,
+          defaultPlan: defaultPlanSel.value,
+          defaultDurationMonths: Number(defaultMonths.value),
+          keyPrefix: keyPrefix.value.trim().toUpperCase(),
+          expiringSoonDays: Number(expiringDays.value),
+          sessionTtlHours: Number(sessionTtl.value),
+          maxLoginAttempts: Number(maxLogin.value),
+          checkRateLimitPerMin: Number(checkRl.value),
+        };
+
+        saveBtn.disabled = true;
+        clear(saveBtn);
+        saveBtn.appendChild(h('span', {}, t('saving')));
+        const res = await updateSettings(payload);
+        saveBtn.disabled = false;
+        clear(saveBtn);
+        saveBtn.appendChild(icon('check', 'icon-xs'));
+        saveBtn.appendChild(h('span', {}, t('save')));
+
+        if (!res.ok) {
+          toast(res.error, 'bad');
+          return;
+        }
+        toast(t('settingsSaved'), 'ok');
+        await load();
+      },
+    },
+      // Public access card
+      h('section', { class: 'card' },
+        h('h2', { class: 'card-title' }, icon('server', 'icon-sm'), t('setPublicTitle')),
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'switch-info' },
+            h('div', { class: 'switch-title' }, t('setDemoTitle')),
+            h('div', { class: 'switch-desc' }, t('setDemoDesc', { key: BUILT_IN_DEMO_KEY }))
+          ),
+          demoSw.wrap
+        ),
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'switch-info' },
+            h('div', { class: 'switch-title' }, t('setMaintTitle')),
+            h('div', { class: 'switch-desc' }, t('setMaintDesc'))
+          ),
+          maintSw.wrap
+        ),
+        h('div', { class: 'field', style: 'margin-top:12px' },
+          h('label', {}, t('setMaintMsg')),
+          maintMsg
+        )
+      ),
+
+      // Defaults & Plans card
+      h('section', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
+        h('h2', { class: 'card-title' }, icon('key', 'icon-sm'), t('setDefaultsTitle')),
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field' },
+            h('label', {}, t('setKeyPrefix')),
+            keyPrefix,
+            h('p', { class: 'field-help' }, t('setKeyPrefixHelp'))
+          ),
+          h('div', { class: 'field' },
+            h('label', {}, t('setDefaultPlan')),
+            defaultPlanSel
+          )
+        ),
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field' },
+            h('label', {}, t('setDefaultMonths')),
+            defaultMonths
+          ),
+          h('div', { class: 'field' },
+            h('label', {}, t('setExpiringDays')),
+            expiringDays
+          )
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, t('setAllowedPlans')),
+          tagsWrap,
+          h('div', { class: 'inline-row' },
+            addPlanInput,
+            h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: addPlan }, icon('plus', 'icon-xs'), t('addPlanBtn'))
+          )
+        )
+      ),
+
+      // Security & Rate limits card
+      h('section', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
+        h('h2', { class: 'card-title' }, icon('shield', 'icon-sm'), t('setSecurityTitle')),
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field' },
+            h('label', {}, t('setSessionTtl')),
+            sessionTtl
+          ),
+          h('div', { class: 'field' },
+            h('label', {}, t('setMaxLogin')),
+            maxLogin
+          )
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, t('setCheckRl')),
+          checkRl
+        ),
+        h('div', { style: 'display:flex;justify-content:flex-end' }, saveBtn)
+      )
+    );
+
+    container.appendChild(form);
+
+    // Active sessions card
+    const sessions = (sessRes.ok && sessRes.data && sessRes.data.sessions) || [];
+    const revokeAllBtn = h('button', {
+      type: 'button',
+      class: 'btn btn-danger btn-sm',
+      disabled: sessions.length <= 1,
+      onclick: async () => {
+        const ok = await confirmDialog({
+          title: t('revokeAllConfirmTitle'),
+          message: t('revokeAllConfirmMsg'),
+          confirmLabel: t('revokeAllBtn'),
+          danger: true,
+        });
+        if (!ok) return;
+        const r = await revokeAllSessions(false);
+        if (!r.ok) { toast(r.error, 'bad'); return; }
+        toast(t('revokedAllSuccess', { count: r.data.revokedCount }), 'ok');
+        await load();
+      },
+    }, t('revokeAllBtn'));
+
+    container.appendChild(h('section', { class: 'card' },
+      h('div', { class: 'card-header' },
+        h('div', {},
+          h('h2', { class: 'card-title' }, icon('lock', 'icon-sm'), t('sessionsTitle')),
+          h('p', { class: 'card-sub' }, t('sessionsSub'))
+        ),
+        revokeAllBtn
+      ),
+      sessions.length
+        ? h('div', { class: 'item-list' }, sessions.map(sess =>
+            h('div', { class: 'item-row' },
+              h('div', { class: 'item-row-main' },
+                h('div', { class: 'item-row-title', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+                  ltr(sess.id),
+                  sess.isCurrent ? h('span', { class: 'badge badge-ok' }, icon('checkCircle', 'icon-xs'), t('sessionCurrent')) : null
+                ),
+                h('div', { class: 'item-row-sub' },
+                  h('bdi', { dir: 'auto' }, sess.userAgent || '—'),
+                  ' · ',
+                  sess.ipHash ? ltr(sess.ipHash) : '—',
+                  ' · ',
+                  h('bdi', {}, `${t('sessionExpires')}: `),
+                  h('bdi', { class: 'tabular' }, fmtDateTime(sess.expiresAt))
+                )
+              ),
+              h('button', {
+                type: 'button',
+                class: 'btn btn-danger btn-sm',
+                onclick: async () => {
+                  const r = await revokeSession(sess.id);
+                  if (!r.ok) { toast(r.error, 'bad'); return; }
+                  toast(t('revokedSuccess'), 'ok');
+                  if (r.data.revokedCurrent && onSignedOut) {
+                    onSignedOut();
+                  } else {
+                    await load();
+                  }
+                },
+              }, t('revokeBtn'))
+            )
+          ))
+        : stateBox({ iconName: 'lock', title: t('noResultsTitle') })
+    ));
+
+    // Service info card
+    container.appendChild(h('section', { class: 'card' },
+      h('h2', { class: 'card-title', style: 'margin-bottom:10px' }, icon('info', 'icon-sm'), t('serverInfoTitle')),
+      h('dl', { class: 'detail-kv' },
+        h('dt', {}, t('versionLabel')), h('dd', {}, meta.version ? ltr(meta.version) : '—'),
+        h('dt', {}, t('allowedOriginsLabel')), h('dd', {}, Array.isArray(meta.allowedOrigins) && meta.allowedOrigins.length ? ltr(meta.allowedOrigins.join(', ')) : '—'),
+        h('dt', {}, t('lastUpdated')), h('dd', { class: 'tabular' }, fmtDateTime(s.updatedAt))
+      )
+    ));
+  }
+
+  return { el: container, load };
+}
