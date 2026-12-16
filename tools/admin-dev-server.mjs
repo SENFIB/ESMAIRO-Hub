@@ -136,7 +136,7 @@ const env = {
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || 'https://senfib.github.io',
 };
 
-const API_PREFIXES = ['/admin', '/check', '/verify', '/health'];
+const API_PREFIXES = ['/admin', '/check', '/verify', '/health', '/meta'];
 
 function isApiPath(pathname) {
   return API_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'));
