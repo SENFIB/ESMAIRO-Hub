@@ -135,6 +135,10 @@ const PATHS = {
   sparkles: [
     ['path', { d: 'M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z' }],
   ],
+  creditCard: [
+    ['rect', { x: 2, y: 5, width: 20, height: 14, rx: 2 }],
+    ['line', { x1: 2, y1: 10, x2: 22, y2: 10 }],
+  ],
   chevronLeft: [
     ['polyline', { points: '15 18 9 12 15 6' }],
   ],

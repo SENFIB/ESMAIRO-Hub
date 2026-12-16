@@ -39,13 +39,21 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.2.0";
+const SERVICE_VERSION = "2.3.0";
 
 const LICENSE_PREFIX = "license:";
 const SESSION_PREFIX = "session:";
 const AUDIT_PREFIX = "audit:";
 const LOGIN_RL_PREFIX = "rl:login:";
+const ORDER_RL_PREFIX = "rl:order:";
+const USDT_TX_PREFIX = "usdt_tx:";
 const SETTINGS_KEY = "settings:global";
+const USDT_TRC20_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+const PRICING_PLANS = [1, 3, 6, 9, 12];
+const DEFAULT_PRICES_TOMAN = { "1": 150000, "3": 390000, "6": 690000, "9": 950000, "12": 1190000 };
+const DEFAULT_PRICES_USDT = { "1": 5, "3": 12, "6": 21, "9": 29, "12": 36 };
+const ORDER_COOLDOWN_SEC = 24 * 60 * 60;
+const USDT_MAX_AGE_MS = 72 * 60 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -73,6 +81,11 @@ const DEFAULT_SETTINGS = {
   poweredByEn: "Powered by Esmaeil",
   poweredByFa: "قدرت گرفته از اسماعیل",
   poweredByAr: "مدعوم من إسماعيل",
+  pricesToman: { ...DEFAULT_PRICES_TOMAN },
+  pricesUsdt: { ...DEFAULT_PRICES_USDT },
+  usdtTrc20Wallet: "",
+  emailOrdersEnabled: true,
+  usdtAutoEnabled: true,
   updatedAt: null,
 };
 
@@ -313,16 +326,43 @@ async function listAllKeys(env, prefix, limit = MAX_KV_SCAN) {
   return keys;
 }
 
+function sanitizePrices(raw, defaults, isInt) {
+  const out = {};
+  const src = raw && typeof raw === "object" ? raw : {};
+  for (const m of PRICING_PLANS) {
+    const k = String(m);
+    const v = Number(src[k]);
+    if (Number.isFinite(v) && v > 0 && v <= (isInt ? 500000000 : 100000)) {
+      out[k] = isInt ? Math.round(v) : Math.round(v * 100) / 100;
+    } else {
+      out[k] = defaults[k];
+    }
+  }
+  return out;
+}
+function isValidTrc20Wallet(addr) {
+  return typeof addr === "string" && /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(addr.trim());
+}
+function isValidEmail(email) {
+  if (typeof email !== "string") return false;
+  const s = email.trim().toLowerCase();
+  return s.length >= 5 && s.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+}
+function isValidTxId(txid) {
+  return typeof txid === "string" && /^[a-fA-F0-9]{64}$/.test(txid.trim());
+}
+
 async function readSettings(env) {
-  if (!env || !env.LICENSES) return { ...DEFAULT_SETTINGS };
+  if (!env || !env.LICENSES) return { ...DEFAULT_SETTINGS, pricesToman: { ...DEFAULT_PRICES_TOMAN }, pricesUsdt: { ...DEFAULT_PRICES_USDT } };
   try {
     const stored = await env.LICENSES.get(SETTINGS_KEY, "json");
-    if (!stored || typeof stored !== "object") return { ...DEFAULT_SETTINGS };
+    if (!stored || typeof stored !== "object") return { ...DEFAULT_SETTINGS, pricesToman: { ...DEFAULT_PRICES_TOMAN }, pricesUsdt: { ...DEFAULT_PRICES_USDT } };
     const allowedPlans = Array.isArray(stored.allowedPlans)
       ? stored.allowedPlans.map(normalizePlan).filter(Boolean).slice(0, 20)
       : [...DEFAULT_SETTINGS.allowedPlans];
     if (!allowedPlans.length) allowedPlans.push("pro");
     const defaultPlan = allowedPlans.includes(stored.defaultPlan) ? stored.defaultPlan : allowedPlans[0];
+    const w = typeof stored.usdtTrc20Wallet === "string" ? stored.usdtTrc20Wallet.trim() : "";
     return {
       maintenanceMode: typeof stored.maintenanceMode === "boolean" ? stored.maintenanceMode : DEFAULT_SETTINGS.maintenanceMode,
       maintenanceMessage: cleanText(stored.maintenanceMessage, 200) || DEFAULT_SETTINGS.maintenanceMessage,
@@ -337,10 +377,15 @@ async function readSettings(env) {
       poweredByEn: cleanText(stored.poweredByEn, 120) || DEFAULT_SETTINGS.poweredByEn,
       poweredByFa: cleanText(stored.poweredByFa, 120) || DEFAULT_SETTINGS.poweredByFa,
       poweredByAr: cleanText(stored.poweredByAr, 120) || DEFAULT_SETTINGS.poweredByAr,
+      pricesToman: sanitizePrices(stored.pricesToman, DEFAULT_PRICES_TOMAN, true),
+      pricesUsdt: sanitizePrices(stored.pricesUsdt, DEFAULT_PRICES_USDT, false),
+      usdtTrc20Wallet: isValidTrc20Wallet(w) ? w : "",
+      emailOrdersEnabled: typeof stored.emailOrdersEnabled === "boolean" ? stored.emailOrdersEnabled : true,
+      usdtAutoEnabled: typeof stored.usdtAutoEnabled === "boolean" ? stored.usdtAutoEnabled : true,
       updatedAt: typeof stored.updatedAt === "number" ? stored.updatedAt : null,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, pricesToman: { ...DEFAULT_PRICES_TOMAN }, pricesUsdt: { ...DEFAULT_PRICES_USDT } };
   }
 }
 
@@ -1527,6 +1572,49 @@ async function handleUpdateSettings(request, env, cors) {
       if (next[field] !== txt) { next[field] = txt; changed.push(field); }
     }
   }
+  if (body.pricesToman !== undefined) {
+    if (!body.pricesToman || typeof body.pricesToman !== "object") {
+      return errJson("pricesToman must be an object.", "VALIDATION_ERROR", 400, cors);
+    }
+    const clean = {};
+    for (const m of PRICING_PLANS) {
+      const k = String(m);
+      const v = Number(body.pricesToman[k]);
+      if (!Number.isFinite(v) || !Number.isInteger(v) || v < 1000 || v > 500000000) {
+        return errJson(`Invalid Toman price for ${m} month(s).`, "VALIDATION_ERROR", 400, cors);
+      }
+      clean[k] = v;
+    }
+    if (JSON.stringify(next.pricesToman) !== JSON.stringify(clean)) { next.pricesToman = clean; changed.push("pricesToman"); }
+  }
+  if (body.pricesUsdt !== undefined) {
+    if (!body.pricesUsdt || typeof body.pricesUsdt !== "object") {
+      return errJson("pricesUsdt must be an object.", "VALIDATION_ERROR", 400, cors);
+    }
+    const clean = {};
+    for (const m of PRICING_PLANS) {
+      const k = String(m);
+      const v = Number(body.pricesUsdt[k]);
+      if (!Number.isFinite(v) || v <= 0 || v > 100000) {
+        return errJson(`Invalid USDT price for ${m} month(s).`, "VALIDATION_ERROR", 400, cors);
+      }
+      clean[k] = Math.round(v * 100) / 100;
+    }
+    if (JSON.stringify(next.pricesUsdt) !== JSON.stringify(clean)) { next.pricesUsdt = clean; changed.push("pricesUsdt"); }
+  }
+  if (body.usdtTrc20Wallet !== undefined) {
+    const w = String(body.usdtTrc20Wallet || "").trim();
+    if (w && !isValidTrc20Wallet(w)) {
+      return errJson("usdtTrc20Wallet must be a valid TRON (TRC20) address starting with T (34 chars).", "VALIDATION_ERROR", 400, cors);
+    }
+    if (next.usdtTrc20Wallet !== w) { next.usdtTrc20Wallet = w; changed.push("usdtTrc20Wallet"); }
+  }
+  for (const field of ["emailOrdersEnabled", "usdtAutoEnabled"]) {
+    if (body[field] !== undefined) {
+      if (typeof body[field] !== "boolean") return errJson(`${field} must be a boolean.`, "VALIDATION_ERROR", 400, cors);
+      if (next[field] !== body[field]) { next[field] = body[field]; changed.push(field); }
+    }
+  }
 
   next.updatedAt = Date.now();
   await env.LICENSES.put(SETTINGS_KEY, JSON.stringify(next));
@@ -1668,6 +1756,237 @@ async function handlePublicCheck(request, env, url, cors) {
   return json(res.body, res.status, cors);
 }
 
+// ---------- public order handlers (FA Toman email via Resend + Non-FA auto USDT TRC20 verification) ----------
+
+async function handleOrderFa(request, env, cors) {
+  if (!env || !env.LICENSES) return errJson("Storage unavailable.", "NOT_CONFIGURED", 503, cors);
+  const body = await parseJsonBody(request, 4096);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const settings = await readSettings(env);
+  if (!settings.emailOrdersEnabled) {
+    return errJson("سفارش ایمیلی موقتاً غیرفعال است.", "DISABLED", 503, cors);
+  }
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!isValidEmail(email)) {
+    return errJson("لطفاً یک آدرس ایمیل معتبر وارد کنید.", "VALIDATION_ERROR", 400, cors);
+  }
+  const months = Number(body.months);
+  if (!PRICING_PLANS.includes(months)) {
+    return errJson("مدت اشتراک انتخاب‌شده نامعتبر است.", "VALIDATION_ERROR", 400, cors);
+  }
+  const resendKey = env.RESEND_API_KEY && String(env.RESEND_API_KEY).trim();
+  const notifyTo = env.ADMIN_NOTIFY_EMAIL && String(env.ADMIN_NOTIFY_EMAIL).trim();
+  if (!resendKey || !notifyTo) {
+    return errJson("سرویس ارسال ایمیل هنوز پیکربندی نشده است. لطفاً بعداً تلاش کنید.", "EMAIL_NOT_CONFIGURED", 503, cors);
+  }
+
+  const ipHash = await getIpHash(request);
+  const emailHash = (await sha256Hex(email)).slice(0, 24);
+  const now = Date.now();
+  const [prevIp, prevEmail] = await Promise.all([
+    env.LICENSES.get(`${ORDER_RL_PREFIX}ip:${ipHash}`, "json"),
+    env.LICENSES.get(`${ORDER_RL_PREFIX}em:${emailHash}`, "json"),
+  ]);
+  const blockedUntil = Math.max(
+    prevIp && typeof prevIp.until === "number" ? prevIp.until : 0,
+    prevEmail && typeof prevEmail.until === "number" ? prevEmail.until : 0
+  );
+  if (blockedUntil > now) {
+    const retryAfter = Math.max(60, Math.ceil((blockedUntil - now) / 1000));
+    return errJson(
+      "شما در ۲۴ ساعت گذشته یک درخواست خرید ثبت کرده‌اید. لطفاً پس از اتمام محدودیت ۲۴ ساعته دوباره تلاش کنید.",
+      "RATE_LIMITED",
+      429,
+      cors,
+      { retryAfter, nextAllowedAt: blockedUntil }
+    );
+  }
+
+  const amountToman = settings.pricesToman[String(months)];
+  const fromAddr = (env.RESEND_FROM && String(env.RESEND_FROM).trim()) || "ESMAIRO Hub <onboarding@resend.dev>";
+  const subject = `سفارش لایسنس پرو ESMAIRO Hub - ${months} ماهه`;
+  const userNote = cleanMultilineText(body.note, 400);
+  const textBody = [
+    "درخواست جدید خرید لایسنس پرو ESMAIRO Hub",
+    "----------------------------------------",
+    `مدت اشتراک: ${months} ماهه`,
+    `مبلغ قابل پرداخت: ${amountToman.toLocaleString("en-US")} تومان`,
+    `ایمیل خریدار: ${email}`,
+    `زمان ثبت: ${new Date(now).toISOString()}`,
+    userNote ? `یادداشت کاربر: ${userNote}` : "",
+  ].filter(Boolean).join("\n");
+
+  let emailResp;
+  try {
+    emailResp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [notifyTo],
+        reply_to: email,
+        subject,
+        text: textBody,
+      }),
+    });
+  } catch {
+    return errJson("ارتباط با سرویس ارسال ایمیل برقرار نشد. لطفاً دوباره تلاش کنید.", "EMAIL_FAILED", 502, cors);
+  }
+  if (!emailResp.ok) {
+    return errJson("ارسال درخواست خرید با خطا مواجه شد. لطفاً بعداً دوباره تلاش کنید.", "EMAIL_FAILED", 502, cors);
+  }
+
+  const until = now + ORDER_COOLDOWN_SEC * 1000;
+  await Promise.all([
+    env.LICENSES.put(`${ORDER_RL_PREFIX}ip:${ipHash}`, JSON.stringify({ until }), { expirationTtl: ORDER_COOLDOWN_SEC }),
+    env.LICENSES.put(`${ORDER_RL_PREFIX}em:${emailHash}`, JSON.stringify({ until }), { expirationTtl: ORDER_COOLDOWN_SEC }),
+  ]);
+
+  await writeAudit(env, {
+    action: "order.fa_email",
+    details: `FA order request: ${months}m · ${amountToman} Toman · ${maskContact(email)}`,
+    ok: true,
+    ipHash,
+  });
+
+  return json({ ok: true, months, amountToman, subject, nextAllowedAt: until }, 200, cors);
+}
+
+async function handleOrderUsdtVerify(request, env, cors) {
+  if (!env || !env.LICENSES) return errJson("Storage unavailable.", "NOT_CONFIGURED", 503, cors);
+  const body = await parseJsonBody(request, 4096);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const settings = await readSettings(env);
+  if (!settings.usdtAutoEnabled || !isValidTrc20Wallet(settings.usdtTrc20Wallet)) {
+    return errJson("Automated USDT (TRC20) payment is not configured yet.", "USDT_NOT_CONFIGURED", 503, cors);
+  }
+  const txid = String(body.txid || "").trim().toLowerCase();
+  if (!isValidTxId(txid)) {
+    return errJson("Please enter a valid 64-character TRON transaction hash (TXID).", "VALIDATION_ERROR", 400, cors);
+  }
+  const months = Number(body.months);
+  if (!PRICING_PLANS.includes(months)) {
+    return errJson("Selected subscription duration is invalid.", "VALIDATION_ERROR", 400, cors);
+  }
+  const buyerEmail = body.email ? String(body.email).trim().toLowerCase() : "";
+  if (buyerEmail && !isValidEmail(buyerEmail)) {
+    return errJson("Please enter a valid email address or leave it empty.", "VALIDATION_ERROR", 400, cors);
+  }
+
+  const used = await env.LICENSES.get(USDT_TX_PREFIX + txid, "json");
+  if (used) {
+    return errJson("This transaction hash has already been redeemed for a license.", "TX_ALREADY_USED", 409, cors);
+  }
+
+  const wallet = settings.usdtTrc20Wallet;
+  const expectedUsdt = Number(settings.pricesUsdt[String(months)]);
+  const headers = { Accept: "application/json" };
+  if (env.TRONGRID_API_KEY && String(env.TRONGRID_API_KEY).trim()) {
+    headers["TRON-PRO-API-KEY"] = String(env.TRONGRID_API_KEY).trim();
+  }
+
+  let tgRes;
+  try {
+    const apiUrl = `https://api.trongrid.io/v1/accounts/${encodeURIComponent(wallet)}/transactions/trc20?only_confirmed=true&contract_address=${USDT_TRC20_CONTRACT}&limit=100`;
+    tgRes = await fetch(apiUrl, { headers });
+  } catch {
+    return errJson("Could not reach the TRON verification network. Try again shortly.", "TRON_UNREACHABLE", 502, cors);
+  }
+  if (!tgRes.ok) {
+    return errJson("TRON verification returned an error. Please try again shortly.", "TRON_ERROR", 502, cors);
+  }
+  const tgJson = await tgRes.json().catch(() => null);
+  const txs = tgJson && Array.isArray(tgJson.data) ? tgJson.data : [];
+  const match = txs.find(
+    tx =>
+      tx &&
+      typeof tx.transaction_id === "string" &&
+      tx.transaction_id.toLowerCase() === txid &&
+      tx.token_info &&
+      tx.token_info.address === USDT_TRC20_CONTRACT &&
+      tx.to === wallet
+  );
+  if (!match) {
+    return errJson(
+      "Confirmed USDT (TRC20) transfer not found for this wallet yet. Wait 1–2 minutes after sending and verify the TXID.",
+      "TX_NOT_FOUND",
+      404,
+      cors
+    );
+  }
+
+  const now = Date.now();
+  const txTime = Number(match.block_timestamp || 0);
+  if (!txTime || now - txTime > USDT_MAX_AGE_MS) {
+    return errJson("This transaction is too old to be automatically redeemed (max 72 hours).", "TX_EXPIRED", 400, cors);
+  }
+  const decimals = Number(match.token_info && match.token_info.decimals != null ? match.token_info.decimals : 6);
+  const paidUsdt = Number(match.value || 0) / Math.pow(10, decimals);
+  if (!Number.isFinite(paidUsdt) || paidUsdt + 0.01 < expectedUsdt) {
+    return errJson(
+      `Insufficient USDT received (${paidUsdt.toFixed(2)} USDT). Expected at least ${expectedUsdt} USDT for ${months} month(s).`,
+      "TX_UNDERPAID",
+      400,
+      cors
+    );
+  }
+
+  let key = generateKey(settings.keyPrefix);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const exists = await readLicense(env, key);
+    if (!exists) break;
+    key = generateKey(settings.keyPrefix);
+  }
+  const expiresAt = addMonths(now, months);
+  const lic = {
+    key,
+    plan: "pro",
+    holderName: buyerEmail ? buyerEmail.split("@")[0].slice(0, 60) : "USDT Buyer",
+    contact: buyerEmail || "",
+    note: `Auto-issued via TRC20 USDT (${paidUsdt.toFixed(2)} USDT, ${months}m, tx ${txid.slice(0, 12)}…)`,
+    createdAt: now,
+    updatedAt: now,
+    expiresAt,
+    unlimited: false,
+    suspension: null,
+    checkCount: 0,
+    lastCheckedAt: null,
+  };
+
+  await Promise.all([
+    writeLicense(env, lic),
+    env.LICENSES.put(
+      USDT_TX_PREFIX + txid,
+      JSON.stringify({ txid, key, months, paidUsdt, wallet, verifiedAt: now })
+    ),
+  ]);
+
+  const ipHash = await getIpHash(request);
+  await writeAudit(env, {
+    action: "order.usdt_auto",
+    targetKey: key,
+    details: `Auto-issued ${months}m Pro license for ${paidUsdt.toFixed(2)} USDT (TRC20 tx ${txid.slice(0, 12)}…)`,
+    ok: true,
+    ipHash,
+  });
+
+  return json({
+    ok: true,
+    key,
+    plan: "pro",
+    months,
+    paidUsdt: Math.round(paidUsdt * 100) / 100,
+    expiresAt: new Date(expiresAt).toISOString(),
+  }, 200, cors);
+}
+
 // ---------- main router ----------
 
 export function __resetRateLimitCacheForTests() {
@@ -1707,7 +2026,7 @@ export default {
         );
       }
 
-      // Public app metadata & footer branding (desktop + Android clients)
+      // Public app metadata, footer branding & dynamic pricing (desktop + Android clients)
       if (pathname === "/meta" && request.method === "GET") {
         const settings = await readSettings(env);
         return json(
@@ -1720,11 +2039,28 @@ export default {
               fa: settings.poweredByFa || DEFAULT_SETTINGS.poweredByFa,
               ar: settings.poweredByAr || DEFAULT_SETTINGS.poweredByAr,
             },
+            pricing: {
+              plans: PRICING_PLANS,
+              toman: settings.pricesToman || DEFAULT_PRICES_TOMAN,
+              usdt: settings.pricesUsdt || DEFAULT_PRICES_USDT,
+              usdtTrc20Wallet: settings.usdtTrc20Wallet || "",
+              network: "TRC20",
+              emailOrdersEnabled: Boolean(settings.emailOrdersEnabled),
+              usdtAutoEnabled: Boolean(settings.usdtAutoEnabled && isValidTrc20Wallet(settings.usdtTrc20Wallet)),
+            },
             updatedAt: settings.updatedAt,
           },
           200,
           cors
         );
+      }
+
+      // Public purchase orders
+      if (pathname === "/order/fa" && request.method === "POST") {
+        return await handleOrderFa(request, env, cors);
+      }
+      if (pathname === "/order/usdt/verify" && request.method === "POST") {
+        return await handleOrderUsdtVerify(request, env, cors);
       }
 
       // Public license check (desktop + Android clients)

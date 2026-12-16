@@ -162,19 +162,52 @@ T.lic_key_label = ['Enter your license key (issued in ESMAIRO Hub Admin)', 'کل
 T.lic_key_hint = ['Enter a license key from ESMAIRO Hub Admin (never enter ADMIN_KEY).', 'کلید لایسنس دریافتی از پنل مدیریت ESMAIRO Hub را وارد کنید (ADMIN_KEY را نزنید).', 'أدخل مفتاح الترخيص من لوحة إدارة ESMAIRO Hub (لا تُدخل ADMIN_KEY).'];
 T.lic_locked_toast = ['Tools are locked. Activate a valid license key.', 'بخش ابزار قفل است. کلید لایسنس معتبر را فعال کنید.', 'الأدوات مقفلة. فعّل مفتاح ترخيص صالحاً.'];
 T.app_version = ['App version', 'نسخهٔ برنامه', 'إصدار التطبيق'];
-T.lic_group_limit = ['Free mode allows 1 custom group. Activate a license for unlimited groups.', 'در حالت رایگان فقط ۱ گروه سفارشی مجاز است. برای گروه‌های نامحدود لایسنس فعال کنید.', 'يسمح الوضع المجاني بمجموعة مخصصة واحدة فقط. فعّل الترخيص لمجموعات غير محدودة.'];
-T.lic_pro_only = ['This feature requires an active license.', 'این قابلیت نیازمند لایسنس فعال است.', 'تتطلب هذه الميزة ترخيصاً نشطاً.'];
-T.cmp_title = ['Free vs Pro', 'مقایسه حالت رایگان و لایسنس‌دار', 'المقارنة بين المجاني والمرخّص'];
-T.cmp_free = ['Free', 'رایگان', 'مجاني'];
-T.cmp_pro = ['Pro (Licensed)', 'کامل (لایسنس‌دار)', 'كامل (مرخّص)'];
+T.lic_group_limit = ['Free allows 1 custom group. Upgrade to Pro for unlimited groups.', 'در نسخهٔ فری فقط ۱ گروه سفارشی مجاز است. برای گروه‌های نامحدود به پرو ارتقا دهید.', 'تتيح النسخة المجانية مجموعة مخصصة واحدة فقط. قم بالترقية إلى Pro لمجموعات غير محدودة.'];
+T.lic_pro_only = ['This feature requires Pro.', 'این قابلیت مخصوص نسخهٔ پرو است.', 'هذه الميزة خاصة بنسخة Pro.'];
+T.cmp_title = ['Free vs Pro', 'مقایسه نسخهٔ فری و پرو', 'المقارنة بين Free و Pro'];
+T.cmp_free = ['Free', 'فری', 'Free'];
+T.cmp_pro = ['Pro', 'پرو', 'Pro'];
 T.cmp_apps = ['Custom apps & shortcuts', 'برنامه‌ها و میانبرهای سفارشی', 'التطبيقات والاختصارات المخصصة'];
 T.cmp_groups = ['Custom Home groups', 'گروه‌های سفارشی خانه', 'المجموعات المخصصة بالرئيسية'];
-T.cmp_tools = ['All 12 Tools (Media, Browser, Weather, Analysis…)', 'همه ۱۲ ابزار (پلیرها، مرورگر، آب‌وهوا، تحلیل…)', 'جميع الأدوات الـ 12 (الوسائط، المتصفح، الطقس، التحليل…)'];
+T.cmp_ctabs = ['Custom sidebar tabs (+)', 'ساخت تب دلخواه زیر تنظیمات (+)', 'تبويبات مخصصة أسفل الإعدادات (+)'];
+T.cmp_tools = ['All 7 Tools (Video, Music, Browser, Downloads, Weather, Monitor, Look)', 'همه ۷ ابزار (ویدئو، موزیک، مرورگر، دانلود، آب‌وهوا، مانیتور، ظاهر)', 'جميع الأدوات الـ 7 (الفيديو، الموسيقى، المتصفح، التنزيلات، الطقس، المراقب، المظهر)'];
 T.cmp_backup = ['Backup, Restore & Import', 'پشتیبان‌گیری، بازیابی و وارد کردن', 'النسخ الاحتياطي والاستعادة والاستيراد'];
 T.cmp_sync = ['Google Drive Sync', 'همگام‌سازی گوگل درایو', 'مزامنة Google Drive'];
 T.cmp_unlim = ['Unlimited', 'نامحدود', 'غير محدود'];
 T.cmp_locked = ['Locked', 'قفل', 'مقفل'];
 T.cmp_unlocked = ['Full access', 'دسترسی کامل', 'وصول كامل'];
+T.ct_add = ['New custom tab', 'ساخت تب دلخواه', 'تبويب مخصص جديد'];
+T.ct_name = ['Tab name', 'نام تب', 'اسم التبويب'];
+T.ct_icon = ['Icon', 'آیکن', 'الأيقونة'];
+T.ct_rename = ['Rename tab', 'تغییر نام تب', 'إعادة تسمية التبويب'];
+T.ct_del = ['Delete tab', 'حذف تب', 'حذف التبويب'];
+T.ct_del_q = ['Delete this custom tab? (Files on disk stay safe.)', 'این تب سفارشی حذف شود؟ (فایل‌های اصلی روی هارد حذف نمی‌شوند.)', 'هل تريد حذف هذا التبويب المخصص؟ (تبقى ملفاتك آمنة.)'];
+T.ct_empty = ['No apps added to this tab yet. Click “+ Add” or drop files here.', 'هنوز برنامه‌ای به این تب اضافه نشده. روی «+ افزودن» بزنید یا فایل را اینجا رها کنید.', 'لم تُضف تطبيقات لهذا التبويب بعد. اضغط «+ إضافة» أو أسقط الملفات هنا.'];
+T.ct_pro_only = ['Creating custom tabs is a Pro feature. Upgrade to Pro to unlock unlimited custom tabs.', 'ساخت تب با نام دلخواه و برنامه‌های دلخواه مخصوص نسخهٔ پرو است. برای فعال‌سازی به پرو ارتقا دهید.', 'إنشاء التبويبات المخصصة ميزة Pro. قم بالترقية لفتح تبويبات مخصصة غير محدودة.'];
+T.buy_tab_buy = ['Upgrade to Pro', 'خرید نسخهٔ پرو', 'شراء Pro'];
+T.buy_tab_key = ['Have a key', 'کد لایسنس دارم', 'لديّ مفتاح'];
+T.buy_months = ['{m} months', '{m} ماهه', '{m} أشهر'];
+T.buy_month_1 = ['1 month', '۱ ماهه', 'شهر واحد'];
+T.buy_toman = ['Toman', 'تومان', 'تومان'];
+T.buy_email_lbl = ['Your email address', 'ایمیل شما', 'بريدك الإلكتروني'];
+T.buy_email_ph = ['you@example.com', 'example@email.com', 'you@example.com'];
+T.buy_subj_lbl = ['Subject (auto)', 'موضوع ایمیل (خودکار)', 'الموضوع (تلقائي)'];
+T.buy_msg_lbl = ['Order message (pre-filled)', 'متن درخواست (از پیش آماده‌شده)', 'نص الطلب (معدّ مسبقاً)'];
+T.buy_send_fa = ['Send purchase request', 'ارسال درخواست خرید', 'إرسال طلب الشراء'];
+T.buy_fa_note = ['You can send 1 request every 24 hours. Your request is sent directly to the admin without exposing the admin address.', 'هر ۲۴ ساعت فقط ۱ بار می‌توانید درخواست ثبت کنید. درخواست مستقیماً و بدون نمایش ایمیل ادمین ارسال می‌شود.', 'يمكنك إرسال طلب واحد كل 24 ساعة.'];
+T.buy_fa_ok = ['Purchase request sent! Please wait for activation details in your email. (1 request / 24h)', 'درخواست خرید شما با موفقیت ارسال شد! منتظر پاسخ در ایمیل خود باشید. (محدودیت: هر ۲۴ ساعت ۱ بار)', 'تم إرسال طلب الشراء بنجاح!'];
+T.buy_usdt_note = ['Send exact USDT on TRON (TRC20) network only, then paste your transaction hash (TXID) to activate Pro instantly.', 'Send exact USDT on TRON (TRC20) network only, then paste your transaction hash (TXID) to activate Pro instantly.', 'أرسل مبلغ USDT بالضبط عبر شبكة TRON (TRC20) فقط، ثم الصق معرّف العملية (TXID) لتفعيل Pro فوراً.'];
+T.buy_wallet_lbl = ['TRC20 USDT wallet address', 'آدرس کیف پول', 'عنوان محفظة USDT (TRC20)'];
+T.buy_copy = ['Copy', 'کپی', 'نسخ'];
+T.buy_copied = ['Copied!', 'کپی شد!', 'تم النسخ!'];
+T.buy_txid_lbl = ['Transaction Hash (TXID)', 'TXID', 'معرّف العملية (TXID)'];
+T.buy_txid_ph = ['64-character TRON transaction ID', '64-character TRON transaction ID', 'معرّف معاملة TRON مكون من 64 حرفاً'];
+T.buy_email_opt = ['Email (optional, for record)', 'ایمیل (اختیاری)', 'البريد الإلكتروني (اختياري)'];
+T.buy_verify_usdt = ['Verify payment & activate Pro instantly', 'تایید و فعال‌سازی', 'التحقق من الدفع وتفعيل Pro فوراً'];
+T.buy_verifying = ['Verifying on TRON network…', 'در حال بررسی…', 'جارٍ التحقق على شبكة TRON…'];
+T.buy_usdt_ok = ['Payment verified! Pro license activated automatically.', 'پرداخت تایید و پرو فعال شد.', 'تم التحقق من الدفع وتفعيل Pro تلقائياً!'];
+T.buy_usdt_na = ['Automated USDT (TRC20) wallet is not configured yet in Admin Settings.', 'در حال حاضر کیف پول تنظیم نشده است.', 'لم يتم ضبط محفظة USDT (TRC20) في لوحة الإدارة بعد.'];
+T.kb_hint = ['Space: Play/Pause · F: Fullscreen · ←/→: 5s (Shift: 30s, Ctrl: 3m) · ↑/↓: Volume (Shift/Ctrl: bigger)', 'Space: پخش/توقف · F: تمام‌صفحه · ←/→: ۵ث (Shift: ۳۰ث، Ctrl: ۳د) · ↑/↓: صدا (Shift/Ctrl: بیشتر)', 'Space: تشغيل/إيقاف · F: ملء الشاشة · ←/→: 5ث (Shift: 30ث، Ctrl: 3د) · ↑/↓: الصوت'];
 T.fr_title = ['Factory Reset (Wipe All App Data)', 'بازنشانی کارخانه‌ای (پاک‌سازی کامل داده‌ها)', 'إعادة ضبط المصنع (مسح جميع بيانات التطبيق)'];
 T.fr_btn = ['Wipe all data & reset app', 'پاک کردن همهٔ اطلاعات و خام کردن برنامه', 'مسح جميع البيانات وإعادة تعيين التطبيق'];
 T.fr_desc = ['Removes all saved folders, playlists, added apps, groups, lyrics, playback positions, browser history/cache, settings, and logs so the app starts completely fresh. Your real media files on disk are NEVER deleted.', 'تمام پوشه‌ها و لیست‌های پخش، برنامه‌های اضافه‌شده، گروه‌ها، لیریک‌ها، زمان پخش‌ها، تاریخچه و کش مرورگر، تنظیمات و لاگ‌ها پاک می‌شوند تا برنامه کاملاً خام شود. فایل‌های اصلی موزیک و فیلم شما روی هارد هرگز حذف نمی‌شوند.', 'يمسح جميع المجلدات وقوائم التشغيل والتطبيقات المضافة والمجموعات وكلمات الأغاني ومواضع التشغيل وسجل المتصفح والإعدادات ليبدأ التطبيق من الصفر تماماً. ملفاتك الحقيقية على القرص لن تُحذف أبداً.'];
@@ -243,21 +276,21 @@ const UI_ICO = {
   sys_store: sIcon('<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/>', 24),
   sys_term: sIcon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>', 24),
   sys_wrench: sIcon('<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>', 24),
+  plus: sIcon('<path d="M12 5v14M5 12h14"/>', 20),
 };
 const uiEl = (key, cls = '') => h('span', { class: 'ui-ic ' + cls, html: UI_ICO[key] || '' });
 
+const CT_ICONS = ['folderSm', 'apps', 'games', 'favs', 'tools', 'video', 'music', 'browser'];
 const TOOLS_ITEMS = [
-  ['apps', 'apps'], ['games', 'games'], ['folders', 'folders'], ['favs', 'favs'],
   ['video', 'video'], ['music', 'music'], ['browser', 'browser'], ['downloads', 'downloads'],
-  ['weather', 'weather'], ['analysis', 'analysis'], ['monitor', 'monitor'], ['look', 'look']
+  ['weather', 'weather'], ['monitor', 'monitor'], ['look', 'look']
 ];
 const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
 
 const DEF = () => ({
-  v: 1, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
+  v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
   look: { scheme: 'default', custom: [], layout: { nav: 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [] }, weather: { loc: null, saved: [], cache: null },
-  an: { sym: 'XAUUSD', tf: '15m', auto: true, usd: 0, colors: { bg: '#000000', up: '#00c853', dn: '#ff1744', grid: '#141414', tx: '#8a8f98' }, ov: { ob: 1, fvg: 1, liq: 1, str: 1, zone: 1, fc: 1, wick: 1, plan: 1 } },
   widgets: [
     { id: 'system', kind: 'system', col: 0, view: 'm', sort: 'custom', h: 0 },
     { id: 'popular', kind: 'popular', col: 0, view: 'm', sort: 'custom', h: 0 },
@@ -265,8 +298,18 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
+  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 4, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: -1, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
+const DEFAULT_PRICING = {
+  plans: [1, 3, 6, 9, 12],
+  toman: { '1': 150000, '3': 390000, '6': 690000, '9': 950000, '12': 1190000 },
+  usdt: { '1': 5, '3': 12, '6': 21, '9': 29, '12': 36 },
+  usdtTrc20Wallet: '',
+  network: 'TRC20',
+  emailOrdersEnabled: true,
+  usdtAutoEnabled: false,
+};
+let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
 let APP_VER = '2.0.0';
@@ -345,7 +388,7 @@ function applyLoaded(o) {
   if (!D.m) { const keep = ['pop:telegram', 'pop:spotify', 'pop:discord', 'pop:youtube', 'pop:chrome']; D.items.forEach(i => { if (i.type === 'popular' && !keep.includes(i.id)) i.hidden = true; }); D.m = 1; }
   D.look = { ...d.look, ...(D.look || {}), layout: { ...d.look.layout, ...((D.look || {}).layout || {}) } }; D.look.custom = D.look.custom || [];
   D.b = { ...d.b, ...(D.b || {}) }; D.weather = { ...d.weather, ...(D.weather || {}) };
-  D.an = { ...d.an, ...(D.an || {}), colors: { ...d.an.colors, ...((D.an || {}).colors || {}) }, ov: { ...d.an.ov, ...((D.an || {}).ov || {}) } };
+  D.customTabs = Array.isArray(D.customTabs) ? D.customTabs.filter(x => x && x.id && x.name) : [];
   if ((D.m | 0) < 3) {
     const d3 = DEF(); ['frequent', 'web'].forEach(k => { if (!D.widgets.some(w => w.kind === k)) D.widgets.push(d3.widgets.find(w => w.kind === k)); });
     const pw = D.widgets.find(w => w.kind === 'popular'); if (pw) pw.sort = 'custom';
@@ -469,51 +512,173 @@ function itemMenu(e, it) {
   document.body.append(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 6) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + 'px';
 }
-async function showLicenseModal(noticeText = '') {
-  const inp = h('input', { class: 'lic-key-input', placeholder: t('lic_ph'), autocomplete: 'off', spellcheck: 'false' });
-  const errEl = h('div', { class: 'lic-err' }, '');
+async function showLicenseModal(noticeText = '', startTab = 'buy') {
+  api.pricingRefresh().then(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; paintMode(); }).catch(() => {});
+  const isFa = D.s.lang === 'fa';
+  const PLANS = [1, 3, 6, 9, 12];
+  let mode = startTab;
+  let selMonths = 3;
   let busy = false;
-  const body = h('div', { class: 'frm' },
-    noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
-    h('label', {}, t('lic_key_label')),
-    inp,
-    h('small', { style: 'opacity:.75;line-height:1.45' }, t('lic_key_hint')),
-    errEl
-  );
+  const monthLabel = m => m === 1 ? t('buy_month_1') : t('buy_months').replace('{m}', locDigits(m));
+  const fmtToman = v => Number(v || 0).toLocaleString('fa-IR') + ' ' + t('buy_toman');
+  const fmtUsdt = v => locDigits(Number(v || 0).toFixed(Number(v) % 1 ? 2 : 0)) + ' USDT';
+  const faSubject = m => `سفارش لایسنس پرو ESMAIRO Hub - ${locDigits(m)} ماهه`;
+  const faMsg = m => `سلام،\nدرخواست خرید اشتراک پرو ESMAIRO Hub به مدت ${locDigits(m)} ماه (مبلغ ${fmtToman(PRICING.toman && PRICING.toman[String(m)])}) را دارم.\nلطفاً راهنمای پرداخت و فعال‌سازی را به ایمیل من ارسال کنید.`;
+
+  const keyInp = h('input', { class: 'lic-key-input', placeholder: t('lic_ph'), autocomplete: 'off', spellcheck: 'false' });
+  const faEmail = h('input', { type: 'email', dir: 'ltr', placeholder: t('buy_email_ph'), autocomplete: 'email' });
+  const usdtTx = h('input', { type: 'text', dir: 'ltr', class: 'lic-key-input', placeholder: t('buy_txid_ph'), autocomplete: 'off', spellcheck: 'false' });
+  const usdtEmail = h('input', { type: 'email', dir: 'ltr', placeholder: t('buy_email_opt'), autocomplete: 'email' });
+  const msgEl = h('div', { class: 'lic-err' }, '');
+  const bodyHost = h('div', { class: 'frm' });
+  const tabBuy = h('button', { type: 'button', class: 'chip', onclick: () => { mode = 'buy'; msgEl.textContent = ''; msgEl.className = 'lic-err'; paintMode(); } }, t('buy_tab_buy'));
+  const tabKey = h('button', { type: 'button', class: 'chip', onclick: () => { mode = 'key'; msgEl.textContent = ''; msgEl.className = 'lic-err'; paintMode(); } }, t('buy_tab_key'));
+  const actBtn = h('button', { class: 'pr' }, '');
+  let closeFn = () => {};
+
+  function paintMode() {
+    tabBuy.classList.toggle('on', mode === 'buy');
+    tabKey.classList.toggle('on', mode === 'key');
+    if (mode === 'key') {
+      actBtn.textContent = t('lic_activate');
+      actBtn.style.display = '';
+      bodyHost.replaceChildren(
+        noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
+        h('label', {}, t('lic_key_label')),
+        keyInp,
+        h('small', { style: 'opacity:.75;line-height:1.45' }, t('lic_key_hint')),
+        msgEl
+      );
+      setTimeout(() => keyInp.focus(), 0);
+      return;
+    }
+
+    const planGrid = h('div', { class: 'plan-grid' },
+      PLANS.map(m => {
+        const priceTxt = isFa
+          ? fmtToman(PRICING.toman && PRICING.toman[String(m)])
+          : fmtUsdt(PRICING.usdt && PRICING.usdt[String(m)]);
+        return h('button', {
+          type: 'button',
+          class: 'plan-card' + (selMonths === m ? ' on' : ''),
+          onclick: () => { selMonths = m; paintMode(); }
+        },
+          h('b', {}, monthLabel(m)),
+          h('span', { class: 'plan-price' }, priceTxt)
+        );
+      })
+    );
+
+    if (isFa) {
+      // Persian users: TOMAN ONLY + email request (1 / 24h, admin email hidden!)
+      actBtn.textContent = t('buy_send_fa');
+      actBtn.style.display = '';
+      bodyHost.replaceChildren(
+        noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
+        planGrid,
+        h('label', {}, t('buy_email_lbl')),
+        faEmail,
+        h('label', {}, t('buy_subj_lbl')),
+        h('div', { class: 'order-preview' }, faSubject(selMonths)),
+        h('label', {}, t('buy_msg_lbl')),
+        h('div', { class: 'order-preview', style: 'white-space:pre-line' }, faMsg(selMonths)),
+        h('small', { class: 'mu', style: 'line-height:1.55' }, t('buy_fa_note')),
+        msgEl
+      );
+    } else {
+      // Non-Persian users: USDT (TRC20) ONLY + auto verification & instant Pro key!
+      const wallet = (PRICING.usdtTrc20Wallet || '').trim();
+      actBtn.textContent = t('buy_verify_usdt');
+      actBtn.style.display = wallet ? '' : 'none';
+      const walletBox = wallet ? h('div', { class: 'wallet-box' },
+        h('code', { dir: 'ltr' }, wallet),
+        h('button', {
+          type: 'button',
+          onclick: () => { navigator.clipboard.writeText(wallet).catch(() => {}); toast(t('buy_copied')); }
+        }, t('buy_copy'))
+      ) : h('div', { class: 'order-preview', style: 'color:#f59e0b' }, t('buy_usdt_na'));
+      bodyHost.replaceChildren(
+        noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
+        planGrid,
+        h('small', { class: 'mu', style: 'line-height:1.55' }, t('buy_usdt_note')),
+        h('label', {}, t('buy_wallet_lbl')),
+        walletBox,
+        wallet ? h('label', {}, t('buy_txid_lbl')) : null,
+        wallet ? usdtTx : null,
+        wallet ? h('label', {}, t('buy_email_opt')) : null,
+        wallet ? usdtEmail : null,
+        msgEl
+      );
+    }
+    localizeTree(bodyHost);
+  }
+
+  async function doAction() {
+    if (busy) return;
+    msgEl.className = 'lic-err';
+    if (mode === 'key') {
+      const val = keyInp.value.trim();
+      if (!val) { msgEl.textContent = t('lic_key_label'); keyInp.focus(); return; }
+      busy = true; actBtn.disabled = true; msgEl.textContent = t('lic_checking');
+      const r = await api.licenseSubmit(val);
+      busy = false; actBtn.disabled = false;
+      if (r && r.ok) { LIC = r.status || { ...LIC, licensed: true }; toast(t('lic_ok')); closeFn(true); render(); }
+      else msgEl.textContent = (r && r.error) || 'Invalid license key.';
+      return;
+    }
+    if (isFa) {
+      const em = faEmail.value.trim();
+      if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { msgEl.textContent = t('buy_email_lbl'); faEmail.focus(); return; }
+      busy = true; actBtn.disabled = true; msgEl.textContent = '…';
+      const r = await api.orderFa(em, selMonths, faMsg(selMonths));
+      busy = false; actBtn.disabled = false;
+      if (r && r.ok) {
+        msgEl.className = 'lic-ok-msg';
+        msgEl.textContent = t('buy_fa_ok');
+        toast(t('buy_fa_ok'));
+      } else {
+        msgEl.textContent = (r && r.error) || 'Request failed.';
+      }
+      return;
+    }
+    // Non-Persian USDT TRC20 auto verify -> auto activate!
+    const txid = usdtTx.value.trim();
+    if (!/^[a-fA-F0-9]{64}$/.test(txid)) { msgEl.textContent = t('buy_txid_ph'); usdtTx.focus(); return; }
+    busy = true; actBtn.disabled = true; msgEl.textContent = t('buy_verifying');
+    const r = await api.orderUsdtVerify(txid, selMonths, usdtEmail.value.trim());
+    if (r && r.ok && r.key) {
+      const act = await api.licenseSubmit(r.key);
+      busy = false; actBtn.disabled = false;
+      if (act && act.ok) {
+        LIC = act.status || { ...LIC, licensed: true };
+        toast(t('buy_usdt_ok'));
+        closeFn(true);
+        render();
+        return;
+      }
+      msgEl.className = 'lic-ok-msg';
+      msgEl.textContent = t('buy_usdt_ok') + ' Key: ' + r.key;
+      return;
+    }
+    busy = false; actBtn.disabled = false;
+    msgEl.textContent = (r && r.error) || 'Verification failed.';
+  }
+
+  actBtn.onclick = doAction;
+  keyInp.onkeydown = e => { if (e.key === 'Enter') doAction(); };
   await new Promise(res => {
     const m = h('div', { class: 'ov' });
-    const close = v => { m.remove(); res(v); };
-    const submitBtn = h('button', { class: 'pr' }, t('lic_activate'));
-    const doSubmit = async () => {
-      if (busy) return;
-      const val = inp.value.trim();
-      if (!val) { errEl.textContent = t('lic_key_label'); inp.focus(); return; }
-      busy = true;
-      submitBtn.disabled = true;
-      errEl.textContent = t('lic_checking');
-      const r = await api.licenseSubmit(val);
-      busy = false;
-      submitBtn.disabled = false;
-      if (r && r.ok) {
-        LIC = r.status || { ...LIC, licensed: true };
-        toast(t('lic_ok'));
-        close(true);
-        render();
-      } else {
-        errEl.textContent = (r && r.error) || 'Invalid license key.';
-      }
-    };
-    submitBtn.onclick = doSubmit;
-    inp.onkeydown = e => { if (e.key === 'Enter') doSubmit(); };
-    m.append(h('div', { class: 'md' },
-      h('h3', {}, '🔑 ' + t('lic_activate')),
-      body,
-      h('div', { class: 'ma' }, h('button', { onclick: () => close(false) }, t('cancel')), submitBtn)
+    closeFn = v => { m.remove(); res(v); };
+    m.append(h('div', { class: 'md lic-modal' },
+      h('h3', {}, uiEl('key'), ' ', 'ESMAIRO Hub Pro'),
+      h('div', { class: 'row', style: 'margin-bottom:10px' }, tabBuy, tabKey),
+      bodyHost,
+      h('div', { class: 'ma' }, h('button', { onclick: () => closeFn(false) }, t('cancel')), actBtn)
     ));
-    m._close = close;
-    m.addEventListener('mousedown', e => { if (e.target === m) close(false); });
+    m._close = closeFn;
+    m.addEventListener('mousedown', e => { if (e.target === m) closeFn(false); });
     document.body.append(m);
-    inp.focus();
+    paintMode();
   });
 }
 function guardLimit() {
@@ -657,8 +822,18 @@ document.addEventListener('drop', async e => {
   else if (e.dataTransfer.files.length) {
     const b = e.target.closest('.wb'), paths = [...e.dataTransfer.files].map(f => api.pathOf(f)).filter(Boolean);
     if (tab === 'video' || tab === 'music') { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } return addMedia(tab, paths); }
+    const ct = D.customTabs.find(x => x.id === tab);
+    if (ct) {
+      for (const p of paths) {
+        const i = await api.info(p); if (!i.kind) continue;
+        const id = 'u:' + Date.now() + Math.random().toString(36).slice(2, 6);
+        const it = { id, type: i.kind, name: i.name, path: i.path, icon: i.kind === 'app' ? await api.icon(i.path) : null, added: Date.now(), count: 0 };
+        D.items.push(it); ct.itemIds.push(id);
+      }
+      save(); render(); return;
+    }
     const wid = b && !['frequent', 'system'].includes(b.dataset.wid) ? b.dataset.wid : '';
-    const n = await addPaths(paths, { widget: wid, game: tab === 'games' }); if (n) toast('+' + n);
+    const n = await addPaths(paths, { widget: wid }); if (n) toast('+' + n);
   }
 });
 document.addEventListener('click', e => {
@@ -668,18 +843,82 @@ document.addEventListener('click', e => {
 document.addEventListener('contextmenu', e => { const el = e.target.closest('[data-iid]'); if (el) { const it = D.items.find(x => x.id === el.dataset.iid); if (it) itemMenu(e, it); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); const o = [...document.querySelectorAll('.ov')].pop(); if (o && o._close) o._close(null); } });
 
-// ---------- collection tabs ----------
-function listTab() {
-  const tv = D.tv[tab] || (D.tv[tab] = { v: D.s.view, o: D.s.sort });
-  const F = { all: () => true, web: i => i.type === 'web', games: i => i.game, folders: i => i.type === 'folder', favs: i => i.fav, recent: i => true, freq: i => i.count > 0 };
-  const key = tab === 'apps' ? filt : ({ games: 'games', folders: 'folders', favs: 'favs' })[tab];
-  let a = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q)));
-  if (key === 'recent') a = sortItems(a, 'added').slice(0, 40); else if (key === 'freq') a = sortItems(a, 'count'); else a = sortItems(a, tv.o);
-  const chips = tab === 'apps' ? ['all', 'web', 'games', 'folders', 'favs', 'recent', 'freq'].map(k => h('button', { class: 'chip' + (filt === k ? ' on' : ''), onclick: () => { filt = k; render(); } }, t({ all: 'f_all', web: 'f_web', games: 'games', folders: 'folders', favs: 'favs', recent: 'f_recent', freq: 'f_freq' }[k]))) : [];
-  const s = h('input', { placeholder: t('search'), value: q }); s.oninput = () => { q = s.value.toLowerCase(); const p = $('#lt'); p.replaceChildren(collection(listData(), tv.v)); };
-  const listData = () => { let r = D.items.filter(i => !i.hidden && !isWeb(i) && F[key](i) && (!q || (dn(i) + ' ' + i.path).toLowerCase().includes(q))); return key === 'recent' ? sortItems(r, 'added').slice(0, 40) : key === 'freq' ? sortItems(r, 'count') : sortItems(r, tv.o); };
-  return h('div', {}, h('div', { class: 'bar2' }, s, chips, sel(VIEWS.map(v => [v, t('v_' + v)]), tv.v, v => { tv.v = v; save(); render(); }), sel(SORTS.map(v => [v, t('o_' + v)]), tv.o, v => { tv.o = v; save(); render(); }), h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add'))),
-    h('div', { class: 'card', id: 'lt' }, collection(a, tv.v)));
+// ---------- custom sidebar tabs (Pro-only, created via "+" below Settings) ----------
+async function createCustomTabModal() {
+  if (!isLicensed()) { showLicenseModal(t('ct_pro_only')); return; }
+  const nameIn = h('input', { placeholder: t('ct_name'), maxlength: 40 });
+  let pickIc = CT_ICONS[0];
+  const grid = h('div', { class: 'ct-icon-grid' },
+    CT_ICONS.map(ic => h('button', {
+      type: 'button',
+      class: 'ct-ic-btn' + (pickIc === ic ? ' on' : ''),
+      onclick: e => {
+        pickIc = ic;
+        grid.querySelectorAll('.ct-ic-btn').forEach(b => b.classList.remove('on'));
+        e.currentTarget.classList.add('on');
+      }
+    }, uiEl(ic)))
+  );
+  const ok = await modal(t('ct_add'), h('div', { class: 'frm' }, h('label', {}, t('ct_name')), nameIn, h('label', {}, t('ct_icon')), grid), [[t('cancel'), false], [t('save'), true, 'pr']]);
+  if (!ok) return;
+  const nm = nameIn.value.trim(); if (!nm) return;
+  const id = 'ct:' + Date.now();
+  D.customTabs = Array.isArray(D.customTabs) ? D.customTabs : [];
+  D.customTabs.push({ id, name: nm, icon: pickIc, itemIds: [] });
+  tab = id; save(); render();
+}
+function customTabView(ct) {
+  const items = (ct.itemIds || []).map(id => D.items.find(x => x.id === id)).filter(Boolean);
+  const addApp = async () => {
+    const f = await api.pick('files'); if (!f) return;
+    for (const p of f) {
+      const i = await api.info(p); if (!i.kind) continue;
+      const id = 'u:' + Date.now() + Math.random().toString(36).slice(2, 6);
+      D.items.push({ id, type: i.kind, name: i.name, path: i.path, icon: i.kind === 'app' ? await api.icon(i.path) : null, added: Date.now(), count: 0 });
+      ct.itemIds.push(id);
+    }
+    save(); render();
+  };
+  const addFolder = async () => {
+    const f = await api.pick('folder'); if (!f) return;
+    for (const p of f) {
+      const i = await api.info(p); if (!i.kind) continue;
+      const id = 'u:' + Date.now() + Math.random().toString(36).slice(2, 6);
+      D.items.push({ id, type: 'folder', name: i.name, path: i.path, icon: null, added: Date.now(), count: 0 });
+      ct.itemIds.push(id);
+    }
+    save(); render();
+  };
+  const rename = async () => {
+    const n = await ask(t('ct_rename'), ct.name);
+    if (n) { ct.name = n; save(); render(); }
+  };
+  const del = async () => {
+    if (!await yes(t('ct_del_q'))) return;
+    D.customTabs = D.customTabs.filter(x => x.id !== ct.id);
+    tab = 'home'; save(); render();
+  };
+  return h('div', {},
+    h('div', { class: 'bar2' },
+      h('b', { style: 'font-size:15px;display:inline-flex;align-items:center;gap:8px;margin-inline-end:6px' }, uiEl(ct.icon || 'folderSm'), ct.name),
+      h('button', { class: 'pr', onclick: addApp }, '＋ ' + t('add')),
+      h('button', { onclick: addFolder }, uiEl('folderSm'), ' ' + t('mp_folder')),
+      h('button', { onclick: rename }, t('ct_rename')),
+      h('span', { class: 'sp' }),
+      h('button', { class: 'danger-btn', onclick: del }, uiEl('trash'), ' ' + t('ct_del'))
+    ),
+    items.length
+      ? h('div', { class: 'card' },
+          h('div', { class: 'grid', style: '--z:56px' },
+            items.map(it =>
+              h('div', { class: 'tile', 'data-iid': it.id, title: it.path,
+                oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); popMenu(e, [[t('launch'), () => launch(it)], [t('ct_del'), () => { ct.itemIds = ct.itemIds.filter(x => x !== it.id); save(); render(); }]]); }
+              }, icon(it, 52), h('span', { class: 'nm' }, dn(it)))
+            )
+          )
+        )
+      : h('div', { class: 'card empty' }, t('ct_empty'))
+  );
 }
 
 // ---------- monitor ----------
@@ -937,8 +1176,29 @@ function attachMediaListeners(k, el) {
       try { S.extAudio.currentTime = el.currentTime; } catch {}
     }
   });
-  on('pause', () => { savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause(); });
-  on('play', () => { updUI(k); if (k === 'video' && S.extAudio) { S.extAudio.currentTime = el.currentTime; S.extAudio.play().catch(() => {}); } });
+  on('pause', () => { S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause(); });
+  on('play', () => {
+    const pausedFor = S.pausedAt ? Date.now() - S.pausedAt : 0;
+    S.pausedAt = 0;
+    if (k === 'video' && !S.switching && !S._resyncing && pausedFor >= 8000) {
+      if (S.audioIdx >= 0 && pausedFor >= 45000 && M.i >= 0) {
+        startAudioStream(M.list[M.i], S.audioIdx, trueCur('video'), true);
+        return;
+      }
+      if (el.readyState >= 2 && el.currentTime > 0.05) {
+        // Flush stale Chromium decoded video frame surface after a long pause so video never freezes while audio plays!
+        S._resyncing = true;
+        try {
+          const tNow = el.currentTime;
+          el.currentTime = Math.max(0, tNow - 0.001);
+        } catch {}
+        setTimeout(() => { S._resyncing = false; }, 500);
+      }
+    }
+    updUI(k);
+    updateMediaSession(k);
+    if (k === 'video' && S.extAudio) { S.extAudio.currentTime = el.currentTime; S.extAudio.play().catch(() => {}); }
+  });
   on('durationchange', () => updUI(k));
   on('ratechange', () => { S.rate = el.playbackRate; if (k === 'video' && S.extAudio) S.extAudio.playbackRate = el.playbackRate; updUI(k); });
   on('volumechange', () => { S.vol = el.volume; if (k === 'video' && S.extAudio) { S.extAudio.volume = el.volume; S.extAudio.muted = el.muted; } updUI(k); });
@@ -959,10 +1219,40 @@ function attachMediaListeners(k, el) {
     if (n < M.list.length) playIdx(k, n); else if (S.rep === 'all') playIdx(k, 0); else updUI(k);
   });
   if (k === 'video') {
-    el.addEventListener('click', () => { if (el.paused) el.play().catch(() => {}); else el.pause(); });
+    // Do NOT toggle play/pause on single click — user explicitly requested clicking on video does nothing!
     el.addEventListener('dblclick', toggleFs);
     el.addEventListener('contextmenu', e => openVideoContextMenu(e));
   }
+}
+
+function activeMediaKey() {
+  if (tab === 'video' && MP.video.el) return 'video';
+  if (tab === 'music' && MP.music.el) return 'music';
+  if (MP.music.el && !MP.music.el.paused) return 'music';
+  if (MP.video.el && !MP.video.el.paused) return 'video';
+  if (MP.music.el) return 'music';
+  if (MP.video.el) return 'video';
+  return null;
+}
+function mediaStep(k, d) {
+  const M = D.media[k]; if (!M || !M.list.length) return;
+  let n;
+  if (MP[k].shuf && M.list.length > 1) { do n = Math.floor(Math.random() * M.list.length); while (n === M.i); }
+  else n = (Math.max(M.i, 0) + d + M.list.length) % M.list.length;
+  playIdx(k, n);
+}
+function updateMediaSession(k) {
+  try {
+    if (!('mediaSession' in navigator)) return;
+    const M = D.media[k], cur = M && M.i >= 0 ? M.list[M.i] : null;
+    if (cur && typeof MediaMetadata !== 'undefined') {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: bn(cur), artist: 'ESMAIRO Hub' });
+    }
+    navigator.mediaSession.setActionHandler('play', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.play().catch(() => {}); });
+    navigator.mediaSession.setActionHandler('pause', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.pause(); });
+    navigator.mediaSession.setActionHandler('previoustrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, -1); });
+    navigator.mediaSession.setActionHandler('nexttrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, 1); });
+  } catch {}
 }
 
 async function loadTrackLyrics(p) {
@@ -1342,8 +1632,15 @@ function ctlBar(k) {
 function toggleFsEl(id) { const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 function autoHide(el) {
   let t0 = 0;
-  const wake = () => { el.classList.remove('idle'); clearTimeout(t0); if (document.fullscreenElement === el) t0 = setTimeout(() => { const m = el.id === 'vw' ? MP.video.el : MP.music.el; if (m && !m.paused) el.classList.add('idle'); }, 2500); };
-  ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(ev => el.addEventListener(ev, wake)); el.addEventListener('fullscreenchange', wake);
+  // In fullscreen, ALWAYS hide cursor & controls after 2.5s of inactivity anywhere on the player (even paused or over controls!)
+  const hide = () => { if (document.fullscreenElement === el) el.classList.add('idle'); };
+  const wake = () => {
+    el.classList.remove('idle');
+    clearTimeout(t0);
+    if (document.fullscreenElement === el) t0 = setTimeout(hide, 2500);
+  };
+  ['mousemove', 'mousedown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(ev => el.addEventListener(ev, wake, { passive: true }));
+  el.addEventListener('fullscreenchange', wake);
 }
 let FXSTOP = null;
 const fxName = i => { const m = SENFX.meta[i], k = 'fxn_' + m.k; return T[k] ? t(k) : (m.name || m.k); };
@@ -1507,19 +1804,81 @@ function mediaView(k) {
     autoHide(ap); player = ap;
   }
   setTimeout(() => { updUI(k); if (k === 'music') paintLyrics(); const a = $('.pi.on'); if (a) a.scrollIntoView({ block: 'nearest' }); }, 0);
-  return h('div', {}, top, h('div', { class: 'mw' }, player, pl));
+  return h('div', {}, top, h('div', { class: 'mw' }, player, pl), h('small', { class: 'mu', style: 'display:block;margin-top:8px;text-align:center' }, t('kb_hint')));
 }
 addEventListener('beforeunload', () => { savePos('video', true); savePos('music', true); api.streamStop().catch(() => {}); api.save(D); });
+let _lastBlurOrFocusAt = 0;
+addEventListener('blur', () => { _lastBlurOrFocusAt = Date.now(); });
+addEventListener('focus', () => { _lastBlurOrFocusAt = Date.now(); });
+function showMediaHud(text) {
+  const host = document.fullscreenElement || document.body;
+  let hud = document.getElementById('media-hud');
+  if (!hud) { hud = h('div', { id: 'media-hud', class: 'media-hud' }); }
+  if (hud.parentElement !== host) host.appendChild(hud);
+  hud.textContent = locDigits(text);
+  hud.classList.add('on');
+  clearTimeout(hud._t);
+  hud._t = setTimeout(() => hud.classList.remove('on'), 900);
+}
+function adjustVol(k, delta) {
+  const S = MP[k], el = S.el; if (!el) return;
+  const next = Math.max(0, Math.min(1, Math.round((el.volume + delta) * 100) / 100));
+  el.volume = next; el.muted = false; S.vol = next;
+  const vs = document.querySelector('.ctl input.vol'); if (vs) { vs.value = String(next); vs.style.setProperty('--p', next * 100 + '%'); }
+  updUI(k);
+  showMediaHud(`🔊 ${Math.round(next * 100)}%`);
+}
 document.addEventListener('keydown', e => {
+  // Media transport keys work on ALL tabs
+  if (e.code === 'MediaTrackNext') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, 1); } return; }
+  if (e.code === 'MediaTrackPrevious') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, -1); } return; }
+  if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
+
   if (tab !== 'video' && tab !== 'music') return;
-  const tg = e.target; if (tg.tagName === 'SELECT' || tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && ['text', 'search'].includes(tg.type)) || document.querySelector('.ov')) return;
-  const S = MP[tab], el = S.el; if (!el) return;
-  if (e.key === ' ') { e.preventDefault(); if (el.paused) el.play().catch(() => {}); else el.pause(); }
-  else if (e.key === 'ArrowRight') seekTrue(tab, trueCur(tab) + 5);
-  else if (e.key === 'ArrowLeft') seekTrue(tab, trueCur(tab) - 5);
-  else if (e.key.toLowerCase() === 'f' && tab === 'video') toggleFs();
-  else if (e.key.toLowerCase() === 'm') el.muted = !el.muted;
-});
+  const tg = e.target;
+  const isTyping = tg && (tg.isContentEditable || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || (tg.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(tg.type)));
+  if (isTyping || document.querySelector('.ov')) return;
+  const S = MP[tab], el = S.el;
+
+  // F always toggles fullscreen (layout-independent e.code — works in FA/AR/EN keyboards!)
+  if (e.code === 'KeyF' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault(); e.stopPropagation();
+    toggleFsEl(tab === 'video' ? 'vw' : 'ap');
+    return;
+  }
+  if (!el) return;
+  // Space always toggles play/pause (even if a button or slider has focus!)
+  if (e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault(); e.stopPropagation();
+    if (el.paused) el.play().catch(() => {}); else el.pause();
+    showMediaHud(el.paused ? '⏸' : '▶');
+    return;
+  }
+  // Ignore Alt+Arrow (prevents Alt+Tab stray jumps!) and brief focus-return window after Alt+Tab
+  if (e.altKey || Date.now() - _lastBlurOrFocusAt < 220) return;
+
+  const isCtrl = e.ctrlKey || e.metaKey;
+  if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+    e.preventDefault(); e.stopPropagation();
+    const dir = e.code === 'ArrowRight' ? 1 : -1;
+    const step = isCtrl ? 180 : e.shiftKey ? 30 : 5;
+    seekTrue(tab, trueCur(tab) + dir * step);
+    const lbl = step >= 60 ? `${dir > 0 ? '+' : '−'}${step / 60}m` : `${dir > 0 ? '+' : '−'}${step}s`;
+    showMediaHud(`${dir > 0 ? '⏩' : '⏪'} ${lbl}`);
+    return;
+  }
+  if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+    e.preventDefault(); e.stopPropagation();
+    const dir = e.code === 'ArrowUp' ? 1 : -1;
+    const step = isCtrl ? 0.35 : e.shiftKey ? 0.15 : 0.05;
+    adjustVol(tab, dir * step);
+    return;
+  }
+  if (e.code === 'KeyM' && !isCtrl && !e.altKey) {
+    e.preventDefault(); el.muted = !el.muted; updUI(tab);
+    showMediaHud(el.muted ? '🔇' : '🔊 ' + Math.round(el.volume * 100) + '%');
+  }
+}, { capture: true });
 
 // ---------- workspace: tabs (web pages + built-in file explorer) in 1 or 2 panes, with browser features ----------
 const bhost = h('div', { id: 'bhost' }); document.body.append(bhost);
@@ -1964,97 +2323,7 @@ function gsyncSec() {
       : h('div', { class: 'frm' }, cid, cs, h('button', { class: 'pr', onclick: async () => { toast('…'); const r = await api.gSignin(cid.value.trim(), cs.value.trim()); if (r.error) toast(t('g_err') + ': ' + r.error); else { await gRefresh(); render(); } } }, t('g_in'))));
 }
 
-// ---------- analysis tab (smart-money chart + projected path) ----------
-const AN = { c: [], an: null, busy: false, err: '', src: '', news: [], sent: { score: 0, b: 0, r: 0, n: 0 }, calAll: null, calAt: 0, newsAt: 0, newsSym: '', htf: 0, iran: null, chart: null, col: false, at: 0 };
-const AN_TF = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
-const AN_PRE = ['XAUUSD', 'XAGUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'NAS100', 'SPX500', 'US30', 'USOIL', 'DXY', 'IRGOLD18', 'IRCOIN'];
-const AN_ALIAS = { 'طلا': 'XAUUSD', 'انس': 'XAUUSD', 'اونس': 'XAUUSD', 'ذهب': 'XAUUSD', 'gold': 'XAUUSD', 'نقره': 'XAGUSD', 'فضة': 'XAGUSD', 'silver': 'XAGUSD', 'بیتکوین': 'BTCUSDT', 'بيتكوين': 'BTCUSDT', 'bitcoin': 'BTCUSDT', 'btc': 'BTCUSDT', 'اتریوم': 'ETHUSDT', 'إيثيريوم': 'ETHUSDT', 'ethereum': 'ETHUSDT', 'eth': 'ETHUSDT', 'نفت': 'USOIL', 'نفط': 'USOIL', 'oil': 'USOIL', 'دلار': 'DXY', 'دولار': 'DXY', 'طلای18': 'IRGOLD18', 'طلاي18': 'IRGOLD18', 'طلایایرانی': 'IRGOLD18', 'سکه': 'IRCOIN', 'سكة': 'IRCOIN', 'سکهامامی': 'IRCOIN' };
-const AN_NQ = { XAUUSD: 'gold price', XAGUSD: 'silver price', BTCUSDT: 'bitcoin', ETHUSDT: 'ethereum', SOLUSDT: 'solana', EURUSD: 'EUR USD ECB', GBPUSD: 'GBP USD Bank of England', USDJPY: 'USD JPY Bank of Japan', AUDUSD: 'AUD USD RBA', USDCAD: 'USD CAD Bank of Canada', USOIL: 'crude oil price', NAS100: 'Nasdaq 100', SPX500: 'S&P 500', US30: 'Dow Jones', DXY: 'US dollar index', IRGOLD18: 'gold price', IRCOIN: 'gold price' };
-const AN_FIAT = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF'];
-function normSym(s) {
-  s = String(s || '').trim().replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632));
-  const k = s.toLowerCase().replace(/[\s‌]+/g, ''); if (AN_ALIAS[k]) return AN_ALIAS[k]; return s.toUpperCase().replace(/[\s/_-]/g, '');
-}
-const symCurs = sym => { const c = new Set(); if (/^[A-Z]{6}$/.test(sym)) { if (AN_FIAT.includes(sym.slice(0, 3))) c.add(sym.slice(0, 3)); if (AN_FIAT.includes(sym.slice(3))) c.add(sym.slice(3)); } if (!c.size || /XAU|XAG|BTC|ETH|SOL|OIL|NAS|SPX|US30|DXY|IR/.test(sym)) c.add('USD'); return c; };
-const fmtP = v => { const a = Math.abs(v); return v.toFixed(a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 6); };
-const fmtDur = ms => { const m = Math.round(ms / 60000); return m < 90 ? m + ' min' : m < 2880 ? (m / 60).toFixed(1) + ' h' : (m / 1440).toFixed(1) + ' d'; };
-const usdToman = () => (AN.iran && AN.iran.usd) || +D.an.usd || 0;
-async function anIranQuotes() {
-  const r = await api.mkJson('https://call4.tgju.org/ajax.json'); const cur = r.data && (r.data.current || r.data); if (!cur) { AN.iran = null; return; }
-  const v = k => { const o = cur[k]; if (!o) return null; const p = +String(o.p != null ? o.p : o.price != null ? o.price : '').replace(/,/g, ''); return p || null; };
-  const usd = v('price_dollar_rl'), q = { usd: usd ? usd / 10 : null, g18: v('geram18') ? v('geram18') / 10 : null, coin: v('sekee') ? v('sekee') / 10 : null, ons: v('ons') };
-  AN.iran = q.usd || q.g18 || q.coin ? q : null;
-}
-async function anAux(sym, force) {
-  if (force || AN.newsSym !== sym || Date.now() - AN.newsAt > 6e5) {
-    const r = await api.mkText('https://news.google.com/rss/search?q=' + encodeURIComponent((AN_NQ[sym] || sym) + ' when:2d') + '&hl=en-US&gl=US&ceid=US:en'); AN.news = [];
-    if (r.data) { try { const x = new DOMParser().parseFromString(r.data, 'text/xml'); AN.news = [...x.querySelectorAll('item')].slice(0, 12).map(i => ({ t: (i.querySelector('title') || {}).textContent || '', u: (i.querySelector('link') || {}).textContent || '' })); } catch {} }
-    AN.sent = SENAN.sentiment(AN.news.map(n => n.t)); AN.newsAt = Date.now(); AN.newsSym = sym;
-  }
-  if (force || !AN.calAll || Date.now() - AN.calAt > 1.8e6) { const r = await api.mkJson('https://nfs.faireconomy.media/ff_calendar_thisweek.json'); if (Array.isArray(r.data)) AN.calAll = r.data.map(e => ({ t: Date.parse(e.date), title: e.title, cur: e.country, imp: e.impact })); AN.calAt = Date.now(); }
-}
-async function anLoad(quiet) {
-  if (AN.busy) return; AN.busy = true; if (!quiet) { AN.err = ''; } paintAn();
-  const sym = normSym(D.an.sym), tf = D.an.tf, iran = /^IR(GOLD18|COIN)$/.test(sym), real = iran ? 'XAUUSD' : sym;
-  try {
-    if (iran) await anIranQuotes();
-    const r = await api.mkCandles(real, tf);
-    if (r.error || !r.candles || r.candles.length < 60) { AN.err = r.error ? r.error : t('an_few'); AN.busy = false; paintAn(); return; }
-    let c = r.candles; AN.src = r.src;
-    if (iran) { const u = usdToman(); if (!u) { AN.err = t('an_usd'); AN.busy = false; AN.c = []; paintAn(); return; } const k = sym === 'IRCOIN' ? u / 31.1035 * 7.3197 : u / 31.1035 * .75; c = c.map(x => ({ ...x, o: x.o * k, h: x.h * k, l: x.l * k, c: x.c * k })); }
-    const hmap = { '1m': '15m', '5m': '1h', '15m': '4h', '30m': '4h', '1h': '1d', '4h': '1d', '1d': '1w' };
-    const [h2] = await Promise.all([api.mkCandles(real, hmap[tf] || '1d'), anAux(sym, !quiet)]);
-    AN.htf = h2 && h2.candles ? SENAN.trendOf(h2.candles) : 0;
-    const calEv = (AN.calAll || []).filter(e => /High|Medium/i.test(e.imp) && symCurs(sym).has(e.cur) && e.t > Date.now() - 36e5 && e.t < Date.now() + 48 * 36e5).sort((a, b) => a.t - b.t).slice(0, 8);
-    AN.calEv = calEv; AN.c = c; AN.at = Date.now(); AN.err = '';
-    AN.an = SENAN.analyze(c, { tf, htfTrend: AN.htf, news: AN.sent.score * .8, cal: calEv });
-  } catch (e) { AN.err = e.message; }
-  AN.busy = false; if (AN.chart && AN.c.length) AN.chart.set(AN.c, AN.an); paintAn();
-}
-function anSide() {
-  const an = AN.an, A = D.an, sym = normSym(A.sym);
-  const out = [];
-  if (/^IR/.test(sym)) {
-    const q = AN.iran; out.push(h('div', { class: 'card' }, h('h3', {}, t('an_iran')), q ? h('div', { class: 'anq' }, q.usd ? h('span', {}, 'USD ' + Math.round(q.usd).toLocaleString(loc())) : null, q.g18 ? h('span', {}, '18k ' + Math.round(q.g18).toLocaleString(loc())) : null, q.coin ? h('span', {}, '🪙 ' + Math.round(q.coin).toLocaleString(loc())) : null) : h('small', { class: 'mu' }, t('an_iran_na')),
-      h('div', { class: 'row' }, h('label', {}, t('an_usdl') + ': '), h('input', { type: 'number', min: 0, value: A.usd || '', style: 'width:110px', onchange: e => { A.usd = +e.target.value || 0; save(); AN.c = []; anLoad(); } })), h('small', { class: 'mu' }, t('an_derived'))));
-  }
-  if (!an) { out.push(h('div', { class: 'card' }, AN.busy ? '…' : (AN.err || t('an_hint')))); return out; }
-  const dir = an.dir, lab = dir > 0 ? t('an_bull') : dir < 0 ? t('an_bear') : t('an_neut'), cls = dir > 0 ? 'up' : dir < 0 ? 'dn' : 'nt';
-  out.push(h('div', { class: 'card anb ' + cls }, h('div', { class: 'anbig' }, (dir > 0 ? '▲ ' : dir < 0 ? '▼ ' : '◆ ') + lab), h('div', { class: 'bar' }, h('i', { style: `width:${an.conf}%` })),
-    h('small', {}, `${t('an_conf')}: ${an.conf}% · ${t('an_horizon')}: ~${fmtDur(an.horizon * an.step)} · ${an.session}`), h('div', { class: 'anwhy' }, an.comps.map(c => h('span', { class: 'chip ' + (c.v > 0 ? 'upc' : 'dnc') }, (c.v > 0 ? '+' : '') + c.v.toFixed(1) + ' ' + c.txt)))));
-  const p = an.plan;
-  out.push(h('div', { class: 'card' }, h('h3', {}, t('an_plan')), p ? h('div', { class: 'anq' }, h('span', {}, `${t('an_entry')} ${fmtP(p.entry)} (${p.zone})`), h('span', { class: 'dnt' }, `SL ${fmtP(p.sl)}`), h('span', { class: 'upt' }, `TP1 ${fmtP(p.tp1)} · RR ${p.rr1.toFixed(1)}`), h('span', { class: 'upt' }, `TP2 ${fmtP(p.tp2)} · RR ${p.rr2.toFixed(1)}`)) : h('small', {}, t('an_nosetup')),
-    p && p.wait ? h('small', { class: 'mu' }, t('an_wait')) : null, p && p.rr1 < 1.5 ? h('small', { class: 'dnt' }, ' RR < 1.5') : null));
-  out.push(h('div', { class: 'card' }, h('h3', {}, t('an_wicks')), h('div', { class: 'anq' }, an.wicks.map(w => h('span', {}, `${w.side > 0 ? '▲' : '▼'} ${fmtP(w.lvl)} (${w.kind}) ~${w.p}%`))), h('small', { class: 'mu' }, `${t('an_sweepf')}: ${Math.round(an.sweepFreq * 100)}%`)));
-  out.push(h('div', { class: 'card' }, h('h3', {}, t('an_bt')), h('div', {}, an.bt.acc == null ? '—' : `${Math.round(an.bt.acc * 100)}% (n=${an.bt.n}) · ${t('an_vs')} ${Math.round(an.bt.base * 100)}%`), h('small', { class: 'mu' }, t('an_btnote'))));
-  out.push(h('div', { class: 'card' }, h('h3', {}, t('an_cal')), (AN.calEv || []).length ? AN.calEv.map(e => h('div', { class: 'ane' + (Math.abs(e.t - Date.now()) < 36e5 ? ' hot' : '') }, h('b', {}, e.cur), ' ', fmtc({ weekday: 'short', hour: '2-digit', minute: '2-digit' }, tzv()).format(e.t), ' · ', e.title)) : h('small', { class: 'mu' }, '—')));
-  const sn = AN.sent; out.push(h('div', { class: 'card' }, h('h3', {}, t('an_news')), h('small', {}, `${t('an_sent')}: ${sn.n ? (sn.score > .15 ? '▲ ' : sn.score < -.15 ? '▼ ' : '◆ ') + `+${sn.b}/-${sn.r}` : '—'}`), AN.news.slice(0, 8).map(n => h('div', { class: 'pi', onclick: () => openWeb(n.u), title: n.u }, h('span', { class: 'nm' }, n.t)))));
-  out.push(h('small', { class: 'mu' }, `${t('an_src')}: ${AN.src}`));
-  return out;
-}
-function paintAn() {
-  const s = $('#anside'); if (s) s.replaceChildren(...anSide());
-  const st = $('#anst'); if (st) st.textContent = AN.busy ? '…' : AN.at ? `${AN.src} · ${fmtc({ timeStyle: 'medium' }, tzv()).format(AN.at)}` : '';
-}
-function anView() {
-  const A = D.an, symIn = h('input', { list: 'anlist', value: A.sym, placeholder: t('an_sym'), style: 'width:150px', onkeydown: e => { if (e.key === 'Enter') { A.sym = e.target.value.trim() || A.sym; save(); AN.c = []; AN.an = null; anLoad(); } } });
-  const reload = () => { A.sym = symIn.value.trim() || A.sym; save(); AN.c = []; AN.an = null; anLoad(); };
-  const OVS = [['ob', 'OB'], ['fvg', 'FVG'], ['liq', t('an_o_liq')], ['str', t('an_o_str')], ['zone', t('an_o_zone')], ['fc', t('an_o_fc')], ['wick', t('an_o_wick')], ['plan', t('an_o_plan')]];
-  const cv = h('canvas', { class: 'anc' });
-  AN.chart = SENAN.chart(cv, { fmt: x => fmtc({ month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }, tzv()).format(x), onHover: c => { const e = $('#anhov'); if (e) e.textContent = `${fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(c.t)}  O ${fmtP(c.o)}  H ${fmtP(c.h)}  L ${fmtP(c.l)}  C ${fmtP(c.c)}`; } });
-  AN.chart.setColors(A.colors); AN.chart.setOv(A.ov); if (AN.c.length) AN.chart.set(AN.c, AN.an);
-  if (!AN.c.length && !AN.busy && !AN.err) setTimeout(() => anLoad(), 0);
-  const colors = AN.col ? h('div', { class: 'bar2 cpg2' }, [['bg', 'c_bg'], ['up', 'an_c_up'], ['dn', 'an_c_dn'], ['grid', 'an_c_grid'], ['tx', 'c_tx']].map(([k, l]) => h('label', { class: 'cpk' }, t(l), h('input', { type: 'color', value: A.colors[k], oninput: e => { A.colors[k] = e.target.value; AN.chart.setColors(A.colors); save(); } }))),
-    h('button', { onclick: () => { A.colors = { bg: '#000000', up: '#00c853', dn: '#ff1744', grid: '#141414', tx: '#8a8f98' }; save(); render(); } }, t('an_reset'))) : null;
-  return h('div', { class: 'anpage' }, h('div', { class: 'anwarn' }, t('an_warn')),
-    h('div', { class: 'bar2' }, symIn, h('datalist', { id: 'anlist' }, AN_PRE.map(p => h('option', { value: p }))), h('button', { class: 'pr', onclick: reload }, t('an_load')),
-      AN_TF.map(x => h('button', { class: 'chip' + (A.tf === x ? ' on' : ''), onclick: () => { A.tf = x; save(); AN.c = []; AN.an = null; AN.err = ''; render(); } }, x)),
-      h('button', { title: t('an_auto'), class: A.auto ? 'on' : '', onclick: () => { A.auto = !A.auto; save(); render(); } }, '⟳ ' + (A.auto ? '60s' : '—')), h('button', { onclick: () => { AN.col = !AN.col; render(); } }, '🎨'), h('span', { id: 'anst', class: 'pill' })),
-    h('div', { class: 'bar2' }, OVS.map(([k, l]) => h('button', { class: 'chip' + (A.ov[k] ? ' on' : ''), onclick: () => { A.ov[k] = A.ov[k] ? 0 : 1; save(); render(); } }, l))), colors,
-    h('div', { class: 'anrow' }, h('div', { class: 'anmain' }, h('div', { id: 'anhov', class: 'anhov' }, t('an_hint')), cv), h('div', { id: 'anside', class: 'anside' }, anSide())),
-    h('div', { class: 'anwarn small' }, t('an_warn')));
-}
-setInterval(() => { if (tab === 'analysis' && !document.hidden && D.an.auto && !AN.busy) anLoad(true); }, 60000);
+// ---------- analysis section removed completely ----------
 
 // ---------- power saving ----------
 const BATT = { low: false }; let ecoLast = null;
@@ -2084,6 +2353,7 @@ function freeProCompare() {
   const rows = [
     [t('cmp_apps'), `${freeMaxApps()}`, t('cmp_unlim')],
     [t('cmp_groups'), `${freeMaxGroups()}`, t('cmp_unlim')],
+    [t('cmp_ctabs'), t('cmp_locked'), t('cmp_unlocked')],
     [t('cmp_tools'), t('cmp_locked'), t('cmp_unlocked')],
     [t('cmp_backup'), t('cmp_locked'), t('cmp_unlocked')],
     [t('cmp_sync'), t('cmp_locked'), t('cmp_unlocked')],
@@ -2128,7 +2398,8 @@ function toolsView() {
   );
 }
 function render() {
-  if (TOOL_KEYS.has(tab) && !isLicensed()) tab = 'tools';
+  const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
+  if ((TOOL_KEYS.has(tab) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
   if (tab !== 'music' && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
@@ -2146,20 +2417,35 @@ function render() {
     : tab === 'browser' ? brView()
     : tab === 'downloads' ? dmView()
     : tab === 'weather' ? weatherView()
-    : tab === 'analysis' ? anView()
     : tab === 'look' ? lookView()
-    : listTab();
+    : activeCustomTab ? customTabView(activeCustomTab)
+    : home();
   const main = h('main', { class: tab === 'browser' ? 'br' : '' }, backBar, content);
   const activeNav = inSubTool ? 'tools' : tab;
+  const ctButtons = isLicensed()
+    ? (D.customTabs || []).map(ct => h('button', {
+        class: activeNav === ct.id ? 'on' : '',
+        title: ct.name,
+        onclick: () => { tab = ct.id; q = ''; render(); }
+      }, uiEl(ct.icon || 'folderSm', 'nav-ic'), h('span', { class: 'l' }, ct.name)))
+    : [];
+  const addTabBtn = h('button', {
+    class: 'nav-add-tab' + (!isLicensed() ? ' locked' : ''),
+    title: isLicensed() ? t('ct_add') : t('ct_pro_only'),
+    onclick: () => createCustomTabModal()
+  }, uiEl('plus', 'nav-ic'), h('span', { class: 'l' }, t('ct_add')), !isLicensed() ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null);
   $('#app').replaceChildren(
     h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
-      h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? t('licensed') : `${userAddedCount()}/${freeMaxApps()}`),
+      h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? t('cmp_pro') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
       isLicensed() ? h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { class: 'nav-tgl', onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, uiEl('menu')),
-      TABS.map(([k, ic]) => h('button', { class: activeNav === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, uiEl(ic, 'nav-ic'), h('span', { class: 'l' }, t(k)), (k === 'tools' && !isLicensed()) ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null))), main);
+      TABS.map(([k, ic]) => h('button', { class: activeNav === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, uiEl(ic, 'nav-ic'), h('span', { class: 'l' }, t(k)), (k === 'tools' && !isLicensed()) ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null)),
+      ctButtons.length ? h('div', { class: 'nav-sep' }) : null,
+      ctButtons,
+      addTabBtn), main);
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); if (isLicensed()) paintMon();
   localizeTree($('#app'));
@@ -2173,8 +2459,19 @@ boot = await api.boot();
 if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5, maxFreeGroups: boot.maxFreeGroups || 1 };
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
-api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && TOOL_KEYS.has(tab)) tab = 'tools'; render(); } });
+if (boot && boot.pricing) PRICING = { ...DEFAULT_PRICING, ...boot.pricing };
+api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && (TOOL_KEYS.has(tab) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
+api.onPricingChanged(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; });
+api.onMediaKey(act => {
+  const ak = activeMediaKey(); if (!ak) return;
+  if (act === 'next') mediaStep(ak, 1);
+  else if (act === 'prev') mediaStep(ak, -1);
+  else if (act === 'playpause' && MP[ak].el) {
+    const el = MP[ak].el;
+    if (el.paused) el.play().catch(() => {}); else el.pause();
+  }
+});
 const saved = await api.load(); applyLoaded(saved || {});
 if (!saved) save();
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);

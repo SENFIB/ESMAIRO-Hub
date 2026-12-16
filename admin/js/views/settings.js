@@ -96,6 +96,33 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
     poweredByAr.addEventListener('input', syncBrandingPreview);
     syncBrandingPreview();
 
+    // Dynamic Pricing & Payments (Toman for FA, USDT TRC20 for non-FA)
+    const PLAN_MONTHS = [1, 3, 6, 9, 12];
+    const tomanDef = { 1: 150000, 3: 390000, 6: 690000, 9: 950000, 12: 1190000 };
+    const usdtDef = { 1: 5, 3: 12, 6: 21, 9: 29, 12: 36 };
+    const tomanInputs = {};
+    const usdtInputs = {};
+    for (const m of PLAN_MONTHS) {
+      const k = String(m);
+      tomanInputs[k] = h('input', {
+        type: 'number', min: 1000, max: 500000000, step: 1000,
+        class: 'input tabular', dir: 'ltr',
+        value: String((s.pricesToman && s.pricesToman[k]) || tomanDef[k]),
+      });
+      usdtInputs[k] = h('input', {
+        type: 'number', min: 0.1, max: 100000, step: 0.1,
+        class: 'input tabular', dir: 'ltr',
+        value: String((s.pricesUsdt && s.pricesUsdt[k]) || usdtDef[k]),
+      });
+    }
+    const usdtWalletIn = h('input', {
+      type: 'text', class: 'input mono', dir: 'ltr', maxlength: 40,
+      placeholder: 'TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
+      value: s.usdtTrc20Wallet || '',
+    });
+    const emailOrdersSw = makeSwitch(s.emailOrdersEnabled !== false, t('setEmailOrdersEn'));
+    const usdtAutoSw = makeSwitch(s.usdtAutoEnabled !== false, t('setUsdtAutoEn'));
+
     // Allowed plans editor
     const tagsWrap = h('div', { class: 'tag-list' });
     const addPlanInput = h('input', { type: 'text', class: 'input mono', maxlength: 32, placeholder: t('addPlanPh') });
@@ -169,6 +196,11 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
           poweredByFa: poweredByFa.value.trim(),
           poweredByEn: poweredByEn.value.trim(),
           poweredByAr: poweredByAr.value.trim(),
+          pricesToman: Object.fromEntries(PLAN_MONTHS.map(m => [String(m), Math.round(Number(tomanInputs[String(m)].value))])),
+          pricesUsdt: Object.fromEntries(PLAN_MONTHS.map(m => [String(m), Number(usdtInputs[String(m)].value)])),
+          usdtTrc20Wallet: usdtWalletIn.value.trim(),
+          emailOrdersEnabled: emailOrdersSw.inp.checked,
+          usdtAutoEnabled: usdtAutoSw.inp.checked,
         };
 
         saveBtn.disabled = true;
@@ -261,6 +293,45 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
         },
           h('div', { style: 'font-size:11.5px;color:var(--muted)' }, t('setBrandingPreview')),
           brandingPreview
+        )
+      ),
+
+      // Pro pricing & payment card (Toman + USDT TRC20)
+      h('section', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
+        h('h2', { class: 'card-title' }, icon('creditCard', 'icon-sm'), t('setPricingTitle')),
+        h('p', { class: 'card-sub' }, t('setPricingDesc')),
+        h('div', { style: 'font-size:13px;font-weight:700;margin-top:2px' }, t('setPricingToman')),
+        h('div', { class: 'field-row', style: 'grid-template-columns:repeat(auto-fit,minmax(125px,1fr))' },
+          PLAN_MONTHS.map(m => h('div', { class: 'field' },
+            h('label', {}, t('setMonthsLbl', { m })),
+            tomanInputs[String(m)]
+          ))
+        ),
+        h('div', { style: 'font-size:13px;font-weight:700;margin-top:6px' }, t('setPricingUsdt')),
+        h('div', { class: 'field-row', style: 'grid-template-columns:repeat(auto-fit,minmax(125px,1fr))' },
+          PLAN_MONTHS.map(m => h('div', { class: 'field' },
+            h('label', {}, t('setMonthsLbl', { m })),
+            usdtInputs[String(m)]
+          ))
+        ),
+        h('div', { class: 'field' },
+          h('label', {}, t('setUsdtWallet')),
+          usdtWalletIn,
+          h('p', { class: 'field-help' }, t('setUsdtWalletHelp'))
+        ),
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'switch-info' },
+            h('div', { class: 'switch-title' }, t('setEmailOrdersEn')),
+            h('div', { class: 'switch-desc' }, t('setEmailOrdersDesc'))
+          ),
+          emailOrdersSw.wrap
+        ),
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'switch-info' },
+            h('div', { class: 'switch-title' }, t('setUsdtAutoEn')),
+            h('div', { class: 'switch-desc' }, t('setUsdtAutoDesc'))
+          ),
+          usdtAutoSw.wrap
         )
       ),
 

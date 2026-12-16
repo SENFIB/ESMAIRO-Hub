@@ -210,7 +210,7 @@ class MainActivity : AppCompatActivity() {
                 "بدون ترخيص صالح، قسم الأدوات مغلق بالكامل والرئيسية محدودة بـ 5 تطبيقات فقط."
             ),
             "tools_locked_items" to arrayOf(
-                "🔒 Weather   •   🔒 Live Market   •   🔒 Popular Apps\n🔒 System Shortcuts   •   🔒 Device Info   •   🔒 All Apps",
+                "🔒 Weather   •   🔒 Popular Apps   •   🔒 System Shortcuts\n🔒 Device Info   •   🔒 All Apps",
                 "🔒 آب‌وهوا   •   🔒 بازار زنده   •   🔒 برنامه‌های محبوب\n🔒 میانبرهای سیستم   •   🔒 مشخصات دستگاه   •   🔒 همه برنامه‌ها",
                 "🔒 الطقس   •   🔒 السوق المباشر   •   🔒 التطبيقات الشائعة\n🔒 اختصارات النظام   •   🔒 معلومات الجهاز   •   🔒 جميع التطبيقات"
             ),
