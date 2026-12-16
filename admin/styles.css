@@ -1,71 +1,71 @@
-/* ESMAIRO Hub — Admin Panel Design System (v2.1 Sapphire Edition)
- * Self-hosted Inter (Latin) + Vazirmatn (Persian/Arabic) fonts, CSP-safe & offline-ready.
+/* ESMAIRO Hub — Admin Panel Design System (v2.2 Sapphire Edition)
+ * Self-hosted Estedad (Persian/Arabic + Latin) fonts, CSP-safe & offline-ready.
  * Uses CSS logical properties for seamless LTR (EN) and RTL (FA/AR) layouts.
  */
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('assets/fonts/inter-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('assets/fonts/estedad-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('assets/fonts/inter-latin-500-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('assets/fonts/estedad-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('assets/fonts/inter-latin-600-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('assets/fonts/estedad-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('assets/fonts/inter-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url('assets/fonts/estedad-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Vazirmatn';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('assets/fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
+  src: url('assets/fonts/estedad-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 @font-face {
-  font-family: 'Vazirmatn';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('assets/fonts/vazirmatn-arabic-500-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
+  src: url('assets/fonts/estedad-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 @font-face {
-  font-family: 'Vazirmatn';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('assets/fonts/vazirmatn-arabic-600-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
+  src: url('assets/fonts/estedad-arabic-600-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 @font-face {
-  font-family: 'Vazirmatn';
+  font-family: 'Estedad';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('assets/fonts/vazirmatn-arabic-700-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
+  src: url('assets/fonts/estedad-arabic-700-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 
 :root {
@@ -108,12 +108,16 @@
   --shadow-sm: 0 4px 18px rgba(2, 6, 23, 0.24), inset 0 1px 0 var(--highlight);
   --sidebar-w: 254px;
   --header-h: 66px;
-  --font: 'Inter', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  --font: 'Estedad', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 [dir="rtl"] {
-  --font: 'Vazirmatn', 'Inter', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  --font: 'Estedad', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+}
+
+.mono, code, pre, kbd, [dir="ltr"], input {
+  font-feature-settings: "locl" 0;
 }
 
 [data-theme="light"] {
@@ -1332,7 +1336,7 @@ bdi.mono {
   padding: 4px 10px;
   border-radius: 99px;
   background: var(--accent-soft);
-  border: 1px solid rgba(91, 108, 255, 0.28);
+  border: 1px solid rgba(59, 130, 246, 0.34);
   color: var(--accent);
   font-size: 12.5px;
   font-weight: 600;

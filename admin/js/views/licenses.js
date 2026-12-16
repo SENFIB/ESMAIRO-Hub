@@ -18,7 +18,7 @@ import {
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { confirmDialog, openDrawer, openModal, skeletonRows, stateBox, toast } from '../ui.js';
-import { clear, copyToClipboard, debounce, fmtDateTime, h, ltr, statusBadge } from '../utils.js';
+import { clear, copyToClipboard, debounce, fmtDateTime, formatNumber, h, ltr, statusBadge } from '../utils.js';
 
 const MONTH_PRESETS = [1, 3, 6, 9, 12];
 
@@ -69,8 +69,7 @@ export function createLicensesView({ onUpdated }) {
     h('option', { value: 'expiring_soon' }, t('statusExpiringSoon')),
     h('option', { value: 'unlimited' }, t('statusUnlimited')),
     h('option', { value: 'suspended' }, t('statusSuspended')),
-    h('option', { value: 'expired' }, t('statusExpired')),
-    h('option', { value: 'built-in' }, t('statusBuiltIn'))
+    h('option', { value: 'expired' }, t('statusExpired'))
   );
 
   const planSelect = h('select', {
@@ -220,7 +219,7 @@ export function createLicensesView({ onUpdated }) {
             : null
         ),
         h('td', { class: 'tabular' },
-          h('div', {}, String(item.checkCount || 0)),
+          h('div', {}, formatNumber(item.checkCount || 0)),
           item.lastCheckedAt ? h('div', { class: 'cell-sub' }, fmtDateTime(item.lastCheckedAt)) : null
         )
       );
@@ -269,7 +268,7 @@ export function createLicensesView({ onUpdated }) {
           h('dt', {}, t('colExpiry')),
           h('dd', { class: 'tabular' }, renderExpiryText(item)),
           h('dt', {}, t('colChecks')),
-          h('dd', { class: 'tabular' }, String(item.checkCount || 0))
+          h('dd', { class: 'tabular' }, formatNumber(item.checkCount || 0))
         )
       )
     ));
@@ -285,7 +284,7 @@ export function createLicensesView({ onUpdated }) {
         state.page = 1;
         load();
       },
-    }, [10, 25, 50, 100].map(n => h('option', { value: n, selected: n === state.pageSize }, String(n))));
+    }, [10, 25, 50, 100].map(n => h('option', { value: n, selected: n === state.pageSize }, formatNumber(n))));
 
     return h('div', { class: 'pagination' },
       h('span', { class: 'tabular' }, t('pageOf', { page: state.page, total: state.totalPages, count: state.total })),
@@ -536,7 +535,7 @@ export function createLicensesView({ onUpdated }) {
         h('dt', {}, t('fieldUpdated')), h('dd', { class: 'tabular' }, fmtDateTime(lic.updatedAt)),
         h('dt', {}, t('fieldExpires')), h('dd', { class: 'tabular' }, lic.unlimited ? t('noExpiry') : fmtDateTime(lic.expiresAt)),
         h('dt', {}, t('fieldRemaining')), h('dd', { class: 'tabular' }, lic.unlimited ? t('statusUnlimited') : (lic.remainingDays !== null ? t('remainingDays', { days: lic.remainingDays }) : '—')),
-        h('dt', {}, t('fieldChecks')), h('dd', { class: 'tabular' }, String(lic.checkCount || 0)),
+        h('dt', {}, t('fieldChecks')), h('dd', { class: 'tabular' }, formatNumber(lic.checkCount || 0)),
         h('dt', {}, t('fieldLastCheck')), h('dd', { class: 'tabular' }, fmtDateTime(lic.lastCheckedAt))
       );
       if (lic.suspension) {
@@ -580,14 +579,6 @@ export function createLicensesView({ onUpdated }) {
         verifyBtn,
         verifyOut
       ));
-
-      if (lic.builtIn) {
-        bodyWrap.appendChild(h('div', { class: 'alert alert-info' },
-          icon('sparkles', 'icon-sm'),
-          h('span', {}, t('builtInNotice'))
-        ));
-        return;
-      }
 
       // Edit metadata
       const planOptions = [...new Set([...state.availablePlans, lic.plan])];

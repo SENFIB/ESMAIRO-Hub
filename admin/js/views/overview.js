@@ -4,7 +4,7 @@ import { fetchOverview, publicCheckKey } from '../api.js';
 import { actionLabel, t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { skeletonRows, stateBox } from '../ui.js';
-import { clear, fmtDateTime, h, ltr, outcomeBadge } from '../utils.js';
+import { clear, fmtDateTime, formatNumber, h, ltr, outcomeBadge } from '../utils.js';
 
 export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
   const container = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
@@ -56,7 +56,7 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
           h('span', { class: 'kpi-label' }, label),
           h('span', { class: `kpi-icon ${colorCls}` }, icon(iconName, 'icon-sm'))
         ),
-        h('div', { class: 'kpi-value tabular' }, String(value ?? 0)),
+        h('div', { class: 'kpi-value tabular' }, formatNumber(value ?? 0)),
         h('div', { class: 'kpi-foot' }, sub)
       );
 
@@ -71,7 +71,7 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
       kpi(t('kpiSessions'), d.activeSessions || 0, t('kpiSessionsSub'), 'shield', 'ok', () => onNavigate('settings'))
     ));
 
-    // Middle row: Plan distribution + Quick check / Demo key status
+    // Middle row: Plan distribution + Quick check
     const plans = Array.isArray(d.planBreakdown) ? d.planBreakdown : [];
     const maxCount = Math.max(1, ...plans.map(p => p.count));
 
@@ -96,7 +96,7 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
             },
               h('div', { class: 'bar-item-head' },
                 h('span', { class: 'plan-chip' }, p.plan),
-                h('strong', { class: 'tabular' }, `${p.count}`)
+                h('strong', { class: 'tabular' }, formatNumber(p.count))
               ),
               h('div', { class: 'bar-track' },
                 h('div', { class: 'bar-fill', style: `width:${Math.max(4, pct)}%` })
@@ -150,7 +150,6 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
       },
     }, checkInput, checkBtn);
 
-    const demoEnabled = Boolean(d.demoKey && d.demoKey.enabled);
     const quickCard = h('section', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
       h('div', {},
         h('h2', { class: 'card-title' }, t('quickActions')),
@@ -158,19 +157,7 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
       ),
       quickForm,
       h('p', { class: 'field-help' }, t('quickCheckHint')),
-      checkOutput,
-      h('div', {
-        style: 'margin-top:auto;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap',
-      },
-        h('div', { style: 'min-width:0' },
-          h('div', { style: 'font-size:12px;color:var(--muted)' }, t('demoKeyStatus')),
-          h('div', { style: 'font-size:12.5px;font-weight:600;margin-top:2px' }, (d.demoKey && d.demoKey.key) ? ltr(d.demoKey.key) : '—')
-        ),
-        h('span', { class: `badge ${demoEnabled ? 'badge-info' : 'badge-danger'}` },
-          icon(demoEnabled ? 'checkCircle' : 'xCircle', 'icon-xs'),
-          demoEnabled ? t('statusEnabled') : t('statusDisabled')
-        )
-      )
+      checkOutput
     );
 
     container.appendChild(h('div', { class: 'grid-asymmetric' }, planCard, quickCard));

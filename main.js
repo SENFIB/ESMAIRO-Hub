@@ -494,19 +494,18 @@ app.on('before-quit', () => { quitting = true; stopMkStream(); });
 app.on('window-all-closed', () => { stopMkStream(); app.quit(); });
 // ---------- license state & verification (ESMAIRO Hub) ----------
 const LICENSE_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
-const DEMO_KEY = 'ESMAIRO-DEMO-0000-0000-0000';
 const FREE_MAX_APPS = 5;
 const LICENSE_FILE = path.join(U(), 'esmiro-license.json');
 
 const normalizeLicKey = k => String(k || '').trim().toUpperCase().replace(/\s+/g, '-');
-const isRealLicKey = k => { const n = normalizeLicKey(k); return Boolean(n && n !== DEMO_KEY); };
+const isRealLicKey = k => Boolean(normalizeLicKey(k));
 const maskLicKey = k => {
   const s = normalizeLicKey(k);
   if (s.length <= 8) return s ? '****' : '';
   return s.slice(0, 8) + '••••-' + s.slice(-4);
 };
 
-let licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: 0 };
+let licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: 0 };
 
 const broadcastLicense = () => {
   try {
@@ -529,14 +528,14 @@ async function checkKey(key) {
 async function refreshLicenseState() {
   const lic = loadLicense();
   if (!lic || !lic.valid || !lic.key) {
-    licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: Date.now() };
+    licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
     broadcastLicense();
     return { ...licState, maxFreeApps: FREE_MAX_APPS };
   }
   const key = normalizeLicKey(lic.key);
   if (!isRealLicKey(key)) {
     clearLicenseFile();
-    licState = { licensed: false, plan: null, expires: null, demo: true, keyMasked: '', checkedAt: Date.now() };
+    licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
     broadcastLicense();
     return { ...licState, maxFreeApps: FREE_MAX_APPS };
   }
@@ -545,14 +544,14 @@ async function refreshLicenseState() {
     if (res && res.ok) {
       const updated = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: lic.activatedAt || Date.now() };
       saveLicense(updated);
-      licState = { licensed: true, plan: updated.plan, expires: updated.expires, demo: false, keyMasked: maskLicKey(key), checkedAt: Date.now() };
+      licState = { licensed: true, plan: updated.plan, expires: updated.expires, keyMasked: maskLicKey(key), checkedAt: Date.now() };
     } else {
       clearLicenseFile();
-      licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: Date.now() };
+      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
     }
   } catch {
-    // Offline: trust previously verified REAL license activation
-    licState = { licensed: true, plan: lic.plan || 'pro', expires: lic.expires || null, demo: false, keyMasked: maskLicKey(key), checkedAt: Date.now(), offline: true };
+    // Offline: trust previously verified license activation
+    licState = { licensed: true, plan: lic.plan || 'pro', expires: lic.expires || null, keyMasked: maskLicKey(key), checkedAt: Date.now(), offline: true };
   }
   broadcastLicense();
   return { ...licState, maxFreeApps: FREE_MAX_APPS };
@@ -565,22 +564,19 @@ ipcMain.handle('license:status', async (_, forceRefresh = false) => {
 });
 ipcMain.handle('license:clear', async () => {
   clearLicenseFile();
-  licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: Date.now() };
+  licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
   broadcastLicense();
   return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
 });
 ipcMain.handle('license:submit', async (_, key) => {
   key = normalizeLicKey(key);
   if (!key) return { ok: false, error: 'Please enter a license key.' };
-  if (key === DEMO_KEY) {
-    return { ok: false, demo: true, error: 'Demo key keeps ESMAIRO Hub in Free (limited) mode. Enter a real license key from ESMAIRO Hub Admin to unlock Tools and unlimited apps.' };
-  }
   let res;
   try { res = await checkKey(key); } catch { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
   if (res && res.ok) {
     const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: Date.now() };
     saveLicense(rec);
-    licState = { licensed: true, plan: rec.plan, expires: rec.expires, demo: false, keyMasked: maskLicKey(key), checkedAt: Date.now() };
+    licState = { licensed: true, plan: rec.plan, expires: rec.expires, keyMasked: maskLicKey(key), checkedAt: Date.now() };
     broadcastLicense();
     if (licenseDone) licenseDone(true);
     return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };

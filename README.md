@@ -51,7 +51,7 @@ All native work goes through `preload.js` -> `main.js` (the `api` object); the U
 - **Power saving** (Settings): auto on battery; halves monitor polling, lowers scene frame rate/resolution, removes blur and animations.
 
 ## License activation
-On first launch **ESMAIRO Hub** opens a license window and asks for a key. It validates the key against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...`. A valid key is cached in the app's user-data folder (`%APPDATA%`), so later launches keep working offline. Keys are created and managed in the admin panel (see below) — no need to edit the worker's code. The bundled demo key is `ESMAIRO-DEMO-0000-0000-0000`.
+On launch **ESMAIRO Hub** opens directly in Free (limited) mode (up to 5 user-added apps on Home, Tools locked). Users can activate a license key created in the **ESMAIRO Hub Admin Panel** from Settings or the Tools lock screen. Keys are validated against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...` and cached locally for offline use. No built-in demo key is included — every key is created, viewed, suspended, or deleted in the admin panel.
 
 ## Admin panel (single web codebase + optional packaged shells)
 The previous duplicated native Electron/Android/web admin UIs have been removed and replaced with **one unified, responsive, installable (PWA) web admin panel** in **`admin/`** deployed to GitHub Pages by `.github/workflows/admin-site.yml`.
