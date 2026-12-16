@@ -136,4 +136,21 @@ object LicenseStore {
             else -> p.getString(POWERED_EN, DEFAULT_POWERED_EN)?.ifBlank { DEFAULT_POWERED_EN } ?: DEFAULT_POWERED_EN
         }
     }
+
+    fun factoryReset(context: Context, includeLicense: Boolean) {
+        val keepLang = loadLang(context)
+        val ed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        ed.remove(SAVED_APPS)
+        ed.remove(POWERED_EN)
+        ed.remove(POWERED_FA)
+        ed.remove(POWERED_AR)
+        if (includeLicense) {
+            ed.remove(KEY)
+            ed.remove(VALID)
+            ed.remove(PLAN)
+            ed.remove(EXPIRES)
+        }
+        ed.putString(LANG, keepLang)
+        ed.apply()
+    }
 }

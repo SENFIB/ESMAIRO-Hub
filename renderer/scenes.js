@@ -170,17 +170,19 @@
     const P = PAL[p], M = MO[m], T = TY[ty], x = canvas.getContext('2d');
     let W = 0, H = 0, S = null, raf = 0, alive = true, last = 0, tt = 0;
     const fit = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1), w = canvas.clientWidth || 320, h = canvas.clientHeight || 180;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-      x.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-      if (w !== W || h !== H || !S) { W = w; H = h; S = T.init(rng(g * 9973 + 17), W, H, P, M); }
+      const rw = canvas.clientWidth || 320, rh = canvas.clientHeight || 180;
+      const scF = Math.min(1, 760 / Math.max(1, rw));
+      const tw = Math.max(240, Math.round(rw * scF)), th = Math.max(120, Math.round(rh * scF));
+      if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+      x.setTransform(tw / rw, 0, 0, th / rh, 0, 0);
+      if (rw !== W || rh !== H || !S) { W = rw; H = rh; S = T.init(rng(g * 9973 + 17), W, H, P, M); }
     };
     const draw = () => { x.globalAlpha = 1; x.fillStyle = P[0]; x.fillRect(0, 0, W, H); T.draw(x, S, W, H, tt, P, M); };
     const loop = now => {
-      if (!alive) return;
-      if (!canvas.isConnected) { alive = false; return; }
+      if (!alive || !canvas.isConnected) { alive = false; return; }
       raf = requestAnimationFrame(loop);
-      const live = !playing || playing(), fps = live ? (window.SEN_ECO ? 15 : 30) : 3;
+      if (document.hidden) return;
+      const live = !playing || playing(), fps = live ? (window.SEN_ECO ? 15 : 26) : 2;
       if (now - last < 1000 / fps) return;
       const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
       if (live) tt += dt * M.s;

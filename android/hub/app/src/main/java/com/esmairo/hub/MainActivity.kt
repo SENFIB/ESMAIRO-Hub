@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity() {
             refreshUi()
             Toast.makeText(this, tr("removed"), Toast.LENGTH_SHORT).show()
         }
+        findViewById<Button>(R.id.setResetAllBtn).setOnClickListener { showFactoryResetDialog() }
 
         findViewById<Button>(R.id.langEnBtn).setOnClickListener { setLanguage("en") }
         findViewById<Button>(R.id.langFaBtn).setOnClickListener { setLanguage("fa") }
@@ -98,6 +99,33 @@ class MainActivity : AppCompatActivity() {
         applyDirectionAndStrings()
         refreshUi()
         refreshBrandingOnline()
+    }
+
+    private fun showFactoryResetDialog() {
+        val cb = android.widget.CheckBox(this)
+        cb.text = tr("fr_incl_lic")
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.setPadding(pad, pad / 2, pad, 0)
+        val msg = TextView(this)
+        msg.text = tr("fr_desc")
+        wrap.addView(msg)
+        wrap.addView(cb)
+        AlertDialog.Builder(this)
+            .setTitle(tr("fr_title"))
+            .setView(wrap)
+            .setNegativeButton(tr("cancel"), null)
+            .setPositiveButton(tr("fr_btn")) { _, _ ->
+                LicenseStore.factoryReset(this, cb.isChecked)
+                toolsBuilt = false
+                switchTab("home")
+                applyDirectionAndStrings()
+                refreshUi()
+                refreshBrandingOnline()
+                Toast.makeText(this, tr("fr_done"), Toast.LENGTH_LONG).show()
+            }
+            .show()
     }
 
     private fun refreshBrandingOnline() {
@@ -203,7 +231,17 @@ class MainActivity : AppCompatActivity() {
             "offline" to arrayOf("Server unreachable (offline?).", "سرور در دسترس نیست.", "تعذّر الاتصال بالخادم."),
             "pick_app" to arrayOf("Select an app to add", "یک برنامه برای افزودن انتخاب کنید", "اختر تطبيقاً لإضافته"),
             "remove_btn" to arrayOf("Remove", "حذف", "إزالة"),
-            "app_version" to arrayOf("App version", "نسخهٔ برنامه", "إصدار التطبيق")
+            "app_version" to arrayOf("App version", "نسخهٔ برنامه", "إصدار التطبيق"),
+            "fr_title" to arrayOf("Factory Reset (Wipe All App Data)", "بازنشانی کارخانه‌ای (پاک‌سازی کامل)", "إعادة ضبط المصنع"),
+            "fr_desc" to arrayOf(
+                "Clears all saved apps, cached settings, and data so ESMAIRO Hub starts completely fresh.",
+                "تمام برنامه‌های ذخیره‌شده، کش‌ها و تنظیمات پاک می‌شوند تا برنامه کاملاً خام شود.",
+                "يمسح جميع التطبيقات المحفوظة والإعدادات المؤقتة ليبدأ التطبيق من الصفر."
+            ),
+            "fr_btn" to arrayOf("Wipe all data & reset app", "پاک کردن همهٔ اطلاعات", "مسح جميع البيانات"),
+            "fr_incl_lic" to arrayOf("Also remove saved license key", "کلید لایسنس ذخیره‌شده هم حذف شود", "إزالة مفتاح الترخيص أيضاً"),
+            "fr_done" to arrayOf("All app data cleared — fresh start complete.", "تمام اطلاعات پاک شد — برنامه خام شد.", "تم مسح جميع البيانات بنجاح."),
+            "cancel" to arrayOf("Cancel", "انصراف", "إلغاء")
         )
         val idx = when (lang) { "fa" -> 1; "ar" -> 2; else -> 0 }
         return table[key]?.get(idx) ?: key
@@ -227,6 +265,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.setRefreshBtn).text = tr("refresh")
         findViewById<Button>(R.id.setRemoveBtn).text = tr("remove_lic")
         findViewById<TextView>(R.id.setLangHeading).text = tr("lang_heading")
+        findViewById<TextView>(R.id.setResetTitle).text = tr("fr_title")
+        findViewById<TextView>(R.id.setResetDesc).text = tr("fr_desc")
+        findViewById<Button>(R.id.setResetAllBtn).text = tr("fr_btn")
         findViewById<TextView>(R.id.setAboutText).text = tr("about")
         findViewById<TextView>(R.id.setVersionText).text = locDigits("${tr("app_version")}: ESMAIRO Hub ${getAppVersionName()}")
         findViewById<TextView>(R.id.setPoweredByText).text = LicenseStore.loadPoweredBy(this, lang)
