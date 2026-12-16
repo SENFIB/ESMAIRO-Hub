@@ -11,10 +11,23 @@
 1. وارد [Cloudflare Dashboard](https://dash.cloudflare.com) شوید → **Workers & Pages** → **KV**.
 2. روی **Create namespace** بزنید و نام آن را `LICENSES` بگذارید.
 
-### ۲) به‌روزرسانی کد Worker
-1. وارد **Workers & Pages → esmairo-hub-license** شوید → **Edit code**.
-2. تمام محتوای فایل `license-worker/worker.js` را جایگزین کنید.
-3. **Save & Deploy** بزنید.
+### ۲) اتصال خودکار به GitHub (پیشنهادی — بدون کپی دستی)
+از این پس با هر تغییری که روی شاخهٔ `main` در مسیر `license-worker/` ثبت شود، Worker به‌صورت خودکار روی Cloudflare دیپلوی می‌شود:
+
+**روش ۱ — مستقیم از Cloudflare Workers Builds (ساده‌تر):**
+1. در Cloudflare Dashboard وارد **Workers & Pages → `esmairo-hub-license` → Settings → Builds** شوید و **Connect** (اتصال به Git) را بزنید.
+2. مخزن `SENFIB/ESMAIRO-Hub`، شاخهٔ `main` و **Root directory** را روی `license-worker` بگذارید.
+3. **Build command** را خالی بگذارید و **Deploy command** را روی `node deploy.mjs` قرار دهید.
+4. یک بار در **Build variables** متغیر `LICENSES_KV_ID` را برابر با شناسهٔ ۳۲ کاراکتری KV namespace (`esmairo-hub-licenses`) قرار دهید تا اتصال KV هیچ‌وقت پاک نشود.
+5. **Save and Deploy** را بزنید.
+
+**روش ۲ — از طریق GitHub Actions (`.github/workflows/deploy-worker.yml`):**
+در **GitHub → Settings → Secrets and variables → Actions** این سه Secret را اضافه کنید:
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `LICENSES_KV_ID`
+
+*(یا به‌صورت دستی: تمام محتوای `license-worker/worker.js` را در **Edit code** جایگزین و **Deploy** کنید.)*
 
 ### ۳) تنظیم Binding، Secret و Origins
 در مسیر **Settings → Variables and Secrets**:

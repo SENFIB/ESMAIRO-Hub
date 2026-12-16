@@ -1,0 +1,17 @@
+# Example Wrangler configuration for manual CLI deploys.
+# Do NOT commit a real KV namespace ID here.
+# For automatic Git deploys (Cloudflare Workers Builds or GitHub Actions),
+# use `node deploy.mjs` with the `LICENSES_KV_ID` environment variable so the
+# dashboard-managed LICENSES KV binding is never accidentally wiped.
+
+name = "esmairo-hub-license"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+keep_vars = true
+
+[vars]
+ALLOWED_ORIGINS = "https://senfib.github.io"
+
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "REPLACE_WITH_YOUR_32_CHAR_KV_NAMESPACE_ID"

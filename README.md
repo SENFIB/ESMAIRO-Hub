@@ -67,7 +67,7 @@ Capabilities (backed directly by `license-worker/worker.js` and Cloudflare KV):
 - **Overview dashboard**: real KPI counts (total, active, unlimited, expiring soon, suspended, expired, 24h checks, active sessions), plan distribution chart, expiring-soon watchlist, quick key check, and recent audit activity.
 - **Licenses & subscriptions manager**: search, status/plan filters, sorting, server-side pagination, create (auto/custom key, plan, months/days/unlimited, optional holder/contact/note), edit metadata, extend, suspend (with elapsed-day deduction option and reason), unsuspend, unlimited/limited switching, live client-response verification, delete with confirmation dialogs, and formula-injection-safe CSV/JSON export.
 - **Audit log**: persistent server-side trail of sensitive admin events with search, action/outcome filters, and pagination (no secrets logged).
-- **Settings & security**: toggle built-in demo key, toggle maintenance mode with custom message, configure key prefix, allowed plans, default plan/duration, expiring-soon threshold, session TTL, login lockout limit, public `/check` rate limit, and revoke active admin sessions.
+- **Settings & security**: toggle maintenance mode with custom message, configure key prefix, allowed plans, default plan/duration, expiring-soon threshold, session TTL, login lockout limit, public `/check` rate limit, and revoke active admin sessions.
 - **Languages & themes**: English (LTR), Persian (RTL, Persian calendar), Arabic (RTL, Hijri calendar), plus Dark/Light themes matching **ESMAIRO Hub**.
 
 See [`license-worker/README.md`](license-worker/README.md) for Cloudflare Worker deployment instructions (written in Persian). Keys are never stored in the repo or committed anywhere.
