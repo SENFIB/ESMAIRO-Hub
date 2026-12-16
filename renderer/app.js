@@ -159,7 +159,7 @@ T.lic_checking = ['Checking license…', 'در حال بررسی لایسنس…
 T.lic_ok = ['License activated — full access unlocked!', 'لایسنس فعال شد — تمام امکانات باز شدند!', 'تم تفعيل الترخيص وفتح جميع المزايا!'];
 T.lic_removed = ['License removed. Switched to Free (limited) mode.', 'لایسنس حذف شد. برنامه به حالت محدود برگشت.', 'تمت إزالة الترخيص والعودة للوضع المحدود.'];
 T.lic_key_label = ['Enter your license key (issued in ESMAIRO Hub Admin)', 'کلید لایسنس خود را وارد کنید (ساخته‌شده در پنل ادمین)', 'أدخل مفتاح الترخيص (المُنشأ في لوحة الإدارة)'];
-T.lic_key_hint = ['Do not enter ADMIN_KEY. The demo key keeps Free (limited) mode.', 'ADMIN_KEY را اینجا نزنید. کلید دمو برنامه را در حالت محدود نگه می‌دارد.', 'لا تُدخل ADMIN_KEY. المفتاح التجريبي يبقي التطبيق في الوضع المحدود.'];
+T.lic_key_hint = ['Enter a license key from ESMAIRO Hub Admin (never enter ADMIN_KEY).', 'کلید لایسنس دریافتی از پنل مدیریت ESMAIRO Hub را وارد کنید (ADMIN_KEY را نزنید).', 'أدخل مفتاح الترخيص من لوحة إدارة ESMAIRO Hub (لا تُدخل ADMIN_KEY).'];
 T.lic_locked_toast = ['Tools are locked. Activate a valid license key.', 'بخش ابزار قفل است. کلید لایسنس معتبر را فعال کنید.', 'الأدوات مقفلة. فعّل مفتاح ترخيص صالحاً.'];
 const LI = { en: 0, fa: 1, ar: 2 };
 const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details'], SZ = { xl: 96, l: 64, m: 48, s: 28, list: 20, details: 20 };
@@ -181,16 +181,38 @@ const DEF = () => ({
   ],
   s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
-let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, plan: null, expires: null, demo: false, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
+let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensed = () => Boolean(LIC && LIC.licensed);
 const freeMaxApps = () => (LIC && Number(LIC.maxFreeApps)) || 5;
 const userAddedCount = () => D.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
 const canAddMoreApps = (adding = 1) => isLicensed() || (userAddedCount() + adding <= freeMaxApps());
 const t = k => { const v = T[k]; return v ? (v[LI[D.s.lang]] || v[0]) : k; };
+const FA_D = '۰۱۲۳۴۵۶۷۸۹', AR_D = '٠١٢٣٤٥٦٧٨٩';
+const locDigits = v => {
+  const s = String(v ?? '');
+  if (D.s.lang === 'fa') return s.replace(/\d/g, d => FA_D[d]);
+  if (D.s.lang === 'ar') return s.replace(/\d/g, d => AR_D[d]);
+  return s;
+};
+const SKIP_LOC_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'CODE', 'PRE', 'KBD', 'SCRIPT', 'STYLE', 'SVG', 'CANVAS', 'BDI']);
+function localizeTree(root) {
+  if (!root || D.s.lang === 'en') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    if (!/\d/.test(n.nodeValue)) continue;
+    let p = n.parentElement, skip = false;
+    while (p) {
+      if (SKIP_LOC_TAGS.has(p.tagName) || p.getAttribute('dir') === 'ltr' || (p.classList && (p.classList.contains('mono') || p.classList.contains('lic-key-input')))) { skip = true; break; }
+      p = p.parentElement;
+    }
+    if (!skip) n.nodeValue = locDigits(n.nodeValue);
+  }
+}
 let st; const save = () => { clearTimeout(st); st = setTimeout(() => api.save(D), 250); };
 const dn = it => it.renamed || it.type !== 'system' ? it.name : t('sys_' + it.id.slice(4));
 const wt = w => w.kind === 'group' ? w.title : t('s_' + w.kind);
-const loc = () => ({ en: 'en-US-u-ca-gregory', fa: 'fa-IR-u-ca-persian', ar: 'ar-SA-u-ca-islamic-umalqura-nu-arab' })[D.s.lang];
+const loc = () => ({ en: 'en-US-u-ca-gregory-nu-latn', fa: 'fa-IR-u-ca-persian-nu-arabext', ar: 'ar-SA-u-ca-islamic-umalqura-nu-arab' })[D.s.lang];
 const tzv = () => D.s.local ? undefined : (D.s.tzl || {})[D.s.lang];
 const FMT = {};
 const fmtc = (o, z) => { const k = loc() + JSON.stringify(o) + z; return FMT[k] || (FMT[k] = new Intl.DateTimeFormat(loc(), { ...o, timeZone: z })); };
@@ -561,9 +583,9 @@ function cards() {
 function paintMon() {
   if (document.hidden) return;
   const S = D.s.sensors, m = mon || {}, ch = $('#chips');
-  if (ch) { const a = []; if (S.cpu) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu) a.push(`GPU ${pc(m.gpu && m.gpu.load)}`); if (S.ram) a.push(`RAM ${pc(m.ram ? m.ram.used / m.ram.total * 100 : null)}`); if (S.net) a.push(m.net ? `↓${B(m.net.d)}/s` : 'NET ' + t('na')); ch.replaceChildren(...a.map(x => h('span', {}, x))); }
-  const p = $('#mpanel'); if (p) p.replaceChildren(...cards());
-  const g = $('#mtab'); if (g) g.replaceChildren(...cards());
+  if (ch) { const a = []; if (S.cpu) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu) a.push(`GPU ${pc(m.gpu && m.gpu.load)}`); if (S.ram) a.push(`RAM ${pc(m.ram ? m.ram.used / m.ram.total * 100 : null)}`); if (S.net) a.push(m.net ? `↓${B(m.net.d)}/s` : 'NET ' + t('na')); ch.replaceChildren(...a.map(x => h('span', {}, x))); localizeTree(ch); }
+  const p = $('#mpanel'); if (p) { p.replaceChildren(...cards()); localizeTree(p); }
+  const g = $('#mtab'); if (g) { g.replaceChildren(...cards()); localizeTree(g); }
 }
 
 // ---------- settings ----------
@@ -620,6 +642,7 @@ async function clockDlg() {
 function tickClock() {
   const e = $('#clk'); if (!e || document.hidden) return; const z = tzv(), d = new Date();
   e.replaceChildren(h('b', {}, fmtc({ timeStyle: 'medium' }, z).format(d)), h('span', {}, fmtc({ dateStyle: 'full' }, z).format(d) + (z ? ' · ' + z : '')));
+  localizeTree(e);
 }
 
 // ---------- media players (video + music) ----------
@@ -1519,6 +1542,7 @@ function render() {
       TABS.map(([k, ic]) => h('button', { class: activeNav === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, ic, h('span', { class: 'l' }, t(k)), (k === 'tools' && !isLicensed()) ? h('span', { class: 'nav-lock' }, '🔒') : null))), main);
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); if (isLicensed()) paintMon();
+  localizeTree($('#app'));
   if (tab === 'browser') { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
   if (tab === 'weather') wxEnter();
 }

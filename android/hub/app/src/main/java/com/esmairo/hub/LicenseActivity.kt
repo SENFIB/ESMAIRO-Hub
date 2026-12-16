@@ -42,14 +42,6 @@ class LicenseActivity : AppCompatActivity() {
                 status.text = if (lang == "fa") "کلید لایسنس را وارد کنید." else if (lang == "ar") "أدخل مفتاح الترخيص." else "Please enter a license key."
                 return@setOnClickListener
             }
-            if (LicenseStore.isDemoKey(key)) {
-                status.text = when (lang) {
-                    "fa" -> "کلید دمو برنامه را در حالت محدود نگه می‌دارد. کلید لایسنس واقعی را وارد کنید."
-                    "ar" -> "المفتاح التجريبي يبقي التطبيق في الوضع المحدود. أدخل مفتاح ترخيص حقيقي."
-                    else -> "Demo key keeps Free (limited) mode. Enter a real license key from ESMAIRO Hub Admin."
-                }
-                return@setOnClickListener
-            }
             status.text = if (lang == "fa") "در حال بررسی…" else if (lang == "ar") "جارٍ التحقق…" else "Checking…"
             activateBtn.isEnabled = false
             Thread {

@@ -31,7 +31,7 @@ import java.net.URL
 
 /**
  * ESMAIRO Hub (Android) — strictly 3 tabs: Home, Tools, Settings.
- * Unlicensed / demo users run in Free (limited) mode:
+ * Unlicensed users run in Free (limited) mode:
  *   - Home: up to 5 user-added apps.
  *   - Tools: completely locked (Weather, Market, Popular Apps, Shortcuts, Device Info, All Apps).
  *   - Settings: license activation, language (EN/FA/AR), app info.
@@ -251,6 +251,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun locDigits(raw: String): String {
+        val digits = when (lang) {
+            "fa" -> "۰۱۲۳۴۵۶۷۸۹"
+            "ar" -> "٠١٢٣٤٥٦٧٨٩"
+            else -> return raw
+        }
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            if (ch in '0'..'9') sb.append(digits[ch - '0']) else sb.append(ch)
+        }
+        return sb.toString()
+    }
+
     private fun refreshUi() {
         val licensed = LicenseStore.isRealLicensed(this)
         val savedApps = LicenseStore.loadSavedApps(this)
@@ -263,14 +276,14 @@ class MainActivity : AppCompatActivity() {
             badge.text = "✓ ${tr("licensed")}"
             badge.setTextColor(ContextCompat.getColor(this, R.color.ok))
         } else {
-            badge.text = "🔒 $count / $max"
+            badge.text = locDigits("🔒 $count / $max")
             badge.setTextColor(ContextCompat.getColor(this, R.color.warn))
         }
 
         // Home quota card
         findViewById<View>(R.id.homeQuotaCard).visibility = if (licensed) View.GONE else View.VISIBLE
         findViewById<TextView>(R.id.homeQuotaTitle).text = "🔒 ${tr("free_mode")}"
-        findViewById<TextView>(R.id.homeQuotaSub).text = "$count / $max  •  ${tr("tools_locked_title")}"
+        findViewById<TextView>(R.id.homeQuotaSub).text = locDigits("$count / $max  •  ${tr("tools_locked_title")}")
 
         // Home added apps
         renderAddedApps(savedApps)
@@ -304,15 +317,15 @@ class MainActivity : AppCompatActivity() {
             setStatus.text = "✓ ${tr("licensed")}"
             setStatus.setTextColor(ContextCompat.getColor(this, R.color.ok))
             val plan = LicenseStore.loadPlan(this).uppercase()
-            val exp = LicenseStore.loadExpires(this)?.take(10) ?: "Unlimited"
+            val exp = LicenseStore.loadExpires(this)?.take(10) ?: if (lang == "fa") "نامحدود" else if (lang == "ar") "غير محدود" else "Unlimited"
             val masked = LicenseStore.maskKey(LicenseStore.loadKey(this))
-            setDetails.text = "Plan: $plan  •  Expires: $exp\n$masked"
+            setDetails.text = locDigits("Plan: $plan  •  Expires: $exp") + "\n$masked"
             setActivate.text = tr("change_key")
             setRemove.visibility = View.VISIBLE
         } else {
             setStatus.text = "🔒 ${tr("free_mode")}"
             setStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
-            setDetails.text = "$count / $max  •  ${tr("tools_locked_desc")}"
+            setDetails.text = locDigits("$count / $max  •  ${tr("tools_locked_desc")}")
             setActivate.text = tr("activate")
             setRemove.visibility = View.GONE
         }
@@ -510,7 +523,7 @@ class MainActivity : AppCompatActivity() {
             sb.append("RAM: ").append(mi.totalMem / (1024L * 1024L * 1024L)).append(" GB total, ")
                 .append(mi.availMem / (1024L * 1024L * 1024L)).append(" GB available")
         } catch (_: Exception) {}
-        tv.text = sb.toString()
+        tv.text = locDigits(sb.toString())
     }
 
     private fun buildAllApps() {
@@ -568,12 +581,12 @@ class MainActivity : AppCompatActivity() {
                 val hum = cur.optInt("relative_humidity_2m", -1)
                 val wind = cur.optDouble("wind_speed_10m", Double.NaN)
                 runOnUiThread {
-                    temp.text = if (t.isNaN()) "--°C" else String.format("%.0f°C", t)
-                    desc.text = buildString {
+                    temp.text = if (t.isNaN()) "--°C" else locDigits(String.format("%.0f°C", t))
+                    desc.text = locDigits(buildString {
                         append(weatherText(code))
                         if (hum >= 0) append(" • Humidity ").append(hum).append("%")
                         if (!wind.isNaN()) append(" • Wind ").append(wind.toInt()).append(" km/h")
-                    }
+                    })
                 }
             } catch (_: Exception) {
                 runOnUiThread { desc.text = "Weather unavailable (offline?)" }
@@ -601,8 +614,8 @@ class MainActivity : AppCompatActivity() {
             val b = fetchQuote("BTC-USD")
             val e = fetchQuote("ETH-USD")
             runOnUiThread {
-                btc.text = if (b != null) "BTC/USD  " + fmt(b.first) + "  (" + pct(b.second) + "%)" else "BTC/USD  unavailable"
-                eth.text = if (e != null) "ETH/USD  " + fmt(e.first) + "  (" + pct(e.second) + "%)" else "ETH/USD  unavailable"
+                btc.text = if (b != null) "BTC/USD  " + locDigits(fmt(b.first) + "  (" + pct(b.second) + "%)") else "BTC/USD  unavailable"
+                eth.text = if (e != null) "ETH/USD  " + locDigits(fmt(e.first) + "  (" + pct(e.second) + "%)") else "ETH/USD  unavailable"
             }
         }.start()
     }

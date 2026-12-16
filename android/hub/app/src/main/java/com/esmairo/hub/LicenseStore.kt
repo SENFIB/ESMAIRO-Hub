@@ -5,7 +5,6 @@ import org.json.JSONArray
 
 /** Persists license status, language, and user-added home apps (enforces 5-app cap in Free mode). */
 object LicenseStore {
-    const val DEMO_KEY = "ESMAIRO-DEMO-0000-0000-0000"
     const val FREE_MAX_APPS = 5
 
     private const val PREFS = "esmairo_license"
@@ -20,8 +19,6 @@ object LicenseStore {
         return (raw ?: "").trim().uppercase().replace(Regex("\\s+"), "-")
     }
 
-    fun isDemoKey(raw: String?): Boolean = normalizeKey(raw) == DEMO_KEY
-
     fun maskKey(raw: String?): String {
         val s = normalizeKey(raw)
         if (s.isEmpty()) return ""
@@ -30,7 +27,7 @@ object LicenseStore {
 
     fun save(context: Context, key: String, plan: String? = null, expires: String? = null) {
         val norm = normalizeKey(key)
-        if (norm.isEmpty() || isDemoKey(norm)) return
+        if (norm.isEmpty()) return
         val ed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, norm)
             .putBoolean(VALID, true)
@@ -43,7 +40,7 @@ object LicenseStore {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!p.getBoolean(VALID, false)) return null
         val k = normalizeKey(p.getString(KEY, null))
-        return if (k.isEmpty() || isDemoKey(k)) null else k
+        return if (k.isEmpty()) null else k
     }
 
     fun isRealLicensed(context: Context): Boolean = loadKey(context) != null

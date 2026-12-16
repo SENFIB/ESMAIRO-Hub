@@ -2,10 +2,34 @@
 // Matches the 3-language model of ESMAIRO Hub (renderer/app.js).
 
 export const LANGS = [
-  { code: 'en', label: 'English', dir: 'ltr', locale: 'en-US-u-ca-gregory' },
-  { code: 'fa', label: 'فارسی', dir: 'rtl', locale: 'fa-IR-u-ca-persian' },
+  { code: 'en', label: 'English', dir: 'ltr', locale: 'en-US-u-ca-gregory-nu-latn' },
+  { code: 'fa', label: 'فارسی', dir: 'rtl', locale: 'fa-IR-u-ca-persian-nu-arabext' },
   { code: 'ar', label: 'العربية', dir: 'rtl', locale: 'ar-SA-u-ca-islamic-umalqura-nu-arab' },
 ];
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+export function localizeDigits(value, code = currentLang) {
+  const s = String(value ?? '');
+  if (code !== 'fa' && code !== 'ar') return s;
+  const map = code === 'fa' ? FA_DIGITS : AR_DIGITS;
+  // Preserve Unicode LTR isolate spans (\u2066...\u2069) so keys, paths, and versions stay ASCII.
+  return s.split(/(\u2066[^\u2069]*\u2069)/g).map(seg =>
+    seg.startsWith('\u2066') ? seg : seg.replace(/\d/g, d => map[Number(d)])
+  ).join('');
+}
+
+export function formatNumber(n, code = currentLang) {
+  const num = Number(n ?? 0);
+  if (!Number.isFinite(num)) return localizeDigits(n, code);
+  try {
+    const loc = code === 'fa' ? 'fa-IR-u-nu-arabext' : code === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US-u-nu-latn';
+    return new Intl.NumberFormat(loc).format(num);
+  } catch {
+    return localizeDigits(String(num), code);
+  }
+}
 
 export const DICT = {
   // Brand & common
@@ -63,7 +87,6 @@ export const DICT = {
   statusUnlimited: ['Unlimited', 'نامحدود', 'غير محدود'],
   statusSuspended: ['Suspended', 'معلق', 'موقوف'],
   statusExpired: ['Expired', 'منقضی', 'منتهٍ'],
-  statusBuiltIn: ['Built-in', 'داخلی', 'مدمج'],
   statusExpiringSoon: ['Expiring soon', 'رو به انقضا', 'قريب الانتهاء'],
   statusDisabled: ['Disabled', 'غیرفعال', 'معطّل'],
   statusEnabled: ['Enabled', 'فعال', 'مفعّل'],
@@ -91,7 +114,7 @@ export const DICT = {
   // Overview
   overviewDesc: ['Live metrics read directly from the license server.', 'آمار زنده و واقعی خوانده‌شده از سرور لایسنس.', 'إحصائيات حقيقية مباشرة من خادم التراخيص.'],
   kpiTotal: ['Total licenses', 'کل لایسنس‌ها', 'إجمالي التراخيص'],
-  kpiTotalSub: ['Excluding built-in demo', 'بدون احتساب کلید دمو', 'باستثناء مفتاح العرض'],
+  kpiTotalSub: ['All stored license keys', 'کل کلیدهای ذخیره‌شده', 'كل المفاتيح المحفوظة'],
   kpiActive: ['Active', 'فعال', 'نشط'],
   kpiActiveSub: ['Time-limited & valid', 'محدود و معتبر', 'محدد المدة وصالح'],
   kpiUnlimited: ['Unlimited', 'نامحدود', 'غير محدود'],
@@ -117,10 +140,9 @@ export const DICT = {
   viewAll: ['View all', 'مشاهده همه', 'عرض الكل'],
   quickActions: ['Quick check & status', 'تست سریع وضعیت کلید', 'فحص سريع للحالة'],
   quickCheckPh: ['Paste a license key to check…', 'کلید لایسنس را برای تست وارد کنید…', 'الصق مفتاح ترخيص للفحص…'],
-  quickCheckHint: ['Checks a user license key (e.g. \u2066ESMAIRO-DEMO-0000-0000-0000\u2069) via \u2066/check\u2069 — do not enter \u2066ADMIN_KEY\u2069 here.', 'این بخش فقط کلید لایسنس کاربر (مثلاً \u2066ESMAIRO-DEMO-0000-0000-0000\u2069) را از طریق \u2066/check\u2069 بررسی می‌کند — \u2066ADMIN_KEY\u2069 را اینجا وارد نکنید.', 'يفحص هذا القسم مفتاح ترخيص المستخدم فقط (مثل \u2066ESMAIRO-DEMO-0000-0000-0000\u2069) عبر \u2066/check\u2069 — لا تُدخل \u2066ADMIN_KEY\u2069 هنا.'],
+  quickCheckHint: ['Checks a user license key (e.g. \u2066ESMAIRO-XXXX-XXXX-XXXX-XXXX\u2069) via \u2066/check\u2069 — do not enter \u2066ADMIN_KEY\u2069 here.', 'این بخش فقط کلید لایسنس کاربر (مثلاً \u2066ESMAIRO-XXXX-XXXX-XXXX-XXXX\u2069) را از طریق \u2066/check\u2069 بررسی می‌کند — \u2066ADMIN_KEY\u2069 را اینجا وارد نکنید.', 'يفحص هذا القسم مفتاح ترخيص المستخدم فقط (مثل \u2066ESMAIRO-XXXX-XXXX-XXXX-XXXX\u2069) عبر \u2066/check\u2069 — لا تُدخل \u2066ADMIN_KEY\u2069 هنا.'],
   quickCheckBtn: ['Check key', 'بررسی کلید', 'فحص المفتاح'],
-  demoKeyStatus: ['Built-in demo key', 'کلید دموی داخلی', 'مفتاح العرض المدمج'],
-  maintenanceBanner: ['Maintenance mode is currently enabled. Desktop and Android clients receive HTTP 503 during license checks.', 'حالت نگهداری فعال است. اپلیکیشن‌های ویندوز و اندروید هنگام بررسی لایسنس پاسخ 503 دریافت می‌کنند.', 'وضع الصيانة مفعّل حالياً. تتلقى تطبيقات ويندوز وأندرويد رمز 503 عند فحص الترخيص.'],
+  maintenanceBanner: ['Maintenance mode is currently enabled. Desktop and Android clients receive HTTP 503 during license checks.', 'حالت نگهداری فعال است. اپلیکیشن‌های ویندوز و اندروید هنگام بررسی لایسنس پاسخ \u2066503\u2069 دریافت می‌کنند.', 'وضع الصيانة مفعّل حالياً. تتلقى تطبيقات ويندوز وأندرويد رمز \u2066503\u2069 عند فحص الترخيص.'],
 
   // Licenses view
   licensesDesc: ['Create, search, inspect, update, extend, suspend, and revoke ESMAIRO Hub licenses.', 'ایجاد، جست‌وجو، مشاهده جزئیات، ویرایش، تمدید، تعلیق و حذف لایسنس‌های ESMAIRO Hub.', 'إنشاء والبحث وعرض التفاصيل وتعديل وتمديد وتعليق وحذف تراخيص ESMAIRO Hub.'],
@@ -187,7 +209,6 @@ export const DICT = {
   fieldSuspendedUntil: ['Suspended until', 'معلق تا تاریخ', 'موقوف حتى'],
   fieldSuspendReason: ['Suspension reason', 'علت تعلیق', 'سبب الإيقاف'],
   fieldSubtractMode: ['Deduct elapsed days', 'کسر روزهای سپری‌شده', 'خصم الأيام المنقضية'],
-  builtInNotice: ['This is the built-in demo key hardcoded in the Worker. You can enable or disable it in Settings.', 'این کلید دموی داخلی داخل Worker است. می‌توانید آن را از بخش تنظیمات فعال یا غیرفعال کنید.', 'هذا مفتاح العرض المدمج في Worker. يمكنك تفعيله أو تعطيله من الإعدادات.'],
   expiredSuspNotice: ['A previous suspension period has already ended.', 'یک دوره تعلیق قبلی به پایان رسیده است.', 'انتهت فترة إيقاف سابقة.'],
   sectionVerify: ['Live client check', 'شبیه‌سازی پاسخ به اپلیکیشن', 'محاكاة استجابة التطبيق'],
   verifyBtn: ['Test client response', 'تست پاسخ کلاینت', 'اختبار استجابة العميل'],
@@ -264,8 +285,6 @@ export const DICT = {
   // Settings view
   settingsDesc: ['Configure real Cloudflare Worker behavior, security limits, and active admin sessions.', 'تنظیمات واقعی سرور Cloudflare Worker، محدودیت‌های امنیتی و نشست‌های فعال.', 'إعدادات خادم Cloudflare Worker الفعلية وحدود الأمان والجلسات النشطة.'],
   setPublicTitle: ['Public access & service status', 'دسترسی عمومی و وضعیت سرویس', 'الوصول العام وحالة الخدمة'],
-  setDemoTitle: ['Built-in demo key', 'کلید دموی داخلی', 'مفتاح العرض المدمج'],
-  setDemoDesc: ['Allow desktop and Android apps to activate with {key}.', 'اجازه فعال‌سازی با کلید دموی داخلی \u2066{key}\u2069.', 'السماح بالتفعيل بمفتاح العرض المدمج \u2066{key}\u2069.'],
   setMaintTitle: ['Maintenance mode', 'حالت نگهداری (\u2066Maintenance\u2069)', 'وضع الصيانة'],
   setMaintDesc: ['Pause public /check validations (returns HTTP 503). Admin access remains online.', 'توقف موقت اعتبارسنجی عمومی (کد \u2066503\u2069). دسترسی پنل مدیریت فعال می‌ماند.', 'إيقاف التحقق العام مؤقتاً (رمز \u2066503\u2069). تبقى لوحة الإدارة متصلة.'],
   setMaintMsg: ['Maintenance message', 'پیام حالت نگهداری', 'رسالة الصيانة'],
@@ -285,8 +304,6 @@ export const DICT = {
   settingsSaved: ['Settings saved to Worker.', 'تنظیمات در سرور ذخیره شد.', 'تم حفظ الإعدادات في الخادم.'],
   maintConfirmTitle: ['Enable maintenance mode?', 'فعال‌سازی حالت نگهداری؟', 'تفعيل وضع الصيانة؟'],
   maintConfirmMsg: ['Desktop and Android apps verifying licenses online will temporarily receive HTTP 503.', 'اپلیکیشن‌های ویندوز و اندروید هنگام بررسی آنلاین لایسنس موقتاً خطای \u2066503\u2069 دریافت می‌کنند.', 'ستتلقى تطبيقات ويندوز وأندرويد رمز \u2066503\u2069 مؤقتاً عند التحقق.'],
-  demoOffConfirmTitle: ['Disable built-in demo key?', 'غیرفعال‌سازی کلید دموی داخلی؟', 'تعطيل مفتاح العرض المدمج؟'],
-  demoOffConfirmMsg: ['Devices relying on ESMAIRO-DEMO-0000-0000-0000 will fail online checks until re-enabled.', 'دستگاه‌هایی که از کلید \u2066ESMAIRO-DEMO-0000-0000-0000\u2069 استفاده می‌کنند تا فعال‌سازی مجدد ناموفق خواهند بود.', 'الأجهزة التي تستخدم \u2066ESMAIRO-DEMO-0000-0000-0000\u2069 ستفشل في التحقق حتى إعادة تفعيله.'],
   sessionsTitle: ['Active admin sessions', 'نشست‌های فعال مدیریت', 'جلسات الإدارة النشطة'],
   sessionsSub: ['Revoke any unrecognized device immediately.', 'هر دستگاه ناشناس را فوراً ابطال کنید.', 'ألغِ أي جهاز غير معروف فوراً.'],
   sessionCurrent: ['This device', 'همین دستگاه', 'هذا الجهاز'],
@@ -356,10 +373,11 @@ export function t(key, vars = null) {
   let str = entry ? (entry[idx] || entry[0]) : key;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
-      str = str.replaceAll(`{${k}}`, String(v));
+      const val = (k === 'status' || k === 'key' || k === 'url') ? `\u2066${String(v)}\u2069` : String(v);
+      str = str.replaceAll(`{${k}}`, val);
     }
   }
-  return str;
+  return localizeDigits(str, currentLang);
 }
 
 export function actionLabel(action) {

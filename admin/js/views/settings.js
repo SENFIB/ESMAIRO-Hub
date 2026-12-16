@@ -1,6 +1,5 @@
 // ESMAIRO Hub — Worker Settings & Active Sessions View
 
-import { BUILT_IN_DEMO_KEY } from '../config.js';
 import { getSettings, listSessions, revokeAllSessions, revokeSession, updateSettings } from '../api.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
@@ -43,7 +42,6 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
       return { inp, wrap };
     };
 
-    const demoSw = makeSwitch(s.demoKeyEnabled, t('setDemoTitle'));
     const maintSw = makeSwitch(s.maintenanceMode, t('setMaintTitle'));
     const maintMsg = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 200, value: s.maintenanceMessage || '' });
 
@@ -115,17 +113,7 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
           });
           if (!ok) return;
         }
-        if (s.demoKeyEnabled && !demoSw.inp.checked) {
-          const ok = await confirmDialog({
-            title: t('demoOffConfirmTitle'),
-            message: t('demoOffConfirmMsg'),
-            confirmLabel: t('confirm'),
-          });
-          if (!ok) return;
-        }
-
         const payload = {
-          demoKeyEnabled: demoSw.inp.checked,
           maintenanceMode: maintSw.inp.checked,
           maintenanceMessage: maintMsg.value.trim(),
           allowedPlans,
@@ -158,13 +146,6 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
       // Public access card
       h('section', { class: 'card' },
         h('h2', { class: 'card-title' }, icon('server', 'icon-sm'), t('setPublicTitle')),
-        h('div', { class: 'switch-row' },
-          h('div', { class: 'switch-info' },
-            h('div', { class: 'switch-title' }, t('setDemoTitle')),
-            h('div', { class: 'switch-desc' }, t('setDemoDesc', { key: BUILT_IN_DEMO_KEY }))
-          ),
-          demoSw.wrap
-        ),
         h('div', { class: 'switch-row' },
           h('div', { class: 'switch-info' },
             h('div', { class: 'switch-title' }, t('setMaintTitle')),

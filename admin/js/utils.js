@@ -1,8 +1,10 @@
 // ESMAIRO Hub — Safe DOM & Formatting Utilities
 // All DOM nodes are constructed via createElement / textContent (zero innerHTML).
 
-import { getLangMeta, t } from './i18n.js';
+import { formatNumber, getLangMeta, localizeDigits, t } from './i18n.js';
 import { icon } from './icons.js';
+
+export { formatNumber, localizeDigits };
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -93,8 +95,6 @@ export function statusMeta(status) {
       return { cls: 'badge-warn', iconName: 'pause', label: t('statusSuspended') };
     case 'expired':
       return { cls: 'badge-danger', iconName: 'xCircle', label: t('statusExpired') };
-    case 'built-in':
-      return { cls: 'badge-info', iconName: 'sparkles', label: t('statusBuiltIn') };
     default:
       return { cls: '', iconName: 'info', label: String(status || '—') };
   }

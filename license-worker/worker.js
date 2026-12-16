@@ -39,8 +39,7 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.0.0";
-const BUILT_IN_DEMO_KEY = "ESMAIRO-DEMO-0000-0000-0000";
+const SERVICE_VERSION = "2.1.0";
 
 const LICENSE_PREFIX = "license:";
 const SESSION_PREFIX = "session:";
@@ -61,7 +60,6 @@ const MAX_KV_SCAN = 2000;
 const DEFAULT_ALLOWED_ORIGINS = ["https://senfib.github.io"];
 
 const DEFAULT_SETTINGS = {
-  demoKeyEnabled: true,
   maintenanceMode: false,
   maintenanceMessage: "License verification is temporarily paused for maintenance. Please try again shortly.",
   defaultPlan: "pro",
@@ -323,7 +321,6 @@ async function readSettings(env) {
     if (!allowedPlans.length) allowedPlans.push("pro");
     const defaultPlan = allowedPlans.includes(stored.defaultPlan) ? stored.defaultPlan : allowedPlans[0];
     return {
-      demoKeyEnabled: typeof stored.demoKeyEnabled === "boolean" ? stored.demoKeyEnabled : DEFAULT_SETTINGS.demoKeyEnabled,
       maintenanceMode: typeof stored.maintenanceMode === "boolean" ? stored.maintenanceMode : DEFAULT_SETTINGS.maintenanceMode,
       maintenanceMessage: cleanText(stored.maintenanceMessage, 200) || DEFAULT_SETTINGS.maintenanceMessage,
       defaultPlan,
@@ -403,10 +400,6 @@ async function loadAllLicenses(env) {
 
 // ---------- license state computation ----------
 
-function isBuiltIn(key) {
-  return key === BUILT_IN_DEMO_KEY;
-}
-
 function getActiveSuspension(lic, now = Date.now()) {
   if (!lic || !lic.suspension || typeof lic.suspension !== "object") return null;
   const until = Number(lic.suspension.until);
@@ -425,9 +418,7 @@ function licenseView(lic, settings, { includeSensitive = false } = {}) {
   let remainingDays = null;
   let status = "active";
 
-  if (isBuiltIn(lic.key)) {
-    status = "built-in";
-  } else if (activeSusp) {
+  if (activeSusp) {
     status = "suspended";
     if (!lic.unlimited && lic.expiresAt) {
       remainingDays = Math.max(0, Math.ceil((lic.expiresAt - now) / DAY_MS));
@@ -466,27 +457,6 @@ function licenseView(lic, settings, { includeSensitive = false } = {}) {
     remainingDays,
     checkCount: typeof lic.checkCount === "number" ? lic.checkCount : 0,
     lastCheckedAt: typeof lic.lastCheckedAt === "number" ? lic.lastCheckedAt : null,
-    builtIn: isBuiltIn(lic.key),
-    builtInEnabled: isBuiltIn(lic.key) ? Boolean(settings ? settings.demoKeyEnabled : true) : undefined,
-  };
-}
-
-function demoLicenseObject(settings) {
-  return {
-    key: BUILT_IN_DEMO_KEY,
-    plan: "pro",
-    holderName: "Built-in demo key",
-    contact: "",
-    note: settings && settings.demoKeyEnabled
-      ? "Enabled in Worker settings. Cannot be edited or deleted."
-      : "Currently disabled in Worker settings.",
-    createdAt: null,
-    updatedAt: settings && settings.updatedAt ? settings.updatedAt : null,
-    expiresAt: null,
-    unlimited: true,
-    suspension: null,
-    checkCount: 0,
-    lastCheckedAt: null,
   };
 }
 
@@ -499,12 +469,6 @@ function evaluatePublicCheck(lic, settings, now = Date.now()) {
         error: settings.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage,
       },
     };
-  }
-  if (isBuiltIn(lic.key)) {
-    if (!settings.demoKeyEnabled) {
-      return { status: 403, body: { ok: false, error: "Demo license key is currently disabled." } };
-    }
-    return { status: 200, body: { ok: true, plan: "pro", expires: null } };
   }
   const activeSusp = getActiveSuspension(lic, now);
   if (activeSusp) {
@@ -911,10 +875,6 @@ async function handleOverview(request, env, cors) {
       version: SERVICE_VERSION,
       serverTime: now,
       counts,
-      demoKey: {
-        key: BUILT_IN_DEMO_KEY,
-        enabled: settings.demoKeyEnabled,
-      },
       maintenanceMode: settings.maintenanceMode,
       expiringSoonDays: settings.expiringSoonDays,
       activeSessions,
@@ -942,10 +902,7 @@ function matchesSearch(view, query) {
 }
 
 function sortViews(list, sortKey) {
-  const byCreatedDesc = (a, b) => {
-    if (a.builtIn !== b.builtIn) return a.builtIn ? 1 : -1;
-    return (b.createdAt || 0) - (a.createdAt || 0);
-  };
+  const byCreatedDesc = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
   switch (sortKey) {
     case "created_asc":
       return list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -973,12 +930,7 @@ async function handleListKeys(request, env, url, cors) {
 
   const settings = await readSettings(env);
   const rawLicenses = await loadAllLicenses(env);
-  const includeBuiltIn = url.searchParams.get("includeBuiltIn") !== "false";
-
   const views = rawLicenses.map(l => licenseView(l, settings, { includeSensitive: false }));
-  if (includeBuiltIn) {
-    views.push(licenseView(demoLicenseObject(settings), settings, { includeSensitive: false }));
-  }
 
   const q = cleanText(url.searchParams.get("q") || "", 80);
   const statusFilter = cleanText(url.searchParams.get("status") || "all", 24).toLowerCase();
@@ -1034,9 +986,6 @@ async function handleGetKey(request, env, cors, rawKey) {
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
 
   const settings = await readSettings(env);
-  if (isBuiltIn(key)) {
-    return json({ ok: true, license: licenseView(demoLicenseObject(settings), settings, { includeSensitive: true }) }, 200, cors);
-  }
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
   return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
@@ -1065,12 +1014,11 @@ async function handleCreateKey(request, env, cors) {
     key = generateKey(settings.keyPrefix);
     // Avoid rare collision
     for (let i = 0; i < 3; i++) {
-      if (!isBuiltIn(key) && !(await readLicense(env, key))) break;
+      if (!(await readLicense(env, key))) break;
       key = generateKey(settings.keyPrefix);
     }
   }
 
-  if (isBuiltIn(key)) return errJson("This key is built in and cannot be created.", "CONFLICT", 409, cors);
   if (await readLicense(env, key)) return errJson("This license key already exists.", "CONFLICT", 409, cors);
 
   const unlimited = Boolean(body.unlimited);
@@ -1126,7 +1074,6 @@ async function handleUpdateKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key metadata cannot be edited.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1195,7 +1142,6 @@ async function handleExtendKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be modified.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1235,7 +1181,6 @@ async function handleSuspendKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be suspended.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1284,7 +1229,6 @@ async function handleUnsuspendKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be modified.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1324,7 +1268,6 @@ async function handleUnlimitedKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key is already unlimited.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1352,7 +1295,6 @@ async function handleLimitKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be limited.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1394,10 +1336,6 @@ async function handleVerifyKeyAdmin(request, env, cors, rawKey) {
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
 
   const settings = await readSettings(env);
-  if (isBuiltIn(key)) {
-    const res = evaluatePublicCheck(demoLicenseObject(settings), settings);
-    return json({ ok: true, key, httpStatus: res.status, clientResponse: res.body }, 200, cors);
-  }
   const lic = await readLicense(env, key);
   if (!lic) {
     return json({ ok: true, key, httpStatus: 403, clientResponse: { ok: false, error: "Invalid or expired license key." } }, 200, cors);
@@ -1412,7 +1350,6 @@ async function handleDeleteKey(request, env, cors, rawKey) {
 
   const key = normalizeKey(rawKey);
   if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
-  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be deleted.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
   if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
@@ -1492,7 +1429,6 @@ async function handleGetSettings(request, env, cors) {
       meta: {
         service: SERVICE_NAME,
         version: SERVICE_VERSION,
-        builtInDemoKey: BUILT_IN_DEMO_KEY,
         allowedOrigins: [...parseAllowedOrigins(env)],
       },
     },
@@ -1513,10 +1449,6 @@ async function handleUpdateSettings(request, env, cors) {
   const next = { ...current };
   const changed = [];
 
-  if (body.demoKeyEnabled !== undefined) {
-    if (typeof body.demoKeyEnabled !== "boolean") return errJson("demoKeyEnabled must be a boolean.", "VALIDATION_ERROR", 400, cors);
-    if (next.demoKeyEnabled !== body.demoKeyEnabled) { next.demoKeyEnabled = body.demoKeyEnabled; changed.push("demoKeyEnabled"); }
-  }
   if (body.maintenanceMode !== undefined) {
     if (typeof body.maintenanceMode !== "boolean") return errJson("maintenanceMode must be a boolean.", "VALIDATION_ERROR", 400, cors);
     if (next.maintenanceMode !== body.maintenanceMode) { next.maintenanceMode = body.maintenanceMode; changed.push("maintenanceMode"); }
@@ -1695,11 +1627,6 @@ async function handlePublicCheck(request, env, url, cors) {
   const key = normalizeKey(rawKey);
   if (!key) {
     return json({ ok: false, error: "Invalid license key format." }, 403, cors);
-  }
-
-  if (isBuiltIn(key)) {
-    const res = evaluatePublicCheck(demoLicenseObject(settings), settings);
-    return json(res.body, res.status, cors);
   }
 
   if (!env || !env.LICENSES) {

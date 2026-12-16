@@ -125,9 +125,9 @@ describe('ESMAIRO Hub License Worker v2', () => {
       ['GET', '/admin/overview'],
       ['GET', '/admin/keys'],
       ['POST', '/admin/keys'],
-      ['GET', '/admin/keys/ESMAIRO-DEMO-0000-0000-0000'],
-      ['PATCH', '/admin/keys/ESMAIRO-DEMO-0000-0000-0000'],
-      ['DELETE', '/admin/keys/ESMAIRO-DEMO-0000-0000-0000'],
+      ['GET', '/admin/keys/ESMAIRO-TEST-0001-0002-0003'],
+      ['PATCH', '/admin/keys/ESMAIRO-TEST-0001-0002-0003'],
+      ['DELETE', '/admin/keys/ESMAIRO-TEST-0001-0002-0003'],
       ['GET', '/admin/audit'],
       ['GET', '/admin/settings'],
       ['PATCH', '/admin/settings'],
@@ -270,10 +270,10 @@ describe('ESMAIRO Hub License Worker v2', () => {
     });
     assert.equal(dup.status, 409);
 
-    // Built-in demo key protected from deletion/modification
+    // Nonexistent key returns 404 on DELETE
     assert.equal(
-      (await call(env, '/admin/keys/ESMAIRO-DEMO-0000-0000-0000', { method: 'DELETE', token: sess.token, csrf: sess.csrf })).status,
-      409
+      (await call(env, '/admin/keys/ESMAIRO-NONE-0000-0000-0000', { method: 'DELETE', token: sess.token, csrf: sess.csrf })).status,
+      404
     );
 
     // List masks contact PII
@@ -406,14 +406,14 @@ describe('ESMAIRO Hub License Worker v2', () => {
     assert.equal((await call(env, `/check?key=${encodeURIComponent(key)}`)).status, 403);
   });
 
-  it('enforces settings changes on public /check (demo key toggle, maintenance mode, keyPrefix)', async () => {
+  it('enforces settings changes on public /check (no demo key, maintenance mode, keyPrefix)', async () => {
     const sess = await loginAsAdmin(env);
 
     // Missing key now properly returns 400 (never ok: true!)
     assert.equal((await call(env, '/check')).status, 400);
 
-    // Demo key enabled by default
-    assert.equal((await call(env, '/check?key=ESMAIRO-DEMO-0000-0000-0000')).status, 200);
+    // Legacy demo key no longer exists and is always rejected with 403
+    assert.equal((await call(env, '/check?key=ESMAIRO-DEMO-0000-0000-0000')).status, 403);
 
     // Update settings
     const upd = await call(env, '/admin/settings', {
@@ -421,14 +421,12 @@ describe('ESMAIRO Hub License Worker v2', () => {
       token: sess.token,
       csrf: sess.csrf,
       body: {
-        demoKeyEnabled: false,
         keyPrefix: 'ESMHUB',
         allowedPlans: ['pro', 'team'],
         defaultPlan: 'team',
       },
     });
     assert.equal(upd.status, 200);
-    assert.equal((await call(env, '/check?key=ESMAIRO-DEMO-0000-0000-0000')).status, 403);
 
     const created = await call(env, '/admin/keys', {
       method: 'POST',
