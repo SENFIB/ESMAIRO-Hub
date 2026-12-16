@@ -252,6 +252,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun locDigits(raw: String): String {
+        val lang = LicenseStore.loadLang(this)
         val digits = when (lang) {
             "fa" -> "۰۱۲۳۴۵۶۷۸۹"
             "ar" -> "٠١٢٣٤٥٦٧٨٩"
@@ -265,6 +266,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUi() {
+        val lang = LicenseStore.loadLang(this)
         val licensed = LicenseStore.isRealLicensed(this)
         val savedApps = LicenseStore.loadSavedApps(this)
         val count = savedApps.size
