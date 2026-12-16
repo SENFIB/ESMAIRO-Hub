@@ -79,7 +79,7 @@ export function renderLoginView(root, { theme, onToggleTheme, onChangeLang, onLo
     }
     errorBox.style.display = 'flex';
     errorBox.appendChild(icon('alertTriangle', 'icon-sm'));
-    errorBox.appendChild(h('span', {}, msg));
+    errorBox.appendChild(h('span', { dir: 'auto', style: 'flex:1;min-width:0' }, msg));
   }
 
   function updateLockCountdown() {

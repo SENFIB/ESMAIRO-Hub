@@ -146,6 +146,27 @@ button, input, select, textarea {
   unicode-bidi: isolate;
 }
 
+bdi.mono {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Keep table/definition/block containers aligned to the active page direction (RTL/LTR) */
+[dir="rtl"] td.mono,
+[dir="rtl"] th.mono,
+[dir="rtl"] dd.mono,
+[dir="rtl"] div.mono {
+  direction: rtl;
+  text-align: right;
+}
+
+.icon-flip-rtl {
+  transition: transform 0.14s;
+}
+[dir="rtl"] .icon-flip-rtl {
+  transform: scaleX(-1);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -308,7 +329,22 @@ button, input, select, textarea {
   background: var(--surface-2);
   color: var(--text);
   font-size: 13.5px;
+  text-align: start;
   transition: border-color 0.14s, box-shadow 0.14s;
+}
+.select option {
+  direction: inherit;
+  text-align: start;
+}
+.input.mono {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] .input.mono:placeholder-shown {
+  direction: rtl;
+  text-align: right;
+  font-family: var(--font);
 }
 .input:focus,
 .select:focus,
@@ -327,12 +363,19 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
 }
+/* Use physical directional padding so child input.mono (direction:ltr) never puts text under the eye button in RTL */
 .input-group .input {
-  padding-inline-end: 44px;
+  padding-left: 12px;
+  padding-right: 44px;
+}
+[dir="rtl"] .input-group .input {
+  padding-left: 44px;
+  padding-right: 12px;
 }
 .input-group .input-action {
   position: absolute;
-  inset-inline-end: 4px;
+  right: 4px;
+  left: auto;
   width: 34px;
   height: 34px;
   min-height: 34px;
@@ -346,6 +389,10 @@ button, input, select, textarea {
   display: grid;
   place-items: center;
 }
+[dir="rtl"] .input-group .input-action {
+  left: 4px;
+  right: auto;
+}
 .input-group .input-action:hover {
   color: var(--text);
   background: var(--surface-3);
@@ -357,12 +404,22 @@ button, input, select, textarea {
 }
 .input-icon-wrap .leading-icon {
   position: absolute;
-  inset-inline-start: 12px;
+  left: 12px;
+  right: auto;
   color: var(--muted);
   pointer-events: none;
 }
+[dir="rtl"] .input-icon-wrap .leading-icon {
+  right: 12px;
+  left: auto;
+}
 .input-icon-wrap .input {
-  padding-inline-start: 38px;
+  padding-left: 38px;
+  padding-right: 12px;
+}
+[dir="rtl"] .input-icon-wrap .input {
+  padding-right: 38px;
+  padding-left: 12px;
 }
 
 .segmented {
@@ -566,6 +623,7 @@ button, input, select, textarea {
   border: 1px solid var(--border);
   font-size: 13px;
   line-height: 1.45;
+  text-align: start;
 }
 .alert-danger {
   background: var(--danger-bg);
@@ -753,6 +811,7 @@ button, input, select, textarea {
 }
 .page-heading {
   min-width: 0;
+  text-align: start;
 }
 .page-heading h1 {
   margin: 0;
@@ -934,6 +993,8 @@ button, input, select, textarea {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
+  direction: ltr;
+  unicode-bidi: isolate;
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -974,6 +1035,9 @@ button, input, select, textarea {
   border-radius: 99px;
   background: linear-gradient(90deg, var(--accent), var(--teal));
   transition: width 0.3s ease;
+}
+[dir="rtl"] .bar-fill {
+  background: linear-gradient(270deg, var(--accent), var(--teal));
 }
 
 /* ---------- Toolbar ---------- */
@@ -1021,6 +1085,7 @@ button, input, select, textarea {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+  text-align: start;
 }
 .table tbody tr:last-child td {
   border-bottom: 0;
@@ -1048,6 +1113,7 @@ button, input, select, textarea {
   font-size: 11.5px;
   color: var(--muted);
   margin-top: 2px;
+  text-align: start;
 }
 .mobile-cards {
   display: none;
@@ -1063,6 +1129,7 @@ button, input, select, textarea {
   flex-direction: column;
   gap: 10px;
   cursor: pointer;
+  text-align: start;
 }
 .lic-card:hover {
   border-color: var(--accent);
@@ -1130,6 +1197,7 @@ button, input, select, textarea {
 .item-row-main {
   min-width: 0;
   flex: 1;
+  text-align: start;
 }
 .item-row-title {
   font-weight: 600;
@@ -1186,6 +1254,9 @@ button, input, select, textarea {
   background: linear-gradient(90deg, var(--surface-3) 25%, var(--border) 50%, var(--surface-3) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.3s ease-in-out infinite;
+}
+[dir="rtl"] .skeleton {
+  animation-direction: reverse;
 }
 @keyframes shimmer {
   0% { background-position: 200% 0; }
@@ -1314,14 +1385,18 @@ button, input, select, textarea {
   gap: 8px 14px;
   margin: 0;
   font-size: 13px;
+  align-items: baseline;
 }
 .detail-kv dt {
   color: var(--muted);
+  text-align: start;
 }
 .detail-kv dd {
   margin: 0;
   color: var(--text);
   word-break: break-word;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .action-section {
   background: var(--surface-2);
@@ -1379,6 +1454,7 @@ button, input, select, textarea {
   box-shadow: var(--shadow);
   font-size: 13px;
   line-height: 1.45;
+  text-align: start;
   animation: toast-in 0.18s ease-out;
 }
 .toast-ok { border-color: var(--ok-bd); }

@@ -48,13 +48,15 @@ export const DICT = {
   footerNote: ['ESMAIRO Hub — Secure admin console backed by Cloudflare Worker', 'ESMAIRO Hub — پنل مدیریت امن متصل به Cloudflare Worker', 'ESMAIRO Hub — لوحة إدارة آمنة متصلة بـ Cloudflare Worker'],
 
   // Errors
-  errNetwork: ['Cannot reach the server. Check your internet connection or Worker URL.', 'اتصال به سرور برقرار نشد. اینترنت یا آدرس Worker را بررسی کنید.', 'تعذّر الاتصال بالخادم. تحقق من الإنترنت أو رابط Worker.'],
+  errNetwork: ['Cannot reach the server. Check your internet connection or Worker URL.', 'اتصال به سرور برقرار نشد. اینترنت یا آدرس \u2066Worker\u2069 را بررسی کنید.', 'تعذّر الاتصال بالخادم. تحقق من الإنترنت أو رابط \u2066Worker\u2069.'],
   errUnauthorized: ['Your session has expired. Please sign in again.', 'نشست شما منقضی شده است. لطفاً دوباره وارد شوید.', 'انتهت جلستك. يرجى تسجيل الدخول مجدداً.'],
+  errInvalidCredentials: ['Invalid admin key. {n} attempt(s) remaining before temporary lockout.', 'کلید مدیریت نامعتبر است. {n} تلاش دیگر تا قفل موقت باقی مانده است.', 'مفتاح المدير غير صالح. تتبقى {n} محاولات قبل القفل المؤقت.'],
   errForbidden: ['Access denied or CSRF verification failed. Refresh the page and retry.', 'دسترسی رد شد یا تأیید امنیتی ناموفق بود. صفحه را تازه‌سازی کنید.', 'تم رفض الوصول أو فشل التحقق الأمني. أعد تحميل الصفحة وحاول مجدداً.'],
   errRateLimited: ['Too many attempts. Please wait {sec} seconds and try again.', 'تعداد تلاش‌ها زیاد است. لطفاً {sec} ثانیه صبر کنید و دوباره تلاش کنید.', 'محاولات كثيرة جداً. يرجى الانتظار {sec} ثانية والمحاولة مجدداً.'],
   errUnavailable: ['Server is temporarily unavailable or not fully configured.', 'سرور موقتاً در دسترس نیست یا پیکربندی آن کامل نشده است.', 'الخادم غير متاح مؤقتاً أو لم يكتمل إعداده.'],
   errServer: ['An unexpected server error occurred. Please try again later.', 'خطای غیرمنتظره در سرور رخ داد. لطفاً بعداً تلاش کنید.', 'حدث خطأ غير متوقع في الخادم. يرجى المحاولة لاحقاً.'],
   errGeneric: ['Request failed.', 'درخواست ناموفق بود.', 'فشل الطلب.'],
+  errInvalidPlanSlug: ['Plan slug must be 1–32 chars (a-z, 0-9, -, _).', 'نام پلن باید ۱ تا ۳۲ کاراکتر (\u2066a-z, 0-9, -, _\u2069) باشد.', 'يجب أن يكون اسم الخطة من 1 إلى 32 حرفاً (\u2066a-z, 0-9, -, _\u2069).'],
 
   // Status labels
   statusActive: ['Active', 'فعال', 'نشط'],
@@ -69,13 +71,13 @@ export const DICT = {
   // Login screen
   loginTitle: ['Sign in to ESMAIRO Hub', 'ورود به ESMAIRO Hub', 'تسجيل الدخول إلى ESMAIRO Hub'],
   loginSubtitle: ['Enter your administrator key to start a secure, revocable session.', 'برای ایجاد نشست امن و قابل ابطال، کلید مدیریت را وارد کنید.', 'أدخل مفتاح المدير لبدء جلسة آمنة وقابلة للإلغاء.'],
-  loginKeyLabel: ['Administrator key', 'کلید مدیریت (ADMIN_KEY)', 'مفتاح المدير (ADMIN_KEY)'],
+  loginKeyLabel: ['Administrator key', 'کلید مدیریت (\u2066ADMIN_KEY\u2069)', 'مفتاح المدير (\u2066ADMIN_KEY\u2069)'],
   loginKeyPlaceholder: ['Enter ADMIN_KEY', 'کلید مدیریت را وارد کنید', 'أدخل مفتاح المدير'],
   loginShowKey: ['Show key', 'نمایش کلید', 'إظهار المفتاح'],
   loginHideKey: ['Hide key', 'مخفی کردن کلید', 'إخفاء المفتاح'],
   loginButton: ['Sign in', 'ورود', 'تسجيل الدخول'],
   loginSigningIn: ['Signing in…', 'در حال ورود…', 'جارٍ الدخول…'],
-  loginSecurityNote: ['The administrator key is sent only once over the sign-in request and is never saved in the browser. Logout immediately revokes the session on the server.', 'کلید مدیریت فقط هنگام ورود ارسال می‌شود و در مرورگر ذخیره نمی‌گردد. با خروج، نشست فوراً در سرور باطل می‌شود.', 'يُرسل مفتاح المدير مرة واحدة فقط عند الدخول ولا يُحفظ في المتصفح. تسجيل الخروج يُلغي الجلسة فوراً على الخادم.'],
+  loginSecurityNote: ['The administrator key is only for this admin panel (not the main app license screen). It is sent once over sign-in and never saved in the browser. Logout immediately revokes the session on the server.', 'کلید مدیریت فقط برای ورود به همین پنل است (نه صفحهٔ لایسنس اپلیکیشن اصلی). این کلید فقط هنگام ورود ارسال می‌شود و در مرورگر ذخیره نمی‌گردد. با خروج، نشست فوراً در سرور باطل می‌شود.', 'مفتاح المدير مخصص لهذه اللوحة فقط (وليس لشاشة ترخيص التطبيق الرئيسي). يُرسل مرة واحدة فقط عند الدخول ولا يُحفظ في المتصفح. تسجيل الخروج يُلغي الجلسة فوراً على الخادم.'],
   loginKeyRequired: ['Please enter the administrator key.', 'لطفاً کلید مدیریت را وارد کنید.', 'يرجى إدخال مفتاح المدير.'],
   workerChecking: ['Checking server…', 'در حال بررسی سرور…', 'جارٍ فحص الخادم…'],
   workerOnline: ['Server online', 'سرور آنلاین است', 'الخادم متصل'],
@@ -114,7 +116,8 @@ export const DICT = {
   noAuditYet: ['No audit events recorded yet.', 'هنوز رویدادی ثبت نشده است.', 'لا توجد أحداث مسجّلة بعد.'],
   viewAll: ['View all', 'مشاهده همه', 'عرض الكل'],
   quickActions: ['Quick check & status', 'تست سریع وضعیت کلید', 'فحص سريع للحالة'],
-  quickCheckPh: ['Paste a license key to check…', 'یک کلید لایسنس را برای تست وارد کنید…', 'الصق مفتاح ترخيص للفحص…'],
+  quickCheckPh: ['Paste a license key to check…', 'کلید لایسنس را برای تست وارد کنید…', 'الصق مفتاح ترخيص للفحص…'],
+  quickCheckHint: ['Checks a user license key (e.g. \u2066ESMAIRO-DEMO-0000-0000-0000\u2069) via \u2066/check\u2069 — do not enter \u2066ADMIN_KEY\u2069 here.', 'این بخش فقط کلید لایسنس کاربر (مثلاً \u2066ESMAIRO-DEMO-0000-0000-0000\u2069) را از طریق \u2066/check\u2069 بررسی می‌کند — \u2066ADMIN_KEY\u2069 را اینجا وارد نکنید.', 'يفحص هذا القسم مفتاح ترخيص المستخدم فقط (مثل \u2066ESMAIRO-DEMO-0000-0000-0000\u2069) عبر \u2066/check\u2069 — لا تُدخل \u2066ADMIN_KEY\u2069 هنا.'],
   quickCheckBtn: ['Check key', 'بررسی کلید', 'فحص المفتاح'],
   demoKeyStatus: ['Built-in demo key', 'کلید دموی داخلی', 'مفتاح العرض المدمج'],
   maintenanceBanner: ['Maintenance mode is currently enabled. Desktop and Android clients receive HTTP 503 during license checks.', 'حالت نگهداری فعال است. اپلیکیشن‌های ویندوز و اندروید هنگام بررسی لایسنس پاسخ 503 دریافت می‌کنند.', 'وضع الصيانة مفعّل حالياً. تتلقى تطبيقات ويندوز وأندرويد رمز 503 عند فحص الترخيص.'],
@@ -167,9 +170,10 @@ export const DICT = {
   contactPh: ['Email or handle (masked in lists)', 'ایمیل یا آیدی (در لیست مخفی می‌شود)', 'بريد أو معرّف (يُخفى في القائمة)'],
   noteLabel: ['Admin note', 'یادداشت مدیریت', 'ملاحظة إدارية'],
   notePh: ['Internal note for this license…', 'یادداشت داخلی برای این لایسنس…', 'ملاحظة داخلية لهذا الترخيص…'],
-  createdSuccess: ['License {key} created.', 'لایسنس {key} ساخته شد.', 'تم إنشاء الترخيص {key}.'],
+  createdSuccess: ['License {key} created.', 'لایسنس \u2066{key}\u2069 ساخته شد.', 'تم إنشاء الترخيص \u2066{key}\u2069.'],
   createSubmit: ['Create license', 'ساخت لایسنس', 'إنشاء الترخيص'],
   monthOption: ['{n} month(s)', '{n} ماه', '{n} شهر'],
+  extMonthOption: ['+{n} month(s)', '\u2066+{n}\u2069 ماه', '\u2066+{n}\u2069 شهر'],
   invalidDays: ['Enter an integer between 1 and 3650.', 'یک عدد صحیح بین ۱ تا ۳۶۵۰ وارد کنید.', 'أدخل عدداً صحيحاً بين 1 و 3650.'],
 
   // License detail drawer
@@ -187,14 +191,14 @@ export const DICT = {
   expiredSuspNotice: ['A previous suspension period has already ended.', 'یک دوره تعلیق قبلی به پایان رسیده است.', 'انتهت فترة إيقاف سابقة.'],
   sectionVerify: ['Live client check', 'شبیه‌سازی پاسخ به اپلیکیشن', 'محاكاة استجابة التطبيق'],
   verifyBtn: ['Test client response', 'تست پاسخ کلاینت', 'اختبار استجابة العميل'],
-  verifyOk: ['Client receives HTTP {status}: Valid (plan: {plan}, expires: {exp})', 'پاسخ کلاینت (کد {status}): معتبر (پلن: {plan}، انقضا: {exp})', 'استجابة العميل (رمز {status}): صالح (الخطة: {plan}، الانتهاء: {exp})'],
-  verifyFail: ['Client receives HTTP {status}: {msg}', 'پاسخ کلاینت (کد {status}): {msg}', 'استجابة العميل (رمز {status}): {msg}'],
+  verifyOk: ['Client receives HTTP {status}: Valid (plan: {plan}, expires: {exp})', 'پاسخ کلاینت (کد {status}): معتبر (پلن: \u2066{plan}\u2069، انقضا: {exp})', 'استجابة العميل (رمز {status}): صالح (الخطة: \u2066{plan}\u2069، الانتهاء: {exp})'],
+  verifyFail: ['Client receives HTTP {status}: {msg}', 'پاسخ کلاینت (کد {status}): \u2066{msg}\u2069', 'استجابة العميل (رمز {status}): \u2066{msg}\u2069'],
   sectionMetadata: ['Edit metadata', 'ویرایش مشخصات', 'تعديل البيانات'],
   metadataSaved: ['License details updated.', 'مشخصات لایسنس ذخیره شد.', 'تم تحديث بيانات الترخيص.'],
   sectionExtend: ['Extend duration', 'تمدید اعتبار', 'تمديد المدة'],
   extendBtn: ['Extend', 'تمدید', 'تمديد'],
   extendConfirmTitle: ['Extend license?', 'تمدید لایسنس؟', 'تمديد الترخيص؟'],
-  extendConfirmMsg: ['Add {amount} to {key}?', 'مدت {amount} به لایسنس {key} اضافه شود؟', 'إضافة {amount} إلى {key}؟'],
+  extendConfirmMsg: ['Add {amount} to {key}?', 'مدت {amount} به لایسنس \u2066{key}\u2069 اضافه شود؟', 'إضافة {amount} إلى \u2066{key}\u2069؟'],
   extendedSuccess: ['License extended.', 'لایسنس با موفقیت تمدید شد.', 'تم تمديد الترخيص بنجاح.'],
   daysPlaceholder: ['Or custom days', 'یا روز دلخواه', 'أو أيام مخصصة'],
   sectionSuspend: ['Temporary suspension', 'تعلیق موقت', 'تعليق مؤقت'],
@@ -203,26 +207,26 @@ export const DICT = {
   suspendSubtract: ['Deduct elapsed suspension days when resumed', 'کسر روزهای سپری‌شدهٔ تعلیق از اعتبار باقی‌مانده هنگام رفع تعلیق', 'خصم أيام التعليق المنقضية من المتبقي عند الاستئناف'],
   suspendBtn: ['Suspend', 'تعلیق کردن', 'تعليق'],
   suspendConfirmTitle: ['Suspend license?', 'تعلیق لایسنس؟', 'تعليق الترخيص؟'],
-  suspendConfirmMsg: ['Suspend {key} for {days} day(s)? Users with this key will be blocked until resumed or expired.', 'لایسنس {key} به‌مدت {days} روز معلق شود؟ کاربران این کلید تا زمان رفع تعلیق دسترسی نخواهند داشت.', 'تعليق {key} لمدة {days} يوم؟ سيتم حظر المستخدمين بهذا المفتاح حتى الاستئناف.'],
+  suspendConfirmMsg: ['Suspend {key} for {days} day(s)? Users with this key will be blocked until resumed or expired.', 'لایسنس \u2066{key}\u2069 به‌مدت {days} روز معلق شود؟ کاربران این کلید تا زمان رفع تعلیق دسترسی نخواهند داشت.', 'تعليق \u2066{key}\u2069 لمدة {days} يوم؟ سيتم حظر المستخدمين بهذا المفتاح حتى الاستئناف.'],
   suspendedSuccess: ['License suspended.', 'لایسنس معلق شد.', 'تم تعليق الترخيص.'],
   sectionUnsuspend: ['Resume license', 'رفع تعلیق', 'استئناف الترخيص'],
   unsuspendBtn: ['Resume / Unsuspend', 'رفع تعلیق', 'رفع التعليق'],
   unsuspendConfirmTitle: ['Resume license?', 'رفع تعلیق لایسنس؟', 'استئناف الترخيص؟'],
-  unsuspendConfirmMsg: ['Immediately restore access for {key}?', 'دسترسی لایسنس {key} فوراً بازگردانده شود؟', 'استعادة الوصول فوراً للمفتاح {key}؟'],
+  unsuspendConfirmMsg: ['Immediately restore access for {key}?', 'دسترسی لایسنس \u2066{key}\u2069 فوراً بازگردانده شود؟', 'استعادة الوصول فوراً للمفتاح \u2066{key}\u2069؟'],
   unsuspendedSuccess: ['License resumed.', 'تعلیق لایسنس برداشته شد.', 'تم استئناف الترخيص.'],
   sectionLimitMode: ['Plan duration mode', 'تغییر حالت محدود / نامحدود', 'وضع محدود / غير محدود'],
   makeUnlimitedBtn: ['Make unlimited', 'تبدیل به نامحدود', 'تحويل إلى غير محدود'],
   unlimitedConfirmTitle: ['Convert to unlimited?', 'تبدیل به لایسنس نامحدود؟', 'التحويل إلى غير محدود؟'],
-  unlimitedConfirmMsg: ['Remove expiration from {key} permanently (until reverted)?', 'تاریخ انقضای {key} برداشته شود؟', 'إزالة تاريخ الانتهاء من {key}؟'],
+  unlimitedConfirmMsg: ['Remove expiration from {key} permanently (until reverted)?', 'تاریخ انقضای \u2066{key}\u2069 برداشته شود؟', 'إزالة تاريخ الانتهاء من \u2066{key}\u2069؟'],
   unlimitedSuccess: ['License is now unlimited.', 'لایسنس به حالت نامحدود تبدیل شد.', 'أصبح الترخيص غير محدود.'],
   setLimitedBtn: ['Set limited', 'تبدیل به محدود', 'تعيين كـ محدود'],
   limitConfirmTitle: ['Convert to limited?', 'تبدیل به لایسنس محدود؟', 'التحويل إلى محدود؟'],
-  limitConfirmMsg: ['Set {key} to expire in {amount}?', 'لایسنس {key} به مدت محدود ({amount}) تنظیم شود؟', 'تعيين {key} لينتهي بعد {amount}؟'],
+  limitConfirmMsg: ['Set {key} to expire in {amount}?', 'لایسنس \u2066{key}\u2069 به مدت محدود ({amount}) تنظیم شود؟', 'تعيين \u2066{key}\u2069 لينتهي بعد {amount}؟'],
   limitedSuccess: ['License set to limited.', 'لایسنس به حالت محدود تنظیم شد.', 'تم تعيين الترخيص كمحدود.'],
   sectionDanger: ['Danger zone', 'منطقه حساس', 'منطقة حساسة'],
   deleteBtn: ['Delete license', 'حذف لایسنس', 'حذف الترخيص'],
   deleteConfirmTitle: ['Delete license permanently?', 'حذف دائمی لایسنس؟', 'حذف الترخيص نهائياً؟'],
-  deleteConfirmMsg: ['Delete {key}? This action cannot be undone and devices checking online will lose access.', 'کلید {key} حذف شود؟ این عملیات قابل بازگشت نیست و دستگاه‌ها پس از بررسی آنلاین دسترسی خود را از دست می‌دهند.', 'حذف {key}؟ لا يمكن التراجع عن هذا الإجراء وستفقد الأجهزة الوصول عند التحقق.'],
+  deleteConfirmMsg: ['Delete {key}? This action cannot be undone and devices checking online will lose access.', 'کلید \u2066{key}\u2069 حذف شود؟ این عملیات قابل بازگشت نیست و دستگاه‌ها پس از بررسی آنلاین دسترسی خود را از دست می‌دهند.', 'حذف \u2066{key}\u2069؟ لا يمكن التراجع عن هذا الإجراء وستفقد الأجهزة الوصول عند التحقق.'],
   deletedSuccess: ['License deleted.', 'لایسنس حذف شد.', 'تم حذف الترخيص.'],
   cannotSuspendExpired: ['Expired licenses cannot be suspended.', 'لایسنس منقضی‌شده قابل تعلیق نیست.', 'لا يمكن تعليق ترخيص منتهٍ.'],
 
@@ -261,28 +265,28 @@ export const DICT = {
   settingsDesc: ['Configure real Cloudflare Worker behavior, security limits, and active admin sessions.', 'تنظیمات واقعی سرور Cloudflare Worker، محدودیت‌های امنیتی و نشست‌های فعال.', 'إعدادات خادم Cloudflare Worker الفعلية وحدود الأمان والجلسات النشطة.'],
   setPublicTitle: ['Public access & service status', 'دسترسی عمومی و وضعیت سرویس', 'الوصول العام وحالة الخدمة'],
   setDemoTitle: ['Built-in demo key', 'کلید دموی داخلی', 'مفتاح العرض المدمج'],
-  setDemoDesc: ['Allow desktop and Android apps to activate with {key}.', 'اجازه فعال‌سازی با کلید دموی داخلی {key}.', 'السماح بالتفعيل بمفتاح العرض المدمج {key}.'],
-  setMaintTitle: ['Maintenance mode', 'حالت نگهداری (Maintenance)', 'وضع الصيانة'],
-  setMaintDesc: ['Pause public /check validations (returns HTTP 503). Admin access remains online.', 'توقف موقت اعتبارسنجی عمومی (کد 503). دسترسی پنل مدیریت فعال می‌ماند.', 'إيقاف التحقق العام مؤقتاً (رمز 503). تبقى لوحة الإدارة متصلة.'],
+  setDemoDesc: ['Allow desktop and Android apps to activate with {key}.', 'اجازه فعال‌سازی با کلید دموی داخلی \u2066{key}\u2069.', 'السماح بالتفعيل بمفتاح العرض المدمج \u2066{key}\u2069.'],
+  setMaintTitle: ['Maintenance mode', 'حالت نگهداری (\u2066Maintenance\u2069)', 'وضع الصيانة'],
+  setMaintDesc: ['Pause public /check validations (returns HTTP 503). Admin access remains online.', 'توقف موقت اعتبارسنجی عمومی (کد \u2066503\u2069). دسترسی پنل مدیریت فعال می‌ماند.', 'إيقاف التحقق العام مؤقتاً (رمز \u2066503\u2069). تبقى لوحة الإدارة متصلة.'],
   setMaintMsg: ['Maintenance message', 'پیام حالت نگهداری', 'رسالة الصيانة'],
   setDefaultsTitle: ['License defaults & plans', 'پیش‌فرض‌های ساخت لایسنس و پلن‌ها', 'الإعدادات الافتراضية والخطط'],
   setKeyPrefix: ['Auto-generated key prefix', 'پیشوند کلیدهای خودکار', 'بادئة المفاتيح التلقائية'],
-  setKeyPrefixHelp: ['2–12 uppercase letters or digits (e.g. ESMAIRO).', '۲ تا ۱۲ حرف بزرگ انگلیسی یا عدد (مثلاً ESMAIRO).', 'من 2 إلى 12 حرفاً كبيراً أو رقماً (مثل ESMAIRO).'],
+  setKeyPrefixHelp: ['2–12 uppercase letters or digits (e.g. ESMAIRO).', '۲ تا ۱۲ حرف بزرگ انگلیسی یا عدد (مثلاً \u2066ESMAIRO\u2069).', 'من 2 إلى 12 حرفاً كبيراً أو رقماً (مثل \u2066ESMAIRO\u2069).'],
   setDefaultPlan: ['Default plan', 'پلن پیش‌فرض', 'الخطة الافتراضية'],
   setDefaultMonths: ['Default duration (months)', 'مدت پیش‌فرض (ماه)', 'المدة الافتراضية (أشهر)'],
   setExpiringDays: ['Expiring-soon threshold (days)', 'آستانه هشدار انقضا (روز)', 'عتبة التنبيه بقرب الانتهاء (أيام)'],
   setAllowedPlans: ['Allowed plans', 'پلن‌های مجاز', 'الخطط المسموح بها'],
-  addPlanPh: ['Add plan slug (e.g. team)', 'افزودن پلن (مثلاً team)', 'أضف خطة (مثل team)'],
+  addPlanPh: ['Add plan slug (e.g. team)', 'افزودن پلن (مثلاً \u2066team\u2069)', 'أضف خطة (مثل \u2066team\u2069)'],
   addPlanBtn: ['Add', 'افزودن', 'إضافة'],
   setSecurityTitle: ['Security & rate limits', 'امنیت و محدودیت درخواست‌ها', 'الأمان وحدود الطلبات'],
   setSessionTtl: ['New session lifetime (hours)', 'طول عمر نشست جدید (ساعت)', 'مدة الجلسة الجديدة (ساعات)'],
   setMaxLogin: ['Max failed logins before 15m lockout', 'حداکثر تلاش ناموفق پیش از قفل ۱۵ دقیقه‌ای', 'أقصى محاولات فاشلة قبل القفل 15 د'],
-  setCheckRl: ['Public /check limit per IP (per minute)', 'محدودیت /check عمومی برای هر IP (در دقیقه)', 'حد /check العام لكل IP (في الدقيقة)'],
+  setCheckRl: ['Public /check limit per IP (per minute)', 'محدودیت \u2066/check\u2069 عمومی برای هر \u2066IP\u2069 (در دقیقه)', 'حد \u2066/check\u2069 العام لكل \u2066IP\u2069 (في الدقيقة)'],
   settingsSaved: ['Settings saved to Worker.', 'تنظیمات در سرور ذخیره شد.', 'تم حفظ الإعدادات في الخادم.'],
   maintConfirmTitle: ['Enable maintenance mode?', 'فعال‌سازی حالت نگهداری؟', 'تفعيل وضع الصيانة؟'],
-  maintConfirmMsg: ['Desktop and Android apps verifying licenses online will temporarily receive HTTP 503.', 'اپلیکیشن‌های ویندوز و اندروید هنگام بررسی آنلاین لایسنس موقتاً خطای 503 دریافت می‌کنند.', 'ستتلقى تطبيقات ويندوز وأندرويد رمز 503 مؤقتاً عند التحقق.'],
+  maintConfirmMsg: ['Desktop and Android apps verifying licenses online will temporarily receive HTTP 503.', 'اپلیکیشن‌های ویندوز و اندروید هنگام بررسی آنلاین لایسنس موقتاً خطای \u2066503\u2069 دریافت می‌کنند.', 'ستتلقى تطبيقات ويندوز وأندرويد رمز \u2066503\u2069 مؤقتاً عند التحقق.'],
   demoOffConfirmTitle: ['Disable built-in demo key?', 'غیرفعال‌سازی کلید دموی داخلی؟', 'تعطيل مفتاح العرض المدمج؟'],
-  demoOffConfirmMsg: ['Devices relying on ESMAIRO-DEMO-0000-0000-0000 will fail online checks until re-enabled.', 'دستگاه‌هایی که از کلید دمو استفاده می‌کنند تا فعال‌سازی مجدد ناموفق خواهند بود.', 'الأجهزة التي تستخدم مفتاح العرض ستفشل في التحقق حتى إعادة تفعيله.'],
+  demoOffConfirmMsg: ['Devices relying on ESMAIRO-DEMO-0000-0000-0000 will fail online checks until re-enabled.', 'دستگاه‌هایی که از کلید \u2066ESMAIRO-DEMO-0000-0000-0000\u2069 استفاده می‌کنند تا فعال‌سازی مجدد ناموفق خواهند بود.', 'الأجهزة التي تستخدم \u2066ESMAIRO-DEMO-0000-0000-0000\u2069 ستفشل في التحقق حتى إعادة تفعيله.'],
   sessionsTitle: ['Active admin sessions', 'نشست‌های فعال مدیریت', 'جلسات الإدارة النشطة'],
   sessionsSub: ['Revoke any unrecognized device immediately.', 'هر دستگاه ناشناس را فوراً ابطال کنید.', 'ألغِ أي جهاز غير معروف فوراً.'],
   sessionCurrent: ['This device', 'همین دستگاه', 'هذا الجهاز'],
@@ -297,16 +301,29 @@ export const DICT = {
   versionLabel: ['Worker version', 'نسخه Worker', 'إصدار Worker'],
 };
 
-const STORAGE_KEY = 'esmairo_hub_admin_lang';
-let currentLang = (() => {
+function detectInitialLang() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved && LANGS.some(l => l.code === saved)) return saved;
   } catch {
     // ignore storage errors
   }
+  try {
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : (navigator.language ? [navigator.language] : []);
+    for (const raw of candidates) {
+      const code = String(raw || '').toLowerCase().split('-')[0];
+      if (code === 'fa' || code === 'ar' || code === 'en') return code;
+    }
+  } catch {
+    // ignore navigator errors (e.g. Node tests)
+  }
   return 'en';
-})();
+}
+
+const STORAGE_KEY = 'esmairo_hub_admin_lang';
+let currentLang = detectInitialLang();
 
 export function getLang() {
   return currentLang;

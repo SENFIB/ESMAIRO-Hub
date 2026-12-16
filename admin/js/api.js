@@ -94,7 +94,13 @@ export function mapErrorMessage(status, data) {
     return t('errRateLimited', { sec });
   }
   if (status === 401) {
-    return (data && data.code === 'INVALID_CREDENTIALS' && data.error) ? data.error : t('errUnauthorized');
+    if (data && data.code === 'INVALID_CREDENTIALS') {
+      if (typeof data.remainingAttempts === 'number') {
+        return t('errInvalidCredentials', { n: data.remainingAttempts });
+      }
+      if (data.error) return data.error;
+    }
+    return t('errUnauthorized');
   }
   if (status === 403) return (data && data.error) || t('errForbidden');
   if (status === 503) return (data && data.error) || t('errUnavailable');

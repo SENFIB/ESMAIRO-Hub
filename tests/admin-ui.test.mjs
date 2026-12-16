@@ -87,4 +87,29 @@ describe('ESMAIRO Hub Admin Panel static & security checks', () => {
       assert.ok(fs.existsSync(path.join(ROOT, 'admin', ref)), `Missing referenced asset: ${ref}`);
     }
   });
+
+  it('enforces RTL/LTR alignment rules and bidi isolation in admin UI', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'admin/styles.css'), 'utf8');
+    assert.ok(css.includes('[dir="rtl"] .input-group .input'), 'Missing RTL input-group padding rule');
+    assert.ok(css.includes('[dir="rtl"] .input-group .input-action'), 'Missing RTL eye-button position rule');
+    assert.ok(css.includes('[dir="rtl"] .input.mono:placeholder-shown'), 'Missing RTL mono placeholder rule');
+    assert.ok(css.includes('[dir="rtl"] td.mono'), 'Missing RTL table cell alignment safeguard');
+    assert.ok(css.includes('bdi.mono'), 'Missing bdi.mono isolation rule');
+    assert.ok(css.includes('[dir="rtl"] .bar-fill'), 'Missing RTL progress bar gradient rule');
+    assert.ok(css.includes('[dir="rtl"] .icon-flip-rtl'), 'Missing RTL directional icon mirror rule');
+
+    const licenseHtml = fs.readFileSync(path.join(ROOT, 'renderer/license.html'), 'utf8');
+    assert.ok(licenseHtml.includes('dir="ltr"'), 'Desktop license key input should force LTR');
+    assert.ok(licenseHtml.includes('ADMIN_KEY'), 'Desktop license hint should distinguish license key from ADMIN_KEY');
+
+    const androidLicense = fs.readFileSync(
+      path.join(ROOT, 'android/hub/app/src/main/res/layout/activity_license.xml'),
+      'utf8'
+    );
+    assert.ok(androidLicense.includes('android:textDirection="ltr"'), 'Android license key input should force LTR');
+    assert.ok(androidLicense.includes('ADMIN_KEY'), 'Android license hint should distinguish license key from ADMIN_KEY');
+
+    const apiJs = fs.readFileSync(path.join(ROOT, 'admin/js/api.js'), 'utf8');
+    assert.ok(apiJs.includes("errInvalidCredentials"), 'Invalid admin credentials error must be localized');
+  });
 });

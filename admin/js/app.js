@@ -210,7 +210,7 @@ function mountShell(initialOpts = null) {
           toast(t('signedOut'), 'info');
           showLogin();
         },
-      }, icon('logout', 'icon-xs'), t('logout'))
+      }, icon('logout', 'icon-xs icon-flip-rtl'), t('logout'))
     )
   );
 
@@ -270,7 +270,7 @@ function mountShell(initialOpts = null) {
   const workspace = h('main', { class: 'workspace' });
   const footer = h('footer', { class: 'app-footer' },
     h('span', {}, t('footerNote')),
-    h('span', { class: 'mono' }, APP_NAME)
+    h('bdi', { class: 'mono', dir: 'ltr' }, APP_NAME)
   );
 
   const mainCol = h('div', { class: 'main-col' }, topbar, workspace, footer);

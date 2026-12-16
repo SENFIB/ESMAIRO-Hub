@@ -18,7 +18,7 @@ import {
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { confirmDialog, openDrawer, openModal, skeletonRows, stateBox, toast } from '../ui.js';
-import { clear, copyToClipboard, debounce, fmtDateTime, h, statusBadge } from '../utils.js';
+import { clear, copyToClipboard, debounce, fmtDateTime, h, ltr, statusBadge } from '../utils.js';
 
 const MONTH_PRESETS = [1, 3, 6, 9, 12];
 
@@ -45,6 +45,7 @@ export function createLicensesView({ onUpdated }) {
   const searchInput = h('input', {
     type: 'search',
     class: 'input',
+    dir: 'auto',
     placeholder: t('searchPh'),
     'aria-label': t('searchPh'),
     oninput: debounce(e => {
@@ -207,8 +208,8 @@ export function createLicensesView({ onUpdated }) {
           item.note ? h('div', { class: 'cell-sub' }, item.note.slice(0, 60)) : null
         ),
         h('td', {},
-          h('div', {}, item.holderName || '—'),
-          item.contact ? h('div', { class: 'cell-sub mono' }, item.contact) : null
+          h('div', { dir: 'auto' }, item.holderName || '—'),
+          item.contact ? h('div', { class: 'cell-sub' }, ltr(item.contact)) : null
         ),
         h('td', {}, h('span', { class: 'plan-chip' }, item.plan)),
         h('td', {}, statusBadge(item.status, badgeExtra)),
@@ -401,9 +402,9 @@ export function createLicensesView({ onUpdated }) {
       MONTH_PRESETS.map(m => h('option', { value: m, selected: m === state.defaultDurationMonths }, t('monthOption', { n: m })))
     );
     const daysInput = h('input', { type: 'number', min: 1, max: 3650, class: 'input tabular', value: '30', style: 'display:none' });
-    const holderInput = h('input', { type: 'text', class: 'input', maxlength: 80, placeholder: t('holderPh') });
-    const contactInput = h('input', { type: 'text', class: 'input', maxlength: 120, placeholder: t('contactPh') });
-    const noteInput = h('textarea', { class: 'textarea', maxlength: 300, placeholder: t('notePh') });
+    const holderInput = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 80, placeholder: t('holderPh') });
+    const contactInput = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 120, placeholder: t('contactPh') });
+    const noteInput = h('textarea', { class: 'textarea', dir: 'auto', maxlength: 300, placeholder: t('notePh') });
     const errBox = h('div', { class: 'alert alert-danger', style: 'display:none', role: 'alert' });
 
     const durationField = h('div', { class: 'field' }, h('label', {}, t('durationLabel')), monthsSel, daysInput);
@@ -496,7 +497,7 @@ export function createLicensesView({ onUpdated }) {
     const subWrap = h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' });
 
     const drawer = openDrawer({
-      title: h('span', { class: 'mono' }, key),
+      title: ltr(key),
       subtitle: subWrap,
       body: bodyWrap,
     });
@@ -529,8 +530,8 @@ export function createLicensesView({ onUpdated }) {
 
       // Summary info
       const kv = h('dl', { class: 'detail-kv' },
-        h('dt', {}, t('colHolder')), h('dd', {}, lic.holderName || '—'),
-        h('dt', {}, t('contactLabel')), h('dd', { class: lic.contact ? 'mono' : '' }, lic.contact || '—'),
+        h('dt', {}, t('colHolder')), h('dd', { dir: 'auto' }, lic.holderName || '—'),
+        h('dt', {}, t('contactLabel')), h('dd', {}, lic.contact ? ltr(lic.contact) : '—'),
         h('dt', {}, t('fieldCreated')), h('dd', { class: 'tabular' }, fmtDateTime(lic.createdAt)),
         h('dt', {}, t('fieldUpdated')), h('dd', { class: 'tabular' }, fmtDateTime(lic.updatedAt)),
         h('dt', {}, t('fieldExpires')), h('dd', { class: 'tabular' }, lic.unlimited ? t('noExpiry') : fmtDateTime(lic.expiresAt)),
@@ -545,7 +546,7 @@ export function createLicensesView({ onUpdated }) {
         kv.appendChild(h('dd', {}, lic.suspension.subtractDays ? t('yes') : t('no')));
         if (lic.suspension.reason) {
           kv.appendChild(h('dt', {}, t('fieldSuspendReason')));
-          kv.appendChild(h('dd', {}, lic.suspension.reason));
+          kv.appendChild(h('dd', { dir: 'auto' }, lic.suspension.reason));
         }
       }
       bodyWrap.appendChild(h('div', { class: 'action-section' }, kv));
@@ -568,9 +569,9 @@ export function createLicensesView({ onUpdated }) {
           const cr = vr.data.clientResponse || {};
           if (cr.ok) {
             const exp = cr.expires ? fmtDateTime(cr.expires) : t('noExpiry');
-            verifyOut.appendChild(h('div', { class: 'alert alert-ok' }, icon('checkCircle', 'icon-sm'), h('span', {}, t('verifyOk', { status: vr.data.httpStatus, plan: cr.plan || '—', exp }))));
+            verifyOut.appendChild(h('div', { class: 'alert alert-ok' }, icon('checkCircle', 'icon-sm'), h('span', { dir: 'auto', style: 'flex:1;min-width:0' }, t('verifyOk', { status: vr.data.httpStatus, plan: cr.plan || '—', exp }))));
           } else {
-            verifyOut.appendChild(h('div', { class: 'alert alert-danger' }, icon('xCircle', 'icon-sm'), h('span', {}, t('verifyFail', { status: vr.data.httpStatus, msg: cr.error || '—' }))));
+            verifyOut.appendChild(h('div', { class: 'alert alert-danger' }, icon('xCircle', 'icon-sm'), h('span', { dir: 'auto', style: 'flex:1;min-width:0' }, t('verifyFail', { status: vr.data.httpStatus, msg: cr.error || '—' }))));
           }
         },
       }, icon('activity', 'icon-xs'), t('verifyBtn'));
@@ -591,9 +592,9 @@ export function createLicensesView({ onUpdated }) {
       // Edit metadata
       const planOptions = [...new Set([...state.availablePlans, lic.plan])];
       const editPlan = h('select', { class: 'select' }, planOptions.map(p => h('option', { value: p, selected: p === lic.plan }, p.toUpperCase())));
-      const editHolder = h('input', { type: 'text', class: 'input', maxlength: 80, value: lic.holderName || '' });
-      const editContact = h('input', { type: 'text', class: 'input', maxlength: 120, value: lic.contact || '' });
-      const editNote = h('textarea', { class: 'textarea', maxlength: 300 });
+      const editHolder = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 80, value: lic.holderName || '' });
+      const editContact = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 120, value: lic.contact || '' });
+      const editNote = h('textarea', { class: 'textarea', dir: 'auto', maxlength: 300 });
       editNote.value = lic.note || '';
       const saveMetaBtn = h('button', {
         type: 'button',
@@ -626,7 +627,7 @@ export function createLicensesView({ onUpdated }) {
 
       // Extend (only for limited licenses)
       if (!lic.unlimited) {
-        const extMonths = h('select', { class: 'select' }, MONTH_PRESETS.map(m => h('option', { value: m }, `+${t('monthOption', { n: m })}`)));
+        const extMonths = h('select', { class: 'select' }, MONTH_PRESETS.map(m => h('option', { value: m }, t('extMonthOption', { n: m }))));
         const extDays = h('input', { type: 'number', min: 1, max: 3650, class: 'input tabular', placeholder: t('daysPlaceholder') });
         const extBtn = h('button', {
           type: 'button',
@@ -687,7 +688,7 @@ export function createLicensesView({ onUpdated }) {
         ));
       } else if (lic.status !== 'expired') {
         const sDays = h('input', { type: 'number', min: 1, max: 3650, class: 'input tabular', value: '7' });
-        const sReason = h('input', { type: 'text', class: 'input', maxlength: 200, placeholder: t('suspendReasonPh') });
+        const sReason = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 200, placeholder: t('suspendReasonPh') });
         const sSub = h('input', { type: 'checkbox' });
         const sBtn = h('button', {
           type: 'button',

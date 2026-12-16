@@ -17,7 +17,7 @@ export function toast(message, kind = 'info', durationMs = 4200) {
 
   const node = h('div', { class: `toast toast-${kind}` },
     h('span', { class: 'toast-icon' }, icon(iconName, 'icon-sm')),
-    h('span', { style: 'flex:1;min-width:0;word-break:break-word' }, message),
+    h('span', { dir: 'auto', style: 'flex:1;min-width:0;word-break:break-word;text-align:start' }, message),
     h('button', {
       class: 'toast-close',
       type: 'button',

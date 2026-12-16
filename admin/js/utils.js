@@ -45,6 +45,11 @@ export function clear(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
 }
 
+/** Wraps an LTR code/key/hash/origin token safely inside RTL or LTR prose. */
+export function ltr(text, extraClass = '') {
+  return h('bdi', { class: extraClass ? `mono ${extraClass}` : 'mono', dir: 'ltr' }, text);
+}
+
 export function fmtDateTime(ts) {
   if (!ts) return '—';
   try {

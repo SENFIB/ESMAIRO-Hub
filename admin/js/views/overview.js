@@ -4,7 +4,7 @@ import { fetchOverview, publicCheckKey } from '../api.js';
 import { actionLabel, t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { skeletonRows, stateBox } from '../ui.js';
-import { clear, fmtDateTime, h, outcomeBadge } from '../utils.js';
+import { clear, fmtDateTime, h, ltr, outcomeBadge } from '../utils.js';
 
 export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
   const container = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
@@ -139,12 +139,12 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
           const exp = r.data.expires ? fmtDateTime(r.data.expires) : t('noExpiry');
           checkOutput.appendChild(h('div', { class: 'alert alert-ok' },
             icon('checkCircle', 'icon-sm'),
-            h('span', {}, t('verifyOk', { status: r.status, plan: r.data.plan || '—', exp }))
+            h('span', { dir: 'auto', style: 'flex:1;min-width:0' }, t('verifyOk', { status: r.status, plan: r.data.plan || '—', exp }))
           ));
         } else {
           checkOutput.appendChild(h('div', { class: 'alert alert-danger' },
             icon('xCircle', 'icon-sm'),
-            h('span', {}, t('verifyFail', { status: r.status || 'ERR', msg: r.error }))
+            h('span', { dir: 'auto', style: 'flex:1;min-width:0' }, t('verifyFail', { status: r.status || 'ERR', msg: r.error }))
           ));
         }
       },
@@ -157,13 +157,14 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
         h('p', { class: 'card-sub' }, t('overviewDesc'))
       ),
       quickForm,
+      h('p', { class: 'field-help' }, t('quickCheckHint')),
       checkOutput,
       h('div', {
         style: 'margin-top:auto;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap',
       },
         h('div', { style: 'min-width:0' },
           h('div', { style: 'font-size:12px;color:var(--muted)' }, t('demoKeyStatus')),
-          h('div', { class: 'mono', style: 'font-size:12.5px;font-weight:600;margin-top:2px' }, (d.demoKey && d.demoKey.key) || '—')
+          h('div', { style: 'font-size:12.5px;font-weight:600;margin-top:2px' }, (d.demoKey && d.demoKey.key) ? ltr(d.demoKey.key) : '—')
         ),
         h('span', { class: `badge ${demoEnabled ? 'badge-info' : 'badge-danger'}` },
           icon(demoEnabled ? 'checkCircle' : 'xCircle', 'icon-xs'),
@@ -196,9 +197,11 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
               onclick: () => onNavigate('licenses', { openKey: item.key }),
             },
               h('div', { class: 'item-row-main' },
-                h('div', { class: 'item-row-title mono' }, item.key),
+                h('div', { class: 'item-row-title' }, ltr(item.key)),
                 h('div', { class: 'item-row-sub' },
-                  `${item.holderName || item.plan} · ${fmtDateTime(item.expiresAt)}`
+                  h('bdi', { dir: 'auto' }, item.holderName || item.plan),
+                  ' · ',
+                  h('bdi', { class: 'tabular' }, fmtDateTime(item.expiresAt))
                 )
               ),
               h('span', { class: 'badge badge-warn' },
@@ -229,7 +232,8 @@ export function createOverviewView({ onNavigate, onOpenCreate, onUpdated }) {
               h('div', { class: 'item-row-main' },
                 h('div', { class: 'item-row-title' }, actionLabel(entry.action)),
                 h('div', { class: 'item-row-sub' },
-                  `${entry.targetKey ? entry.targetKey + ' · ' : ''}${fmtDateTime(entry.timestamp)}`
+                  entry.targetKey ? [ltr(entry.targetKey), ' · '] : null,
+                  h('bdi', { class: 'tabular' }, fmtDateTime(entry.timestamp))
                 )
               ),
               outcomeBadge(entry.ok)

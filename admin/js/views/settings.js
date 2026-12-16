@@ -5,7 +5,7 @@ import { getSettings, listSessions, revokeAllSessions, revokeSession, updateSett
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { confirmDialog, skeletonRows, stateBox, toast } from '../ui.js';
-import { clear, fmtDateTime, h } from '../utils.js';
+import { clear, fmtDateTime, h, ltr } from '../utils.js';
 
 export function createSettingsView({ onUpdated, onSignedOut }) {
   const container = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
@@ -45,7 +45,7 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
 
     const demoSw = makeSwitch(s.demoKeyEnabled, t('setDemoTitle'));
     const maintSw = makeSwitch(s.maintenanceMode, t('setMaintTitle'));
-    const maintMsg = h('input', { type: 'text', class: 'input', maxlength: 200, value: s.maintenanceMessage || '' });
+    const maintMsg = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 200, value: s.maintenanceMessage || '' });
 
     const keyPrefix = h('input', { type: 'text', class: 'input mono', maxlength: 12, value: s.keyPrefix || 'ESMAIRO' });
     const defaultPlanSel = h('select', { class: 'select' });
@@ -89,7 +89,7 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
     const addPlan = () => {
       const slug = addPlanInput.value.trim().toLowerCase();
       if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(slug)) {
-        toast('Plan slug: 1–32 chars (a-z, 0-9, -, _).', 'bad');
+        toast(t('errInvalidPlanSlug'), 'bad');
         return;
       }
       if (!allowedPlans.includes(slug)) {
@@ -269,11 +269,16 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
             h('div', { class: 'item-row' },
               h('div', { class: 'item-row-main' },
                 h('div', { class: 'item-row-title', style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-                  h('span', { class: 'mono' }, sess.id),
+                  ltr(sess.id),
                   sess.isCurrent ? h('span', { class: 'badge badge-ok' }, icon('checkCircle', 'icon-xs'), t('sessionCurrent')) : null
                 ),
                 h('div', { class: 'item-row-sub' },
-                  `${sess.userAgent || '—'} · ${sess.ipHash} · ${t('sessionExpires')}: ${fmtDateTime(sess.expiresAt)}`
+                  h('bdi', { dir: 'auto' }, sess.userAgent || '—'),
+                  ' · ',
+                  sess.ipHash ? ltr(sess.ipHash) : '—',
+                  ' · ',
+                  h('bdi', {}, `${t('sessionExpires')}: `),
+                  h('bdi', { class: 'tabular' }, fmtDateTime(sess.expiresAt))
                 )
               ),
               h('button', {
@@ -299,8 +304,8 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
     container.appendChild(h('section', { class: 'card' },
       h('h2', { class: 'card-title', style: 'margin-bottom:10px' }, icon('info', 'icon-sm'), t('serverInfoTitle')),
       h('dl', { class: 'detail-kv' },
-        h('dt', {}, t('versionLabel')), h('dd', { class: 'mono' }, meta.version || '—'),
-        h('dt', {}, t('allowedOriginsLabel')), h('dd', { class: 'mono' }, Array.isArray(meta.allowedOrigins) ? meta.allowedOrigins.join(', ') : '—'),
+        h('dt', {}, t('versionLabel')), h('dd', {}, meta.version ? ltr(meta.version) : '—'),
+        h('dt', {}, t('allowedOriginsLabel')), h('dd', {}, Array.isArray(meta.allowedOrigins) && meta.allowedOrigins.length ? ltr(meta.allowedOrigins.join(', ')) : '—'),
         h('dt', {}, t('lastUpdated')), h('dd', { class: 'tabular' }, fmtDateTime(s.updatedAt))
       )
     ));

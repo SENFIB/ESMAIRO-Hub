@@ -4,7 +4,7 @@ import { listAudit } from '../api.js';
 import { actionLabel, t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { skeletonRows, stateBox } from '../ui.js';
-import { clear, debounce, fmtDateTime, h, outcomeBadge } from '../utils.js';
+import { clear, debounce, fmtDateTime, h, ltr, outcomeBadge } from '../utils.js';
 
 export function createAuditView({ onUpdated }) {
   const state = {
@@ -24,6 +24,7 @@ export function createAuditView({ onUpdated }) {
   const searchInput = h('input', {
     type: 'search',
     class: 'input',
+    dir: 'auto',
     placeholder: t('auditSearchPh'),
     'aria-label': t('auditSearchPh'),
     oninput: debounce(e => {
@@ -137,9 +138,9 @@ export function createAuditView({ onUpdated }) {
           h('tr', {},
             h('td', { class: 'tabular', style: 'white-space:nowrap' }, fmtDateTime(e.timestamp)),
             h('td', {}, h('strong', {}, actionLabel(e.action))),
-            h('td', { class: 'mono' }, e.targetKey || '—'),
-            h('td', { style: 'max-width:340px;word-break:break-word' }, e.details || '—'),
-            h('td', { class: 'mono', style: 'font-size:12px;color:var(--muted)' }, e.ipHash || '—'),
+            h('td', {}, e.targetKey ? ltr(e.targetKey) : '—'),
+            h('td', { dir: 'auto', style: 'max-width:340px;word-break:break-word' }, e.details || '—'),
+            h('td', { style: 'font-size:12px;color:var(--muted)' }, e.ipHash ? ltr(e.ipHash) : '—'),
             h('td', {}, outcomeBadge(e.ok))
           )
         ))
@@ -153,8 +154,12 @@ export function createAuditView({ onUpdated }) {
           outcomeBadge(e.ok)
         ),
         e.targetKey ? h('div', { class: 'key-text' }, e.targetKey) : null,
-        h('div', { style: 'font-size:12.5px;color:var(--text-soft)' }, e.details || '—'),
-        h('div', { style: 'font-size:11.5px;color:var(--muted)' }, `${fmtDateTime(e.timestamp)} · ${e.ipHash || '—'}`)
+        h('div', { dir: 'auto', style: 'font-size:12.5px;color:var(--text-soft)' }, e.details || '—'),
+        h('div', { style: 'font-size:11.5px;color:var(--muted)' },
+          h('bdi', { class: 'tabular' }, fmtDateTime(e.timestamp)),
+          ' · ',
+          e.ipHash ? ltr(e.ipHash) : '—'
+        )
       )
     ));
 
