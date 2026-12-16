@@ -137,6 +137,7 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: '#111318',
     title: 'ESMAIRO Hub — Admin Panel',
+    icon: path.join(getAdminDir(), 'assets', 'logo.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

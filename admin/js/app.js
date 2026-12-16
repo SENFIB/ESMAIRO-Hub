@@ -175,7 +175,7 @@ function mountShell(initialOpts = null) {
 
   const sidebar = h('aside', { class: 'sidebar', 'aria-label': APP_NAME },
     h('div', { class: 'sidebar-brand' },
-      h('img', { src: 'assets/logo.svg', alt: APP_NAME, class: 'brand-logo-sm' }),
+      h('img', { src: 'assets/logo.png', alt: APP_NAME, class: 'brand-logo-sm' }),
       h('div', { class: 'sidebar-brand-text' },
         h('div', { class: 'sidebar-brand-title' }, APP_NAME),
         h('div', { class: 'sidebar-brand-sub' }, t('brandSubtitle'))

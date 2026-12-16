@@ -158,7 +158,7 @@ export function renderLoginView(root, { theme, onToggleTheme, onChangeLang, onLo
     h('div', { class: 'login-center' },
       h('main', { class: 'login-card' },
         h('div', { class: 'login-brand' },
-          h('img', { src: 'assets/logo.svg', alt: APP_NAME, class: 'brand-logo' }),
+          h('img', { src: 'assets/logo.png', alt: APP_NAME, class: 'brand-logo' }),
           h('div', {},
             h('h1', {}, APP_NAME),
             h('p', {}, t('brandSubtitle'))
