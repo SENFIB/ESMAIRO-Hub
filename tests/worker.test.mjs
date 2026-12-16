@@ -520,4 +520,120 @@ describe('ESMAIRO Hub License Worker v2', () => {
     assert.equal(after.json.poweredBy.en, 'Powered by SEN');
     assert.equal(after.json.poweredBy.ar, 'مدعوم من إسميرو');
   });
+
+  it('supports admin-editable Toman/USDT pricing, FA email requests with 24h limit & hidden admin email, and TRC20 USDT auto-license with replay protection', async () => {
+    const testEnv = {
+      ...env,
+      RESEND_API_KEY: 're_test_secret_123',
+      ADMIN_NOTIFY_EMAIL: 'private-admin@example.com',
+    };
+    const sess = await loginAsAdmin(testEnv);
+    const wallet = 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE';
+
+    // Update prices & TRC20 wallet
+    const upd = await call(testEnv, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: {
+        pricesToman: { '1': 190000, '3': 490000, '6': 890000, '9': 1190000, '12': 1490000 },
+        pricesUsdt: { '1': 6, '3': 15, '6': 27, '9': 36, '12': 45 },
+        usdtTrc20Wallet: wallet,
+      },
+    });
+    assert.equal(upd.status, 200);
+
+    const meta = await call(testEnv, '/meta');
+    assert.equal(meta.status, 200);
+    assert.equal(meta.json.pricing.toman['3'], 490000);
+    assert.equal(meta.json.pricing.usdt['3'], 15);
+    assert.equal(meta.json.pricing.usdtTrc20Wallet, wallet);
+    assert.equal(meta.json.pricing.usdtAutoEnabled, true);
+
+    const origFetch = globalThis.fetch;
+    const sentPayloads = [];
+    const validTx = 'a'.repeat(64);
+    const lowTx = 'b'.repeat(64);
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith('https://api.resend.com/emails')) {
+        sentPayloads.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: 'email_1' }), { status: 200 });
+      }
+      if (String(url).includes('api.trongrid.io')) {
+        return new Response(JSON.stringify({
+          data: [
+            {
+              transaction_id: validTx,
+              to: wallet,
+              value: String(15 * 1e6),
+              block_timestamp: Date.now() - 60000,
+              token_info: { address: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', decimals: 6 },
+            },
+            {
+              transaction_id: lowTx,
+              to: wallet,
+              value: String(5 * 1e6),
+              block_timestamp: Date.now() - 60000,
+              token_info: { address: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', decimals: 6 },
+            },
+          ],
+        }), { status: 200 });
+      }
+      throw new Error('Unexpected fetch: ' + url);
+    };
+    try {
+      // 1) FA email order sends to hidden ADMIN_NOTIFY_EMAIL and never leaks it
+      const fa1 = await call(testEnv, '/order/fa', {
+        method: 'POST',
+        body: { email: 'buyer@example.com', months: 3 },
+        ip: '198.51.100.77',
+      });
+      assert.equal(fa1.status, 200);
+      assert.equal(fa1.json.ok, true);
+      assert.equal(fa1.json.amountToman, 490000);
+      assert.ok(!JSON.stringify(fa1.json).includes('private-admin@example.com'));
+      assert.equal(sentPayloads.length, 1);
+      assert.deepEqual(sentPayloads[0].to, ['private-admin@example.com']);
+      assert.ok(sentPayloads[0].subject.includes('3 ماهه'));
+
+      // 2) Second FA email within 24h is blocked (429)
+      const fa2 = await call(testEnv, '/order/fa', {
+        method: 'POST',
+        body: { email: 'buyer@example.com', months: 6 },
+        ip: '198.51.100.77',
+      });
+      assert.equal(fa2.status, 429);
+
+      // 3) Underpaid TRC20 tx rejected
+      const under = await call(testEnv, '/order/usdt/verify', {
+        method: 'POST',
+        body: { txid: lowTx, months: 3 },
+      });
+      assert.equal(under.status, 400);
+
+      // 4) Valid TRC20 tx auto-issues real Pro key immediately
+      const okUsdt = await call(testEnv, '/order/usdt/verify', {
+        method: 'POST',
+        body: { txid: validTx, months: 3, email: 'global@example.com' },
+      });
+      assert.equal(okUsdt.status, 200);
+      assert.equal(okUsdt.json.ok, true);
+      assert.equal(okUsdt.json.plan, 'pro');
+      assert.ok(okUsdt.json.key.startsWith('ESMAIRO-'));
+
+      // Issued key verifies as valid on /check
+      const chk = await call(testEnv, `/check?key=${encodeURIComponent(okUsdt.json.key)}`);
+      assert.equal(chk.status, 200);
+      assert.equal(chk.json.ok, true);
+
+      // 5) Reusing same txid is blocked (409 replay protection)
+      const replay = await call(testEnv, '/order/usdt/verify', {
+        method: 'POST',
+        body: { txid: validTx, months: 3 },
+      });
+      assert.equal(replay.status, 409);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

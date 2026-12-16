@@ -97,7 +97,7 @@ button.pr,.chip.on,.rb.on{background:linear-gradient(180deg,color-mix(in srgb,va
 
 /* ===== Sleek Media Players (Refined Play/Pause & Controls) ===== */
 .mw{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;min-width:0}.mw>:first-child{flex:3 1 480px;min-width:0}.pl{flex:1 1 240px;max-height:70vh;overflow-y:auto;overflow-x:hidden;padding:6px}
-.vw{position:relative;background:#000;border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-height:240px}.vw video{width:100%;max-height:62vh;display:block;background:#000;flex:1;min-height:0;cursor:pointer}
+.vw{position:relative;background:#000;border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;min-height:240px}.vw video{width:100%;max-height:62vh;display:block;background:#000;flex:1;min-height:0;cursor:default}
 .vw:fullscreen{border-radius:0;height:100vh}.vw:fullscreen video{max-height:none;height:100%;object-fit:contain}
 video::cue{background:rgba(0,0,0,.7);color:#fff;font-size:1.5rem;font-family:'Segoe UI',Tahoma,sans-serif}
 video::-webkit-media-controls{display:none!important}
@@ -416,3 +416,26 @@ nav .nav-tgl{display:inline-flex;align-items:center;justify-content:center}
 .lyr-line.act{color:var(--tx);font-weight:700;background:color-mix(in srgb,var(--ac) 18%,transparent);border-inline-start:3px solid var(--ac)}
 .lyr-empty{font-size:12.5px;color:var(--mu);padding:12px 4px;text-align:center}
 .lyr-ta{width:100%;min-height:210px;resize:vertical;border-radius:10px;border:1px solid var(--bd);background:color-mix(in srgb,var(--bg) 60%,var(--pn));color:var(--tx);padding:10px 12px;font:inherit;line-height:1.7}
+
+/* ===== Low-GPU-overhead mode, Fullscreen Cursor Lock, Media HUD, Custom Tabs & Purchase Modal ===== */
+.card,.tile,nav,header,button{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.eco *,.eco *::before,.eco *::after{animation-duration:0.001ms!important;transition-duration:0.001ms!important}
+.vw.idle:fullscreen,.vw.idle:fullscreen *,.ap.idle:fullscreen,.ap.idle:fullscreen *{cursor:none!important}
+.vw.idle:fullscreen .ctl.vc,.ap.idle:fullscreen .ctl.mc{opacity:0!important;transform:translateY(16px)!important;pointer-events:none!important}
+.media-hud{position:fixed;top:14%;left:50%;transform:translateX(-50%) scale(.94);padding:10px 22px;border-radius:99px;background:rgba(10,14,24,.82);color:#fff;font-size:18px;font-weight:700;border:1px solid rgba(59,130,246,.38);pointer-events:none;opacity:0;transition:opacity .15s,transform .15s;z-index:99999;direction:ltr;unicode-bidi:isolate}
+.media-hud.on{opacity:1;transform:translateX(-50%) scale(1)}
+.nav-sep{height:1px;background:var(--bd);margin:4px 6px;opacity:.7}
+.nav-add-tab{margin-top:2px;border:1px dashed color-mix(in srgb,var(--ac) 48%,var(--bd))!important;color:var(--ac)!important}
+.nav-add-tab.locked{opacity:.72;border-style:dashed}
+.ct-icon-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+.ct-ic-btn{display:grid;place-items:center;height:42px;border-radius:10px;border:1px solid var(--bd);background:color-mix(in srgb,var(--bg) 50%,var(--pn))}
+.ct-ic-btn.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac)}
+.md.lic-modal{max-width:500px;width:92vw}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:4px}
+.plan-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:10px;border:1px solid var(--bd);background:color-mix(in srgb,var(--bg) 48%,var(--pn));cursor:pointer}
+.plan-card.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent);box-shadow:0 0 0 1px var(--ac)}
+.plan-price{font-size:12px;color:var(--ac);font-weight:700}
+.order-preview{padding:9px 12px;border-radius:9px;background:color-mix(in srgb,var(--bg) 62%,var(--pn));border:1px solid var(--bd);font-size:12.5px;line-height:1.65;color:var(--tx)}
+.wallet-box{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;background:color-mix(in srgb,var(--bg) 62%,var(--pn));border:1px solid rgba(59,130,246,.35)}
+.wallet-box code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px;color:#38bdf8;direction:ltr;unicode-bidi:isolate}
+.lic-ok-msg{color:#10b981;font-size:12.5px;font-weight:600;min-height:16px;margin-top:4px;line-height:1.5}

@@ -1,11 +1,13 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process'), http = require('http'), crypto = require('crypto');
 const si = require('systeminformation');
 if (!app.requestSingleInstanceLock()) app.quit();
-app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,AutofillServerCommunication,OptimizationHints,CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,AutofillServerCommunication,OptimizationHints');
 app.commandLine.appendSwitch('disable-component-update'); app.commandLine.appendSwitch('no-pings'); app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-let win, tray, quitting = false, toTray = true, timer = null, busy = false, interval = 2000;
+let win, tray, quitting = false, toTray = true, timer = null, busy = false, interval = 4000;
 const U = () => app.getPath('userData');
 const F = () => path.join(U(), 'esmiro-data.json');
 const log = m => { try { fs.appendFileSync(path.join(U(), 'esmiro.log'), `${new Date().toISOString()} ${m}\n`); } catch {} };
@@ -147,6 +149,9 @@ ipcMain.handle('data:save', (_, d) => {
           }),
         };
       }
+      if (Array.isArray(d.customTabs) && d.customTabs.length > 0) {
+        d = { ...d, customTabs: [] };
+      }
     }
     const t = F() + '.tmp';
     fs.writeFileSync(t, JSON.stringify(d));
@@ -177,21 +182,21 @@ const os = require('os');
 let sens = { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, prevCpu = null, cache = { t: null, d: [], g: null, n: null, io: null }, tk = 0;
 function cpuLoad() { const c = os.cpus(); let idle = 0, tot = 0; c.forEach(x => { for (const k in x.times) tot += x.times[k]; idle += x.times.idle; }); const r = prevCpu ? (1 - (idle - prevCpu.idle) / Math.max(1, tot - prevCpu.tot)) * 100 : null; prevCpu = { idle, tot }; return r; }
 async function sample() {
-  if (busy || !win || !win.isVisible() || win.isMinimized()) return;
-  const T = tk++; if (!win.isFocused() && T % 4) return;
+  if (busy || !licState.licensed || !win || !win.isVisible() || win.isMinimized() || !win.isFocused()) return;
+  const T = tk++;
   busy = true;
   try {
     const ok = p => p.catch(() => null);
-    if (sens.cpu && T % 5 === 0) { const t = await ok(si.cpuTemperature()); cache.t = t ? num(t.main) : null; }
-    if (sens.disk && T % 20 === 0) { const d = await ok(si.fsSize()); if (Array.isArray(d)) cache.d = d.filter(x => x.size > 0).map(x => ({ mount: x.mount, size: x.size, used: x.used })); }
-    if (sens.disk && T % 2 === 0) { const io = await ok(si.fsStats()); cache.io = io ? { r: num(io.rx_sec), w: num(io.wx_sec) } : null; }
-    if (sens.net && T % 2 === 0) { const n = await ok(si.networkStats()); if (Array.isArray(n)) cache.n = { d: n.reduce((a, x) => a + (num(x.rx_sec) || 0), 0), u: n.reduce((a, x) => a + (num(x.tx_sec) || 0), 0) }; }
-    if (sens.gpu && T % 8 === 0) { const g = await ok(si.graphics()); const c = g && g.controllers && g.controllers[0]; cache.g = c ? { load: num(c.utilizationGpu), temp: num(c.temperatureGpu), vu: num(c.memoryUsed), vt: num(c.memoryTotal) } : null; }
+    if (sens.cpu && T % 6 === 0) { const t = await ok(si.cpuTemperature()); cache.t = t ? num(t.main) : null; }
+    if (sens.disk && T % 24 === 0) { const d = await ok(si.fsSize()); if (Array.isArray(d)) cache.d = d.filter(x => x.size > 0).map(x => ({ mount: x.mount, size: x.size, used: x.used })); }
+    if (sens.disk && T % 3 === 0) { const io = await ok(si.fsStats()); cache.io = io ? { r: num(io.rx_sec), w: num(io.wx_sec) } : null; }
+    if (sens.net && T % 3 === 0) { const n = await ok(si.networkStats()); if (Array.isArray(n)) cache.n = { d: n.reduce((a, x) => a + (num(x.rx_sec) || 0), 0), u: n.reduce((a, x) => a + (num(x.tx_sec) || 0), 0) }; }
+    if (sens.gpu && T % 10 === 0) { const g = await ok(si.graphics()); const c = g && g.controllers && g.controllers[0]; cache.g = c ? { load: num(c.utilizationGpu), temp: num(c.temperatureGpu), vu: num(c.memoryUsed), vt: num(c.memoryTotal) } : null; }
     const tm = os.totalmem(), fm = os.freemem();
     win.webContents.send('mon', { cpu: sens.cpu ? cpuLoad() : null, cpuT: cache.t, ram: sens.ram ? { total: tm, used: tm - fm, avail: fm } : null, disk: cache.d, io: cache.io, net: cache.n, gpu: cache.g });
   } catch (e) { log('mon ' + e.message); } finally { busy = false; }
 }
-ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(1500, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(sample, interval); sample(); return true; });
+ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(3000, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(sample, interval); sample(); return true; });
 
 // ---------- media helpers (fast async scan, cached probe, lazy subs, VLC-grade audio track switch, lyrics) ----------
 const MEDIA = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg'], music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'] };
@@ -592,7 +597,7 @@ function loadStart() {
 ipcMain.handle('apps:list', () => loadStart());
 const startMatch = p => p.re && (startApps || []).find(a => p.re.test(a.name) && !/uninstall|remove/i.test(a.name));
 const resolve = p => { const e = found(p); if (e) return { via: 'exe', exe: e }; const s = startMatch(p); if (s) return { via: 'store', appid: s.id }; return { via: 'web' }; };
-ipcMain.handle('boot', () => ({ ua: UA, appVersion: app.getVersion(), branding: brandingState, license: licState, maxFreeApps: FREE_MAX_APPS, maxFreeGroups: FREE_MAX_GROUPS, pop: POP.map(p => ({ id: 'pop:' + p.id, name: p.name, c: p.c, l: p.l, ...resolve(p) })) }));
+ipcMain.handle('boot', () => ({ ua: UA, appVersion: app.getVersion(), branding: brandingState, pricing: pricingState, license: licState, maxFreeApps: FREE_MAX_APPS, maxFreeGroups: FREE_MAX_GROUPS, pop: POP.map(p => ({ id: 'pop:' + p.id, name: p.name, c: p.c, l: p.l, ...resolve(p) })) }));
 let pkgMap = null;
 async function pkgs() {
   if (pkgMap) return pkgMap; pkgMap = {};
@@ -681,119 +686,7 @@ app.on('web-contents-created', (_, wc) => {
   if (wc.getType() === 'webview') wc.setWindowOpenHandler(({ url }) => { if (win) win.webContents.send('br:open', url); return { action: 'deny' }; });
 });
 
-// ---------- market data + LIVE streaming engine for Analysis tab ----------
-const MKHOST = ['api.binance.com', 'data-api.binance.vision', 'query1.finance.yahoo.com', 'query2.finance.yahoo.com', 'news.google.com', 'nfs.faireconomy.media', 'call4.tgju.org', 'call.tgju.org'];
-async function getUrl(url, asText, timeoutMs = 15000) {
-  const u = new URL(url); if (u.protocol !== 'https:' || !MKHOST.includes(u.hostname)) throw new Error('blocked');
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), timeoutMs);
-  try { const r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': UA, Accept: '*/*', 'Cache-Control': 'no-cache' } }); if (!r.ok) throw new Error('HTTP ' + r.status); return asText ? await r.text() : await r.json(); } finally { clearTimeout(tm); }
-}
-const YALIAS = { XAUUSD: 'XAUUSD=X', XAGUSD: 'XAGUSD=X', US30: '^DJI', NAS100: '^NDX', SPX500: '^GSPC', US500: '^GSPC', GER40: '^GDAXI', UK100: '^FTSE', JP225: '^N225', USOIL: 'CL=F', WTI: 'CL=F', UKOIL: 'BZ=F', BRENT: 'BZ=F', DXY: 'DX-Y.NYB', XPTUSD: 'PL=F', NATGAS: 'NG=F', COPPER: 'HG=F' };
-const FIAT = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNY', 'SEK', 'NOK', 'TRY', 'MXN', 'ZAR', 'SGD', 'HKD', 'INR', 'KRW', 'PLN', 'AED', 'SAR'];
-const ySym = s => YALIAS[s] || (/^[A-Z]{6}$/.test(s) && FIAT.includes(s.slice(0, 3)) && FIAT.includes(s.slice(3)) ? s + '=X' : /^[A-Z]{3,5}USD$/.test(s) && !FIAT.includes(s.slice(0, 3)) ? s.slice(0, -3) + '-USD' : s);
-const YIV = { '1m': ['1m', '5d'], '5m': ['5m', '1mo'], '15m': ['15m', '1mo'], '30m': ['30m', '1mo'], '1h': ['60m', '6mo'], '4h': ['60m', '1y'], '1d': ['1d', '2y'], '1w': ['1wk', '5y'] };
-const YSHORT = { '1m': ['1m', '1d'], '5m': ['5m', '5d'], '15m': ['15m', '5d'], '30m': ['30m', '5d'], '1h': ['60m', '5d'], '4h': ['60m', '1mo'], '1d': ['1d', '1mo'], '1w': ['1wk', '3mo'] };
-const isCryptoSym = s => /^[A-Z0-9]{2,10}(USDT|BUSD|USDC|FDUSD)$/.test(s);
-function agg(c, n) { const o = []; let cur = null; for (const x of c) { const k = Math.floor(x.t / (n * 3600000)); if (!cur || cur.k !== k) { cur = { k, t: x.t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v }; o.push(cur); } else { cur.h = Math.max(cur.h, x.h); cur.l = Math.min(cur.l, x.l); cur.c = x.c; cur.v += x.v; } } return o.map(({ t, o: a, h, l, c: z, v }) => ({ t, o: a, h, l, c: z, v })); }
-
-ipcMain.handle('mk:candles', async (_, symIn, tf) => {
-  try {
-    const sym = String(symIn).toUpperCase().replace(/[\s/_-]/g, '');
-    if (isCryptoSym(sym)) {
-      const iv = { '1w': '1w' }[tf] || tf;
-      for (const host of ['data-api.binance.vision', 'api.binance.com']) {
-        try { const j = await getUrl(`https://${host}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=700`); return { src: 'Binance', sym, candles: j.map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })) }; } catch (e) { if (host === 'api.binance.com') throw e; }
-      }
-    }
-    const ys = ySym(sym), [iv, rg] = YIV[tf] || YIV['15m'];
-    let j; for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) { try { j = await getUrl(`https://${host}/v8/finance/chart/${encodeURIComponent(ys)}?interval=${iv}&range=${rg}&includePrePost=false`); break; } catch (e) { if (host.startsWith('query2')) throw e; } }
-    const r = j.chart && j.chart.result && j.chart.result[0]; if (!r || !r.timestamp) throw new Error((j.chart && j.chart.error && j.chart.error.description) || 'no data');
-    const q = r.indicators.quote[0]; let c = [];
-    r.timestamp.forEach((t, i) => { if (q.open[i] != null && q.high[i] != null && q.low[i] != null && q.close[i] != null) c.push({ t: t * 1000, o: q.open[i], h: q.high[i], l: q.low[i], c: q.close[i], v: q.volume[i] || 0 }); });
-    if (tf === '4h') c = agg(c, 4);
-    if (c.length && r.meta && typeof r.meta.regularMarketPrice === 'number' && isFinite(r.meta.regularMarketPrice)) {
-      const lb = c[c.length - 1], mp = r.meta.regularMarketPrice; lb.c = mp; lb.h = Math.max(lb.h, mp); lb.l = Math.min(lb.l, mp);
-    }
-    return { src: 'Yahoo Finance', sym: ys, candles: c.slice(-700) };
-  } catch (e) { return { error: e.message }; }
-});
-
-// Live real-time candle stream (WebSocket + fast REST fallback)
-let subSeq = 0, subClean = null;
-function stopMkStream() { subSeq++; if (subClean) { try { subClean(); } catch {} subClean = null; } }
-ipcMain.handle('mk:unsub', () => { stopMkStream(); return true; });
-ipcMain.handle('mk:sub', (_, symIn, tf) => {
-  stopMkStream();
-  const seq = subSeq, sym = String(symIn || '').toUpperCase().replace(/[\s/_-]/g, '');
-  if (!sym) return false;
-  const emit = (bar, src) => { if (seq !== subSeq || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return; win.webContents.send('mk:tick', { sym, tf, bar, src, ts: Date.now() }); };
-  if (isCryptoSym(sym)) {
-    let ws = null, wsAt = 0, lastEmit = 0, pollBusy = false;
-    const tryWs = host => {
-      if (typeof WebSocket === 'undefined' || seq !== subSeq) return;
-      try {
-        ws = new WebSocket(`wss://${host}/ws/${sym.toLowerCase()}@kline_${tf}`);
-        ws.onmessage = ev => {
-          if (seq !== subSeq) return; wsAt = Date.now();
-          if (wsAt - lastEmit < 180) return; lastEmit = wsAt;
-          try { const d = JSON.parse(ev.data), k = d && d.k; if (k) emit({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v }, 'Binance WS'); } catch {}
-        };
-        ws.onerror = () => { try { ws.close(); } catch {} };
-      } catch {}
-    };
-    tryWs('data-stream.binance.vision');
-    const iv = setInterval(async () => {
-      if (seq !== subSeq) return;
-      if (Date.now() - wsAt < 3500 || pollBusy || !win || !win.isVisible() || win.isMinimized()) return;
-      pollBusy = true;
-      for (const host of ['data-api.binance.vision', 'api.binance.com']) {
-        try {
-          const j = await getUrl(`https://${host}/api/v3/klines?symbol=${sym}&interval=${tf}&limit=2&_=${Date.now()}`, false, 6000);
-          if (Array.isArray(j) && j.length) { const k = j[j.length - 1]; emit({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }, 'Binance Live'); break; }
-        } catch {}
-      }
-      pollBusy = false;
-    }, 2000);
-    subClean = () => { clearInterval(iv); if (ws) { try { ws.close(); } catch {} ws = null; } };
-  } else {
-    const ys = ySym(sym), [ivName, rg] = YSHORT[tf] || YSHORT['15m'];
-    let pollBusy = false;
-    const poll = async () => {
-      if (seq !== subSeq || pollBusy || !win || !win.isVisible() || win.isMinimized()) return;
-      pollBusy = true;
-      for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
-        try {
-          const j = await getUrl(`https://${host}/v8/finance/chart/${encodeURIComponent(ys)}?interval=${ivName}&range=${rg}&includePrePost=false&_=${Date.now()}`, false, 7000);
-          const r = j.chart && j.chart.result && j.chart.result[0];
-          if (r && r.timestamp && r.timestamp.length) {
-            const q = r.indicators.quote[0]; let c = [];
-            const start = Math.max(0, r.timestamp.length - 16);
-            for (let i = start; i < r.timestamp.length; i++) {
-              if (q.open[i] != null && q.high[i] != null && q.low[i] != null && q.close[i] != null) c.push({ t: r.timestamp[i] * 1000, o: q.open[i], h: q.high[i], l: q.low[i], c: q.close[i], v: q.volume[i] || 0 });
-            }
-            if (tf === '4h') c = agg(c, 4);
-            if (c.length) {
-              const lb = { ...c[c.length - 1] };
-              if (r.meta && typeof r.meta.regularMarketPrice === 'number' && isFinite(r.meta.regularMarketPrice)) {
-                const mp = r.meta.regularMarketPrice; lb.c = mp; lb.h = Math.max(lb.h, mp); lb.l = Math.min(lb.l, mp);
-              }
-              emit(lb, 'Yahoo Live');
-            }
-            break;
-          }
-        } catch {}
-      }
-      pollBusy = false;
-    };
-    const tm = setInterval(poll, 2400);
-    setTimeout(poll, 900);
-    subClean = () => clearInterval(tm);
-  }
-  return true;
-});
-
-ipcMain.handle('mk:text', async (_, url) => { try { return { data: await getUrl(url, true) }; } catch (e) { return { error: e.message }; } });
-ipcMain.handle('mk:json', async (_, url) => { try { return { data: await getUrl(url, false) }; } catch (e) { return { error: e.message }; } });
+// ---------- Analysis / market-streaming engine removed for low hardware footprint ----------
 
 function create() {
   Menu.setApplicationMenu(null);
@@ -823,19 +716,33 @@ ipcMain.handle('app:ready', () => { rendererReady = true; pendingOpen.splice(0).
 ipcMain.handle('app:defaults', () => ext('ms-settings:defaultapps'));
 openArgs(process.argv);
 app.on('second-instance', (e, argv) => { if (win) { win.show(); win.focus(); } openArgs(argv); });
-app.on('before-quit', () => { quitting = true; stopMkStream(); killStreamProc(); if (streamServer) { try { streamServer.close(); } catch {} } });
-app.on('window-all-closed', () => { stopMkStream(); killStreamProc(); app.quit(); });
+app.on('before-quit', () => { quitting = true; try { globalShortcut.unregisterAll(); } catch {} killStreamProc(); if (streamServer) { try { streamServer.close(); } catch {} } });
+app.on('window-all-closed', () => { try { globalShortcut.unregisterAll(); } catch {} killStreamProc(); app.quit(); });
 // ---------- license state & verification (ESMAIRO Hub) ----------
 const LICENSE_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
 const FREE_MAX_APPS = 5;
 const FREE_MAX_GROUPS = 1;
 const LICENSE_FILE = path.join(U(), 'esmiro-license.json');
 const BRANDING_FILE = path.join(U(), 'esmiro-branding.json');
+const PRICING_FILE = path.join(U(), 'esmiro-pricing.json');
 const DEFAULT_BRANDING = {
   en: 'Powered by Esmaeil',
   fa: 'قدرت گرفته از اسماعیل',
   ar: 'مدعوم من إسماعيل',
 };
+const DEFAULT_PRICING = {
+  plans: [1, 3, 6, 9, 12],
+  toman: { '1': 150000, '3': 390000, '6': 690000, '9': 950000, '12': 1190000 },
+  usdt: { '1': 5, '3': 12, '6': 21, '9': 29, '12': 36 },
+  usdtTrc20Wallet: '',
+  network: 'TRC20',
+  emailOrdersEnabled: true,
+  usdtAutoEnabled: false,
+};
+
+const loadPricing = () => { try { const j = JSON.parse(fs.readFileSync(PRICING_FILE, 'utf8')); return j && typeof j === 'object' ? { ...DEFAULT_PRICING, ...j } : { ...DEFAULT_PRICING }; } catch { return { ...DEFAULT_PRICING }; } };
+const savePricing = p => { try { fs.writeFileSync(PRICING_FILE, JSON.stringify(p)); } catch (e) { log('savePricing ' + e.message); } };
+let pricingState = loadPricing();
 
 const sanitizeBranding = raw => {
   const pick = (v, fb) => {
@@ -860,15 +767,51 @@ async function refreshBranding() {
   try {
     const r = await fetch(LICENSE_URL + '/meta', { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
     const j = await r.json().catch(() => null);
-    if (j && j.ok && j.poweredBy) {
-      brandingState = sanitizeBranding(j.poweredBy);
-      saveBranding(brandingState);
-      broadcastBranding();
+    if (j && j.ok) {
+      if (j.poweredBy) {
+        brandingState = sanitizeBranding(j.poweredBy);
+        saveBranding(brandingState);
+        broadcastBranding();
+      }
+      if (j.pricing && typeof j.pricing === 'object') {
+        pricingState = { ...DEFAULT_PRICING, ...j.pricing };
+        savePricing(pricingState);
+        try { if (win && !win.isDestroyed()) win.webContents.send('pricing:changed', pricingState); } catch {}
+      }
     }
   } catch {} finally { clearTimeout(tm); }
   return brandingState;
 }
 ipcMain.handle('branding:refresh', () => refreshBranding());
+ipcMain.handle('pricing:refresh', async () => { await refreshBranding(); return pricingState; });
+ipcMain.handle('order:fa', async (_, email, months, note) => {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(LICENSE_URL + '/order/fa', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'ESMAIRO Hub' },
+      body: JSON.stringify({ email, months, note: note || '' }),
+    });
+    const j = await r.json().catch(() => ({ ok: false, error: 'Bad server response' }));
+    return { ...j, status: r.status };
+  } catch { return { ok: false, error: 'Network error — please check your internet connection.', status: 0 }; }
+  finally { clearTimeout(tm); }
+});
+ipcMain.handle('order:usdt-verify', async (_, txid, months, email) => {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 18000);
+  try {
+    const r = await fetch(LICENSE_URL + '/order/usdt/verify', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'ESMAIRO Hub' },
+      body: JSON.stringify({ txid, months, email: email || '' }),
+    });
+    const j = await r.json().catch(() => ({ ok: false, error: 'Bad server response' }));
+    return { ...j, status: r.status };
+  } catch { return { ok: false, error: 'Network error — please check your internet connection.', status: 0 }; }
+  finally { clearTimeout(tm); }
+});
 
 const normalizeLicKey = k => String(k || '').trim().toUpperCase().replace(/\s+/g, '-');
 const isRealLicKey = k => Boolean(normalizeLicKey(k));
@@ -962,4 +905,9 @@ app.whenReady().then(async () => {
   try { await refreshLicenseState(); } catch (e) { log('license check error: ' + e.message); }
   refreshBranding().catch(() => {});
   create();
+  // Register hardware keyboard media keys (Next/Prev/Play-Pause) reliably
+  const sendMk = act => { try { if (win && !win.isDestroyed()) win.webContents.send('media:key', act); } catch {} };
+  try { globalShortcut.register('MediaNextTrack', () => sendMk('next')); } catch {}
+  try { globalShortcut.register('MediaPreviousTrack', () => sendMk('prev')); } catch {}
+  try { globalShortcut.register('MediaPlayPause', () => sendMk('playpause')); } catch {}
 });
