@@ -39,7 +39,7 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.1.0";
+const SERVICE_VERSION = "2.2.0";
 
 const LICENSE_PREFIX = "license:";
 const SESSION_PREFIX = "session:";
@@ -70,6 +70,9 @@ const DEFAULT_SETTINGS = {
   sessionTtlHours: 12,
   maxLoginAttempts: 5,
   checkRateLimitPerMin: 60,
+  poweredByEn: "Powered by Esmaeil",
+  poweredByFa: "قدرت گرفته از اسماعیل",
+  poweredByAr: "مدعوم من إسماعيل",
   updatedAt: null,
 };
 
@@ -331,6 +334,9 @@ async function readSettings(env) {
       sessionTtlHours: normInt(stored.sessionTtlHours, 1, 168) ?? DEFAULT_SETTINGS.sessionTtlHours,
       maxLoginAttempts: normInt(stored.maxLoginAttempts, 3, 20) ?? DEFAULT_SETTINGS.maxLoginAttempts,
       checkRateLimitPerMin: normInt(stored.checkRateLimitPerMin, 10, 600) ?? DEFAULT_SETTINGS.checkRateLimitPerMin,
+      poweredByEn: cleanText(stored.poweredByEn, 120) || DEFAULT_SETTINGS.poweredByEn,
+      poweredByFa: cleanText(stored.poweredByFa, 120) || DEFAULT_SETTINGS.poweredByFa,
+      poweredByAr: cleanText(stored.poweredByAr, 120) || DEFAULT_SETTINGS.poweredByAr,
       updatedAt: typeof stored.updatedAt === "number" ? stored.updatedAt : null,
     };
   } catch {
@@ -1514,6 +1520,13 @@ async function handleUpdateSettings(request, env, cors) {
     if (v === null) return errJson("checkRateLimitPerMin must be an integer 10–600.", "VALIDATION_ERROR", 400, cors);
     if (next.checkRateLimitPerMin !== v) { next.checkRateLimitPerMin = v; changed.push("checkRateLimitPerMin"); }
   }
+  for (const field of ["poweredByEn", "poweredByFa", "poweredByAr"]) {
+    if (body[field] !== undefined) {
+      const txt = cleanText(body[field], 120);
+      if (!txt) return errJson(`${field} cannot be empty.`, "VALIDATION_ERROR", 400, cors);
+      if (next[field] !== txt) { next[field] = txt; changed.push(field); }
+    }
+  }
 
   next.updatedAt = Date.now();
   await env.LICENSES.put(SETTINGS_KEY, JSON.stringify(next));
@@ -1688,6 +1701,26 @@ export default {
             version: SERVICE_VERSION,
             maintenance: Boolean(settings.maintenanceMode),
             time: Date.now(),
+          },
+          200,
+          cors
+        );
+      }
+
+      // Public app metadata & footer branding (desktop + Android clients)
+      if (pathname === "/meta" && request.method === "GET") {
+        const settings = await readSettings(env);
+        return json(
+          {
+            ok: true,
+            service: SERVICE_NAME,
+            version: SERVICE_VERSION,
+            poweredBy: {
+              en: settings.poweredByEn || DEFAULT_SETTINGS.poweredByEn,
+              fa: settings.poweredByFa || DEFAULT_SETTINGS.poweredByFa,
+              ar: settings.poweredByAr || DEFAULT_SETTINGS.poweredByAr,
+            },
+            updatedAt: settings.updatedAt,
           },
           200,
           cors

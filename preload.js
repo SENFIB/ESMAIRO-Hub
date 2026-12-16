@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('api', {
   licenseSubmit: i('license:submit'),
   licenseStatus: i('license:status'),
   licenseClear: i('license:clear'),
+  brandingRefresh: i('branding:refresh'),
+  onBrandingChanged: f => r.on('branding:changed', (_, d) => f(d)),
   onLicenseChanged: f => r.on('license:changed', (_, d) => f(d)),
   onLicenseInit: f => r.on('license:init', (_, d) => f(d)),
   pathOf: f => webUtils.getPathForFile(f)

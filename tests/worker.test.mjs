@@ -484,4 +484,40 @@ describe('ESMAIRO Hub License Worker v2', () => {
     const over = await call(env, '/check?key=ESMAIRO-1111-2222-3333-4444', { ip: '192.0.2.77' });
     assert.equal(over.status, 429);
   });
+
+  it('serves default and admin-updated multi-language poweredBy footer branding on GET /meta', async () => {
+    const defMeta = await call(env, '/meta');
+    assert.equal(defMeta.status, 200);
+    assert.equal(defMeta.json.ok, true);
+    assert.equal(defMeta.json.poweredBy.fa, 'قدرت گرفته از اسماعیل');
+    assert.equal(defMeta.json.poweredBy.en, 'Powered by Esmaeil');
+    assert.equal(defMeta.json.poweredBy.ar, 'مدعوم من إسماعيل');
+
+    const sess = await loginAsAdmin(env);
+    const bad = await call(env, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { poweredByEn: '   ' },
+    });
+    assert.equal(bad.status, 400);
+
+    const upd = await call(env, '/admin/settings', {
+      method: 'PATCH',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: {
+        poweredByFa: 'قدرت گرفته از اسمایرو',
+        poweredByEn: 'Powered by SEN',
+        poweredByAr: 'مدعوم من إسميرو',
+      },
+    });
+    assert.equal(upd.status, 200);
+
+    const after = await call(env, '/meta');
+    assert.equal(after.status, 200);
+    assert.equal(after.json.poweredBy.fa, 'قدرت گرفته از اسمایرو');
+    assert.equal(after.json.poweredBy.en, 'Powered by SEN');
+    assert.equal(after.json.poweredBy.ar, 'مدعوم من إسميرو');
+  });
 });

@@ -1,7 +1,7 @@
 // ESMAIRO Hub — Worker Settings & Active Sessions View
 
 import { getSettings, listSessions, revokeAllSessions, revokeSession, updateSettings } from '../api.js';
-import { t } from '../i18n.js';
+import { getLang, t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { confirmDialog, skeletonRows, stateBox, toast } from '../ui.js';
 import { clear, fmtDateTime, h, ltr } from '../utils.js';
@@ -53,6 +53,48 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
     const sessionTtl = h('input', { type: 'number', min: 1, max: 168, class: 'input tabular', value: String(s.sessionTtlHours || 12) });
     const maxLogin = h('input', { type: 'number', min: 3, max: 20, class: 'input tabular', value: String(s.maxLoginAttempts || 5) });
     const checkRl = h('input', { type: 'number', min: 10, max: 600, class: 'input tabular', value: String(s.checkRateLimitPerMin || 60) });
+
+    // App footer branding inputs (FA / EN / AR)
+    const poweredByFa = h('input', {
+      type: 'text',
+      class: 'input',
+      dir: 'rtl',
+      lang: 'fa',
+      maxlength: 120,
+      placeholder: 'قدرت گرفته از اسماعیل',
+      value: s.poweredByFa || 'قدرت گرفته از اسماعیل',
+    });
+    const poweredByEn = h('input', {
+      type: 'text',
+      class: 'input',
+      dir: 'ltr',
+      lang: 'en',
+      maxlength: 120,
+      placeholder: 'Powered by Esmaeil',
+      value: s.poweredByEn || 'Powered by Esmaeil',
+    });
+    const poweredByAr = h('input', {
+      type: 'text',
+      class: 'input',
+      dir: 'rtl',
+      lang: 'ar',
+      maxlength: 120,
+      placeholder: 'مدعوم من إسماعيل',
+      value: s.poweredByAr || 'مدعوم من إسماعيل',
+    });
+    const brandingPreview = h('div', {
+      style: 'font-size:13px;font-weight:600;color:var(--text);margin-top:4px',
+      dir: 'auto',
+    });
+    const syncBrandingPreview = () => {
+      const lang = getLang();
+      const val = lang === 'fa' ? poweredByFa.value : lang === 'ar' ? poweredByAr.value : poweredByEn.value;
+      brandingPreview.textContent = (val || '').trim() || '—';
+    };
+    poweredByFa.addEventListener('input', syncBrandingPreview);
+    poweredByEn.addEventListener('input', syncBrandingPreview);
+    poweredByAr.addEventListener('input', syncBrandingPreview);
+    syncBrandingPreview();
 
     // Allowed plans editor
     const tagsWrap = h('div', { class: 'tag-list' });
@@ -124,6 +166,9 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
           sessionTtlHours: Number(sessionTtl.value),
           maxLoginAttempts: Number(maxLogin.value),
           checkRateLimitPerMin: Number(checkRl.value),
+          poweredByFa: poweredByFa.value.trim(),
+          poweredByEn: poweredByEn.value.trim(),
+          poweredByAr: poweredByAr.value.trim(),
         };
 
         saveBtn.disabled = true;
@@ -190,6 +235,32 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
             addPlanInput,
             h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: addPlan }, icon('plus', 'icon-xs'), t('addPlanBtn'))
           )
+        )
+      ),
+
+      // App footer branding card (FA / EN / AR)
+      h('section', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px' },
+        h('h2', { class: 'card-title' }, icon('sparkles', 'icon-sm'), t('setBrandingTitle')),
+        h('p', { class: 'card-sub' }, t('setBrandingDesc')),
+        h('div', { class: 'field' },
+          h('label', {}, t('setPoweredByFa')),
+          poweredByFa
+        ),
+        h('div', { class: 'field-row' },
+          h('div', { class: 'field' },
+            h('label', {}, t('setPoweredByEn')),
+            poweredByEn
+          ),
+          h('div', { class: 'field' },
+            h('label', {}, t('setPoweredByAr')),
+            poweredByAr
+          )
+        ),
+        h('div', {
+          style: 'padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);text-align:center',
+        },
+          h('div', { style: 'font-size:11.5px;color:var(--muted)' }, t('setBrandingPreview')),
+          brandingPreview
         )
       ),
 
