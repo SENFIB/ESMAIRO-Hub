@@ -1,8 +1,17 @@
-:root{--bg:#f3f4f8;--pn:#ffffff;--tx:#1b1d24;--mu:#6b7080;--bd:#e2e4ec;--ac:#5b6cff;--hv:color-mix(in srgb,var(--ac) 14%,var(--pn));--sh:0 4px 18px #0001;--r:14px;--pa:75%;--bl:13px;--fz:1;--actx:#ffffff}
-[data-t=dark]{--bg:#111318;--pn:#1a1d26;--tx:#eceef5;--mu:#98a0b5;--bd:#2a2e3b;--sh:0 4px 18px #0006}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/inter-latin-400-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/inter-latin-500-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/inter-latin-600-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/inter-latin-700-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/vazirmatn-arabic-400-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200D}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/vazirmatn-arabic-500-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200D}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/vazirmatn-arabic-600-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200D}
+@font-face{font-family:'Vazirmatn';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/vazirmatn-arabic-700-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200D}
+:root{--bg:#f1f5fb;--pn:#ffffff;--tx:#0f172a;--mu:#5a6a85;--bd:#d6e0ef;--ac:#2563eb;--hv:color-mix(in srgb,var(--ac) 12%,var(--pn));--sh:0 6px 22px rgba(2,6,23,.09);--r:14px;--pa:78%;--bl:14px;--fz:1;--actx:#ffffff}
+[data-t=dark]{--bg:#070d19;--pn:#0e1628;--tx:#eff4ff;--mu:#8ea0c0;--bd:rgba(148,163,184,.18);--sh:0 10px 30px rgba(2,6,23,.42)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font:calc(14px*var(--fz)) 'Segoe UI Variable','Segoe UI',Tahoma,sans-serif;background:radial-gradient(900px 520px at 6% -8%,color-mix(in srgb,var(--ac) 24%,transparent),transparent 62%),radial-gradient(800px 520px at 102% 106%,color-mix(in srgb,var(--ac) 16%,transparent),transparent 62%),var(--bg);background-attachment:fixed;color:var(--tx);overflow:hidden}
+body{font:calc(14px*var(--fz)) 'Inter','Vazirmatn','Segoe UI',Tahoma,sans-serif;background:radial-gradient(940px 540px at 6% -8%,color-mix(in srgb,var(--ac) 24%,transparent),transparent 62%),radial-gradient(820px 520px at 102% 106%,color-mix(in srgb,#38bdf8 14%,transparent),transparent 62%),var(--bg);background-attachment:fixed;color:var(--tx);overflow:hidden;-webkit-font-smoothing:antialiased}
+[dir=rtl] body{font-family:'Vazirmatn','Inter','Segoe UI',Tahoma,sans-serif}
 
 /* ===== Sleek Custom Theme-Adaptive Scrollbars ===== */
 *::-webkit-scrollbar{width:7px;height:7px}
@@ -317,3 +326,37 @@ main.anm{padding:10px 14px;overflow-x:hidden;overflow-y:auto}
 .ctl.vc .pill{font-size:12px;opacity:.7;white-space:nowrap}
 .ctl.vc .pillb{height:30px;padding:0 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tx) 18%,transparent);background:transparent;color:var(--tx);font:inherit;font-size:12px;cursor:pointer}
 .ctl.vc .pillb:hover{background:color-mix(in srgb,var(--tx) 12%,transparent)}
+
+/* ===== 3-Tab Shell, Tools Hub, Lock Overlay & License Card ===== */
+.lic-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--bd);background:color-mix(in srgb,var(--pn) 85%,transparent);cursor:pointer;white-space:nowrap}
+.lic-pill.free{border-color:rgba(245,158,11,.45);color:#f59e0b;background:rgba(245,158,11,.12)}
+.lic-pill.pro{border-color:rgba(52,211,153,.45);color:#10b981;background:rgba(16,185,129,.12)}
+.quota-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 15px;margin-bottom:14px;border-radius:var(--r);background:linear-gradient(135deg,rgba(37,99,235,.12),rgba(245,158,11,.08));border:1px solid rgba(59,130,246,.3)}
+.quota-bar b{font-size:13px}
+.quota-bar small{color:var(--mu);font-size:12px;margin-inline-start:8px}
+.tool-back-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:8px 12px;border-radius:var(--r);background:color-mix(in srgb,var(--pn) 85%,transparent);border:1px solid var(--bd)}
+.tool-back-bar b{font-size:14px}
+.tools-wrap{display:flex;flex-direction:column;gap:16px;max-width:1100px;margin:0 auto}
+.tools-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:22px 24px;border-radius:calc(var(--r) + 4px);background:linear-gradient(135deg,rgba(37,99,235,.18),rgba(14,165,233,.08));border:1px solid rgba(59,130,246,.36);box-shadow:var(--sh)}
+.tools-hero.locked{background:linear-gradient(135deg,rgba(15,23,42,.92),rgba(30,58,138,.45));border-color:rgba(245,158,11,.42)}
+[data-t=light] .tools-hero.locked{background:linear-gradient(135deg,#fff7ed,#eff6ff);border-color:rgba(217,119,6,.38)}
+.tools-hero-text{display:flex;align-items:flex-start;gap:14px;min-width:0;flex:1}
+.tools-lock-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.4);flex:none}
+.tools-hero h2{margin:0;font-size:19px}
+.tools-hero p{margin:4px 0 0;color:var(--mu);font-size:13px;line-height:1.55}
+.tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.tool-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px 16px;border-radius:var(--r);background:color-mix(in srgb,var(--pn) 92%,transparent);border:1px solid var(--bd);box-shadow:var(--sh);text-align:start;cursor:pointer;transition:transform .14s,border-color .14s,box-shadow .14s}
+.tool-card:hover:not(:disabled){transform:translateY(-2px);border-color:var(--ac);box-shadow:0 10px 26px rgba(37,99,235,.22)}
+.tool-card.locked{opacity:.58;cursor:not-allowed;filter:saturate(.5)}
+.tool-card.locked:hover{transform:none;border-color:var(--bd);box-shadow:var(--sh)}
+.tool-card .tic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.tool-card b{font-size:14.5px;font-weight:700}
+.tool-card .tlock{position:absolute;top:12px;inset-inline-end:12px;font-size:13px;padding:2px 8px;border-radius:99px;background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.42);color:#fbbf24}
+[data-t=light] .tool-card .tlock{color:#b45309}
+.lic-card-set{border-color:rgba(59,130,246,.36)}
+.lic-status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.lic-key-input{direction:ltr;unicode-bidi:isolate;text-align:left;font-family:ui-monospace,'Cascadia Mono',Consolas,monospace;width:100%}
+[dir=rtl] .lic-key-input:placeholder-shown{direction:rtl;text-align:right;font-family:inherit}
+.lic-err{color:#f87171;font-size:12.5px;margin-top:6px;min-height:18px}
+.nav-lock{margin-inline-start:auto;font-size:12px;opacity:.8}
+nav.mini .nav-lock{display:none}

@@ -111,8 +111,31 @@ ipcMain.handle('data:load', () => {
   catch (e) { if (fs.existsSync(F())) try { fs.copyFileSync(F(), F() + '.corrupt'); } catch {} return null; }
 });
 ipcMain.handle('data:save', (_, d) => {
-  try { const t = F() + '.tmp'; fs.writeFileSync(t, JSON.stringify(d)); fs.renameSync(t, F()); return true; }
-  catch (e) { log(e.message); return false; }
+  try {
+    if (!licState.licensed && d && Array.isArray(d.items)) {
+      let prevCount = 0;
+      try {
+        const prev = JSON.parse(fs.readFileSync(F(), 'utf8'));
+        if (prev && Array.isArray(prev.items)) {
+          prevCount = prev.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
+        }
+      } catch {}
+      const limit = Math.max(FREE_MAX_APPS, prevCount);
+      let seen = 0;
+      d = {
+        ...d,
+        items: d.items.filter(x => {
+          if (!x || typeof x.id !== 'string' || !x.id.startsWith('u:')) return true;
+          seen += 1;
+          return seen <= limit;
+        }),
+      };
+    }
+    const t = F() + '.tmp';
+    fs.writeFileSync(t, JSON.stringify(d));
+    fs.renameSync(t, F());
+    return true;
+  } catch (e) { log(e.message); return false; }
 });
 ipcMain.handle('json:open', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
@@ -236,7 +259,7 @@ function loadStart() {
 ipcMain.handle('apps:list', () => loadStart());
 const startMatch = p => p.re && (startApps || []).find(a => p.re.test(a.name) && !/uninstall|remove/i.test(a.name));
 const resolve = p => { const e = found(p); if (e) return { via: 'exe', exe: e }; const s = startMatch(p); if (s) return { via: 'store', appid: s.id }; return { via: 'web' }; };
-ipcMain.handle('boot', () => ({ ua: UA, pop: POP.map(p => ({ id: 'pop:' + p.id, name: p.name, c: p.c, l: p.l, ...resolve(p) })) }));
+ipcMain.handle('boot', () => ({ ua: UA, license: licState, maxFreeApps: FREE_MAX_APPS, pop: POP.map(p => ({ id: 'pop:' + p.id, name: p.name, c: p.c, l: p.l, ...resolve(p) })) }));
 let pkgMap = null;
 async function pkgs() {
   if (pkgMap) return pkgMap; pkgMap = {};
@@ -469,11 +492,32 @@ openArgs(process.argv);
 app.on('second-instance', (e, argv) => { if (win) { win.show(); win.focus(); } openArgs(argv); });
 app.on('before-quit', () => { quitting = true; stopMkStream(); });
 app.on('window-all-closed', () => { stopMkStream(); app.quit(); });
-// ---------- license gate (ESMAIRO Hub) ----------
+// ---------- license state & verification (ESMAIRO Hub) ----------
 const LICENSE_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
+const DEMO_KEY = 'ESMAIRO-DEMO-0000-0000-0000';
+const FREE_MAX_APPS = 5;
 const LICENSE_FILE = path.join(U(), 'esmiro-license.json');
+
+const normalizeLicKey = k => String(k || '').trim().toUpperCase().replace(/\s+/g, '-');
+const isRealLicKey = k => { const n = normalizeLicKey(k); return Boolean(n && n !== DEMO_KEY); };
+const maskLicKey = k => {
+  const s = normalizeLicKey(k);
+  if (s.length <= 8) return s ? '****' : '';
+  return s.slice(0, 8) + '••••-' + s.slice(-4);
+};
+
+let licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: 0 };
+
+const broadcastLicense = () => {
+  try {
+    if (win && !win.isDestroyed()) win.webContents.send('license:changed', { ...licState, maxFreeApps: FREE_MAX_APPS });
+  } catch {}
+};
+
 const loadLicense = () => { try { return JSON.parse(fs.readFileSync(LICENSE_FILE, 'utf8')); } catch { return null; } };
 const saveLicense = d => { try { fs.writeFileSync(LICENSE_FILE, JSON.stringify(d)); } catch (e) { log('saveLicense ' + e.message); } };
+const clearLicenseFile = () => { try { if (fs.existsSync(LICENSE_FILE)) fs.unlinkSync(LICENSE_FILE); } catch {} };
+
 async function checkKey(key) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
   try {
@@ -481,45 +525,71 @@ async function checkKey(key) {
     return await r.json().catch(() => ({ ok: false, error: 'bad response' }));
   } finally { clearTimeout(tm); }
 }
-let licenseWin = null, licenseDone = null;
-function showLicenseWindow(presetKey = '') {
-  return new Promise(resolve => {
-    let settled = false;
-    const finish = v => { if (settled) return; settled = true; licenseDone = null; if (licenseWin && !licenseWin.isDestroyed()) licenseWin.close(); resolve(v); };
-    licenseDone = finish;
-    licenseWin = new BrowserWindow({
-      width: 420, height: 330, resizable: false, center: true, title: 'ESMAIRO Hub — License',
-      backgroundColor: '#111318',
-      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
-    });
-    licenseWin.loadFile(path.join(__dirname, 'renderer', 'license.html'));
-    licenseWin.webContents.once('did-finish-load', () => { try { licenseWin.webContents.send('license:init', { presetKey }); } catch {} });
-    licenseWin.once('closed', () => finish(false));
-  });
+
+async function refreshLicenseState() {
+  const lic = loadLicense();
+  if (!lic || !lic.valid || !lic.key) {
+    licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: Date.now() };
+    broadcastLicense();
+    return { ...licState, maxFreeApps: FREE_MAX_APPS };
+  }
+  const key = normalizeLicKey(lic.key);
+  if (!isRealLicKey(key)) {
+    clearLicenseFile();
+    licState = { licensed: false, plan: null, expires: null, demo: true, keyMasked: '', checkedAt: Date.now() };
+    broadcastLicense();
+    return { ...licState, maxFreeApps: FREE_MAX_APPS };
+  }
+  try {
+    const res = await checkKey(key);
+    if (res && res.ok) {
+      const updated = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: lic.activatedAt || Date.now() };
+      saveLicense(updated);
+      licState = { licensed: true, plan: updated.plan, expires: updated.expires, demo: false, keyMasked: maskLicKey(key), checkedAt: Date.now() };
+    } else {
+      clearLicenseFile();
+      licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: Date.now() };
+    }
+  } catch {
+    // Offline: trust previously verified REAL license activation
+    licState = { licensed: true, plan: lic.plan || 'pro', expires: lic.expires || null, demo: false, keyMasked: maskLicKey(key), checkedAt: Date.now(), offline: true };
+  }
+  broadcastLicense();
+  return { ...licState, maxFreeApps: FREE_MAX_APPS };
 }
+
+let licenseWin = null, licenseDone = null;
+ipcMain.handle('license:status', async (_, forceRefresh = false) => {
+  if (forceRefresh) return await refreshLicenseState();
+  return { ...licState, maxFreeApps: FREE_MAX_APPS };
+});
+ipcMain.handle('license:clear', async () => {
+  clearLicenseFile();
+  licState = { licensed: false, plan: null, expires: null, demo: false, keyMasked: '', checkedAt: Date.now() };
+  broadcastLicense();
+  return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
+});
 ipcMain.handle('license:submit', async (_, key) => {
-  key = String(key || '').trim();
+  key = normalizeLicKey(key);
   if (!key) return { ok: false, error: 'Please enter a license key.' };
+  if (key === DEMO_KEY) {
+    return { ok: false, demo: true, error: 'Demo key keeps ESMAIRO Hub in Free (limited) mode. Enter a real license key from ESMAIRO Hub Admin to unlock Tools and unlimited apps.' };
+  }
   let res;
-  try { res = await checkKey(key); } catch (e) { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
-  if (res && res.ok) { saveLicense({ key, valid: true, activatedAt: Date.now() }); if (licenseDone) licenseDone(true); return { ok: true }; }
+  try { res = await checkKey(key); } catch { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
+  if (res && res.ok) {
+    const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: Date.now() };
+    saveLicense(rec);
+    licState = { licensed: true, plan: rec.plan, expires: rec.expires, demo: false, keyMasked: maskLicKey(key), checkedAt: Date.now() };
+    broadcastLicense();
+    if (licenseDone) licenseDone(true);
+    return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
+  }
   return { ok: false, error: (res && res.error) || 'Invalid license key.' };
 });
-async function licenseGate() {
-  const lic = loadLicense();
-  if (lic && lic.valid && lic.key) {
-    try {
-      const res = await checkKey(lic.key);
-      if (res && res.ok) { saveLicense({ ...lic, valid: true }); return true; }
-    } catch { return true; } // offline: trust cached activation
-  }
-  return await showLicenseWindow(lic && lic.key ? lic.key : '');
-}
 app.whenReady().then(async () => {
   hook(session.fromPartition('persist:sen-web'));
   hook(session.fromPartition('sen-private'));
-  let licensed = true;
-  try { licensed = await licenseGate(); } catch (e) { log('license gate error: ' + e.message); licensed = true; }
-  if (!licensed) { app.quit(); return; }
+  try { await refreshLicenseState(); } catch (e) { log('license check error: ' + e.message); }
   create();
 });

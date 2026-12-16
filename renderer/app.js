@@ -134,9 +134,38 @@ s_eco:['Power saving','صرفه‌جویی در مصرف','توفير الطاق
 defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
 };
 T.s_popular = ['Windows Apps', 'برنامه‌های ویندوز', 'تطبيقات ويندوز'];
+T.tools = ['Tools', 'ابزار', 'الأدوات'];
+T.tools_back = ['Back to Tools', 'بازگشت به ابزار', 'العودة إلى الأدوات'];
+T.tools_hub_desc = ['All extra modules and utilities are organized inside Tools.', 'تمام امکانات و ابزارهای جانبی داخل این بخش قرار گرفته‌اند.', 'تم جمع جميع الأدوات والمزايا الإضافية داخل هذا القسم.'];
+T.tools_locked_title = ['Tools are locked', 'بخش ابزار کاملاً بسته است', 'قسم الأدوات مقفل بالكامل'];
+T.tools_locked_desc = ['Free mode is restricted to Home (up to 5 added apps) and Settings. Activate a valid license key to unlock all 12 tools and unlimited apps.', 'در حالت بدون لایسنس، برنامه محدود به خانه (حداکثر ۵ برنامهٔ افزوده‌شده) و تنظیمات است و تمام ابزارها بسته هستند. برای باز کردن کامل، کلید لایسنس معتبر را فعال کنید.', 'في الوضع المجاني يقتصر التطبيق على الرئيسية (بحد أقصى 5 تطبيقات مضافة) والإعدادات. فعّل مفتاح ترخيص صالحاً لفتح جميع الأدوات وتطبيقات بلا حدود.'];
+T.free_mode = ['Free Mode (Limited)', 'حالت محدود (بدون لایسنس)', 'الوضع المجاني (محدود)'];
+T.licensed = ['Licensed', 'لایسنس فعال', 'مرخّص'];
+T.lic_title = ['License', 'لایسنس', 'الترخيص'];
+T.lic_activate = ['Activate License', 'فعال‌سازی لایسنس', 'تفعيل الترخيص'];
+T.lic_change = ['Change Key', 'تغییر کلید', 'تغيير المفتاح'];
+T.lic_remove = ['Remove License', 'حذف لایسنس', 'إزالة الترخيص'];
+T.lic_refresh = ['Refresh Status', 'بررسی مجدد', 'تحديث الحالة'];
+T.lic_ph = ['ESMAIRO-XXXX-XXXX-XXXX-XXXX', 'ESMAIRO-XXXX-XXXX-XXXX-XXXX', 'ESMAIRO-XXXX-XXXX-XXXX-XXXX'];
+T.lic_free_desc = ['Without a real license key, you can add up to 5 custom apps and Tools remain completely locked.', 'بدون کلید لایسنس واقعی، فقط امکان افزودن ۵ برنامه دارید و بخش ابزار کاملاً قفل است.', 'بدون مفتاح ترخيص حقيقي يمكنك إضافة 5 تطبيقات فقط وتبقى الأدوات مقفلة.'];
+T.lic_active_desc = ['Full access is unlocked: Tools and unlimited custom apps are available.', 'دسترسی کامل فعال است: تمام ابزارها و افزودن نامحدود برنامه باز هستند.', 'الوصول الكامل مفعّل: الأدوات والتطبيقات غير المحدودة متاحة.'];
+T.lic_quota = ['Added apps', 'برنامه‌های افزوده‌شده', 'التطبيقات المضافة'];
+T.lic_limit_reached = ['Limit reached (5 / 5)', 'محدودیت پر شد (۵ از ۵)', 'تم بلوغ الحد (5 / 5)'];
+T.lic_limit_msg = ['Free mode allows adding up to 5 apps. Activate a valid license key to add unlimited apps and unlock Tools.', 'در حالت محدود فقط می‌توانید حداکثر ۵ برنامه اضافه کنید. برای افزودن نامحدود و باز کردن ابزارها لایسنس معتبر را فعال کنید.', 'يسمح الوضع المجاني بإضافة 5 تطبيقات كحد أقصى. فعّل ترخيصاً صالحاً لفتح التطبيقات غير المحدودة والأدوات.'];
+T.lic_plan = ['Plan', 'پلن', 'الخطة'];
+T.lic_expires = ['Expires', 'انقضا', 'الانتهاء'];
+T.lic_unlimited = ['Unlimited', 'نامحدود', 'غير محدود'];
+T.lic_checking = ['Checking license…', 'در حال بررسی لایسنس…', 'جارٍ التحقق من الترخيص…'];
+T.lic_ok = ['License activated — full access unlocked!', 'لایسنس فعال شد — تمام امکانات باز شدند!', 'تم تفعيل الترخيص وفتح جميع المزايا!'];
+T.lic_removed = ['License removed. Switched to Free (limited) mode.', 'لایسنس حذف شد. برنامه به حالت محدود برگشت.', 'تمت إزالة الترخيص والعودة للوضع المحدود.'];
+T.lic_key_label = ['Enter your license key (issued in ESMAIRO Hub Admin)', 'کلید لایسنس خود را وارد کنید (ساخته‌شده در پنل ادمین)', 'أدخل مفتاح الترخيص (المُنشأ في لوحة الإدارة)'];
+T.lic_key_hint = ['Do not enter ADMIN_KEY. The demo key keeps Free (limited) mode.', 'ADMIN_KEY را اینجا نزنید. کلید دمو برنامه را در حالت محدود نگه می‌دارد.', 'لا تُدخل ADMIN_KEY. المفتاح التجريبي يبقي التطبيق في الوضع المحدود.'];
+T.lic_locked_toast = ['Tools are locked. Activate a valid license key.', 'بخش ابزار قفل است. کلید لایسنس معتبر را فعال کنید.', 'الأدوات مقفلة. فعّل مفتاح ترخيص صالحاً.'];
 const LI = { en: 0, fa: 1, ar: 2 };
 const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details'], SZ = { xl: 96, l: 64, m: 48, s: 28, list: 20, details: 20 };
 const SORTS = ['custom', 'name', 'added', 'last', 'count'];
+const TOOLS_ITEMS = [['apps', '🗂️'], ['games', '🎮'], ['folders', '📁'], ['favs', '⭐'], ['video', '🎬'], ['music', '🎵'], ['browser', '🌐'], ['downloads', '⬇️'], ['weather', '⛅'], ['analysis', '📈'], ['monitor', '📊'], ['look', '🎨']];
+const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
 
 const DEF = () => ({
   v: 1, items: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
@@ -152,7 +181,11 @@ const DEF = () => ({
   ],
   s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 3, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: 0, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
 });
-let D = DEF(), boot = { pop: [] }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
+let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, plan: null, expires: null, demo: false, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
+const isLicensed = () => Boolean(LIC && LIC.licensed);
+const freeMaxApps = () => (LIC && Number(LIC.maxFreeApps)) || 5;
+const userAddedCount = () => D.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
+const canAddMoreApps = (adding = 1) => isLicensed() || (userAddedCount() + adding <= freeMaxApps());
 const t = k => { const v = T[k]; return v ? (v[LI[D.s.lang]] || v[0]) : k; };
 let st; const save = () => { clearTimeout(st); st = setTimeout(() => api.save(D), 250); };
 const dn = it => it.renamed || it.type !== 'system' ? it.name : t('sys_' + it.id.slice(4));
@@ -281,8 +314,8 @@ function collection(items, view, opt = {}) {
 function openWebItem(u) { openWeb(u); }
 const popWeb = it => { const w = WEBI.find(x => 'pop:' + x[0] === it.id); return w ? w[2] : null; };
 async function launch(it) {
-  if (D.s.pcIn !== 'windows' && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
-  if (it.type === 'web' && D.s.webOpen !== 'system') { it.count++; it.last = Date.now(); save(); openWebItem(it.path); return; }
+  if ((D.s.pcIn !== 'windows' && isLicensed()) && ((it.type === 'system' && (it.id === 'sys:thispc' || it.id === 'sys:explorer')) || it.type === 'folder')) { it.count++; it.last = Date.now(); save(); openExplorer(it.type === 'folder' ? it.path : ''); return; }
+  if (it.type === 'web' && D.s.webOpen !== 'system' && isLicensed()) { it.count++; it.last = Date.now(); save(); openWebItem(it.path); return; }
   const r = await api.launch({ type: it.type, id: it.id, path: it.path });
   if (r.ok) { it.count++; it.last = Date.now(); save(); if (r.web) toast(t('opened_web')); if (tab === 'home') render(); }
   else toast(r.error === 'missing' ? t('missing') + ': ' + it.path : (r.error || 'Error'));
@@ -290,7 +323,7 @@ async function launch(it) {
 const builtin = it => it.type === 'system' || it.type === 'popular' || it.id.startsWith('web:');
 function itemMenu(e, it) {
   e.preventDefault(); closeMenu();
-  const A = [[t('launch'), () => launch(it)], ...(it.type === 'popular' && popWeb(it) ? [[t('open_ws'), () => openWeb(popWeb(it))]] : []),
+  const A = [[t('launch'), () => launch(it)], ...(isLicensed() && it.type === 'popular' && popWeb(it) ? [[t('open_ws'), () => openWeb(popWeb(it))]] : []),
     [t('rename'), async () => { const n = await ask(t('rename'), dn(it)); if (n) { it.name = n; it.renamed = true; save(); render(); } }],
     [t('icon'), async () => { const u = await api.pick('image'); if (u) { it.icon = u; save(); render(); } }],
     [it.pin ? t('unpin') : t('pin'), () => { it.pin = !it.pin; save(); render(); }],
@@ -304,9 +337,65 @@ function itemMenu(e, it) {
   document.body.append(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 6) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + 'px';
 }
+async function showLicenseModal(noticeText = '') {
+  const inp = h('input', { class: 'lic-key-input', placeholder: t('lic_ph'), autocomplete: 'off', spellcheck: 'false' });
+  const errEl = h('div', { class: 'lic-err' }, '');
+  let busy = false;
+  const body = h('div', { class: 'frm' },
+    noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
+    h('label', {}, t('lic_key_label')),
+    inp,
+    h('small', { style: 'opacity:.75;line-height:1.45' }, t('lic_key_hint')),
+    errEl
+  );
+  await new Promise(res => {
+    const m = h('div', { class: 'ov' });
+    const close = v => { m.remove(); res(v); };
+    const submitBtn = h('button', { class: 'pr' }, t('lic_activate'));
+    const doSubmit = async () => {
+      if (busy) return;
+      const val = inp.value.trim();
+      if (!val) { errEl.textContent = t('lic_key_label'); inp.focus(); return; }
+      busy = true;
+      submitBtn.disabled = true;
+      errEl.textContent = t('lic_checking');
+      const r = await api.licenseSubmit(val);
+      busy = false;
+      submitBtn.disabled = false;
+      if (r && r.ok) {
+        LIC = r.status || { ...LIC, licensed: true };
+        toast(t('lic_ok'));
+        close(true);
+        render();
+      } else {
+        errEl.textContent = (r && r.error) || 'Invalid license key.';
+      }
+    };
+    submitBtn.onclick = doSubmit;
+    inp.onkeydown = e => { if (e.key === 'Enter') doSubmit(); };
+    m.append(h('div', { class: 'md' },
+      h('h3', {}, '🔑 ' + t('lic_activate')),
+      body,
+      h('div', { class: 'ma' }, h('button', { onclick: () => close(false) }, t('cancel')), submitBtn)
+    ));
+    m._close = close;
+    m.addEventListener('mousedown', e => { if (e.target === m) close(false); });
+    document.body.append(m);
+    inp.focus();
+  });
+}
+function guardLimit() {
+  if (isLicensed()) return true;
+  if (userAddedCount() >= freeMaxApps()) {
+    showLicenseModal(t('lic_limit_msg'));
+    return false;
+  }
+  return true;
+}
 async function addPaths(list, o = {}) {
   let n = 0; const w = D.widgets.some(x => x.id === o.widget) ? o.widget : null;
   for (const p of list) {
+    if (!canAddMoreApps(1)) { showLicenseModal(t('lic_limit_msg')); break; }
     const i = await api.info(p);
     if (!i.kind) { toast(t('invalid') + ': ' + p); continue; }
     if (D.s.dupes && D.items.some(x => x.path && x.path.toLowerCase() === i.path.toLowerCase())) { toast(t('dup') + ': ' + i.name); continue; }
@@ -320,10 +409,12 @@ async function pickStore() {
   return modal(t('st_installed'), close => { const draw = () => { const f = q.value.toLowerCase(); box.replaceChildren(...list.filter(a => a.name.toLowerCase().includes(f)).slice(0, 150).map(a => h('div', { class: 'pi', onclick: () => close(a) }, a.name))); }; q.oninput = draw; draw(); return h('div', { class: 'frm' }, q, box); }, [[t('cancel'), null]]);
 }
 async function addStore(a, wid) {
+  if (!guardLimit()) return;
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
   D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: D.widgets.some(w => w.id === wid) ? wid : null, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
 async function addDlg() {
+  if (!guardLimit()) return;
   const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox' });
   const ws = sel([['', t('apps_only')], ...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'system').map(w => [w.id, wt(w)])], '', () => {});
   p.onchange = async () => { const i = await api.info(p.value); if (i.kind && !nm.value) nm.value = i.name; };
@@ -426,7 +517,7 @@ document.addEventListener('drop', async e => {
   else if (d && d.t === 'i') { const b = e.target.closest('.wb'); if (b) { const r = e.target.closest('[data-iid]'); moveItem(d.id, b.dataset.wid, r && r.dataset.iid); } }
   else if (e.dataTransfer.files.length) {
     const b = e.target.closest('.wb'), paths = [...e.dataTransfer.files].map(f => api.pathOf(f)).filter(Boolean);
-    if (tab === 'video' || tab === 'music') return addMedia(tab, paths);
+    if (tab === 'video' || tab === 'music') { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } return addMedia(tab, paths); }
     const wid = b && !['frequent', 'system'].includes(b.dataset.wid) ? b.dataset.wid : '';
     const n = await addPaths(paths, { widget: wid, game: tab === 'games' }); if (n) toast('+' + n);
   }
@@ -478,10 +569,32 @@ function paintMon() {
 // ---------- settings ----------
 const row = (l, c) => h('div', { class: 'srow' }, h('label', {}, l), c);
 const chk = (v, on) => h('input', { type: 'checkbox', checked: v, onchange: e => on(e.target.checked) });
+function licenseSec() {
+  const act = isLicensed(), cnt = userAddedCount(), maxA = freeMaxApps();
+  const expText = !act ? '' : (LIC.expires ? fmtD(new Date(LIC.expires).getTime()) : t('lic_unlimited'));
+  return h('section', { class: 'card lic-card-set' },
+    h('h3', {}, '🔑 ' + t('lic_title')),
+    h('div', { class: 'lic-status-row' },
+      h('span', { class: 'lic-pill ' + (act ? 'pro' : 'free') }, act ? ('✓ ' + t('licensed')) : ('🔒 ' + t('free_mode'))),
+      act ? h('small', { class: 'mono', style: 'opacity:.78;direction:ltr;unicode-bidi:isolate' }, LIC.keyMasked || '') : h('small', {}, `${t('lic_quota')}: ${cnt} / ${maxA}`)
+    ),
+    h('p', { style: 'margin:0 0 10px;font-size:12.5px;color:var(--mu);line-height:1.55' }, act ? t('lic_active_desc') : t('lic_free_desc')),
+    act ? h('div', { style: 'font-size:12.5px;margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap' },
+      h('span', {}, t('lic_plan') + ': ', h('b', {}, (LIC.plan || 'pro').toUpperCase())),
+      h('span', {}, t('lic_expires') + ': ', h('b', {}, expText))
+    ) : null,
+    h('div', { class: 'row' },
+      h('button', { class: 'pr', onclick: () => showLicenseModal() }, act ? t('lic_change') : t('lic_activate')),
+      h('button', { onclick: async () => { const s = await api.licenseStatus(true); if (s) { LIC = s; render(); toast(t('done')); } } }, t('lic_refresh')),
+      act ? h('button', { onclick: async () => { if (await yes(t('lic_remove') + '?')) { const r = await api.licenseClear(); if (r && r.status) LIC = r.status; if (TOOL_KEYS.has(tab)) tab = 'tools'; render(); toast(t('lic_removed')); } } }, t('lic_remove')) : null
+    )
+  );
+}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   return h('div', { class: 'set' },
+    licenseSec(),
     sec(t('g_general'), row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
       row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); })), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
@@ -867,8 +980,8 @@ function navTo(u) {
   c.url = u; c.ready = false; if (!c.wv) mkWv(c); else c.wv.setAttribute('src', u); paintBr();
 }
 const wvDo = f => { const c = bcur(); if (c && c.kind === 'web' && c.wv && c.ready) { try { return f(c.wv, c); } catch {} } };
-function openWeb(u) { tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
-function openExplorer(p) { tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ kind: 'fs', path: p || '' }); render(); }
+function openWeb(u) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
+function openExplorer(p) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ kind: 'fs', path: p || '' }); render(); }
 function initBr() {
   const s = D.b.sess || []; if (D.b.cols !== 2) D.b.cols = 1;
   s.forEach((e, i) => { const o = typeof e === 'string' ? { u: e } : e; newTab({ kind: o.k === 'fs' ? 'fs' : 'web', url: o.u, path: o.path, pin: o.pin, ct: o.ct, pane: o.pane, bg: i > 0 }); });
@@ -1025,7 +1138,7 @@ function brView() {
   const panes = h('div', { class: 'panes' }, h('div', { id: 'bp0', class: 'bpane', onmousedown: act(0) }), B2.cols === 2 ? h('div', { id: 'bp1', class: 'bpane', onmousedown: act(1) }) : null, brPanel());
   return h('div', { class: 'brw' + (B2.vt ? ' vt' : '') }, h('div', { id: 'brtabs', class: 'brtabs' }), h('div', { class: 'brmain' }, bar, find, bms, panes));
 }
-api.onBrOpen(u => { newTab({ url: u }); if (tab === 'browser') render(); });
+api.onBrOpen(u => { if (!isLicensed()) return; newTab({ url: u }); if (tab === 'browser') render(); });
 api.onMedia(m => { if (!BR.media.some(x => x.url === m.url)) { BR.media.unshift(m); BR.media.length = Math.min(BR.media.length, 15); const mb = $('#brmedia'); if (mb) mb.textContent = '📥 ' + BR.media.length; } });
 setInterval(() => { BR.tabs.forEach((x, i) => { if (x.wv && i !== BR.cur[0] && i !== BR.cur[1] && !x.loading && !x.audible && Date.now() - (x.at || 0) > 600000) { x.wv.remove(); x.wv = null; x.ready = false; } }); }, 60000);
 api.onBlocked(n => { BR.blk = n; const e = $('#brblk'); if (e) e.textContent = String(n); });
@@ -1327,27 +1440,85 @@ function applyEco() { const on = ecoOn(); window.SEN_ECO = on; document.document
 if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => { BATT.low = !b.charging && b.level < .5; applyEco(); }; b.addEventListener('chargingchange', u); b.addEventListener('levelchange', u); u(); }).catch(() => {});
 function defAppsSec() { return h('section', { class: 'card' }, h('h3', {}, t('defapps')), h('p', { class: 'mu' }, t('defapps_txt')), h('button', { class: 'pr', onclick: () => api.openDefaults() }, t('defapps_btn'))); }
 api.onOpen(r => {
+  if (!isLicensed()) {
+    if (r && r.url) api.launch({ type: 'url', id: '', path: r.url });
+    else if (r && r.file) api.launch({ type: 'app', id: '', path: r.file });
+    return;
+  }
   if (r.url) { openWeb(r.url); return; } const lo = String(r.file || '').toLowerCase();
   if (MEXT.video.some(e => lo.endsWith(e))) { tab = 'video'; addMedia('video', [r.file]); render(); } else if (MEXT.music.some(e => lo.endsWith(e))) { tab = 'music'; addMedia('music', [r.file]); render(); } else api.launch({ type: 'app', id: '', path: r.file });
 });
 
-// ---------- shell ----------
+// ---------- shell (strictly 3 tabs: Home, Tools, Settings) ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
-const TABS = [['home', '🏠'], ['apps', '🗂️'], ['games', '🎮'], ['folders', '📁'], ['favs', '⭐'], ['video', '🎬'], ['music', '🎵'], ['browser', '🌐'], ['downloads', '⬇️'], ['weather', '⛅'], ['analysis', '📈'], ['monitor', '📊'], ['look', '🎨'], ['settings', '⚙️']];
-const LOGO = '<svg width="30" height="30" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6cff"/><stop offset="1" stop-color="#a046ff"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#g)"/><g fill="#fff"><rect x="64" y="64" width="56" height="56" rx="14"/><rect x="136" y="64" width="56" height="56" rx="14"/><rect x="64" y="136" width="56" height="56" rx="14"/><rect x="136" y="136" width="56" height="56" rx="14" opacity=".6"/></g></svg>';
+const TABS = [['home', '🏠'], ['tools', '🧰'], ['settings', '⚙️']];
+const LOGO = '<img src="logo.png" width="30" height="30" style="border-radius:8px;display:block;flex:none" alt="ESMAIRO Hub">';
+function openTool(k) {
+  if (!isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
+  tab = k; q = ''; render();
+}
+function toolsView() {
+  const locked = !isLicensed();
+  return h('div', { class: 'tools-wrap' },
+    h('div', { class: 'tools-hero' + (locked ? ' locked' : '') },
+      h('div', { class: 'tools-hero-text' },
+        h('div', { class: 'tools-lock-ic' }, locked ? '🔒' : '🧰'),
+        h('div', {},
+          h('h2', {}, locked ? t('tools_locked_title') : t('tools')),
+          h('p', {}, locked ? t('tools_locked_desc') : t('tools_hub_desc'))
+        )
+      ),
+      locked ? h('button', { class: 'pr', onclick: () => showLicenseModal(t('tools_locked_desc')) }, '🔑 ' + t('lic_activate')) : null
+    ),
+    h('div', { class: 'tools-grid' },
+      TOOLS_ITEMS.map(([k, ic]) =>
+        h('button', {
+          class: 'tool-card' + (locked ? ' locked' : ''),
+          'aria-disabled': locked ? 'true' : null,
+          onclick: () => openTool(k)
+        },
+          locked ? h('span', { class: 'tlock' }, '🔒') : null,
+          h('span', { class: 'tic' }, ic),
+          h('b', {}, t(k))
+        )
+      )
+    )
+  );
+}
 function render() {
+  if (TOOL_KEYS.has(tab) && !isLicensed()) tab = 'tools';
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, tab === 'home' ? home() : tab === 'settings' ? settings() : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' }) : (tab === 'video' || tab === 'music') ? mediaView(tab) : tab === 'browser' ? brView() : tab === 'downloads' ? dmView() : tab === 'weather' ? weatherView() : tab === 'analysis' ? anView() : tab === 'look' ? lookView() : listTab());
+  const inSubTool = TOOL_KEYS.has(tab);
+  const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
+    h('button', { onclick: () => { tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
+    h('b', {}, t(tab))
+  ) : null;
+  const content = tab === 'home' ? home()
+    : tab === 'tools' ? toolsView()
+    : tab === 'settings' ? settings()
+    : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' })
+    : (tab === 'video' || tab === 'music') ? mediaView(tab)
+    : tab === 'browser' ? brView()
+    : tab === 'downloads' ? dmView()
+    : tab === 'weather' ? weatherView()
+    : tab === 'analysis' ? anView()
+    : tab === 'look' ? lookView()
+    : listTab();
+  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, backBar, content);
+  const activeNav = inSubTool ? 'tools' : tab;
   $('#app').replaceChildren(
-    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }), h('div', { class: 'sp' }), h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
+    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
+      h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, isLicensed() ? ('✓ ' + t('licensed')) : (`🔒 ${userAddedCount()}/${freeMaxApps()}`)),
+      h('div', { class: 'sp' }),
+      isLicensed() ? h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
-      monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
+      (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, '☰'),
-      TABS.map(([k, ic]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, ic, h('span', { class: 'l' }, t(k))))), main);
+      TABS.map(([k, ic]) => h('button', { class: activeNav === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, ic, h('span', { class: 'l' }, t(k)), (k === 'tools' && !isLicensed()) ? h('span', { class: 'nav-lock' }, '🔒') : null))), main);
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
-  tickClock(); paintMon();
+  tickClock(); if (isLicensed()) paintMon();
   if (tab === 'browser') { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
   if (tab === 'weather') wxEnter();
 }
@@ -1355,13 +1526,15 @@ function render() {
 // ---------- start ----------
 mq.onchange = () => render();
 boot = await api.boot();
+if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5 };
+api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && TOOL_KEYS.has(tab)) tab = 'tools'; render(); } });
 const saved = await api.load(); applyLoaded(saved || {});
 if (!saved) save();
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
-api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
-api.onMon(m => { mon = m; paintMon(); });
+api.monStatic().then(i => { monInfo = i || {}; if (isLicensed()) paintMon(); });
+api.onMon(m => { mon = m; if (isLicensed()) paintMon(); });
 setInterval(tickClock, 1000);
-addEventListener('focus', async () => { boot = await api.boot(); if (tab === 'home') render(); });
+addEventListener('focus', async () => { boot = await api.boot(); if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5 }; if (tab === 'home') render(); });
 render(); applyEco(); api.appReady();
 api.apps().then(async () => { boot = await api.boot(); render(); });
 })();
