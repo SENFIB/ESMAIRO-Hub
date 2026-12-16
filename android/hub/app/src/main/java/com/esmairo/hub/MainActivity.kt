@@ -1,9 +1,11 @@
 package com.esmairo.hub
 
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -14,20 +16,26 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * ESMAIRO Hub (Android) — native hub:
- * license gate, popular-app launcher, all installed apps, weather, market ticker,
- * device info and system shortcuts. Launches real Android apps via PackageManager.
+ * ESMAIRO Hub (Android) — strictly 3 tabs: Home, Tools, Settings.
+ * Unlicensed / demo users run in Free (limited) mode:
+ *   - Home: up to 5 user-added apps.
+ *   - Tools: completely locked (Weather, Market, Popular Apps, Shortcuts, Device Info, All Apps).
+ *   - Settings: license activation, language (EN/FA/AR), app info.
+ * Activating a real license key from ESMAIRO Hub Admin unlocks Tools and unlimited apps.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -48,44 +56,376 @@ class MainActivity : AppCompatActivity() {
         PopApp("Netflix", "com.netflix.mediaclient", "https://www.netflix.com", Color.parseColor("#E50914"), "N")
     )
 
+    private var currentTab = "home"
+    private var toolsBuilt = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // ---- license gate (mirror desktop: trust cached activation when offline) ----
-        val cached = LicenseStore.loadKey(this)
-        if (cached == null) {
-            startActivity(Intent(this, LicenseActivity::class.java))
-            finish()
-            return
-        }
         setContentView(R.layout.activity_main)
 
+        findViewById<Button>(R.id.tabHome).setOnClickListener { switchTab("home") }
+        findViewById<Button>(R.id.tabTools).setOnClickListener { switchTab("tools") }
+        findViewById<Button>(R.id.tabSettings).setOnClickListener { switchTab("settings") }
+
+        findViewById<View>(R.id.headerLicBadge).setOnClickListener {
+            if (LicenseStore.isRealLicensed(this)) switchTab("settings") else openLicenseScreen()
+        }
+        findViewById<Button>(R.id.homeActivateBtn).setOnClickListener { openLicenseScreen() }
+        findViewById<Button>(R.id.toolsActivateBtn).setOnClickListener { openLicenseScreen() }
+        findViewById<Button>(R.id.setActivateBtn).setOnClickListener { openLicenseScreen() }
+        findViewById<Button>(R.id.btnAddApp).setOnClickListener { showAddAppPicker() }
+
+        findViewById<Button>(R.id.setRefreshBtn).setOnClickListener { verifyLicenseOnline(showFeedback = true) }
+        findViewById<Button>(R.id.setRemoveBtn).setOnClickListener {
+            LicenseStore.clearLicense(this)
+            toolsBuilt = false
+            refreshUi()
+            Toast.makeText(this, tr("removed"), Toast.LENGTH_SHORT).show()
+        }
+
+        findViewById<Button>(R.id.langEnBtn).setOnClickListener { setLanguage("en") }
+        findViewById<Button>(R.id.langFaBtn).setOnClickListener { setLanguage("fa") }
+        findViewById<Button>(R.id.langArBtn).setOnClickListener { setLanguage("ar") }
+
+        applyDirectionAndStrings()
+        refreshUi()
+        verifyLicenseOnline(showFeedback = false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyDirectionAndStrings()
+        refreshUi()
+    }
+
+    private fun openLicenseScreen() {
+        startActivity(Intent(this, LicenseActivity::class.java))
+    }
+
+    private fun verifyLicenseOnline(showFeedback: Boolean) {
+        val key = LicenseStore.loadKey(this)
+        if (key == null) {
+            if (showFeedback) Toast.makeText(this, tr("free_mode"), Toast.LENGTH_SHORT).show()
+            return
+        }
         Thread {
-            val res = WorkerApi.checkKey(cached)
-            if (!res.ok && !res.networkError) {
-                runOnUiThread {
-                    LicenseStore.clear(this)
-                    startActivity(Intent(this, LicenseActivity::class.java))
-                    finish()
+            val res = WorkerApi.checkKey(key)
+            runOnUiThread {
+                if (!res.networkError) {
+                    if (res.ok) {
+                        LicenseStore.save(this, key, res.plan, res.expires)
+                        if (showFeedback) Toast.makeText(this, tr("licensed"), Toast.LENGTH_SHORT).show()
+                    } else {
+                        LicenseStore.clearLicense(this)
+                        toolsBuilt = false
+                        if (showFeedback) Toast.makeText(this, res.error ?: tr("free_mode"), Toast.LENGTH_LONG).show()
+                    }
+                    refreshUi()
+                } else if (showFeedback) {
+                    Toast.makeText(this, tr("offline"), Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()
+    }
 
-        buildPopular()
-        buildShortcuts()
-        buildDeviceInfo()
-        buildAllApps()
-        loadWeather()
-        loadMarket()
+    private fun setLanguage(code: String) {
+        LicenseStore.saveLang(this, code)
+        applyDirectionAndStrings()
+        refreshUi()
+    }
+
+    private fun tr(key: String): String {
+        val lang = LicenseStore.loadLang(this)
+        val table = mapOf(
+            "home" to arrayOf("Home", "خانه", "الرئيسية"),
+            "tools" to arrayOf("Tools", "ابزار", "الأدوات"),
+            "settings" to arrayOf("Settings", "تنظیمات", "الإعدادات"),
+            "free_mode" to arrayOf("Free Mode (Limited)", "حالت محدود (بدون لایسنس)", "الوضع المجاني (محدود)"),
+            "licensed" to arrayOf("Licensed", "لایسنس فعال", "مرخّص"),
+            "activate" to arrayOf("Activate License", "فعال‌سازی لایسنس", "تفعيل الترخيص"),
+            "change_key" to arrayOf("Change Key", "تغییر کلید", "تغيير المفتاح"),
+            "refresh" to arrayOf("Refresh Status", "بررسی مجدد", "تحديث الحالة"),
+            "remove_lic" to arrayOf("Remove License", "حذف لایسنس", "إزالة الترخيص"),
+            "my_apps" to arrayOf("My Apps", "برنامه‌های من", "تطبيقاتي"),
+            "add_app" to arrayOf("+ Add App", "+ افزودن برنامه", "+ إضافة تطبيق"),
+            "empty_apps" to arrayOf(
+                "No apps added yet. Tap + Add App to pin shortcuts.",
+                "هنوز برنامه‌ای اضافه نشده است. روی «+ افزودن برنامه» بزنید.",
+                "لم تتم إضافة تطبيقات بعد. اضغط على + إضافة تطبيق."
+            ),
+            "tools_locked_title" to arrayOf("Tools are locked", "بخش ابزار کاملاً بسته است", "قسم الأدوات مقفل بالكامل"),
+            "tools_locked_desc" to arrayOf(
+                "Without a valid license, Tools are completely closed and Home is limited to 5 added apps.",
+                "بدون لایسنس معتبر، بخش ابزار کاملاً بسته است و در خانه فقط می‌توانید حداکثر ۵ برنامه اضافه کنید.",
+                "بدون ترخيص صالح، قسم الأدوات مغلق بالكامل والرئيسية محدودة بـ 5 تطبيقات فقط."
+            ),
+            "tools_locked_items" to arrayOf(
+                "🔒 Weather   •   🔒 Live Market   •   🔒 Popular Apps\n🔒 System Shortcuts   •   🔒 Device Info   •   🔒 All Apps",
+                "🔒 آب‌وهوا   •   🔒 بازار زنده   •   🔒 برنامه‌های محبوب\n🔒 میانبرهای سیستم   •   🔒 مشخصات دستگاه   •   🔒 همه برنامه‌ها",
+                "🔒 الطقس   •   🔒 السوق المباشر   •   🔒 التطبيقات الشائعة\n🔒 اختصارات النظام   •   🔒 معلومات الجهاز   •   🔒 جميع التطبيقات"
+            ),
+            "limit_title" to arrayOf("Limit reached (5 / 5)", "محدودیت پر شد (۵ از ۵)", "تم بلوغ الحد (5 / 5)"),
+            "limit_msg" to arrayOf(
+                "Free mode allows adding up to 5 apps. Activate a valid license key to unlock unlimited apps and Tools.",
+                "در حالت بدون لایسنس فقط می‌توانید حداکثر ۵ برنامه اضافه کنید. برای باز کردن کامل، لایسنس معتبر فعال کنید.",
+                "يسمح الوضع المجاني بإضافة 5 تطبيقات فقط. فعّل ترخيصاً صالحاً لفتح التطبيقات غير المحدودة والأدوات."
+            ),
+            "lic_heading" to arrayOf("License", "لایسنس", "الترخيص"),
+            "lang_heading" to arrayOf("Language", "زبان", "اللغة"),
+            "about" to arrayOf(
+                "3-tab launcher: Home, Tools, Settings. Tools and unlimited apps require an active license.",
+                "ساختار ۳ تب: خانه، ابزار و تنظیمات. بخش ابزار و افزودن نامحدود برنامه نیازمند لایسنس فعال است.",
+                "مشغّل من 3 تبويبات: الرئيسية والأدوات والإعدادات. تتطلب الأدوات والتطبيقات غير المحدودة ترخيصاً نشطاً."
+            ),
+            "removed" to arrayOf("License removed. Free mode active.", "لایسنس حذف شد. حالت محدود فعال است.", "تمت إزالة الترخيص."),
+            "offline" to arrayOf("Server unreachable (offline?).", "سرور در دسترس نیست.", "تعذّر الاتصال بالخادم."),
+            "pick_app" to arrayOf("Select an app to add", "یک برنامه برای افزودن انتخاب کنید", "اختر تطبيقاً لإضافته"),
+            "remove_btn" to arrayOf("Remove", "حذف", "إزالة")
+        )
+        val idx = when (lang) { "fa" -> 1; "ar" -> 2; else -> 0 }
+        return table[key]?.get(idx) ?: key
+    }
+
+    private fun applyDirectionAndStrings() {
+        val lang = LicenseStore.loadLang(this)
+        val isRtl = lang == "fa" || lang == "ar"
+        findViewById<View>(R.id.rootLayout).layoutDirection =
+            if (isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+
+        findViewById<TextView>(R.id.homeAppsHeading).text = tr("my_apps")
+        findViewById<Button>(R.id.btnAddApp).text = tr("add_app")
+        findViewById<TextView>(R.id.homeEmptyText).text = tr("empty_apps")
+        findViewById<Button>(R.id.homeActivateBtn).text = tr("activate")
+        findViewById<TextView>(R.id.toolsLockedTitle).text = tr("tools_locked_title")
+        findViewById<TextView>(R.id.toolsLockedDesc).text = tr("tools_locked_desc")
+        findViewById<TextView>(R.id.toolsLockedItems).text = tr("tools_locked_items")
+        findViewById<Button>(R.id.toolsActivateBtn).text = tr("activate")
+        findViewById<TextView>(R.id.setLicHeading).text = tr("lic_heading")
+        findViewById<Button>(R.id.setRefreshBtn).text = tr("refresh")
+        findViewById<Button>(R.id.setRemoveBtn).text = tr("remove_lic")
+        findViewById<TextView>(R.id.setLangHeading).text = tr("lang_heading")
+        findViewById<TextView>(R.id.setAboutText).text = tr("about")
+        findViewById<Button>(R.id.tabHome).text = tr("home")
+        findViewById<Button>(R.id.tabSettings).text = tr("settings")
+        updateLangButtons(lang)
+    }
+
+    private fun updateLangButtons(lang: String) {
+        val activeColor = ContextCompat.getColor(this, R.color.primary)
+        val idleColor = ContextCompat.getColor(this, R.color.surface_alt)
+        val map = listOf(
+            "en" to findViewById<Button>(R.id.langEnBtn),
+            "fa" to findViewById<Button>(R.id.langFaBtn),
+            "ar" to findViewById<Button>(R.id.langArBtn)
+        )
+        for ((code, btn) in map) {
+            btn.backgroundTintList = ColorStateList.valueOf(if (code == lang) activeColor else idleColor)
+        }
+    }
+
+    private fun switchTab(tab: String) {
+        currentTab = tab
+        findViewById<View>(R.id.pageHome).visibility = if (tab == "home") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.pageTools).visibility = if (tab == "tools") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.pageSettings).visibility = if (tab == "settings") View.VISIBLE else View.GONE
+        updateTabButtons()
+    }
+
+    private fun updateTabButtons() {
+        val activeBg = ContextCompat.getColor(this, R.color.primary)
+        val idleBg = ContextCompat.getColor(this, R.color.surface_alt)
+        val activeTx = ContextCompat.getColor(this, R.color.text_primary)
+        val idleTx = ContextCompat.getColor(this, R.color.text_secondary)
+        val licensed = LicenseStore.isRealLicensed(this)
+
+        val tabs = listOf(
+            "home" to findViewById<Button>(R.id.tabHome),
+            "tools" to findViewById<Button>(R.id.tabTools),
+            "settings" to findViewById<Button>(R.id.tabSettings)
+        )
+        findViewById<Button>(R.id.tabTools).text = if (licensed) tr("tools") else (tr("tools") + " 🔒")
+        for ((k, btn) in tabs) {
+            val active = k == currentTab
+            btn.backgroundTintList = ColorStateList.valueOf(if (active) activeBg else idleBg)
+            btn.setTextColor(if (active) activeTx else idleTx)
+        }
+    }
+
+    private fun refreshUi() {
+        val licensed = LicenseStore.isRealLicensed(this)
+        val savedApps = LicenseStore.loadSavedApps(this)
+        val count = savedApps.size
+        val max = LicenseStore.FREE_MAX_APPS
+
+        // Header badge
+        val badge = findViewById<TextView>(R.id.headerLicBadge)
+        if (licensed) {
+            badge.text = "✓ ${tr("licensed")}"
+            badge.setTextColor(ContextCompat.getColor(this, R.color.ok))
+        } else {
+            badge.text = "🔒 $count / $max"
+            badge.setTextColor(ContextCompat.getColor(this, R.color.warn))
+        }
+
+        // Home quota card
+        findViewById<View>(R.id.homeQuotaCard).visibility = if (licensed) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.homeQuotaTitle).text = "🔒 ${tr("free_mode")}"
+        findViewById<TextView>(R.id.homeQuotaSub).text = "$count / $max  •  ${tr("tools_locked_title")}"
+
+        // Home added apps
+        renderAddedApps(savedApps)
+
+        // Tools lock vs full content
+        val lockedCard = findViewById<View>(R.id.toolsLockedCard)
+        val unlockedContent = findViewById<View>(R.id.toolsUnlockedContent)
+        if (licensed) {
+            lockedCard.visibility = View.GONE
+            unlockedContent.visibility = View.VISIBLE
+            if (!toolsBuilt) {
+                toolsBuilt = true
+                buildPopular()
+                buildShortcuts()
+                buildDeviceInfo()
+                buildAllApps()
+                loadWeather()
+                loadMarket()
+            }
+        } else {
+            lockedCard.visibility = View.VISIBLE
+            unlockedContent.visibility = View.GONE
+        }
+
+        // Settings license card
+        val setStatus = findViewById<TextView>(R.id.setLicStatus)
+        val setDetails = findViewById<TextView>(R.id.setLicDetails)
+        val setActivate = findViewById<Button>(R.id.setActivateBtn)
+        val setRemove = findViewById<Button>(R.id.setRemoveBtn)
+        if (licensed) {
+            setStatus.text = "✓ ${tr("licensed")}"
+            setStatus.setTextColor(ContextCompat.getColor(this, R.color.ok))
+            val plan = LicenseStore.loadPlan(this).uppercase()
+            val exp = LicenseStore.loadExpires(this)?.take(10) ?: "Unlimited"
+            val masked = LicenseStore.maskKey(LicenseStore.loadKey(this))
+            setDetails.text = "Plan: $plan  •  Expires: $exp\n$masked"
+            setActivate.text = tr("change_key")
+            setRemove.visibility = View.VISIBLE
+        } else {
+            setStatus.text = "🔒 ${tr("free_mode")}"
+            setStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
+            setDetails.text = "$count / $max  •  ${tr("tools_locked_desc")}"
+            setActivate.text = tr("activate")
+            setRemove.visibility = View.GONE
+        }
+
+        updateTabButtons()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    // ---------- popular apps grid ----------
+    // ---------- Home: user-added apps (capped at 5 in Free mode) ----------
+    private fun renderAddedApps(pkgs: List<String>) {
+        val emptyTv = findViewById<TextView>(R.id.homeEmptyText)
+        val container = findViewById<LinearLayout>(R.id.addedAppsContainer)
+        container.removeAllViews()
+        emptyTv.visibility = if (pkgs.isEmpty()) View.VISIBLE else View.GONE
+        val pm = packageManager
+        for (pkg in pkgs) {
+            val appInfo = try { pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { null } ?: continue
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.background = ContextCompat.getDrawable(this, R.drawable.card_bg)
+            row.setPadding(dp(12), dp(10), dp(12), dp(10))
+            val rowLp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            rowLp.bottomMargin = dp(8)
+            row.layoutParams = rowLp
+
+            val icon = ImageView(this)
+            icon.setImageDrawable(pm.getApplicationIcon(appInfo))
+            val sz = dp(38)
+            icon.layoutParams = LinearLayout.LayoutParams(sz, sz)
+
+            val label = TextView(this)
+            label.text = pm.getApplicationLabel(appInfo)
+            label.textSize = 15f
+            label.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            val lLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            lLp.marginStart = dp(12)
+            lLp.marginEnd = dp(8)
+            label.layoutParams = lLp
+
+            val rmBtn = Button(this)
+            rmBtn.text = tr("remove_btn")
+            rmBtn.isAllCaps = false
+            rmBtn.textSize = 12f
+            rmBtn.setOnClickListener {
+                LicenseStore.removeSavedApp(this, pkg)
+                refreshUi()
+            }
+
+            row.addView(icon)
+            row.addView(label)
+            row.addView(rmBtn)
+            row.setOnClickListener {
+                val li = pm.getLaunchIntentForPackage(pkg)
+                if (li != null) {
+                    li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(li)
+                }
+            }
+            container.addView(row)
+        }
+    }
+
+    private fun showAddAppPicker() {
+        val licensed = LicenseStore.isRealLicensed(this)
+        val saved = LicenseStore.loadSavedApps(this)
+        if (!licensed && saved.size >= LicenseStore.FREE_MAX_APPS) {
+            AlertDialog.Builder(this)
+                .setTitle(tr("limit_title"))
+                .setMessage(tr("limit_msg"))
+                .setPositiveButton(tr("activate")) { _, _ -> openLicenseScreen() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName != packageName && !saved.contains(it.activityInfo.packageName) }
+            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+
+        if (apps.isEmpty()) return
+        val names = apps.map { it.loadLabel(pm).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(tr("pick_app"))
+            .setItems(names) { _, which ->
+                val pkg = apps[which].activityInfo.packageName
+                val ok = LicenseStore.addSavedApp(this, pkg)
+                if (!ok) {
+                    AlertDialog.Builder(this)
+                        .setTitle(tr("limit_title"))
+                        .setMessage(tr("limit_msg"))
+                        .setPositiveButton(tr("activate")) { _, _ -> openLicenseScreen() }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+                refreshUi()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // ---------- Tools (unlocked only with a real license) ----------
     private fun buildPopular() {
         val grid = findViewById<GridLayout>(R.id.popularGrid)
+        grid.removeAllViews()
         grid.columnCount = 4
-        val cellW = resources.displayMetrics.widthPixels / 4
+        val cellW = (resources.displayMetrics.widthPixels - dp(32)) / 4
         popular.forEachIndexed { index, app ->
             val cell = LinearLayout(this)
             cell.orientation = LinearLayout.VERTICAL
@@ -99,12 +439,12 @@ class MainActivity : AppCompatActivity() {
             cell.layoutParams = lp
 
             val circle = TextView(this)
-            val size = dp(52)
+            val size = dp(50)
             circle.width = size
             circle.height = size
             circle.gravity = Gravity.CENTER
             circle.text = app.letter
-            circle.textSize = 20f
+            circle.textSize = 19f
             circle.setTextColor(Color.WHITE)
             val bg = GradientDrawable()
             bg.shape = GradientDrawable.OVAL
@@ -114,7 +454,7 @@ class MainActivity : AppCompatActivity() {
             val name = TextView(this)
             name.text = app.name
             name.textSize = 11f
-            name.setTextColor(Color.parseColor("#9AA3B2"))
+            name.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
             name.gravity = Gravity.CENTER
             name.maxLines = 1
 
@@ -131,14 +471,10 @@ class MainActivity : AppCompatActivity() {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
         } else {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)))
-            } catch (e: Exception) {
-            }
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl))) } catch (_: Exception) {}
         }
     }
 
-    // ---------- system shortcuts ----------
     private fun buildShortcuts() {
         findViewById<Button>(R.id.btnSettings).setOnClickListener { openSettings(Settings.ACTION_SETTINGS) }
         findViewById<Button>(R.id.btnWifi).setOnClickListener { openSettings(Settings.ACTION_WIFI_SETTINGS) }
@@ -149,13 +485,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSettings(action: String) {
-        try {
-            startActivity(Intent(action))
-        } catch (e: Exception) {
-        }
+        try { startActivity(Intent(action)) } catch (_: Exception) {}
     }
 
-    // ---------- device info (Android equivalent of the hardware monitor) ----------
     private fun buildDeviceInfo() {
         val tv = findViewById<TextView>(R.id.deviceInfo)
         val sb = StringBuilder()
@@ -170,22 +502,20 @@ class MainActivity : AppCompatActivity() {
             val total = stat.totalBytes / (1024L * 1024L * 1024L)
             val free = stat.availableBytes / (1024L * 1024L * 1024L)
             sb.append("Storage: ").append(free).append(" GB free of ").append(total).append(" GB\n")
-        } catch (e: Exception) {
-        }
+        } catch (_: Exception) {}
         try {
             val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val mi = ActivityManager.MemoryInfo()
             am.getMemoryInfo(mi)
             sb.append("RAM: ").append(mi.totalMem / (1024L * 1024L * 1024L)).append(" GB total, ")
                 .append(mi.availMem / (1024L * 1024L * 1024L)).append(" GB available")
-        } catch (e: Exception) {
-        }
+        } catch (_: Exception) {}
         tv.text = sb.toString()
     }
 
-    // ---------- all installed apps (the real hub launcher) ----------
     private fun buildAllApps() {
         val container = findViewById<LinearLayout>(R.id.allAppsContainer)
+        container.removeAllViews()
         val pm = packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = pm.queryIntentActivities(intent, 0)
@@ -203,8 +533,10 @@ class MainActivity : AppCompatActivity() {
             val label = TextView(this)
             label.text = ri.loadLabel(pm)
             label.textSize = 15f
-            label.setTextColor(Color.parseColor("#F2F4F8"))
-            label.setPadding(dp(14), 0, 0, 0)
+            label.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            lp.marginStart = dp(14)
+            label.layoutParams = lp
             row.addView(icon)
             row.addView(label)
             val pkg = ri.activityInfo.packageName
@@ -219,7 +551,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- weather (Open-Meteo, same API as desktop) ----------
     private fun loadWeather() {
         val temp = findViewById<TextView>(R.id.weatherTemp)
         val desc = findViewById<TextView>(R.id.weatherDesc)
@@ -244,7 +575,7 @@ class MainActivity : AppCompatActivity() {
                         if (!wind.isNaN()) append(" • Wind ").append(wind.toInt()).append(" km/h")
                     }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 runOnUiThread { desc.text = "Weather unavailable (offline?)" }
             }
         }.start()
@@ -263,7 +594,6 @@ class MainActivity : AppCompatActivity() {
         else -> "—"
     }
 
-    // ---------- market ticker (Yahoo Finance, same source as desktop Analysis tab) ----------
     private fun loadMarket() {
         val btc = findViewById<TextView>(R.id.marketBtc)
         val eth = findViewById<TextView>(R.id.marketEth)
@@ -290,7 +620,7 @@ class MainActivity : AppCompatActivity() {
             val price = meta.optDouble("regularMarketPrice", Double.NaN)
             val prev = meta.optDouble("chartPreviousClose", meta.optDouble("regularMarketPreviousClose", Double.NaN))
             if (price.isNaN()) null else Pair(price, if (prev.isNaN() || prev == 0.0) 0.0 else (price - prev) / prev * 100.0)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
