@@ -38,7 +38,7 @@
 ### ۴) تست سلامت Worker
 آدرس `https://esmairo-hub-license.pocof5-2302.workers.dev/health` را در مرورگر باز کنید. پاسخ باید شامل `"ok":true` و `"service":"ESMAIRO Hub License"` باشد.
 
-## ویژگی‌های امنیتی نسخهٔ ۲.۰
+## ویژگی‌های امنیتی نسخهٔ ۲.۱ (بدون کلید دموی داخلی)
 - کلید اصلی ادمین (`ADMIN_KEY`) دیگر در مرورگر ذخیره نمی‌شود و روی هر درخواست ارسال نمی‌گردد.
 - در زمان ورود (`POST /admin/auth/login`) یک **Session Token** تصادفی ساخته می‌شود و فقط **هش SHA-256** آن همراه با **CSRF Token** در KV ذخیره می‌گردد.
 - مقایسهٔ `ADMIN_KEY` و `CSRF Token` به‌صورت **زمان‌ثابت (Constant-time)** با SHA-256 انجام می‌شود.
