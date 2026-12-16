@@ -1,7 +1,7 @@
 {
-  "name": "esmairo-hub-admin",
-  "version": "1.0.0",
-  "description": "ESMAIRO Hub Admin Panel",
+  "name": "esmairo-hub-admin-desktop",
+  "version": "2.0.0",
+  "description": "ESMAIRO Hub Admin Panel (Desktop Shell for unified web panel)",
   "main": "main.js",
   "author": "ESMAIRO Hub",
   "license": "MIT",
@@ -16,10 +16,27 @@
   "build": {
     "appId": "com.esmairo.hub.admin",
     "productName": "ESMAIRO Hub Admin",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "renderer/**/*"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../admin",
+        "to": "admin",
+        "filter": ["**/*"]
+      }
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
       "icon": "../build/icon.ico"
     },
     "nsis": {

@@ -1,62 +1,249 @@
-// ESMAIRO-Hub License Worker
-// Admin-managed licenses backed by a Cloudflare KV namespace.
+// ESMAIRO Hub — License Worker (v2.0.0)
+// Secure, Cloudflare KV-backed license & subscription backend.
 //
-// Public:
-//   GET /                    → { ok:true, service, time }       (health)
-//   GET /check?key=...       → { ok:true, plan, expires } | { ok:false, error }  (app license gate)
+// Public endpoints:
+//   GET  /                                → health status
+//   GET  /health                          → health status
+//   GET  /check?key=...                   → verify license key (desktop & Android app gate)
+//   GET  /verify?key=...                  → alias for /check
 //
-// Admin (header: X-Admin-Key):
-//   GET    /admin/keys                        → list subscriptions
-//   POST   /admin/keys                        → create license  { key?, plan?, months?, days?, unlimited? }
-//   POST   /admin/keys/:key/extend            → add time        { months?, days? }
-//   POST   /admin/keys/:key/suspend           → suspend         { days, subtractDays? }
-//   POST   /admin/keys/:key/unsuspend         → resume
-//   POST   /admin/keys/:key/unlimited         → mark unlimited
-//   POST   /admin/keys/:key/limit             → set back to limited { months?, days? }
-//   DELETE /admin/keys/:key                   → delete license
+// Auth endpoints:
+//   POST   /admin/auth/login              → { adminKey } → opaque session token + csrfToken
+//   GET    /admin/auth/session            → current session metadata (Bearer token required)
+//   POST   /admin/auth/logout             → revoke current session (Bearer + X-CSRF-Token)
+//   GET    /admin/auth/sessions           → list active admin sessions (no raw tokens)
+//   DELETE /admin/auth/sessions/:id       → revoke one session (Bearer + X-CSRF-Token)
+//   POST   /admin/auth/revoke-all         → revoke other (or all) sessions (Bearer + X-CSRF-Token)
 //
-// Setup (see license-worker/README.md):
-//   1. KV namespace (binding: LICENSES)
-//   2. Worker secret: ADMIN_KEY (any long random string)
-//   3. Deploy this file (Wrangler CLI or Cloudflare dashboard → Workers → Edit code → Save & Deploy)
+// Admin endpoints (Authorization: Bearer <token>; mutations also require X-CSRF-Token):
+//   GET    /admin/overview                → real aggregated metrics & recent activity
+//   GET    /admin/keys                    → list/search/filter/sort/paginate licenses
+//   POST   /admin/keys                    → create license
+//   GET    /admin/keys/:key               → license details (unmasked contact)
+//   PATCH  /admin/keys/:key               → edit metadata (plan, holderName, contact, note)
+//   POST   /admin/keys/:key/extend        → add months or days
+//   POST   /admin/keys/:key/suspend       → suspend temporarily { days, subtractDays?, reason? }
+//   POST   /admin/keys/:key/unsuspend     → lift suspension
+//   POST   /admin/keys/:key/unlimited     → convert to unlimited
+//   POST   /admin/keys/:key/limit         → convert back to limited { months?, days? }
+//   POST   /admin/keys/:key/verify        → check effective client response without incrementing stats
+//   DELETE /admin/keys/:key               → delete license
+//   GET    /admin/audit                   → persistent audit log (search, filter, paginate)
+//   GET    /admin/settings                → read Worker settings
+//   PATCH  /admin/settings                → update Worker settings
+//   GET    /admin/export?format=json|csv  → export licenses (formula-injection safe CSV)
+//
+// Required Worker configuration (see license-worker/README.md):
+//   1. KV namespace binding named: LICENSES
+//   2. Secret named: ADMIN_KEY (long random string — never commit to Git)
+//   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
-const VALID_KEYS = new Set([
-  "ESMAIRO-DEMO-0000-0000-0000",
-]); // built-in demo key — always valid, cannot be deleted
+const SERVICE_NAME = "ESMAIRO Hub License";
+const SERVICE_VERSION = "2.0.0";
+const BUILT_IN_DEMO_KEY = "ESMAIRO-DEMO-0000-0000-0000";
 
-const PREFIX = "license:";
+const LICENSE_PREFIX = "license:";
+const SESSION_PREFIX = "session:";
+const AUDIT_PREFIX = "audit:";
+const LOGIN_RL_PREFIX = "rl:login:";
+const SETTINGS_KEY = "settings:global";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const MIN_MS = 60 * 1000;
+const LOCKOUT_MS = 15 * MIN_MS;
+const AUDIT_MAX_TS = 9999999999999;
+const AUDIT_KEEP_MAX = 500;
+const CHECK_STAT_THROTTLE_MS = HOUR_MS;
+const SESSION_TOUCH_THROTTLE_MS = 5 * MIN_MS;
+const MAX_KV_SCAN = 2000;
 
-function json(data, status = 200) {
+const DEFAULT_ALLOWED_ORIGINS = ["https://senfib.github.io"];
+
+const DEFAULT_SETTINGS = {
+  demoKeyEnabled: true,
+  maintenanceMode: false,
+  maintenanceMessage: "License verification is temporarily paused for maintenance. Please try again shortly.",
+  defaultPlan: "pro",
+  defaultDurationMonths: 3,
+  allowedPlans: ["pro", "standard", "trial"],
+  keyPrefix: "ESMAIRO",
+  expiringSoonDays: 7,
+  sessionTtlHours: 12,
+  maxLoginAttempts: 5,
+  checkRateLimitPerMin: 60,
+  updatedAt: null,
+};
+
+// Lightweight per-isolate rate-limit buckets for high-volume public /check requests
+// (avoids burning KV write quotas during bursts or scans).
+const publicCheckBuckets = new Map();
+
+// ---------- crypto & encoding helpers ----------
+
+const textEncoder = new TextEncoder();
+
+async function sha256Bytes(value) {
+  const buf = await crypto.subtle.digest("SHA-256", textEncoder.encode(String(value)));
+  return new Uint8Array(buf);
+}
+
+async function sha256Hex(value) {
+  const bytes = await sha256Bytes(value);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
+  return out;
+}
+
+async function timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const [ha, hb] = await Promise.all([sha256Bytes(a), sha256Bytes(b)]);
+  let diff = 0;
+  for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i];
+  return diff === 0;
+}
+
+function randomBytes(length) {
+  const buf = new Uint8Array(length);
+  crypto.getRandomValues(buf);
+  return buf;
+}
+
+function randomHex(byteLength) {
+  const bytes = randomBytes(byteLength);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
+  return out;
+}
+
+function randomBase64Url(byteLength) {
+  const bytes = randomBytes(byteLength);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function randSegHex4() {
+  const arr = new Uint16Array(1);
+  crypto.getRandomValues(arr);
+  return arr[0].toString(16).padStart(4, "0").toUpperCase();
+}
+
+function generateKey(prefix = "ESMAIRO") {
+  const cleanPrefix = normalizeKeyPrefix(prefix) || "ESMAIRO";
+  return `${cleanPrefix}-${randSegHex4()}-${randSegHex4()}-${randSegHex4()}-${randSegHex4()}`;
+}
+
+// ---------- CORS & HTTP response helpers ----------
+
+function parseAllowedOrigins(env) {
+  const raw = env && typeof env.ALLOWED_ORIGINS === "string" ? env.ALLOWED_ORIGINS : "";
+  const list = raw
+    .split(",")
+    .map(s => s.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return new Set(list.length ? list : DEFAULT_ALLOWED_ORIGINS);
+}
+
+function resolveCors(request, env, url, isPublic) {
+  const origin = request.headers.get("origin");
+  if (isPublic) {
+    return { allowed: true, allowOrigin: "*" };
+  }
+  if (!origin) {
+    return { allowed: true, allowOrigin: null };
+  }
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  if (cleanOrigin === url.origin) {
+    return { allowed: true, allowOrigin: cleanOrigin };
+  }
+  const allowlist = parseAllowedOrigins(env);
+  if (allowlist.has(cleanOrigin)) {
+    return { allowed: true, allowOrigin: cleanOrigin };
+  }
+  return { allowed: false, allowOrigin: null };
+}
+
+function buildSecurityHeaders(cors, extra = {}) {
+  const headers = {
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "cache-control": "no-store",
+    "vary": "Origin",
+    "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "access-control-allow-headers": "content-type, authorization, x-csrf-token",
+    "access-control-expose-headers": "retry-after, content-disposition",
+    ...extra,
+  };
+  if (cors && cors.allowOrigin) {
+    headers["access-control-allow-origin"] = cors.allowOrigin;
+  }
+  return headers;
+}
+
+function json(data, status = 200, cors = null, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
+    headers: buildSecurityHeaders(cors, {
       "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
-      "access-control-allow-headers": "content-type, x-admin-key",
-      "cache-control": "no-store",
-    },
+      ...extraHeaders,
+    }),
   });
 }
 
-function randSeg() {
-  return Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0").toUpperCase();
+function errJson(error, code, status, cors, extra = {}) {
+  return json({ ok: false, error, code, ...extra }, status, cors, extra.retryAfter ? { "retry-after": String(extra.retryAfter) } : {});
 }
 
-function generateKey() {
-  return `ESMAIRO-${randSeg()}-${randSeg()}-${randSeg()}-${randSeg()}`;
+// ---------- sanitization & validation helpers ----------
+
+function stripControlChars(value) {
+  return String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+}
+
+function cleanText(value, maxLen) {
+  if (value === undefined || value === null) return "";
+  return stripControlChars(value).replace(/\s+/g, " ").trim().slice(0, maxLen);
+}
+
+function cleanMultilineText(value, maxLen) {
+  if (value === undefined || value === null) return "";
+  return stripControlChars(value).trim().slice(0, maxLen);
 }
 
 function normalizeKey(value) {
   if (value === undefined || value === null) return null;
   const s = String(value).trim().toUpperCase().replace(/\s+/g, "-");
-  return /^[A-Z0-9][A-Z0-9\-]{7,63}$/.test(s) ? s : null;
+  return /^[A-Z0-9][A-Z0-9-]{7,63}$/.test(s) ? s : null;
+}
+
+function normalizeKeyPrefix(value) {
+  if (typeof value !== "string") return null;
+  const s = value.trim().toUpperCase();
+  return /^[A-Z0-9]{2,12}$/.test(s) ? s : null;
+}
+
+function normalizePlan(value) {
+  if (typeof value !== "string") return null;
+  const s = value.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_-]{0,31}$/.test(s) ? s : null;
+}
+
+function normInt(value, min, max) {
+  if (value === undefined || value === null || value === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || !Number.isInteger(num)) return null;
+  return num >= min && num <= max ? num : null;
 }
 
 function addMonths(ms, months) {
   const d = new Date(ms);
+  const targetDay = d.getUTCDate();
+  d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() + months);
+  const maxDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(targetDay, maxDay));
   return d.getTime();
 }
 
@@ -64,346 +251,1608 @@ function addDays(ms, days) {
   return ms + days * DAY_MS;
 }
 
-function normMonths(value) {
-  const n = Math.floor(Number(value));
-  return Number.isFinite(n) && n >= 1 && n <= 1200 ? n : null;
+function maskContact(contact) {
+  const s = String(contact || "").trim();
+  if (!s) return "";
+  const atIdx = s.indexOf("@");
+  if (atIdx > 0) {
+    const local = s.slice(0, atIdx);
+    const domain = s.slice(atIdx + 1);
+    const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+    return `${visible}***@${domain}`;
+  }
+  if (s.length <= 4) return "****";
+  return `${"*".repeat(Math.min(6, s.length - 3))}${s.slice(-3)}`;
 }
 
-function normDays(value) {
-  const n = Math.floor(Number(value));
-  return Number.isFinite(n) && n >= 1 && n <= 3650 ? n : null;
+function csvSafeCell(value) {
+  let s = value === undefined || value === null ? "" : String(value);
+  s = stripControlChars(s);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
 }
 
-async function parseBody(request) {
+async function parseJsonBody(request, maxBytes = 16384) {
   try {
     const text = await request.text();
     if (!text) return {};
-    return JSON.parse(text);
-  } catch (_) {
+    if (text.length > maxBytes) return { __tooLarge: true };
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed;
+  } catch {
     return null;
   }
 }
 
-function isAdmin(request, env) {
-  const expected = env && env.ADMIN_KEY;
-  const provided = request.headers.get("x-admin-key");
-  return Boolean(expected) && Boolean(provided) && provided === String(expected);
+async function getIpHash(request) {
+  const cfIp = request.headers.get("cf-connecting-ip");
+  const xff = request.headers.get("x-forwarded-for");
+  const ip = (cfIp || (xff ? xff.split(",")[0] : "") || "unknown").trim();
+  const hex = await sha256Hex("esmairo-ip:" + ip);
+  return hex.slice(0, 16);
 }
 
-function adminNotConfigured() {
-  return json(
-    {
-      ok: false,
-      error:
-        "Admin is not configured. Open the Worker (Workers & Pages → esmairo-hub-license → Settings → Variables and Secrets) and add a Secret named ADMIN_KEY with a random string, then deploy.",
-    },
-    503
-  );
+// ---------- KV helpers ----------
+
+async function listAllKeys(env, prefix, limit = MAX_KV_SCAN) {
+  const keys = [];
+  let cursor = undefined;
+  while (keys.length < limit) {
+    const page = await env.LICENSES.list(cursor ? { prefix, cursor, limit: 1000 } : { prefix, limit: 1000 });
+    const batch = Array.isArray(page.keys) ? page.keys : [];
+    for (const item of batch) {
+      keys.push(item);
+      if (keys.length >= limit) break;
+    }
+    if (page.list_complete || !page.cursor) break;
+    cursor = page.cursor;
+  }
+  return keys;
 }
 
-function unauthorized() {
-  return json({ ok: false, error: "Wrong or missing admin key." }, 401);
+async function readSettings(env) {
+  if (!env || !env.LICENSES) return { ...DEFAULT_SETTINGS };
+  try {
+    const stored = await env.LICENSES.get(SETTINGS_KEY, "json");
+    if (!stored || typeof stored !== "object") return { ...DEFAULT_SETTINGS };
+    const allowedPlans = Array.isArray(stored.allowedPlans)
+      ? stored.allowedPlans.map(normalizePlan).filter(Boolean).slice(0, 20)
+      : [...DEFAULT_SETTINGS.allowedPlans];
+    if (!allowedPlans.length) allowedPlans.push("pro");
+    const defaultPlan = allowedPlans.includes(stored.defaultPlan) ? stored.defaultPlan : allowedPlans[0];
+    return {
+      demoKeyEnabled: typeof stored.demoKeyEnabled === "boolean" ? stored.demoKeyEnabled : DEFAULT_SETTINGS.demoKeyEnabled,
+      maintenanceMode: typeof stored.maintenanceMode === "boolean" ? stored.maintenanceMode : DEFAULT_SETTINGS.maintenanceMode,
+      maintenanceMessage: cleanText(stored.maintenanceMessage, 200) || DEFAULT_SETTINGS.maintenanceMessage,
+      defaultPlan,
+      defaultDurationMonths: normInt(stored.defaultDurationMonths, 1, 120) ?? DEFAULT_SETTINGS.defaultDurationMonths,
+      allowedPlans: [...new Set(allowedPlans)],
+      keyPrefix: normalizeKeyPrefix(stored.keyPrefix) || DEFAULT_SETTINGS.keyPrefix,
+      expiringSoonDays: normInt(stored.expiringSoonDays, 1, 90) ?? DEFAULT_SETTINGS.expiringSoonDays,
+      sessionTtlHours: normInt(stored.sessionTtlHours, 1, 168) ?? DEFAULT_SETTINGS.sessionTtlHours,
+      maxLoginAttempts: normInt(stored.maxLoginAttempts, 3, 20) ?? DEFAULT_SETTINGS.maxLoginAttempts,
+      checkRateLimitPerMin: normInt(stored.checkRateLimitPerMin, 10, 600) ?? DEFAULT_SETTINGS.checkRateLimitPerMin,
+      updatedAt: typeof stored.updatedAt === "number" ? stored.updatedAt : null,
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+async function writeAudit(env, { action, targetKey = null, details = "", ok = true, ipHash = "unknown" }) {
+  if (!env || !env.LICENSES) return;
+  try {
+    const now = Date.now();
+    const sortKey = String(Math.max(0, AUDIT_MAX_TS - now)).padStart(13, "0");
+    const id = `${sortKey}-${randomHex(4)}`;
+    const entry = {
+      id,
+      action: cleanText(action, 64),
+      targetKey: targetKey ? cleanText(targetKey, 64) : null,
+      details: cleanText(details, 260),
+      ok: Boolean(ok),
+      ipHash: cleanText(ipHash, 16),
+      timestamp: now,
+    };
+    await env.LICENSES.put(AUDIT_PREFIX + id, JSON.stringify(entry));
+    // Opportunistic pruning (~5% of writes) to cap KV growth
+    const roll = randomBytes(1)[0];
+    if (roll < 13) {
+      const all = await listAllKeys(env, AUDIT_PREFIX, AUDIT_KEEP_MAX + 100);
+      if (all.length > AUDIT_KEEP_MAX) {
+        const toDelete = all.slice(AUDIT_KEEP_MAX);
+        await Promise.all(toDelete.map(k => env.LICENSES.delete(k.name)));
+      }
+    }
+  } catch (err) {
+    console.error("audit write failed:", err && err.message ? err.message : err);
+  }
 }
 
 async function readLicense(env, key) {
-  const raw = await env.LICENSES.get(PREFIX + key, "json");
-  if (!raw || typeof raw !== "object") return null;
-  if (!raw || typeof raw.key !== "string" || typeof raw.plan !== "string") return null;
+  const raw = await env.LICENSES.get(LICENSE_PREFIX + key, "json");
+  if (!raw || typeof raw !== "object" || typeof raw.key !== "string" || typeof raw.plan !== "string") {
+    return null;
+  }
   return raw;
 }
 
 async function writeLicense(env, lic) {
-  await env.LICENSES.put(PREFIX + lic.key, JSON.stringify(lic));
+  await env.LICENSES.put(LICENSE_PREFIX + lic.key, JSON.stringify(lic));
 }
 
-function licenseView(lic) {
-  const now = Date.now();
-  let remainingDays = null;
-  let status = "active";
-  if (lic.suspension && lic.suspension.until > now) {
-    status = "suspended";
-  } else if (lic.unlimited) {
-    status = "unlimited";
-  } else if (lic.expiresAt && lic.expiresAt <= now) {
-    status = "expired";
-  } else {
-    remainingDays = Math.max(0, Math.ceil((lic.expiresAt - now) / DAY_MS));
-  }
+async function loadAllLicenses(env) {
+  const items = await listAllKeys(env, LICENSE_PREFIX);
+  const results = await Promise.all(
+    items.map(async item => {
+      try {
+        const raw = await env.LICENSES.get(item.name, "json");
+        if (raw && typeof raw === "object" && typeof raw.key === "string" && typeof raw.plan === "string") {
+          return raw;
+        }
+      } catch {
+        // skip corrupted record
+      }
+      return null;
+    })
+  );
+  return results.filter(Boolean);
+}
+
+// ---------- license state computation ----------
+
+function isBuiltIn(key) {
+  return key === BUILT_IN_DEMO_KEY;
+}
+
+function getActiveSuspension(lic, now = Date.now()) {
+  if (!lic || !lic.suspension || typeof lic.suspension !== "object") return null;
+  const until = Number(lic.suspension.until);
+  if (!Number.isFinite(until) || until <= now) return null;
   return {
-    key: lic.key,
-    plan: lic.plan,
-    createdAt: lic.createdAt,
-    expiresAt: lic.unlimited ? null : lic.expiresAt,
-    unlimited: Boolean(lic.unlimited),
-    suspension: lic.suspension ? { until: lic.suspension.until, subtractDays: Boolean(lic.suspension.subtractDays) } : null,
-    status,
-    remainingDays,
+    from: Number(lic.suspension.from) || now,
+    until,
+    subtractDays: Boolean(lic.suspension.subtractDays),
+    reason: cleanText(lic.suspension.reason, 200),
   };
 }
 
-function checkLicense(lic) {
+function licenseView(lic, settings, { includeSensitive = false } = {}) {
   const now = Date.now();
-  if (lic.suspension && lic.suspension.until > now) {
-    const until = new Date(lic.suspension.until).toISOString().slice(0, 10);
-    return { ok: false, error: `License suspended until ${until}. Contact the admin.` };
+  const activeSusp = getActiveSuspension(lic, now);
+  let remainingDays = null;
+  let status = "active";
+
+  if (isBuiltIn(lic.key)) {
+    status = "built-in";
+  } else if (activeSusp) {
+    status = "suspended";
+    if (!lic.unlimited && lic.expiresAt) {
+      remainingDays = Math.max(0, Math.ceil((lic.expiresAt - now) / DAY_MS));
+    }
+  } else if (lic.unlimited) {
+    status = "unlimited";
+  } else if (!lic.expiresAt || lic.expiresAt <= now) {
+    status = "expired";
+    remainingDays = 0;
+  } else {
+    remainingDays = Math.max(0, Math.ceil((lic.expiresAt - now) / DAY_MS));
+  }
+
+  const expiringSoon =
+    status === "active" &&
+    remainingDays !== null &&
+    remainingDays <= (settings ? settings.expiringSoonDays : DEFAULT_SETTINGS.expiringSoonDays);
+
+  const contactRaw = cleanText(lic.contact, 120);
+
+  return {
+    key: lic.key,
+    plan: lic.plan,
+    holderName: cleanText(lic.holderName, 80),
+    contact: includeSensitive ? contactRaw : maskContact(contactRaw),
+    hasContact: Boolean(contactRaw),
+    note: cleanMultilineText(lic.note, 300),
+    createdAt: typeof lic.createdAt === "number" ? lic.createdAt : null,
+    updatedAt: typeof lic.updatedAt === "number" ? lic.updatedAt : null,
+    expiresAt: lic.unlimited ? null : (typeof lic.expiresAt === "number" ? lic.expiresAt : null),
+    unlimited: Boolean(lic.unlimited),
+    suspension: activeSusp,
+    hadExpiredSuspension: Boolean(!activeSusp && lic.suspension && lic.suspension.until <= now),
+    status,
+    expiringSoon,
+    remainingDays,
+    checkCount: typeof lic.checkCount === "number" ? lic.checkCount : 0,
+    lastCheckedAt: typeof lic.lastCheckedAt === "number" ? lic.lastCheckedAt : null,
+    builtIn: isBuiltIn(lic.key),
+    builtInEnabled: isBuiltIn(lic.key) ? Boolean(settings ? settings.demoKeyEnabled : true) : undefined,
+  };
+}
+
+function demoLicenseObject(settings) {
+  return {
+    key: BUILT_IN_DEMO_KEY,
+    plan: "pro",
+    holderName: "Built-in demo key",
+    contact: "",
+    note: settings && settings.demoKeyEnabled
+      ? "Enabled in Worker settings. Cannot be edited or deleted."
+      : "Currently disabled in Worker settings.",
+    createdAt: null,
+    updatedAt: settings && settings.updatedAt ? settings.updatedAt : null,
+    expiresAt: null,
+    unlimited: true,
+    suspension: null,
+    checkCount: 0,
+    lastCheckedAt: null,
+  };
+}
+
+function evaluatePublicCheck(lic, settings, now = Date.now()) {
+  if (settings.maintenanceMode) {
+    return {
+      status: 503,
+      body: {
+        ok: false,
+        error: settings.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage,
+      },
+    };
+  }
+  if (isBuiltIn(lic.key)) {
+    if (!settings.demoKeyEnabled) {
+      return { status: 403, body: { ok: false, error: "Demo license key is currently disabled." } };
+    }
+    return { status: 200, body: { ok: true, plan: "pro", expires: null } };
+  }
+  const activeSusp = getActiveSuspension(lic, now);
+  if (activeSusp) {
+    const until = new Date(activeSusp.until).toISOString().slice(0, 10);
+    return { status: 403, body: { ok: false, error: `License suspended until ${until}. Contact the admin.` } };
   }
   if (lic.unlimited) {
-    return { ok: true, plan: lic.plan, expires: null };
+    return { status: 200, body: { ok: true, plan: lic.plan, expires: null } };
   }
-  if (lic.expiresAt && lic.expiresAt <= now) {
-    return { ok: false, error: "License expired. Contact the admin." };
+  if (!lic.expiresAt || lic.expiresAt <= now) {
+    return { status: 403, body: { ok: false, error: "License expired. Contact the admin." } };
   }
-  return { ok: true, plan: lic.plan, expires: new Date(lic.expiresAt).toISOString() };
+  return { status: 200, body: { ok: true, plan: lic.plan, expires: new Date(lic.expiresAt).toISOString() } };
 }
 
-function isBuiltIn(key) {
-  return VALID_KEYS.has(key);
+// ---------- rate limiting ----------
+
+function checkPublicRateLimit(ipHash, limitPerMin) {
+  const now = Date.now();
+  const windowKey = Math.floor(now / MIN_MS);
+  // Periodically prune stale entries so Map stays bounded
+  if (publicCheckBuckets.size > 500) {
+    for (const [k, v] of publicCheckBuckets) {
+      if (v.window < windowKey - 1) publicCheckBuckets.delete(k);
+    }
+  }
+  const cur = publicCheckBuckets.get(ipHash);
+  if (!cur || cur.window !== windowKey) {
+    publicCheckBuckets.set(ipHash, { window: windowKey, count: 1 });
+    return { allowed: true, retryAfter: 0 };
+  }
+  if (cur.count >= limitPerMin) {
+    const retryAfter = Math.max(1, Math.ceil(((windowKey + 1) * MIN_MS - now) / 1000));
+    return { allowed: false, retryAfter };
+  }
+  cur.count += 1;
+  return { allowed: true, retryAfter: 0 };
 }
 
-async function createLicense(request, env, url) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  const body = await parseBody(request);
-  if (body === null) return json({ ok: false, error: "Body must be JSON." }, 400);
+async function readLoginRateLimit(env, ipHash) {
+  try {
+    const raw = await env.LICENSES.get(LOGIN_RL_PREFIX + ipHash, "json");
+    if (!raw || typeof raw !== "object") return { count: 0, windowStart: Date.now(), lockedUntil: 0 };
+    return raw;
+  } catch {
+    return { count: 0, windowStart: Date.now(), lockedUntil: 0 };
+  }
+}
 
-  const plan = body && typeof body.plan === "string" && body.plan.trim() ? body.plan.trim().toLowerCase().slice(0, 32) : "pro";
+async function recordLoginFailure(env, ipHash, maxAttempts) {
+  const now = Date.now();
+  const current = await readLoginRateLimit(env, ipHash);
+  const expiredWindow = !current.windowStart || now - current.windowStart > LOCKOUT_MS;
+  const count = expiredWindow ? 1 : (Number(current.count) || 0) + 1;
+  const lockedUntil = count >= maxAttempts ? now + LOCKOUT_MS : 0;
+  await env.LICENSES.put(
+    LOGIN_RL_PREFIX + ipHash,
+    JSON.stringify({ count, windowStart: expiredWindow ? now : current.windowStart, lockedUntil }),
+    { expirationTtl: 1800 }
+  );
+  return { count, lockedUntil, remainingAttempts: Math.max(0, maxAttempts - count) };
+}
 
-  let key = null;
-  if (body.key !== undefined && body.key !== null && body.key !== "") {
+async function clearLoginRateLimit(env, ipHash) {
+  try {
+    await env.LICENSES.delete(LOGIN_RL_PREFIX + ipHash);
+  } catch {
+    // non-fatal
+  }
+}
+
+// ---------- admin auth & session verification ----------
+
+function configNotReadyError(env) {
+  if (!env || !env.LICENSES) {
+    return {
+      error: "Storage binding LICENSES is not configured on the Worker.",
+      code: "STORAGE_NOT_CONFIGURED",
+    };
+  }
+  if (!env.ADMIN_KEY || String(env.ADMIN_KEY).trim().length < 8) {
+    return {
+      error: "Admin secret ADMIN_KEY is not configured (or shorter than 8 characters) on the Worker.",
+      code: "AUTH_NOT_CONFIGURED",
+    };
+  }
+  return null;
+}
+
+function getBearerToken(request) {
+  const header = request.headers.get("authorization") || "";
+  const m = /^Bearer\s+([A-Za-z0-9_-]{24,128})$/.exec(header.trim());
+  return m ? m[1] : null;
+}
+
+async function requireAdminSession(request, env, cors, { requireCsrf = false } = {}) {
+  const notReady = configNotReadyError(env);
+  if (notReady) {
+    return { ok: false, response: errJson(notReady.error, notReady.code, 503, cors) };
+  }
+  const token = getBearerToken(request);
+  if (!token) {
+    return { ok: false, response: errJson("Authentication required.", "UNAUTHORIZED", 401, cors) };
+  }
+  const tokenHash = await sha256Hex(token);
+  const sessionKey = SESSION_PREFIX + tokenHash;
+  const session = await env.LICENSES.get(sessionKey, "json");
+  const now = Date.now();
+  if (!session || typeof session !== "object" || !session.expiresAt || session.expiresAt <= now) {
+    return { ok: false, response: errJson("Session expired or invalid. Please sign in again.", "UNAUTHORIZED", 401, cors) };
+  }
+  if (requireCsrf) {
+    const providedCsrf = request.headers.get("x-csrf-token") || "";
+    if (!providedCsrf) {
+      return { ok: false, response: errJson("Missing CSRF token.", "CSRF_INVALID", 403, cors) };
+    }
+    const providedHash = await sha256Hex(providedCsrf);
+    const validCsrf = await timingSafeEqualStr(providedHash, String(session.csrfHash || ""));
+    if (!validCsrf) {
+      return { ok: false, response: errJson("Invalid CSRF token.", "CSRF_INVALID", 403, cors) };
+    }
+  }
+  if (now - (session.lastSeenAt || 0) > SESSION_TOUCH_THROTTLE_MS) {
+    const remainingTtlSec = Math.max(60, Math.ceil((session.expiresAt - now) / 1000));
+    session.lastSeenAt = now;
+    try {
+      await env.LICENSES.put(sessionKey, JSON.stringify(session), { expirationTtl: remainingTtlSec });
+    } catch {
+      // non-fatal
+    }
+  }
+  const ipHash = await getIpHash(request);
+  return { ok: true, session, sessionKey, ipHash };
+}
+
+// ---------- auth handlers ----------
+
+async function handleLogin(request, env, cors) {
+  const notReady = configNotReadyError(env);
+  if (notReady) return errJson(notReady.error, notReady.code, 503, cors);
+
+  const ipHash = await getIpHash(request);
+  const settings = await readSettings(env);
+  const now = Date.now();
+
+  const rl = await readLoginRateLimit(env, ipHash);
+  if (rl.lockedUntil && rl.lockedUntil > now) {
+    const retryAfter = Math.max(1, Math.ceil((rl.lockedUntil - now) / 1000));
+    return errJson(
+      "Too many failed login attempts. Try again later.",
+      "RATE_LIMITED",
+      429,
+      cors,
+      { retryAfter }
+    );
+  }
+
+  const body = await parseJsonBody(request, 2048);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body || typeof body.adminKey !== "string" || !body.adminKey.trim()) {
+    return errJson("Admin key is required.", "BAD_REQUEST", 400, cors);
+  }
+
+  const provided = body.adminKey.trim();
+  const valid = await timingSafeEqualStr(provided, String(env.ADMIN_KEY));
+  if (!valid) {
+    const res = await recordLoginFailure(env, ipHash, settings.maxLoginAttempts);
+    await writeAudit(env, {
+      action: "auth.login.failed",
+      details: res.lockedUntil
+        ? `Invalid admin key; IP locked out for 15m (${res.count} attempts)`
+        : `Invalid admin key (${res.count}/${settings.maxLoginAttempts})`,
+      ok: false,
+      ipHash,
+    });
+    if (res.lockedUntil > now) {
+      const retryAfter = Math.max(1, Math.ceil((res.lockedUntil - now) / 1000));
+      return errJson("Too many failed login attempts. Try again later.", "RATE_LIMITED", 429, cors, { retryAfter });
+    }
+    return errJson(
+      `Invalid admin key. ${res.remainingAttempts} attempt(s) remaining before temporary lockout.`,
+      "INVALID_CREDENTIALS",
+      401,
+      cors,
+      { remainingAttempts: res.remainingAttempts }
+    );
+  }
+
+  await clearLoginRateLimit(env, ipHash);
+
+  const ttlMs = settings.sessionTtlHours * HOUR_MS;
+  const ttlSec = Math.max(3600, Math.floor(ttlMs / 1000));
+  const sessionToken = randomBase64Url(32);
+  const csrfToken = randomBase64Url(24);
+  const sessionId = randomHex(8);
+  const [tokenHash, csrfHash] = await Promise.all([sha256Hex(sessionToken), sha256Hex(csrfToken)]);
+
+  const sessionRecord = {
+    id: sessionId,
+    tokenHash,
+    csrfHash,
+    createdAt: now,
+    lastSeenAt: now,
+    expiresAt: now + ttlMs,
+    ipHash,
+    userAgent: cleanText(request.headers.get("user-agent"), 120) || "Unknown device",
+  };
+  await env.LICENSES.put(SESSION_PREFIX + tokenHash, JSON.stringify(sessionRecord), { expirationTtl: ttlSec });
+
+  await writeAudit(env, {
+    action: "auth.login.success",
+    details: `Session ${sessionId} started (TTL ${settings.sessionTtlHours}h)`,
+    ok: true,
+    ipHash,
+  });
+
+  return json(
+    {
+      ok: true,
+      token: sessionToken,
+      csrfToken,
+      session: {
+        id: sessionId,
+        createdAt: now,
+        expiresAt: sessionRecord.expiresAt,
+        ttlMs,
+        ipHash,
+      },
+    },
+    200,
+    cors
+  );
+}
+
+async function handleGetSession(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+  const { session } = auth;
+  return json(
+    {
+      ok: true,
+      session: {
+        id: session.id,
+        createdAt: session.createdAt,
+        lastSeenAt: session.lastSeenAt,
+        expiresAt: session.expiresAt,
+        ipHash: session.ipHash,
+        userAgent: session.userAgent,
+      },
+    },
+    200,
+    cors
+  );
+}
+
+async function handleLogout(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+  await env.LICENSES.delete(auth.sessionKey);
+  await writeAudit(env, {
+    action: "auth.logout",
+    details: `Session ${auth.session.id} signed out`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+  return json({ ok: true }, 200, cors);
+}
+
+async function handleListSessions(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+  const now = Date.now();
+  const keys = await listAllKeys(env, SESSION_PREFIX, 100);
+  const rawSessions = await Promise.all(keys.map(item => env.LICENSES.get(item.name, "json").catch(() => null)));
+  const sessions = [];
+  for (const s of rawSessions) {
+    if (!s || typeof s !== "object" || !s.expiresAt || s.expiresAt <= now) continue;
+    sessions.push({
+      id: s.id,
+      createdAt: s.createdAt,
+      lastSeenAt: s.lastSeenAt,
+      expiresAt: s.expiresAt,
+      ipHash: s.ipHash,
+      userAgent: s.userAgent,
+      isCurrent: s.id === auth.session.id,
+    });
+  }
+  sessions.sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+  return json({ ok: true, sessions }, 200, cors);
+}
+
+async function handleRevokeSession(request, env, cors, sessionId) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+  if (!/^[a-f0-9]{16}$/.test(sessionId)) {
+    return errJson("Invalid session identifier.", "BAD_REQUEST", 400, cors);
+  }
+  const keys = await listAllKeys(env, SESSION_PREFIX, 100);
+  let target = null;
+  for (const item of keys) {
+    const s = await env.LICENSES.get(item.name, "json");
+    if (s && s.id === sessionId) {
+      target = item.name;
+      break;
+    }
+  }
+  if (!target) return errJson("Session not found.", "NOT_FOUND", 404, cors);
+  await env.LICENSES.delete(target);
+  await writeAudit(env, {
+    action: "auth.session.revoke",
+    details: `Revoked session ${sessionId}`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+  return json({ ok: true, revoked: sessionId, revokedCurrent: sessionId === auth.session.id }, 200, cors);
+}
+
+async function handleRevokeAllSessions(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+  const body = await parseJsonBody(request, 1024);
+  if (body === null || (body && body.__tooLarge)) {
+    return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+  }
+  const includeCurrent = Boolean(body.includeCurrent);
+  const keys = await listAllKeys(env, SESSION_PREFIX, 200);
+  let count = 0;
+  for (const item of keys) {
+    if (!includeCurrent && item.name === auth.sessionKey) continue;
+    await env.LICENSES.delete(item.name);
+    count += 1;
+  }
+  await writeAudit(env, {
+    action: "auth.session.revoke_all",
+    details: includeCurrent ? `Revoked all ${count} session(s) including current` : `Revoked ${count} other session(s)`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+  return json({ ok: true, revokedCount: count, signedOutCurrent: includeCurrent }, 200, cors);
+}
+
+// ---------- overview handler ----------
+
+async function handleOverview(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+
+  const settings = await readSettings(env);
+  const now = Date.now();
+  const [rawLicenses, auditKeys, sessionKeys] = await Promise.all([
+    loadAllLicenses(env),
+    listAllKeys(env, AUDIT_PREFIX, 6),
+    listAllKeys(env, SESSION_PREFIX, 100),
+  ]);
+
+  const counts = {
+    total: rawLicenses.length,
+    active: 0,
+    unlimited: 0,
+    suspended: 0,
+    expired: 0,
+    expiringSoon: 0,
+    recentChecks24h: 0,
+    totalChecks: 0,
+  };
+  const planMap = {};
+  const expiringList = [];
+
+  for (const lic of rawLicenses) {
+    const view = licenseView(lic, settings);
+    if (view.status === "active") counts.active += 1;
+    else if (view.status === "unlimited") counts.unlimited += 1;
+    else if (view.status === "suspended") counts.suspended += 1;
+    else if (view.status === "expired") counts.expired += 1;
+
+    if (view.expiringSoon) {
+      counts.expiringSoon += 1;
+      expiringList.push(view);
+    }
+    planMap[view.plan] = (planMap[view.plan] || 0) + 1;
+    counts.totalChecks += view.checkCount || 0;
+    if (view.lastCheckedAt && now - view.lastCheckedAt <= DAY_MS) {
+      counts.recentChecks24h += 1;
+    }
+  }
+
+  expiringList.sort((a, b) => (a.expiresAt || Infinity) - (b.expiresAt || Infinity));
+
+  const [rawAuditList, rawSessionList] = await Promise.all([
+    Promise.all(auditKeys.map(item => env.LICENSES.get(item.name, "json").catch(() => null))),
+    Promise.all(sessionKeys.map(item => env.LICENSES.get(item.name, "json").catch(() => null))),
+  ]);
+  const recentAudit = rawAuditList.filter(entry => entry && typeof entry === "object");
+  const activeSessions = rawSessionList.filter(s => s && typeof s.expiresAt === "number" && s.expiresAt > now).length;
+
+  const planBreakdown = Object.entries(planMap)
+    .map(([plan, count]) => ({ plan, count }))
+    .sort((a, b) => b.count - a.count);
+
+  return json(
+    {
+      ok: true,
+      service: SERVICE_NAME,
+      version: SERVICE_VERSION,
+      serverTime: now,
+      counts,
+      demoKey: {
+        key: BUILT_IN_DEMO_KEY,
+        enabled: settings.demoKeyEnabled,
+      },
+      maintenanceMode: settings.maintenanceMode,
+      expiringSoonDays: settings.expiringSoonDays,
+      activeSessions,
+      planBreakdown,
+      expiringSoonList: expiringList.slice(0, 6),
+      recentAudit,
+      settingsUpdatedAt: settings.updatedAt,
+    },
+    200,
+    cors
+  );
+}
+
+// ---------- license list / CRUD handlers ----------
+
+function matchesSearch(view, query) {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return (
+    view.key.toLowerCase().includes(q) ||
+    view.plan.toLowerCase().includes(q) ||
+    view.holderName.toLowerCase().includes(q) ||
+    view.note.toLowerCase().includes(q)
+  );
+}
+
+function sortViews(list, sortKey) {
+  const byCreatedDesc = (a, b) => {
+    if (a.builtIn !== b.builtIn) return a.builtIn ? 1 : -1;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  };
+  switch (sortKey) {
+    case "created_asc":
+      return list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    case "expires_asc":
+      return list.sort((a, b) => (a.expiresAt ?? Number.MAX_SAFE_INTEGER) - (b.expiresAt ?? Number.MAX_SAFE_INTEGER));
+    case "expires_desc":
+      return list.sort((a, b) => (b.expiresAt ?? -1) - (a.expiresAt ?? -1));
+    case "key_asc":
+      return list.sort((a, b) => a.key.localeCompare(b.key));
+    case "key_desc":
+      return list.sort((a, b) => b.key.localeCompare(a.key));
+    case "last_check_desc":
+      return list.sort((a, b) => (b.lastCheckedAt || 0) - (a.lastCheckedAt || 0));
+    case "checks_desc":
+      return list.sort((a, b) => (b.checkCount || 0) - (a.checkCount || 0));
+    case "created_desc":
+    default:
+      return list.sort(byCreatedDesc);
+  }
+}
+
+async function handleListKeys(request, env, url, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+
+  const settings = await readSettings(env);
+  const rawLicenses = await loadAllLicenses(env);
+  const includeBuiltIn = url.searchParams.get("includeBuiltIn") !== "false";
+
+  const views = rawLicenses.map(l => licenseView(l, settings, { includeSensitive: false }));
+  if (includeBuiltIn) {
+    views.push(licenseView(demoLicenseObject(settings), settings, { includeSensitive: false }));
+  }
+
+  const q = cleanText(url.searchParams.get("q") || "", 80);
+  const statusFilter = cleanText(url.searchParams.get("status") || "all", 24).toLowerCase();
+  const planFilter = cleanText(url.searchParams.get("plan") || "all", 32).toLowerCase();
+  const sort = cleanText(url.searchParams.get("sort") || "created_desc", 24).toLowerCase();
+  const page = normInt(url.searchParams.get("page"), 1, 10000) ?? 1;
+  const pageSize = normInt(url.searchParams.get("pageSize"), 5, 100) ?? 25;
+
+  const filtered = views.filter(v => {
+    if (!matchesSearch(v, q)) return false;
+    if (statusFilter && statusFilter !== "all") {
+      if (statusFilter === "expiring_soon") {
+        if (!v.expiringSoon) return false;
+      } else if (v.status !== statusFilter) {
+        return false;
+      }
+    }
+    if (planFilter && planFilter !== "all" && v.plan !== planFilter) return false;
+    return true;
+  });
+
+  sortViews(filtered, sort);
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const items = filtered.slice(start, start + pageSize);
+
+  const availablePlans = [...new Set([...settings.allowedPlans, ...views.map(v => v.plan)])].sort();
+
+  return json(
+    {
+      ok: true,
+      items,
+      total,
+      page: safePage,
+      pageSize,
+      totalPages,
+      availablePlans,
+      serverTime: Date.now(),
+    },
+    200,
+    cors
+  );
+}
+
+async function handleGetKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+
+  const settings = await readSettings(env);
+  if (isBuiltIn(key)) {
+    return json({ ok: true, license: licenseView(demoLicenseObject(settings), settings, { includeSensitive: true }) }, 200, cors);
+  }
+  const lic = await readLicense(env, key);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
+}
+
+async function handleCreateKey(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const body = await parseJsonBody(request);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const settings = await readSettings(env);
+  const plan = body.plan !== undefined && body.plan !== "" ? normalizePlan(body.plan) : settings.defaultPlan;
+  if (!plan) return errJson("Plan must be 1–32 chars (lowercase letters, digits, dash, underscore).", "VALIDATION_ERROR", 400, cors);
+  if (!settings.allowedPlans.includes(plan)) {
+    return errJson(`Plan "${plan}" is not in allowed plans (${settings.allowedPlans.join(", ")}).`, "VALIDATION_ERROR", 400, cors);
+  }
+
+  let key;
+  if (body.key !== undefined && body.key !== null && String(body.key).trim() !== "") {
     key = normalizeKey(body.key);
-    if (!key) return json({ ok: false, error: "Key must be 8–64 characters (A–Z, 0–9, dash)." }, 400);
+    if (!key) return errJson("Key must be 8–64 characters (A–Z, 0–9, dash).", "VALIDATION_ERROR", 400, cors);
   } else {
-    key = generateKey();
+    key = generateKey(settings.keyPrefix);
+    // Avoid rare collision
+    for (let i = 0; i < 3; i++) {
+      if (!isBuiltIn(key) && !(await readLicense(env, key))) break;
+      key = generateKey(settings.keyPrefix);
+    }
   }
+
+  if (isBuiltIn(key)) return errJson("This key is built in and cannot be created.", "CONFLICT", 409, cors);
+  if (await readLicense(env, key)) return errJson("This license key already exists.", "CONFLICT", 409, cors);
 
   const unlimited = Boolean(body.unlimited);
-  const months = normMonths(body.months);
-  const days = normDays(body.days);
-
+  const months = normInt(body.months, 1, 1200);
+  const days = normInt(body.days, 1, 3650);
   if (!unlimited && months === null && days === null) {
-    return json({ ok: false, error: "Provide months (1–1200), days (1–3650) or unlimited: true." }, 400);
+    return errJson("Provide months (1–1200), days (1–3650), or unlimited: true.", "VALIDATION_ERROR", 400, cors);
+  }
+  if (!unlimited && body.months !== undefined && body.months !== null && body.months !== "" && months === null) {
+    return errJson("Months must be an integer between 1 and 1200.", "VALIDATION_ERROR", 400, cors);
+  }
+  if (!unlimited && body.days !== undefined && body.days !== null && body.days !== "" && days === null) {
+    return errJson("Days must be an integer between 1 and 3650.", "VALIDATION_ERROR", 400, cors);
   }
 
-  if (isBuiltIn(key)) {
-    return json({ ok: false, error: "This key is built in and cannot be created here." }, 409);
-  }
-  if (await readLicense(env, key)) {
-    return json({ ok: false, error: "This key already exists." }, 409);
-  }
-
-  const expiresAt = unlimited ? null : months !== null ? addMonths(Date.now(), months) : addDays(Date.now(), days);
+  const now = Date.now();
+  const expiresAt = unlimited ? null : (months !== null ? addMonths(now, months) : addDays(now, days));
+  const holderName = cleanText(body.holderName, 80);
+  const contact = cleanText(body.contact, 120);
+  const note = cleanMultilineText(body.note, 300);
 
   const lic = {
     key,
     plan,
-    createdAt: Date.now(),
+    holderName,
+    contact,
+    note,
+    createdAt: now,
+    updatedAt: now,
     expiresAt,
     unlimited,
     suspension: null,
+    checkCount: 0,
+    lastCheckedAt: null,
   };
   await writeLicense(env, lic);
-  return json({ ok: true, license: licenseView(lic) });
+
+  const durationDesc = unlimited ? "unlimited" : (months !== null ? `${months} month(s)` : `${days} day(s)`);
+  await writeAudit(env, {
+    action: "license.create",
+    targetKey: key,
+    details: `plan=${plan}, duration=${durationDesc}${holderName ? `, holder=${holderName}` : ""}`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 201, cors);
 }
 
-async function extendLicense(request, env, url, key) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key cannot be modified." }, 409);
+async function handleUpdateKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key metadata cannot be edited.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
-  if (!lic) return json({ ok: false, error: "License not found." }, 404);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
 
-  const body = await parseBody(request);
-  const months = normMonths(body && body.months);
-  const days = normDays(body && body.days);
+  const body = await parseJsonBody(request);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const settings = await readSettings(env);
+  const changed = [];
+
+  if (body.plan !== undefined) {
+    const plan = normalizePlan(body.plan);
+    if (!plan) {
+      return errJson("Plan must be 1–32 chars (lowercase letters, digits, dash, underscore).", "VALIDATION_ERROR", 400, cors);
+    }
+    if (lic.plan !== plan) {
+      if (!settings.allowedPlans.includes(plan)) {
+        return errJson(`Plan must be one of: ${settings.allowedPlans.join(", ")}.`, "VALIDATION_ERROR", 400, cors);
+      }
+      lic.plan = plan;
+      changed.push(`plan=${plan}`);
+    }
+  }
+  if (body.holderName !== undefined) {
+    const next = cleanText(body.holderName, 80);
+    if (lic.holderName !== next) {
+      lic.holderName = next;
+      changed.push("holderName");
+    }
+  }
+  if (body.contact !== undefined) {
+    const next = cleanText(body.contact, 120);
+    if (lic.contact !== next) {
+      lic.contact = next;
+      changed.push("contact");
+    }
+  }
+  if (body.note !== undefined) {
+    const next = cleanMultilineText(body.note, 300);
+    if (lic.note !== next) {
+      lic.note = next;
+      changed.push("note");
+    }
+  }
+
+  lic.updatedAt = Date.now();
+  await writeLicense(env, lic);
+
+  if (changed.length) {
+    await writeAudit(env, {
+      action: "license.update",
+      targetKey: key,
+      details: `Updated: ${changed.join(", ")}`,
+      ok: true,
+      ipHash: auth.ipHash,
+    });
+  }
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
+}
+
+async function handleExtendKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be modified.", "CONFLICT", 409, cors);
+
+  const lic = await readLicense(env, key);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
+  if (lic.unlimited) return errJson("Unlimited licenses cannot be extended.", "CONFLICT", 409, cors);
+
+  const body = await parseJsonBody(request);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const months = normInt(body.months, 1, 1200);
+  const days = normInt(body.days, 1, 3650);
   if (months === null && days === null) {
-    return json({ ok: false, error: "Provide months (1–1200) or days (1–3650)." }, 400);
+    return errJson("Provide months (1–1200) or days (1–3650).", "VALIDATION_ERROR", 400, cors);
   }
 
-  if (lic.unlimited) {
-    return json({ ok: false, error: "This license is unlimited and cannot be extended." }, 409);
-  }
-
-  const base = Math.max(Date.now(), lic.expiresAt || Date.now());
+  const now = Date.now();
+  const base = Math.max(now, lic.expiresAt || now);
   lic.expiresAt = months !== null ? addMonths(base, months) : addDays(base, days);
+  lic.updatedAt = now;
   await writeLicense(env, lic);
-  return json({ ok: true, license: licenseView(lic) });
+
+  const settings = await readSettings(env);
+  await writeAudit(env, {
+    action: "license.extend",
+    targetKey: key,
+    details: months !== null ? `Added ${months} month(s)` : `Added ${days} day(s)`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
 }
 
-async function suspendLicense(request, env, url, key) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key cannot be suspended." }, 409);
+async function handleSuspendKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be suspended.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
-  if (!lic) return json({ ok: false, error: "License not found." }, 404);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
 
-  const body = await parseBody(request);
-  const days = normDays(body && body.days);
-  if (days === null) return json({ ok: false, error: "Suspend days must be 1–3650." }, 400);
-
-  lic.suspension = {
-    from: Date.now(),
-    until: addDays(Date.now(), days),
-    subtractDays: Boolean(body.subtractDays),
-  };
-  await writeLicense(env, lic);
-  return json({ ok: true, license: licenseView(lic) });
-}
-
-async function unsuspendLicense(request, env, url, key) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key cannot be modified." }, 409);
-
-  const lic = await readLicense(env, key);
-  if (!lic) return json({ ok: false, error: "License not found." }, 404);
-  if (!lic.suspension) {
-    return json({ ok: true, license: licenseView(lic), note: "License was not suspended." });
+  const now = Date.now();
+  if (!lic.unlimited && (!lic.expiresAt || lic.expiresAt <= now)) {
+    return errJson("Cannot suspend an already expired license.", "CONFLICT", 409, cors);
+  }
+  if (getActiveSuspension(lic, now)) {
+    return errJson("License is already suspended. Resume it before suspending again.", "CONFLICT", 409, cors);
   }
 
-  const duration = lic.suspension.until - lic.suspension.from;
-  const subtractOnly = Boolean(lic.suspension.subtractDays);
+  const body = await parseJsonBody(request);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const days = normInt(body.days, 1, 3650);
+  if (days === null) return errJson("Suspend days must be an integer between 1 and 3650.", "VALIDATION_ERROR", 400, cors);
+
+  const subtractDays = Boolean(body.subtractDays);
+  const reason = cleanText(body.reason, 200);
+  lic.suspension = {
+    from: now,
+    until: addDays(now, days),
+    subtractDays,
+    reason,
+  };
+  lic.updatedAt = now;
+  await writeLicense(env, lic);
+
+  const settings = await readSettings(env);
+  await writeAudit(env, {
+    action: "license.suspend",
+    targetKey: key,
+    details: `Suspended for ${days} day(s)${subtractDays ? ", deduct elapsed days" : ""}${reason ? ` — ${reason}` : ""}`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
+}
+
+async function handleUnsuspendKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be modified.", "CONFLICT", 409, cors);
+
+  const lic = await readLicense(env, key);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
+
+  const settings = await readSettings(env);
+  if (!lic.suspension) {
+    return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }), note: "License was not suspended." }, 200, cors);
+  }
+
+  const now = Date.now();
+  const elapsedMs = Math.max(0, Math.min(now, Number(lic.suspension.until) || now) - (Number(lic.suspension.from) || now));
+  const subtract = Boolean(lic.suspension.subtractDays);
   lic.suspension = null;
 
-  if (subtractOnly && !lic.unlimited && lic.expiresAt) {
-    lic.expiresAt = lic.expiresAt - duration;
-    if (lic.expiresAt <= Date.now()) lic.expiresAt = Date.now();
+  let deductedDays = 0;
+  if (subtract && !lic.unlimited && lic.expiresAt) {
+    lic.expiresAt = Math.max(now, lic.expiresAt - elapsedMs);
+    deductedDays = Math.round((elapsedMs / DAY_MS) * 10) / 10;
   }
-
+  lic.updatedAt = now;
   await writeLicense(env, lic);
-  return json({ ok: true, license: licenseView(lic) });
+
+  await writeAudit(env, {
+    action: "license.unsuspend",
+    targetKey: key,
+    details: subtract ? `Resumed (deducted ~${deductedDays} elapsed day(s))` : "Resumed without deducting days",
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
 }
 
-async function unlimitedLicense(request, env, url, key) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key is already unlimited." }, 409);
+async function handleUnlimitedKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key is already unlimited.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
-  if (!lic) return json({ ok: false, error: "License not found." }, 404);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
 
   lic.unlimited = true;
   lic.expiresAt = null;
+  lic.updatedAt = Date.now();
   await writeLicense(env, lic);
-  return json({ ok: true, license: licenseView(lic) });
+
+  const settings = await readSettings(env);
+  await writeAudit(env, {
+    action: "license.unlimited",
+    targetKey: key,
+    details: "Converted to unlimited license",
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
 }
 
-async function limitLicense(request, env, url, key) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key cannot be limited." }, 409);
+async function handleLimitKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be limited.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
-  if (!lic) return json({ ok: false, error: "License not found." }, 404);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
 
-  const body = await parseBody(request);
-  const months = normMonths(body && body.months);
-  const days = normDays(body && body.days);
+  const body = await parseJsonBody(request);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const months = normInt(body.months, 1, 1200);
+  const days = normInt(body.days, 1, 3650);
   if (months === null && days === null) {
-    return json({ ok: false, error: "Provide months (1–1200) or days (1–3650)." }, 400);
+    return errJson("Provide months (1–1200) or days (1–3650).", "VALIDATION_ERROR", 400, cors);
   }
 
+  const now = Date.now();
+  const base = Math.max(now, lic.expiresAt || now);
   lic.unlimited = false;
-  const base = Math.max(Date.now(), lic.expiresAt || Date.now());
   lic.expiresAt = months !== null ? addMonths(base, months) : addDays(base, days);
+  lic.updatedAt = now;
   await writeLicense(env, lic);
-  return json({ ok: true, license: licenseView(lic) });
+
+  const settings = await readSettings(env);
+  await writeAudit(env, {
+    action: "license.limit",
+    targetKey: key,
+    details: months !== null ? `Set limited (${months} month(s))` : `Set limited (${days} day(s))`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
 }
 
-async function deleteLicense(request, env, url, key) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
-  if (isBuiltIn(key)) return json({ ok: false, error: "The built-in demo key cannot be deleted." }, 409);
+async function handleVerifyKeyAdmin(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+
+  const settings = await readSettings(env);
+  if (isBuiltIn(key)) {
+    const res = evaluatePublicCheck(demoLicenseObject(settings), settings);
+    return json({ ok: true, key, httpStatus: res.status, clientResponse: res.body }, 200, cors);
+  }
+  const lic = await readLicense(env, key);
+  if (!lic) {
+    return json({ ok: true, key, httpStatus: 403, clientResponse: { ok: false, error: "Invalid or expired license key." } }, 200, cors);
+  }
+  const res = evaluatePublicCheck(lic, settings);
+  return json({ ok: true, key, httpStatus: res.status, clientResponse: res.body }, 200, cors);
+}
+
+async function handleDeleteKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+  if (isBuiltIn(key)) return errJson("The built-in demo key cannot be deleted.", "CONFLICT", 409, cors);
 
   const lic = await readLicense(env, key);
-  if (!lic) return json({ ok: false, error: "License not found." }, 404);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
 
-  await env.LICENSES.delete(PREFIX + key);
-  return json({ ok: true, deleted: key });
+  await env.LICENSES.delete(LICENSE_PREFIX + key);
+  await writeAudit(env, {
+    action: "license.delete",
+    targetKey: key,
+    details: `Deleted license (plan=${lic.plan})`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, deleted: key }, 200, cors);
 }
 
-async function listKeys(request, env) {
-  if (!isAdmin(request, env)) return unauthorized();
-  if (!env.LICENSES) return adminNotConfigured();
+// ---------- audit log handler ----------
 
-  const licenses = [];
-  const list = await env.LICENSES.list({ prefix: PREFIX });
-  for (const item of list.keys) {
-    const raw = await env.LICENSES.get(item.name, "json");
-    if (raw && typeof raw.key === "string") licenses.push(licenseView(raw));
+async function handleListAudit(request, env, url, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+
+  const q = cleanText(url.searchParams.get("q") || "", 80).toLowerCase();
+  const actionFilter = cleanText(url.searchParams.get("action") || "all", 64);
+  const outcome = cleanText(url.searchParams.get("outcome") || "all", 16);
+  const page = normInt(url.searchParams.get("page"), 1, 1000) ?? 1;
+  const pageSize = normInt(url.searchParams.get("pageSize"), 5, 100) ?? 25;
+
+  const list = await listAllKeys(env, AUDIT_PREFIX, AUDIT_KEEP_MAX);
+  const rawEntries = await Promise.all(list.map(item => env.LICENSES.get(item.name, "json").catch(() => null)));
+  const entries = rawEntries.filter(raw => raw && typeof raw === "object");
+  entries.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+  const actions = [...new Set(entries.map(e => e.action).filter(Boolean))].sort();
+
+  const filtered = entries.filter(e => {
+    if (actionFilter && actionFilter !== "all" && e.action !== actionFilter) return false;
+    if (outcome === "ok" && !e.ok) return false;
+    if (outcome === "fail" && e.ok) return false;
+    if (q) {
+      const hay = `${e.action || ""} ${e.targetKey || ""} ${e.details || ""} ${e.ipHash || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+
+  return json(
+    {
+      ok: true,
+      items: filtered.slice(start, start + pageSize),
+      total,
+      page: safePage,
+      pageSize,
+      totalPages,
+      availableActions: actions,
+    },
+    200,
+    cors
+  );
+}
+
+// ---------- settings handlers ----------
+
+async function handleGetSettings(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+  const settings = await readSettings(env);
+  return json(
+    {
+      ok: true,
+      settings,
+      meta: {
+        service: SERVICE_NAME,
+        version: SERVICE_VERSION,
+        builtInDemoKey: BUILT_IN_DEMO_KEY,
+        allowedOrigins: [...parseAllowedOrigins(env)],
+      },
+    },
+    200,
+    cors
+  );
+}
+
+async function handleUpdateSettings(request, env, cors) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const body = await parseJsonBody(request, 8192);
+  if (body && body.__tooLarge) return errJson("Request body too large.", "BAD_REQUEST", 413, cors);
+  if (!body) return errJson("Body must be valid JSON.", "BAD_REQUEST", 400, cors);
+
+  const current = await readSettings(env);
+  const next = { ...current };
+  const changed = [];
+
+  if (body.demoKeyEnabled !== undefined) {
+    if (typeof body.demoKeyEnabled !== "boolean") return errJson("demoKeyEnabled must be a boolean.", "VALIDATION_ERROR", 400, cors);
+    if (next.demoKeyEnabled !== body.demoKeyEnabled) { next.demoKeyEnabled = body.demoKeyEnabled; changed.push("demoKeyEnabled"); }
   }
-  licenses.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (body.maintenanceMode !== undefined) {
+    if (typeof body.maintenanceMode !== "boolean") return errJson("maintenanceMode must be a boolean.", "VALIDATION_ERROR", 400, cors);
+    if (next.maintenanceMode !== body.maintenanceMode) { next.maintenanceMode = body.maintenanceMode; changed.push("maintenanceMode"); }
+  }
+  if (body.maintenanceMessage !== undefined) {
+    const msg = cleanText(body.maintenanceMessage, 200);
+    if (!msg) return errJson("maintenanceMessage cannot be empty.", "VALIDATION_ERROR", 400, cors);
+    if (next.maintenanceMessage !== msg) { next.maintenanceMessage = msg; changed.push("maintenanceMessage"); }
+  }
+  if (body.allowedPlans !== undefined) {
+    if (!Array.isArray(body.allowedPlans) || !body.allowedPlans.length || body.allowedPlans.length > 20) {
+      return errJson("allowedPlans must be a non-empty array (max 20 plans).", "VALIDATION_ERROR", 400, cors);
+    }
+    const cleaned = [];
+    for (const p of body.allowedPlans) {
+      const np = normalizePlan(p);
+      if (!np) return errJson(`Invalid plan slug: "${String(p).slice(0, 32)}".`, "VALIDATION_ERROR", 400, cors);
+      if (!cleaned.includes(np)) cleaned.push(np);
+    }
+    if (JSON.stringify(next.allowedPlans) !== JSON.stringify(cleaned)) {
+      next.allowedPlans = cleaned;
+      changed.push("allowedPlans");
+    }
+  }
+  if (body.defaultPlan !== undefined) {
+    const dp = normalizePlan(body.defaultPlan);
+    if (!dp) return errJson("Invalid defaultPlan slug.", "VALIDATION_ERROR", 400, cors);
+    if (!next.allowedPlans.includes(dp)) {
+      return errJson(`defaultPlan "${dp}" must be included in allowedPlans.`, "VALIDATION_ERROR", 400, cors);
+    }
+    if (next.defaultPlan !== dp) { next.defaultPlan = dp; changed.push("defaultPlan"); }
+  } else if (!next.allowedPlans.includes(next.defaultPlan)) {
+    next.defaultPlan = next.allowedPlans[0];
+    changed.push("defaultPlan");
+  }
+  if (body.defaultDurationMonths !== undefined) {
+    const v = normInt(body.defaultDurationMonths, 1, 120);
+    if (v === null) return errJson("defaultDurationMonths must be an integer 1–120.", "VALIDATION_ERROR", 400, cors);
+    if (next.defaultDurationMonths !== v) { next.defaultDurationMonths = v; changed.push("defaultDurationMonths"); }
+  }
+  if (body.keyPrefix !== undefined) {
+    const kp = normalizeKeyPrefix(body.keyPrefix);
+    if (!kp) return errJson("keyPrefix must be 2–12 uppercase letters or digits.", "VALIDATION_ERROR", 400, cors);
+    if (next.keyPrefix !== kp) { next.keyPrefix = kp; changed.push("keyPrefix"); }
+  }
+  if (body.expiringSoonDays !== undefined) {
+    const v = normInt(body.expiringSoonDays, 1, 90);
+    if (v === null) return errJson("expiringSoonDays must be an integer 1–90.", "VALIDATION_ERROR", 400, cors);
+    if (next.expiringSoonDays !== v) { next.expiringSoonDays = v; changed.push("expiringSoonDays"); }
+  }
+  if (body.sessionTtlHours !== undefined) {
+    const v = normInt(body.sessionTtlHours, 1, 168);
+    if (v === null) return errJson("sessionTtlHours must be an integer 1–168.", "VALIDATION_ERROR", 400, cors);
+    if (next.sessionTtlHours !== v) { next.sessionTtlHours = v; changed.push("sessionTtlHours"); }
+  }
+  if (body.maxLoginAttempts !== undefined) {
+    const v = normInt(body.maxLoginAttempts, 3, 20);
+    if (v === null) return errJson("maxLoginAttempts must be an integer 3–20.", "VALIDATION_ERROR", 400, cors);
+    if (next.maxLoginAttempts !== v) { next.maxLoginAttempts = v; changed.push("maxLoginAttempts"); }
+  }
+  if (body.checkRateLimitPerMin !== undefined) {
+    const v = normInt(body.checkRateLimitPerMin, 10, 600);
+    if (v === null) return errJson("checkRateLimitPerMin must be an integer 10–600.", "VALIDATION_ERROR", 400, cors);
+    if (next.checkRateLimitPerMin !== v) { next.checkRateLimitPerMin = v; changed.push("checkRateLimitPerMin"); }
+  }
 
-  const demo = {
-    key: "ESMAIRO-DEMO-0000-0000-0000",
-    plan: "pro",
-    createdAt: null,
-    expiresAt: null,
-    unlimited: true,
-    suspension: null,
-    status: "built-in",
-    remainingDays: null,
-  };
+  next.updatedAt = Date.now();
+  await env.LICENSES.put(SETTINGS_KEY, JSON.stringify(next));
 
-  return json({ ok: true, keys: [demo, ...licenses] });
+  await writeAudit(env, {
+    action: "settings.update",
+    details: changed.length ? `Changed: ${changed.join(", ")}` : "Saved settings (no changes)",
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, settings: next }, 200, cors);
+}
+
+// ---------- export handler ----------
+
+async function handleExport(request, env, url, cors) {
+  const auth = await requireAdminSession(request, env, cors);
+  if (!auth.ok) return auth.response;
+
+  const format = (url.searchParams.get("format") || "csv").toLowerCase();
+  const includeContact = url.searchParams.get("includeContact") === "true";
+  if (format !== "csv" && format !== "json") {
+    return errJson("Format must be csv or json.", "BAD_REQUEST", 400, cors);
+  }
+
+  const settings = await readSettings(env);
+  const rawLicenses = await loadAllLicenses(env);
+  const rows = rawLicenses
+    .map(l => licenseView(l, settings, { includeSensitive: includeContact }))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  await writeAudit(env, {
+    action: "license.export",
+    details: `Exported ${rows.length} license(s) as ${format.toUpperCase()}${includeContact ? " (with contact)" : " (contact masked)"}`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  const dateTag = new Date().toISOString().slice(0, 10);
+  if (format === "json") {
+    return new Response(
+      JSON.stringify({ service: SERVICE_NAME, exportedAt: new Date().toISOString(), count: rows.length, items: rows }, null, 2),
+      {
+        status: 200,
+        headers: buildSecurityHeaders(cors, {
+          "content-type": "application/json; charset=utf-8",
+          "content-disposition": `attachment; filename="esmairo-hub-licenses-${dateTag}.json"`,
+        }),
+      }
+    );
+  }
+
+  const cols = [
+    "key",
+    "plan",
+    "status",
+    "holderName",
+    "contact",
+    "unlimited",
+    "remainingDays",
+    "createdAt",
+    "expiresAt",
+    "checkCount",
+    "lastCheckedAt",
+    "note",
+  ];
+  const lines = [cols.join(",")];
+  for (const r of rows) {
+    lines.push(
+      cols
+        .map(c => {
+          let v = r[c];
+          if ((c === "createdAt" || c === "expiresAt" || c === "lastCheckedAt") && typeof v === "number") {
+            v = new Date(v).toISOString();
+          }
+          if (c === "contact" && !includeContact) v = r.hasContact ? maskContact(r.contact) : "";
+          return csvSafeCell(v);
+        })
+        .join(",")
+    );
+  }
+  return new Response("\uFEFF" + lines.join("\r\n"), {
+    status: 200,
+    headers: buildSecurityHeaders(cors, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="esmairo-hub-licenses-${dateTag}.csv"`,
+    }),
+  });
+}
+
+// ---------- public license check ----------
+
+async function handlePublicCheck(request, env, url, cors) {
+  const rawKey = url.searchParams.get("key") || url.searchParams.get("license") || "";
+  if (!rawKey.trim()) {
+    return errJson("License key is required.", "MISSING_KEY", 400, cors);
+  }
+
+  const settings = await readSettings(env);
+  const ipHash = await getIpHash(request);
+  const rl = checkPublicRateLimit(ipHash, settings.checkRateLimitPerMin);
+  if (!rl.allowed) {
+    return errJson("Too many license verification requests. Please wait a moment.", "RATE_LIMITED", 429, cors, { retryAfter: rl.retryAfter });
+  }
+
+  if (settings.maintenanceMode) {
+    return json({ ok: false, error: settings.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage }, 503, cors);
+  }
+
+  const key = normalizeKey(rawKey);
+  if (!key) {
+    return json({ ok: false, error: "Invalid license key format." }, 403, cors);
+  }
+
+  if (isBuiltIn(key)) {
+    const res = evaluatePublicCheck(demoLicenseObject(settings), settings);
+    return json(res.body, res.status, cors);
+  }
+
+  if (!env || !env.LICENSES) {
+    return errJson("License service storage is temporarily unavailable.", "SERVICE_UNAVAILABLE", 503, cors);
+  }
+
+  const lic = await readLicense(env, key);
+  if (!lic) {
+    return json({ ok: false, error: "Invalid or expired license key." }, 403, cors);
+  }
+
+  const now = Date.now();
+  const res = evaluatePublicCheck(lic, settings, now);
+
+  // Throttled check counter update (reduces KV writes while keeping real usage metrics)
+  if (!lic.lastCheckedAt || now - lic.lastCheckedAt > CHECK_STAT_THROTTLE_MS) {
+    lic.checkCount = (Number(lic.checkCount) || 0) + 1;
+    lic.lastCheckedAt = now;
+    try {
+      await writeLicense(env, lic);
+    } catch {
+      // never fail a valid check because of telemetry write failure
+    }
+  }
+
+  return json(res.body, res.status, cors);
+}
+
+// ---------- main router ----------
+
+export function __resetRateLimitCacheForTests() {
+  publicCheckBuckets.clear();
 }
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+    const cors = resolveCors(request, env, url, !isAdminRoute);
+
     try {
-      const url = new URL(request.url);
-      const pathname = url.pathname.replace(/\/+$/, "") || "/";
-
-      // Health & CORS preflight
-      if (request.method === "OPTIONS") return json({});
-      if (pathname === "/" || pathname === "/health") {
-        return json({ ok: true, service: "esmairo-license", time: Date.now() });
+      if (request.method === "OPTIONS") {
+        if (!cors.allowed) return errJson("Origin not allowed.", "ORIGIN_NOT_ALLOWED", 403, { allowed: false, allowOrigin: null });
+        return new Response(null, { status: 204, headers: buildSecurityHeaders(cors) });
       }
 
-      // License check (public)
-      if (pathname === "/check" || pathname === "/verify") {
-        const key =
-          url.searchParams.get("key") ||
-          url.searchParams.get("license") ||
-          decodeURIComponent(pathname.split("/").filter(Boolean)[1] || "");
-        if (!key) return json({ ok: true, note: "no key sent" });
-        const n = normalizeKey(key);
-        if (!n) return json({ ok: false, error: "Invalid license key format." }, 403);
-        if (isBuiltIn(n)) return json({ ok: true, plan: "pro", expires: null });
-        const lic = await readLicense(env, n);
-        if (!lic) return json({ ok: false, error: "Invalid or expired license key." }, 403);
-        const res = checkLicense(lic);
-        if (!res.ok) return json(res, 403);
-        return json(res);
+      if (isAdminRoute && !cors.allowed) {
+        return errJson("Origin not allowed.", "ORIGIN_NOT_ALLOWED", 403, { allowed: false, allowOrigin: null });
       }
 
-      // Admin endpoints
+      // Public health
+      if ((pathname === "/" || pathname === "/health") && request.method === "GET") {
+        const settings = await readSettings(env);
+        return json(
+          {
+            ok: true,
+            service: SERVICE_NAME,
+            version: SERVICE_VERSION,
+            maintenance: Boolean(settings.maintenanceMode),
+            time: Date.now(),
+          },
+          200,
+          cors
+        );
+      }
+
+      // Public license check (desktop + Android clients)
+      if ((pathname === "/check" || pathname === "/verify") && request.method === "GET") {
+        return await handlePublicCheck(request, env, url, cors);
+      }
+
+      // Auth routes
+      if (pathname === "/admin/auth/login" && request.method === "POST") {
+        return await handleLogin(request, env, cors);
+      }
+      if (pathname === "/admin/auth/session" && request.method === "GET") {
+        return await handleGetSession(request, env, cors);
+      }
+      if (pathname === "/admin/auth/logout" && request.method === "POST") {
+        return await handleLogout(request, env, cors);
+      }
+      if (pathname === "/admin/auth/sessions" && request.method === "GET") {
+        return await handleListSessions(request, env, cors);
+      }
+      if (pathname === "/admin/auth/revoke-all" && request.method === "POST") {
+        return await handleRevokeAllSessions(request, env, cors);
+      }
+      if (pathname.startsWith("/admin/auth/sessions/") && request.method === "DELETE") {
+        const sessionId = pathname.slice("/admin/auth/sessions/".length);
+        return await handleRevokeSession(request, env, cors, decodeURIComponent(sessionId));
+      }
+
+      // Overview
+      if (pathname === "/admin/overview" && request.method === "GET") {
+        return await handleOverview(request, env, cors);
+      }
+
+      // Audit log
+      if (pathname === "/admin/audit" && request.method === "GET") {
+        return await handleListAudit(request, env, url, cors);
+      }
+
+      // Settings
+      if (pathname === "/admin/settings") {
+        if (request.method === "GET") return await handleGetSettings(request, env, cors);
+        if (request.method === "PATCH") return await handleUpdateSettings(request, env, cors);
+        return errJson("Method not allowed.", "METHOD_NOT_ALLOWED", 405, cors);
+      }
+
+      // Export
+      if (pathname === "/admin/export" && request.method === "GET") {
+        return await handleExport(request, env, url, cors);
+      }
+
+      // Licenses
       if (pathname === "/admin/keys") {
-        if (request.method === "GET") return await listKeys(request, env);
-        if (request.method === "POST") return await createLicense(request, env, url);
-        return json({ ok: false, error: "Method not allowed." }, 405);
+        if (request.method === "GET") return await handleListKeys(request, env, url, cors);
+        if (request.method === "POST") return await handleCreateKey(request, env, cors);
+        return errJson("Method not allowed.", "METHOD_NOT_ALLOWED", 405, cors);
       }
 
       if (pathname.startsWith("/admin/keys/")) {
         const rest = pathname.slice("/admin/keys/".length);
         const parts = rest.split("/");
-        const key = normalizeKey(decodeURIComponent(parts[0] || "")) || parts[0];
+        let rawKey;
+        try {
+          rawKey = decodeURIComponent(parts[0] || "");
+        } catch {
+          return errJson("Malformed license key encoding.", "BAD_REQUEST", 400, cors);
+        }
         const action = parts.slice(1).join("/").toLowerCase();
 
-        if (action === "extend" && request.method === "POST") return await extendLicense(request, env, url, key);
-        if (action === "suspend" && request.method === "POST") return await suspendLicense(request, env, url, key);
-        if (action === "unsuspend" && request.method === "POST") return await unsuspendLicense(request, env, url, key);
-        if (action === "unlimited" && request.method === "POST") return await unlimitedLicense(request, env, url, key);
-        if (action === "limit" && request.method === "POST") return await limitLicense(request, env, url, key);
-        if (action === "" && request.method === "DELETE") return await deleteLicense(request, env, url, key);
+        if (action === "") {
+          if (request.method === "GET") return await handleGetKey(request, env, cors, rawKey);
+          if (request.method === "PATCH") return await handleUpdateKey(request, env, cors, rawKey);
+          if (request.method === "DELETE") return await handleDeleteKey(request, env, cors, rawKey);
+          return errJson("Method not allowed.", "METHOD_NOT_ALLOWED", 405, cors);
+        }
+        if (action === "extend" && request.method === "POST") return await handleExtendKey(request, env, cors, rawKey);
+        if (action === "suspend" && request.method === "POST") return await handleSuspendKey(request, env, cors, rawKey);
+        if (action === "unsuspend" && request.method === "POST") return await handleUnsuspendKey(request, env, cors, rawKey);
+        if (action === "unlimited" && request.method === "POST") return await handleUnlimitedKey(request, env, cors, rawKey);
+        if (action === "limit" && request.method === "POST") return await handleLimitKey(request, env, cors, rawKey);
+        if (action === "verify" && request.method === "POST") return await handleVerifyKeyAdmin(request, env, cors, rawKey);
 
-        return json({ ok: false, error: "Unknown admin action." }, 404);
+        return errJson("Unknown admin endpoint.", "NOT_FOUND", 404, cors);
       }
 
-      return json({ ok: false, error: "Not found." }, 404);
-    } catch (e) {
-      return json({ ok: false, error: "Worker error: " + String((e && e.message) || e) }, 500);
+      return errJson("Not found.", "NOT_FOUND", 404, cors);
+    } catch (err) {
+      console.error("ESMAIRO Hub License Worker error:", err && err.message ? err.message : err);
+      return errJson("Internal server error.", "INTERNAL_ERROR", 500, cors);
     }
   },
 };

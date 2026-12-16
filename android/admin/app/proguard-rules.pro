@@ -1,1 +1,1 @@
-# ESMAIRO Hub Admin — no obfuscation (minifyEnabled false)
+# ESMAIRO Hub Admin — thin WebView shell (minifyEnabled false)
