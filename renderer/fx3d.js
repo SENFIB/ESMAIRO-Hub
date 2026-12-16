@@ -136,7 +136,7 @@
       const rx = 1 + 0.2 * Math.sin(t * 0.4), ry = t * 0.7 * st.sp;
       const pt = (u, v) => { const k = Rr + r * Math.cos(v); return [k * Math.cos(u), r * Math.sin(v), k * Math.sin(u)]; };
       const P = (u, v) => { const q = rotY(rotX(pt(u, v), rx), ry), k = S / (D + q[2]); return [cx + q[0] * k, cy + q[1] * k, q[2]]; };
-      const dA = zavg => 0.3 + 0.35 * ((zavg(zavg) => zavg)(zavg) / 2.8 + 1) / 2;
+      const dA = zavg => 0.3 + 0.35 * (zavg / 2.8 + 1) / 2;
       ctx.lineWidth = 1.3;
       for (let j = 0; j < U; j++) {
         ctx.beginPath(); let zs = 0;
@@ -301,9 +301,9 @@
       const r = canvas.getBoundingClientRect();
       const W = Math.max(2, Math.round(r.width)), H = Math.max(2, Math.round(r.height));
       if (W === w && H === h) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = W * dpr; canvas.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const scF = Math.min(1, 760 / Math.max(1, W));
+      canvas.width = Math.max(2, Math.round(W * scF)); canvas.height = Math.max(2, Math.round(H * scF));
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
       w = W; h = H; R.init(w, h);
     };
     const paint = () => {
@@ -316,11 +316,12 @@
     };
     const frame = now => {
       raf = 0;
-      if (!alive) return;
-      if (last && run) st.t += Math.min(0.05, (now - last) / 1000);
+      if (!alive || !canvas.isConnected) { alive = false; return; }
+      if (run) raf = requestAnimationFrame(frame);
+      if (document.hidden || (last && now - last < (window.SEN_ECO ? 90 : 40))) return;
+      if (last && run) st.t += Math.min(0.06, (now - last) / 1000);
       last = now;
       paint();
-      if (run) raf = requestAnimationFrame(frame);
     };
     const go = () => { if (alive && run && !raf) { last = 0; raf = requestAnimationFrame(frame); } };
     const set = val => {

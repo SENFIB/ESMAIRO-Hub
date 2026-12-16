@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
-const path = require('path'), fs = require('fs'), cp = require('child_process');
+const path = require('path'), fs = require('fs'), cp = require('child_process'), http = require('http'), crypto = require('crypto');
 const si = require('systeminformation');
 if (!app.requestSingleInstanceLock()) app.quit();
 app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,AutofillServerCommunication,OptimizationHints,CalculateNativeWinOcclusion');
@@ -112,24 +112,41 @@ ipcMain.handle('data:load', () => {
 });
 ipcMain.handle('data:save', (_, d) => {
   try {
-    if (!licState.licensed && d && Array.isArray(d.items)) {
-      let prevCount = 0;
+    if (!licState.licensed && d) {
+      let prevApps = 0, prevGroups = 0;
       try {
         const prev = JSON.parse(fs.readFileSync(F(), 'utf8'));
         if (prev && Array.isArray(prev.items)) {
-          prevCount = prev.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
+          prevApps = prev.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
+        }
+        if (prev && Array.isArray(prev.widgets)) {
+          prevGroups = prev.widgets.filter(w => w && w.kind === 'group').length;
         }
       } catch {}
-      const limit = Math.max(FREE_MAX_APPS, prevCount);
-      let seen = 0;
-      d = {
-        ...d,
-        items: d.items.filter(x => {
-          if (!x || typeof x.id !== 'string' || !x.id.startsWith('u:')) return true;
-          seen += 1;
-          return seen <= limit;
-        }),
-      };
+      if (Array.isArray(d.items)) {
+        const limit = Math.max(FREE_MAX_APPS, prevApps);
+        let seen = 0;
+        d = {
+          ...d,
+          items: d.items.filter(x => {
+            if (!x || typeof x.id !== 'string' || !x.id.startsWith('u:')) return true;
+            seen += 1;
+            return seen <= limit;
+          }),
+        };
+      }
+      if (Array.isArray(d.widgets)) {
+        const gLimit = Math.max(FREE_MAX_GROUPS, prevGroups);
+        let gSeen = 0;
+        d = {
+          ...d,
+          widgets: d.widgets.filter(w => {
+            if (!w || w.kind !== 'group') return true;
+            gSeen += 1;
+            return gSeen <= gLimit;
+          }),
+        };
+      }
     }
     const t = F() + '.tmp';
     fs.writeFileSync(t, JSON.stringify(d));
@@ -176,63 +193,379 @@ async function sample() {
 }
 ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(1500, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(sample, interval); sample(); return true; });
 
-// ---------- media helpers ----------
+// ---------- media helpers (fast async scan, cached probe, lazy subs, VLC-grade audio track switch, lyrics) ----------
 const MEDIA = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg'], music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'] };
+const MEDIA_SET = { video: new Set(MEDIA.video), music: new Set(MEDIA.music) };
+const SUB_EXTS = new Set(['.srt', '.vtt', '.ass', '.ssa']);
+const TXT_SUB_CODECS = new Set(['subrip', 'ass', 'ssa', 'mov_text', 'webvtt', 'text', 'srt']);
+const LANG_NAMES = {
+  fa: 'فارسی (Persian)', fas: 'فارسی (Persian)', per: 'فارسی (Persian)',
+  en: 'English', eng: 'English',
+  ar: 'العربية (Arabic)', ara: 'العربية (Arabic)',
+  fr: 'Français', fra: 'Français', fre: 'Français',
+  de: 'Deutsch', deu: 'Deutsch', ger: 'Deutsch',
+  es: 'Español', spa: 'Español',
+  ru: 'Русский', rus: 'Русский',
+  tr: 'Türkçe', tur: 'Türkçe',
+  ja: '日本語', jpn: '日本語',
+  ko: '한국어', kor: '한국어',
+  zh: '中文', zho: '中文', chi: '中文',
+  hi: 'हिन्दी', hin: 'हिन्दी',
+  it: 'Italiano', ita: 'Italiano',
+  pt: 'Português', por: 'Português',
+  und: 'Default / Undetermined',
+};
 let FF = null;
 try { FF = require('@ffmpeg-installer/ffmpeg').path.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep); if (!fs.existsSync(FF)) FF = null; } catch (e) { log('ffmpeg ' + e.message); }
-const ff = args => new Promise(res => {
+const ff = (args, timeoutMs = 15000) => new Promise(res => {
   if (!FF) return res({ code: -1, err: 'noffmpeg' });
-  let err = ''; const c = cp.spawn(FF, args, { windowsHide: true });
-  c.stderr.on('data', d => { err += d; }); c.on('error', e => res({ code: -1, err: e.message })); c.on('close', code => res({ code, err }));
+  let err = '', done = false;
+  const c = cp.spawn(FF, args, { windowsHide: true });
+  const tm = setTimeout(() => { if (!done) { done = true; try { c.kill('SIGKILL'); } catch {} res({ code: -2, err: 'timeout' }); } }, timeoutMs);
+  c.stderr.on('data', d => { if (err.length < 200000) err += d; });
+  c.on('error', e => { if (!done) { done = true; clearTimeout(tm); res({ code: -1, err: e.message }); } });
+  c.on('close', code => { if (!done) { done = true; clearTimeout(tm); res({ code, err }); } });
 });
 const readText = f => { const b = fs.readFileSync(f); let s = b.toString('utf8'); if (s.includes('\uFFFD')) { try { s = new TextDecoder('windows-1256').decode(b); } catch {} } return s.replace(/^\uFEFF/, ''); };
-const guessLang = f => { const m = f.match(/\.(fa|per|fas|ar|ara|en|eng)\.[a-z]+$/i); return m ? m[1].toLowerCase() : ''; };
+const guessLang = f => { const m = f.match(/\.(fa|per|fas|ar|ara|en|eng|tr|tur|ru|rus|fr|de|es|ja|ko)\.[a-z]+$/i); return m ? m[1].toLowerCase() : ''; };
 async function subToVtt(f) {
   const e = path.extname(f).toLowerCase(), s = readText(f);
   if (e === '.vtt') return s;
   if (e === '.srt') return 'WEBVTT\n\n' + s.replace(/\r/g, '').replace(/(\d+:\d+:\d+),(\d+)/g, '$1.$2');
   if (!FF) return null;
   const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'sen-')), i = path.join(tmp, 'in' + e), o = path.join(tmp, 'o.vtt');
-  fs.writeFileSync(i, s); await ff(['-hide_banner', '-nostdin', '-y', '-i', i, '-f', 'webvtt', o]);
+  fs.writeFileSync(i, s); await ff(['-hide_banner', '-nostdin', '-y', '-i', i, '-f', 'webvtt', o], 15000);
   let v = null; try { v = fs.readFileSync(o, 'utf8'); } catch {} try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} return v;
 }
-ipcMain.handle('media:subfile', async (_, f) => { try { return { label: path.basename(f), lang: guessLang(f), vtt: await subToVtt(f) }; } catch (e) { log(e.message); return null; } });
-ipcMain.handle('media:subs', async (_, file) => {
-  const out = { tracks: [], ffmpeg: !!FF, skipped: 0 };
-  try {
-    const dir = path.dirname(file), base = path.basename(file, path.extname(file)).toLowerCase();
-    for (const f of fs.readdirSync(dir)) {
-      if (['.srt', '.vtt', '.ass', '.ssa'].includes(path.extname(f).toLowerCase()) && f.toLowerCase().startsWith(base)) {
-        const v = await subToVtt(path.join(dir, f)); if (v) out.tracks.push({ label: f, lang: guessLang(f), vtt: v });
+
+const probeCache = new Map();
+const subCache = new Map();
+const cacheKeyOf = file => { try { const st = fs.statSync(file); return `${file}|${st.size}|${st.mtimeMs}`; } catch { return file; } };
+const setBounded = (map, k, v, max = 300) => {
+  if (map.size >= max) { const first = map.keys().next().value; if (first !== undefined) map.delete(first); }
+  map.set(k, v);
+};
+const prettyLang = code => { const c = String(code || '').toLowerCase(); return LANG_NAMES[c] || (c ? c.toUpperCase() : ''); };
+const parseDurationSec = err => {
+  const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(err || '');
+  return m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : 0;
+};
+function parseStreams(err) {
+  const lines = String(err || '').split(/\r?\n/);
+  const audio = [], subs = [];
+  let cur = null;
+  for (const line of lines) {
+    const sm = /^\s*Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([^)]*)\))?:\s*(Audio|Subtitle|Video):\s*([^,\s]+)(.*)$/i.exec(line);
+    if (sm) {
+      const idx = +sm[1], lang = (sm[2] || '').toLowerCase(), kind = sm[3].toLowerCase(), codec = sm[4].toLowerCase(), rest = sm[5] || '';
+      if (kind === 'audio') {
+        const chMatch = /\b(mono|stereo|[0-9]+\.[0-9]+|[0-9]+ channels)\b/i.exec(rest);
+        const def = /\(default\)/i.test(rest);
+        cur = { idx, kind, lang, codec, channels: chMatch ? chMatch[1] : '', isDefault: def, title: '' };
+        audio.push(cur);
+      } else if (kind === 'subtitle') {
+        const def = /\(default\)/i.test(rest);
+        cur = { idx, kind, lang, codec, isDefault: def, title: '' };
+        subs.push(cur);
+      } else {
+        cur = null;
+      }
+      continue;
+    }
+    if (cur) {
+      if (/^\s*(?:Metadata:|title\s*:)/i.test(line)) {
+        const tm = /^\s*title\s*:\s*(.+)$/i.exec(line);
+        if (tm && !cur.title) cur.title = tm[1].trim().slice(0, 80);
+      } else if (/^\s*(?:Output|Press|At least|Input|Chapter)/i.test(line)) {
+        cur = null;
       }
     }
-  } catch (e) { log('subs ext ' + e.message); }
+  }
+  const fmtAudio = audio.map((a, n) => {
+    const lp = prettyLang(a.lang);
+    const parts = [a.title, lp || (!a.title ? `Track ${n + 1}` : ''), [a.codec, a.channels].filter(Boolean).join(' ')].filter(Boolean);
+    return { ...a, order: n, label: `#${n + 1} · ${parts.join(' · ')}` };
+  });
+  const textSubs = subs.filter(s => TXT_SUB_CODECS.has(s.codec)).map((s, n) => {
+    const lp = prettyLang(s.lang);
+    const parts = [s.title, lp || 'und', s.codec].filter(Boolean);
+    return { ...s, order: n, label: `#${n + 1} · ${parts.join(' · ')}` };
+  });
+  return { audio: fmtAudio, subs: textSubs, skippedSubs: subs.length - textSubs.length };
+}
+
+async function probeMedia(file) {
+  const ck = cacheKeyOf(file);
+  if (probeCache.has(ck)) return probeCache.get(ck);
+  const out = { ffmpeg: !!FF, duration: 0, audio: [], subs: [], sidecars: [], skipped: 0 };
+  try {
+    const dir = path.dirname(file), base = path.basename(file, path.extname(file)).toLowerCase();
+    const entries = await fs.promises.readdir(dir);
+    for (const f of entries) {
+      const extn = path.extname(f).toLowerCase();
+      if (SUB_EXTS.has(extn) && f.toLowerCase().startsWith(base)) {
+        out.sidecars.push({ file: path.join(dir, f), label: f, lang: guessLang(f) });
+      }
+    }
+  } catch (e) { log('probe sidecar ' + e.message); }
   if (FF) {
     try {
-      const info = await ff(['-hide_banner', '-i', file]), re = /Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([^)]*)\))?[^\n]*?: Subtitle: (\w+)/g, found = []; let m;
-      while ((m = re.exec(info.err))) found.push({ idx: +m[1], lang: m[2] || '', codec: m[3] });
-      const txt = found.filter(s => ['subrip', 'ass', 'ssa', 'mov_text', 'webvtt', 'text', 'srt'].includes(s.codec));
-      out.skipped = found.length - txt.length;
-      if (txt.length) {
-        const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'sen-')), args = ['-hide_banner', '-nostdin', '-y', '-i', file];
-        txt.forEach((s, k) => args.push('-map', '0:' + s.idx, '-f', 'webvtt', path.join(tmp, k + '.vtt')));
-        await ff(args);
-        txt.forEach((s, k) => { try { out.tracks.push({ label: `#${k + 1} ${s.lang || 'und'} (${s.codec})`, lang: s.lang, vtt: fs.readFileSync(path.join(tmp, k + '.vtt'), 'utf8') }); } catch {} });
-        try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
-      }
-    } catch (e) { log('subs emb ' + e.message); }
+      const info = await ff(['-hide_banner', '-i', file], 12000);
+      out.duration = parseDurationSec(info.err);
+      const parsed = parseStreams(info.err);
+      out.audio = parsed.audio;
+      out.subs = parsed.subs;
+      out.skipped = parsed.skippedSubs;
+    } catch (e) { log('probe ff ' + e.message); }
   }
+  setBounded(probeCache, ck, out, 250);
+  return out;
+}
+
+ipcMain.handle('media:probe', (_, file) => probeMedia(file));
+ipcMain.handle('media:subfile', async (_, f) => { try { return { label: path.basename(f), lang: guessLang(f), vtt: await subToVtt(f) }; } catch (e) { log(e.message); return null; } });
+ipcMain.handle('media:sub-extract', async (_, file, streamIdx) => {
+  if (!FF) return null;
+  const ck = `${cacheKeyOf(file)}#s${streamIdx}`;
+  if (subCache.has(ck)) return subCache.get(ck);
+  const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'sen-'));
+  const outVtt = path.join(tmp, 'sub.vtt');
+  try {
+    await ff(['-hide_banner', '-nostdin', '-y', '-i', file, '-map', '0:' + (streamIdx | 0), '-f', 'webvtt', outVtt], 25000);
+    if (fs.existsSync(outVtt)) {
+      const vtt = fs.readFileSync(outVtt, 'utf8');
+      setBounded(subCache, ck, vtt, 80);
+      return vtt;
+    }
+  } catch (e) { log('sub-extract ' + e.message); }
+  finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }
+  return null;
+});
+ipcMain.handle('media:subs', async (_, file) => {
+  const p = await probeMedia(file);
+  const tracks = [];
+  for (const s of p.sidecars) {
+    try { const v = await subToVtt(s.file); if (v) tracks.push({ label: s.label, lang: s.lang, vtt: v }); } catch {}
+  }
+  return { tracks, embedded: p.subs, ffmpeg: p.ffmpeg, skipped: p.skipped };
+});
+
+// Local loopback HTTP streaming server for instant VLC-style embedded multi-audio track switching (zero full re-encode!)
+let streamServer = null, streamPort = 0, activeStreamProc = null, activeStreamCfg = null;
+const killStreamProc = () => {
+  if (activeStreamProc) {
+    try { activeStreamProc.kill('SIGKILL'); } catch {}
+    activeStreamProc = null;
+  }
+};
+function ensureStreamServer() {
+  if (streamServer && streamPort) return Promise.resolve(streamPort);
+  return new Promise((resolve, reject) => {
+    const srv = http.createServer((req, res) => {
+      try {
+        const u = new URL(req.url || '/', 'http://127.0.0.1');
+        const m = /^\/s\/([a-f0-9]+)$/.exec(u.pathname);
+        if (!m || !activeStreamCfg || m[1] !== activeStreamCfg.token) {
+          res.statusCode = 403;
+          res.end('Forbidden');
+          return;
+        }
+        const cfg = activeStreamCfg;
+        const tSec = Math.max(0, Number(u.searchParams.get('t') ?? cfg.startSec) || 0);
+        killStreamProc();
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Connection', 'close');
+
+        const args = ['-hide_banner', '-nostdin', '-loglevel', 'error'];
+        if (tSec > 0.25) args.push('-ss', tSec.toFixed(2));
+        args.push(
+          '-i', cfg.file,
+          '-map', '0:v:0',
+          '-map', `0:${cfg.audioIdx}`,
+          '-c:v', 'copy',
+          '-c:a', 'aac',
+          '-ac', '2',
+          '-b:a', '192k',
+          '-sn',
+          '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
+          '-f', 'mp4',
+          'pipe:1'
+        );
+        const proc = cp.spawn(FF, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+        activeStreamProc = proc;
+        let errTxt = '';
+        proc.stderr.on('data', d => { if (errTxt.length < 4000) errTxt += d; });
+        proc.stdout.pipe(res);
+        proc.on('error', () => { try { if (!res.headersSent) res.statusCode = 500; res.end(); } catch {} });
+        proc.on('close', code => {
+          if (activeStreamProc === proc) activeStreamProc = null;
+          if (code !== 0 && code !== null && errTxt) log('stream ff exit ' + code + ': ' + errTxt.slice(0, 300));
+          try { if (!res.writableEnded) res.end(); } catch {}
+        });
+        req.on('close', () => {
+          if (activeStreamProc === proc) killStreamProc();
+        });
+      } catch (e) {
+        log('stream srv ' + e.message);
+        try { res.statusCode = 500; res.end(); } catch {}
+      }
+    });
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      streamServer = srv;
+      streamPort = srv.address().port;
+      resolve(streamPort);
+    });
+  });
+}
+ipcMain.handle('media:stream-start', async (_, file, audioIdx, startSec = 0) => {
+  if (!FF) return { ok: false, error: 'noffmpeg' };
+  try {
+    if (!fs.existsSync(file)) return { ok: false, error: 'missing' };
+    killStreamProc();
+    const port = await ensureStreamServer();
+    const token = crypto.randomBytes(16).toString('hex');
+    const sec = Math.max(0, Number(startSec) || 0);
+    activeStreamCfg = { token, file, audioIdx: audioIdx | 0, startSec: sec };
+    const p = await probeMedia(file);
+    return {
+      ok: true,
+      url: `http://127.0.0.1:${port}/s/${token}?t=${sec.toFixed(2)}`,
+      offset: sec,
+      duration: p.duration || 0,
+    };
+  } catch (e) {
+    log('stream-start ' + e.message);
+    return { ok: false, error: e.message };
+  }
+});
+ipcMain.handle('media:stream-stop', () => { killStreamProc(); activeStreamCfg = null; return true; });
+ipcMain.handle('media:pick-ext-audio', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'ac3', 'eac3'] }] });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+// Async non-blocking recursive folder scanner (up to depth 8, 10,000 files)
+ipcMain.handle('media:scan', async (_, dir, kind) => {
+  const exts = MEDIA_SET[kind];
+  if (!exts) return [];
+  const out = [], maxFiles = 10000, maxDepth = 8;
+  const walk = async (d, depth) => {
+    if (depth > maxDepth || out.length >= maxFiles) return;
+    let ents = [];
+    try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch { return; }
+    ents.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const subdirs = [];
+    for (const e of ents) {
+      if (out.length >= maxFiles) break;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) subdirs.push(p);
+      else if (exts.has(path.extname(e.name).toLowerCase())) out.push(p);
+    }
+    for (const sd of subdirs) {
+      if (out.length >= maxFiles) break;
+      await walk(sd, depth + 1);
+    }
+  };
+  await walk(dir, 0);
   return out;
 });
-ipcMain.handle('media:scan', (_, dir, kind) => {
-  const out = [];
-  const walk = (d, n) => {
-    if (n > 4 || out.length > 3000) return; let ents = [];
-    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
-    ents.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    for (const e of ents) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p, n + 1); else if ((MEDIA[kind] || []).includes(path.extname(e.name).toLowerCase())) out.push(p); }
-  };
-  walk(dir, 0); return out;
+
+// ---------- music lyrics storage (.lrc / .txt sidecar + user-saved JSON) ----------
+const LYRICS_FILE = path.join(U(), 'esmiro-lyrics.json');
+let lyricsMap = null;
+const loadLyricsMap = () => {
+  if (lyricsMap) return lyricsMap;
+  try { lyricsMap = JSON.parse(fs.readFileSync(LYRICS_FILE, 'utf8')) || {}; } catch { lyricsMap = {}; }
+  return lyricsMap;
+};
+const saveLyricsMap = () => {
+  try {
+    const tmp = LYRICS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(loadLyricsMap()));
+    fs.renameSync(tmp, LYRICS_FILE);
+    return true;
+  } catch (e) { log('saveLyrics ' + e.message); return false; }
+};
+const normLyrKey = p => String(p || '').toLowerCase();
+ipcMain.handle('lyrics:get', (_, file) => {
+  const m = loadLyricsMap(), k = normLyrKey(file);
+  if (m[k] && typeof m[k].text === 'string' && m[k].text.trim()) {
+    return { text: m[k].text, source: 'saved', updatedAt: m[k].at || 0 };
+  }
+  try {
+    const dir = path.dirname(file), base = path.basename(file, path.extname(file));
+    for (const extn of ['.lrc', '.txt']) {
+      const candidate = path.join(dir, base + extn);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        const txt = readText(candidate);
+        if (txt.trim()) return { text: txt, source: 'sidecar', file: candidate };
+      }
+    }
+  } catch {}
+  return { text: '', source: 'none' };
+});
+ipcMain.handle('lyrics:save', (_, file, text) => {
+  const m = loadLyricsMap(), k = normLyrKey(file), clean = String(text || '').replace(/\r/g, '');
+  if (!clean.trim()) delete m[k];
+  else m[k] = { text: clean, at: Date.now() };
+  return saveLyricsMap();
+});
+ipcMain.handle('lyrics:delete', (_, file) => {
+  const m = loadLyricsMap();
+  delete m[normLyrKey(file)];
+  return saveLyricsMap();
+});
+ipcMain.handle('lyrics:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Lyrics', extensions: ['lrc', 'txt'] }, { name: 'All', extensions: ['*'] }] });
+  if (r.canceled) return null;
+  try { return { name: path.basename(r.filePaths[0]), text: readText(r.filePaths[0]) }; } catch (e) { log('lyrics:pick ' + e.message); return null; }
+});
+
+// ---------- full factory reset (wipes ALL app data, folders list, lyrics, caches, sessions — never user's real media files) ----------
+ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
+  try {
+    killStreamProc();
+    activeStreamCfg = null;
+    probeCache.clear();
+    subCache.clear();
+    lyricsMap = {};
+    const files = [
+      F(), F() + '.tmp', F() + '.corrupt',
+      LYRICS_FILE, LYRICS_FILE + '.tmp',
+      BRANDING_FILE,
+      path.join(U(), 'gsync.json'),
+      path.join(U(), 'downloads.json'),
+      path.join(U(), 'esmiro.log'),
+    ];
+    if (includeLicense) {
+      files.push(LICENSE_FILE);
+      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
+    }
+    for (const f of files) {
+      try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
+    }
+    // Remove temporary extracted subtitle/audio folders
+    try {
+      const tmpRoot = app.getPath('temp');
+      for (const name of fs.readdirSync(tmpRoot)) {
+        if (name.startsWith('sen-')) {
+          try { fs.rmSync(path.join(tmpRoot, name), { recursive: true, force: true }); } catch {}
+        }
+      }
+    } catch {}
+    // Clear webview & session caches/cookies/storage
+    for (const s of [session.defaultSession, session.fromPartition('persist:sen-web'), session.fromPartition('sen-private')]) {
+      try { await s.clearCache(); await s.clearStorageData(); } catch {}
+    }
+    if (includeLicense) broadcastLicense();
+    return { ok: true, license: { ...licState, maxFreeApps: FREE_MAX_APPS } };
+  } catch (e) {
+    log('factory-reset ' + e.message);
+    return { ok: false, error: e.message };
+  }
 });
 
 // ---------- Start-menu / Microsoft Store apps ----------
@@ -259,7 +592,7 @@ function loadStart() {
 ipcMain.handle('apps:list', () => loadStart());
 const startMatch = p => p.re && (startApps || []).find(a => p.re.test(a.name) && !/uninstall|remove/i.test(a.name));
 const resolve = p => { const e = found(p); if (e) return { via: 'exe', exe: e }; const s = startMatch(p); if (s) return { via: 'store', appid: s.id }; return { via: 'web' }; };
-ipcMain.handle('boot', () => ({ ua: UA, license: licState, maxFreeApps: FREE_MAX_APPS, pop: POP.map(p => ({ id: 'pop:' + p.id, name: p.name, c: p.c, l: p.l, ...resolve(p) })) }));
+ipcMain.handle('boot', () => ({ ua: UA, appVersion: app.getVersion(), branding: brandingState, license: licState, maxFreeApps: FREE_MAX_APPS, maxFreeGroups: FREE_MAX_GROUPS, pop: POP.map(p => ({ id: 'pop:' + p.id, name: p.name, c: p.c, l: p.l, ...resolve(p) })) }));
 let pkgMap = null;
 async function pkgs() {
   if (pkgMap) return pkgMap; pkgMap = {};
@@ -490,11 +823,12 @@ ipcMain.handle('app:ready', () => { rendererReady = true; pendingOpen.splice(0).
 ipcMain.handle('app:defaults', () => ext('ms-settings:defaultapps'));
 openArgs(process.argv);
 app.on('second-instance', (e, argv) => { if (win) { win.show(); win.focus(); } openArgs(argv); });
-app.on('before-quit', () => { quitting = true; stopMkStream(); });
-app.on('window-all-closed', () => { stopMkStream(); app.quit(); });
+app.on('before-quit', () => { quitting = true; stopMkStream(); killStreamProc(); if (streamServer) { try { streamServer.close(); } catch {} } });
+app.on('window-all-closed', () => { stopMkStream(); killStreamProc(); app.quit(); });
 // ---------- license state & verification (ESMAIRO Hub) ----------
 const LICENSE_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev';
 const FREE_MAX_APPS = 5;
+const FREE_MAX_GROUPS = 1;
 const LICENSE_FILE = path.join(U(), 'esmiro-license.json');
 const BRANDING_FILE = path.join(U(), 'esmiro-branding.json');
 const DEFAULT_BRANDING = {

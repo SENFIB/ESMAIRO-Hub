@@ -234,10 +234,12 @@ function createRoad(canvas, spec, playing) {
     st.drops = Array.from({ length: 26 }, () => ({ x: Math.random() * W, y: Math.random() * H * .7, r: 1.5 + Math.random() * 3 }));
   };
   function frame(now) {
-    if (!canvas.isConnected) { if (++miss > 40) return; raf = requestAnimationFrame(frame); return; }
-    miss = 0;
-    if (document.hidden || now - last < (playing() ? (window.SEN_ECO ? 90 : 42) : 200)) { raf = requestAnimationFrame(frame); return; }
-    const cw = Math.max(240, Math.round((canvas.clientWidth | 0) * .8)), ch = Math.max(120, Math.round((canvas.clientHeight || 300) * .8));
+    if (!canvas.isConnected) return;
+    if (document.hidden || now - last < (playing() ? (window.SEN_ECO ? 110 : 48) : 350)) { raf = requestAnimationFrame(frame); return; }
+    const rw = (canvas.clientWidth || 600) * (window.SEN_ECO ? .5 : .68);
+    const rh = (canvas.clientHeight || 300) * (window.SEN_ECO ? .5 : .68);
+    const scF = Math.min(1, 760 / Math.max(1, rw));
+    const cw = Math.max(240, Math.round(rw * scF)), ch = Math.max(120, Math.round(rh * scF));
     if (canvas.width !== cw || canvas.height !== ch || !st.rain) { canvas.width = cw; canvas.height = ch; init(cw, ch); }
     const dt = Math.min(.06, (now - last) / 1000); last = now; const d = dt * (playing() ? 1 : .12);
     st.time += d; st.X += d * 320; st.A += d * .5;
@@ -542,10 +544,13 @@ const KEYS = NEW.map(s => s.k);
 function createNew(canvas, sc, playing) {
   const st = { time: 0, e: .15 }; let last = performance.now(), raf = 0, miss = 0;
   function frame(now) {
-    if (!canvas.isConnected) { if (++miss > 40) return; raf = requestAnimationFrame(frame); return; } miss = 0;
+    if (!canvas.isConnected) return;
     const pl = playing();
-    if (document.hidden || now - last < (pl ? (window.SEN_ECO ? 90 : 41) : 200)) { raf = requestAnimationFrame(frame); return; }
-    const cw = Math.max(240, Math.round((canvas.clientWidth || 600) * .8)), ch = Math.max(120, Math.round((canvas.clientHeight || 300) * (window.SEN_ECO ? .55 : .8)));
+    if (document.hidden || now - last < (pl ? (window.SEN_ECO ? 110 : 48) : 350)) { raf = requestAnimationFrame(frame); return; }
+    const rw = (canvas.clientWidth || 600) * (window.SEN_ECO ? .5 : .65);
+    const rh = (canvas.clientHeight || 300) * (window.SEN_ECO ? .5 : .65);
+    const scF = Math.min(1, 760 / Math.max(1, rw));
+    const cw = Math.max(240, Math.round(rw * scF)), ch = Math.max(120, Math.round(rh * scF));
     if (canvas.width !== cw || canvas.height !== ch || !st.ready) { canvas.width = cw; canvas.height = ch; st.ready = 1; sc.init(cw, ch, st); }
     const dt = Math.min(.08, (now - last) / 1000); last = now;
     st.time += dt * (pl ? 1 : .25); st.e += ((pl ? .55 + .45 * Math.sin(st.time * 2.3) * Math.sin(st.time * .7 + 1) : .12) - st.e) * Math.min(1, dt * 4);
