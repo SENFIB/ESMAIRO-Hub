@@ -1065,7 +1065,7 @@ function splitter(i) {
 }
 const colBtns = () => h('div', { class: 'row' }, [1, 2].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
 function resetLayout() { const d = DEF(); D.cols = 2; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
-const WPS = [
+const WPS = (window.ESMAIRO_WP && window.ESMAIRO_WP.PRESETS) || [
   ['aurora', 'linear-gradient(135deg,#040814,#0b2548 52%,#10b981)'],
   ['obsidian', 'linear-gradient(135deg,#02040a,#081226 65%,#1d4ed8)'],
   ['nebula', 'linear-gradient(135deg,#070513,#3b1d6b 54%,#ec4899)'],
@@ -1091,6 +1091,11 @@ function launcherHero() {
   const appMb = m.appRamBytes ? Math.round(m.appRamBytes / 1048576) : null;
   const wpNow = (D.look && D.look.wp) || 'aurora';
   const cycleWp = () => {
+    const wpCfg = D.look && D.look.wpCfg;
+    if (wpCfg && (wpCfg.mode === 'auto' || wpCfg.mode === 'fixed') && window.ESMAIRO_WP) {
+      window.ESMAIRO_WP.refreshNow({ h, D, save, api, isAndroid: IS_ANDROID, toast, render }, { ui: true });
+      return;
+    }
     const idx = Math.max(0, WPS.findIndex(x => x[0] === wpNow));
     D.look.wp = WPS[(idx + 1) % WPS.length][0];
     if (D.look.wp === 'frost') D.s.theme = 'light';
@@ -3184,7 +3189,7 @@ function applyLook(vars) {
   const L = D.look, r = document.documentElement, sc = [...SCHEMES, ...L.custom].find(x => x.id === L.scheme), v = vars || (sc && sc.ac ? sc : null);
   if (v) { CK.forEach(k => r.style.setProperty('--' + k, v[k])); r.dataset.t = (vars ? lum(v.bg) < .5 : v.dark) ? 'dark' : 'light'; } else CK.forEach(k => r.style.removeProperty('--' + k));
   r.style.setProperty('--actx', lum(cssv('ac')) > .62 ? '#111111' : '#ffffff');
-  const g = L.layout; r.style.setProperty('--r', g.radius + 'px'); r.style.setProperty('--pa', (100 - g.glass * .45) + '%'); r.style.setProperty('--bl', (g.glass * .24) + 'px'); r.style.setProperty('--fz', g.font / 100); r.dataset.nav = g.nav; r.dataset.den = g.den; r.dataset.wp = L.wp || 'aurora';
+  const g = L.layout; r.style.setProperty('--r', g.radius + 'px'); r.style.setProperty('--pa', (100 - g.glass * .45) + '%'); r.style.setProperty('--bl', (g.glass * .24) + 'px'); r.style.setProperty('--fz', g.font / 100); r.dataset.nav = g.nav; r.dataset.den = g.den; r.dataset.wp = L.wp || 'aurora'; if (window.ESMAIRO_WP) window.ESMAIRO_WP.apply(L, IS_ANDROID);
 }
 function lookView() {
   const L = D.look, g = L.layout, all = [...SCHEMES, ...L.custom];
@@ -3197,6 +3202,7 @@ function lookView() {
   const lay = (lbl, ctl) => h('div', { class: 'srow' }, h('label', {}, lbl), ctl);
   const rng = (key, min, max, step) => h('input', { type: 'range', min, max, step, value: g[key], oninput: e => { g[key] = +e.target.value; applyLook(); }, onchange: () => save() });
   return h('div', { class: 'set' },
+    window.ESMAIRO_WP ? window.ESMAIRO_WP.renderStudio({ h, D, save, api, isAndroid: IS_ANDROID, toast, render }) :
     h('section', { class: 'card' }, h('h3', {}, '🎨 ' + t('wp_title')), h('div', { class: 'wp-grid' }, WPS.map(([id, grad]) =>
       h('button', { class: 'wp-card' + ((L.wp || 'aurora') === id ? ' on' : ''), onclick: () => { L.wp = id; if (id === 'frost') D.s.theme = 'light'; else if (D.s.theme === 'light') D.s.theme = 'dark'; save(); applyLook(); render(); } },
         h('div', { class: 'wp-prev', style: `background:${grad}` }),
@@ -3775,7 +3781,7 @@ function render() {
     addTabBtn
   );
   const mobBackdrop = h('div', { class: 'mob-nav-backdrop', onclick: () => document.body.classList.remove('mob-nav-open') });
-  $('#app').replaceChildren(
+  $('#app').replaceChildren(...[
     h('header', {},
       h('button', { class: 'mob-menu-btn', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('mob-nav-open') }, uiEl('menu')),
       h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
@@ -3788,7 +3794,8 @@ function render() {
     h('div', { id: 'mob-vitals', class: 'mob-vitals', onclick: () => { tab = (tab === 'monitor' ? 'home' : 'monitor'); render(); } }),
     mobBackdrop,
     navEl, main,
-    (IS_ANDROID && LAUNCHER_INFO.isDefault && D.s.gestures !== 0) ? h('div', { class: 'mob-gest-bar' }) : null);
+    (IS_ANDROID && LAUNCHER_INFO.isDefault && D.s.gestures !== 0) ? h('div', { class: 'mob-gest-bar' }) : null
+  ].filter(Boolean));
   if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); paintMon();
   localizeTree($('#app'));
@@ -3918,5 +3925,13 @@ addEventListener('focus', async () => {
   api.brandingRefresh().catch(() => {});
 });
 render(); applyEco(); api.appReady();
-api.apps().then(async () => { boot = await api.boot(); render(); });
+if (window.ESMAIRO_WP) window.ESMAIRO_WP.start({ h, D, save, api, isAndroid: IS_ANDROID, toast, render });
+api.boot().then(b => {
+  if (!b) return;
+  const changed = (b.license && !!b.license.licensed !== !!LIC.licensed) || (b.appVersion && b.appVersion !== APP_VER);
+  boot = b;
+  if (b.license) LIC = { ...b.license, maxFreeApps: b.maxFreeApps || 5, maxFreeGroups: b.maxFreeGroups || 1 };
+  if (b.appVersion) APP_VER = b.appVersion;
+  if (changed) render();
+}).catch(() => {});
 })();
