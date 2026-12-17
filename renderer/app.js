@@ -424,6 +424,10 @@ const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
 const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
 const TOOL_CATS = ['all', 'prod', 'media', 'web', 'dev', 'math', 'sec', 'sys'];
 let toolCat = 'all', toolQ = '', ctSubTool = null;
+function activeToolKey() {
+  if (ctSubTool && tab === ctSubTool.ctId && TOOL_KEYS.has(ctSubTool.tool)) return ctSubTool.tool;
+  return tab;
+}
 
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
@@ -975,7 +979,8 @@ document.addEventListener('drop', async e => {
   else if (d && d.t === 'i') { const b = e.target.closest('.wb'); if (b) { const r = e.target.closest('[data-iid]'); moveItem(d.id, b.dataset.wid, r && r.dataset.iid); } }
   else if (e.dataTransfer.files.length) {
     const b = e.target.closest('.wb'), paths = [...e.dataTransfer.files].map(f => api.pathOf(f)).filter(Boolean);
-    if (tab === 'video' || tab === 'music') { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } return addMedia(tab, paths); }
+    const ak = activeToolKey();
+    if (ak === 'video' || ak === 'music') { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } return addMedia(ak, paths); }
     const ct = D.customTabs.find(x => x.id === tab);
     if (ct) {
       for (const p of paths) {
@@ -1438,7 +1443,7 @@ function attachMediaListeners(k, el) {
       switchAudioTrack(-1);
       return;
     }
-    S.err = M.list[M.i]; if (tab === k) render();
+    S.err = M.list[M.i]; if (activeToolKey() === k) render();
   });
   on('ended', () => {
     if (k === 'video' && S.switching) return;
@@ -1457,8 +1462,9 @@ function attachMediaListeners(k, el) {
 }
 
 function activeMediaKey() {
-  if (tab === 'video' && MP.video.el) return 'video';
-  if (tab === 'music' && MP.music.el) return 'music';
+  const ak = activeToolKey();
+  if (ak === 'video' && MP.video.el) return 'video';
+  if (ak === 'music' && MP.music.el) return 'music';
   if (MP.music.el && !MP.music.el.paused) return 'music';
   if (MP.video.el && !MP.video.el.paused) return 'video';
   if (MP.music.el) return 'music';
@@ -1578,38 +1584,48 @@ function mountMusicFx(cur) {
 function playIdx(k, i) {
   const M = D.media[k], S = MP[k]; savePos(k, true); stopEl(k); S.pend = null; S.err = null;
   if (k === 'video') { S.subs = []; S.embSubs = []; S.sub = -1; S.msg = ''; S.audioTracks = []; S.audioIdx = -1; S.streamOffset = 0; S.duration = 0; }
-  if (i < 0 || i >= M.list.length) { M.i = -1; save(); if (tab === k && !document.fullscreenElement) render(); return; }
+  const isShowing = activeToolKey() === k;
+  if (i < 0 || i >= M.list.length) { M.i = -1; save(); if (isShowing && !document.fullscreenElement) render(); return; }
   // Pause opposite player immediately (Video stops Music and Music stops Video!)
   const other = k === 'video' ? 'music' : 'video';
   if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
   const el = document.createElement(k === 'video' ? 'video' : 'audio');
-  el.preload = 'metadata';
-  if (k === 'video') el.setAttribute('playsinline', '');
+  el.preload = 'auto';
+  if (k === 'video') { el.setAttribute('playsinline', ''); el.style.background = '#000'; }
   el.volume = S.vol == null ? 1 : S.vol; el.playbackRate = S.rate || 1; S.el = el;
   const pos = D.media.pos[mkey(p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
   attachMediaListeners(k, el);
-  el.src = fileUrl(p); el.play().catch(() => {});
-  if (k === 'video') probeVideo(p, el);
-  else loadTrackLyrics(p);
-  if (tab === k) {
-    // Update mounted player IN PLACE so Fullscreen NEVER exits on next/prev/auto-next track!
+  // Mount video/audio element into DOM BEFORE setting src & calling play() so Chromium attaches a live compositor surface!
+  if (isShowing) {
     const host = document.getElementById(k === 'video' ? 'vw' : 'ap');
     if (host) {
       if (k === 'video') {
         const old = host.querySelector('video, .vph');
-        if (old) old.replaceWith(el); else host.prepend(el);
+        if (old) old.replaceWith(el); else host.insertBefore(el, host.firstChild);
+        el.src = fileUrl(p);
+        try { el.load(); } catch {}
+        el.play().catch(() => {});
         paintNotice('video'); paintSubs(); paintAudioBadge();
       } else {
+        el.src = fileUrl(p);
+        el.play().catch(() => {});
         mountMusicFx(p);
         paintNotice('music'); paintLyrics();
       }
       refreshPl(k); updUI(k);
       const a = document.querySelector('#pl-list-' + k + ' .pi.on'); if (a) a.scrollIntoView({ block: 'nearest' });
     } else {
+      el.src = fileUrl(p);
+      el.play().catch(() => {});
       render();
     }
+  } else {
+    el.src = fileUrl(p);
+    el.play().catch(() => {});
   }
+  if (k === 'video') probeVideo(p, el);
+  else loadTrackLyrics(p);
 }
 
 function addSub(S, x) {
@@ -1810,7 +1826,7 @@ async function addMedia(k, paths) {
   if (!n) { toast(t('invalid')); return; }
   save();
   // Never auto-start playback when adding files or folders — just queue them ready to play!
-  if (tab === k) refreshPl(k);
+  if (activeToolKey() === k) refreshPl(k);
   toast('+' + locDigits(n));
 }
 async function rescanMedia(k) {
@@ -1859,7 +1875,7 @@ function scenePicker() {
     const catRow = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' });
     const pick = i => {
       D.s.fx = i; save(); close(null);
-      if (tab === 'music' && document.getElementById('ap')) {
+      if (activeToolKey() === 'music' && document.getElementById('ap')) {
         const cur = D.media.music.i >= 0 ? D.media.music.list[D.media.music.i] : null;
         mountMusicFx(cur);
         const sb = document.getElementById('music-scene-btn'); if (sb) sb.classList.toggle('on', D.s.fx >= -2 && D.s.fx !== -1);
@@ -2245,16 +2261,17 @@ document.addEventListener('keydown', e => {
   if (e.code === 'MediaTrackPrevious') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, -1); } return; }
   if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
 
-  if (tab !== 'video' && tab !== 'music') return;
+  const ak = activeToolKey();
+  if (ak !== 'video' && ak !== 'music') return;
   const tg = e.target;
   const isTyping = tg && (tg.isContentEditable || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || (tg.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(tg.type)));
   if (isTyping || document.querySelector('.ov')) return;
-  const S = MP[tab], el = S.el;
+  const S = MP[ak], el = S.el;
 
   // F always toggles fullscreen (layout-independent e.code — works in FA/AR/EN keyboards!)
   if (e.code === 'KeyF' && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault(); e.stopPropagation();
-    toggleFsEl(tab === 'video' ? 'vw' : 'ap');
+    toggleFsEl(ak === 'video' ? 'vw' : 'ap');
     return;
   }
   if (!el) return;
@@ -2273,7 +2290,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation();
     const dir = e.code === 'ArrowRight' ? 1 : -1;
     const step = isCtrl ? 180 : e.shiftKey ? 30 : 5;
-    seekTrue(tab, trueCur(tab) + dir * step);
+    seekTrue(ak, trueCur(ak) + dir * step);
     const lbl = step >= 60 ? `${dir > 0 ? '+' : '−'}${step / 60}m` : `${dir > 0 ? '+' : '−'}${step}s`;
     showMediaHud(`${dir > 0 ? '⏩' : '⏪'} ${lbl}`);
     return;
@@ -2282,11 +2299,11 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation();
     const dir = e.code === 'ArrowUp' ? 1 : -1;
     const step = isCtrl ? 0.35 : e.shiftKey ? 0.15 : 0.05;
-    adjustVol(tab, dir * step);
+    adjustVol(ak, dir * step);
     return;
   }
   if (e.code === 'KeyM' && !isCtrl && !e.altKey) {
-    e.preventDefault(); el.muted = !el.muted; updUI(tab);
+    e.preventDefault(); el.muted = !el.muted; updUI(ak);
     showMediaHud(el.muted ? '🔇' : '🔊 ' + Math.round(el.volume * 100) + '%');
   }
 }, { capture: true });
@@ -2588,7 +2605,7 @@ function brView() {
   const panes = h('div', { class: 'panes' }, h('div', { id: 'bp0', class: 'bpane', onmousedown: act(0) }), B2.cols === 2 ? h('div', { id: 'bp1', class: 'bpane', onmousedown: act(1) }) : null, brPanel());
   return h('div', { class: 'brw pro' + (B2.vt ? ' vt' : '') }, h('div', { id: 'brtabs', class: 'brtabs pro' }), h('div', { class: 'brmain' }, bar, find, bms, panes));
 }
-api.onBrOpen(u => { if (!isLicensed()) return; newTab({ url: u }); if (tab === 'browser') render(); });
+api.onBrOpen(u => { if (!isLicensed()) return; newTab({ url: u }); if (activeToolKey() === 'browser') render(); });
 api.onMedia(m => { if (!BR.media.some(x => x.url === m.url)) { BR.media.unshift(m); BR.media.length = Math.min(BR.media.length, 15); const mb = $('#brmedia'); if (mb) mb.textContent = '📥 ' + BR.media.length; } });
 setInterval(() => { BR.tabs.forEach((x, i) => { if (x.wv && i !== BR.cur[0] && i !== BR.cur[1] && !x.loading && !x.audible && Date.now() - (x.at || 0) > 180000) { x.wv.remove(); x.wv = null; x.ready = false; } }); }, 30000);
 api.onBlocked(n => { BR.blk = n; const e = $('#brblk'); if (e) e.textContent = String(n); });
@@ -2609,7 +2626,7 @@ const geoName = a => [a.city || a.town || a.village || a.suburb || a.county, a.s
 async function revName(lat, lon) { const r = await api.json(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=${D.s.lang}&lat=${lat}&lon=${lon}`); return r.data && r.data.address ? geoName(r.data.address) : ''; }
 async function setLoc(l) { if (l.auto && (!l.name || l.name === t('w_my'))) { const n = await revName(l.lat, l.lon); if (n) l.name = n; } D.weather.loc = l; D.weather.cache = null; save(); WX.manual = false; WX.fail = false; WX.err = ''; wxFetch(); }
 async function wxFetch() {
-  const L = D.weather.loc; if (!L || WX.busy) return; WX.busy = true; WX.err = ''; if (tab === 'weather') render();
+  const L = D.weather.loc; if (!L || WX.busy) return; WX.busy = true; WX.err = ''; if (activeToolKey() === 'weather') render();
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&timezone=auto&forecast_days=7`;
   const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'], avg = (D.weather.model || 'avg') === 'avg';
   const [r, aq, ...ms] = await Promise.all([api.json(base), api.json(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${L.lat}&longitude=${L.lon}&current=us_aqi,pm2_5,pm10&timezone=auto`), ...(avg ? MODELS.map(m => api.json(base + '&models=' + m)) : [])]);
@@ -2624,7 +2641,7 @@ async function wxFetch() {
     }
     d.nmodels = all.length; D.weather.cache = { at: Date.now(), d, aq: aq.data && aq.data.current ? aq.data.current : null }; save();
   } else WX.err = t('w_err');
-  if (tab === 'weather') render();
+  if (activeToolKey() === 'weather') render();
 }
 function wxEnter() {
   const W = D.weather; if (!W.loc || WX.busy) return;
@@ -2720,7 +2737,7 @@ function lookView() {
 // ---------- download manager (UI) ----------
 const DMS = { jobs: [], cfg: null, f: 'all' };
 const DCAT = { Video: '🎬', Music: '🎵', Documents: '📄', Programs: '⚙️', Compressed: '🗜️', Images: '🖼️', Other: '📦' };
-api.dmList().then(r => { DMS.jobs = r.jobs; DMS.cfg = r.cfg; DMS.speedHist = r.speedHist || []; if (tab === 'downloads') paintDm(); });
+api.dmList().then(r => { DMS.jobs = r.jobs; DMS.cfg = r.cfg; DMS.speedHist = r.speedHist || []; if (activeToolKey() === 'downloads') paintDm(); });
 api.onDm((ty, d) => {
   if (ty === 'all') DMS.jobs = d;
   else {
@@ -2729,7 +2746,7 @@ api.onDm((ty, d) => {
     DMS.speedHist = Array.isArray(DMS.speedHist) ? DMS.speedHist : [];
     DMS.speedHist.push(sp); if (DMS.speedHist.length > 40) DMS.speedHist.shift();
   }
-  if (tab === 'downloads') paintDm();
+  if (activeToolKey() === 'downloads') paintDm();
 });
 api.onDmClip(async u => { if (document.querySelector('.ov')) return; const r = await modal(t('dm_clipq'), h('div', { class: 'pth2' }, u), [[t('cancel'), null], [t('dm_add'), true, 'pr']]); if (r) dmAddUrl(u); });
 api.onDmDone(d => toast('✓ ' + d.name)); api.onDmCap(() => toast('⬇ ' + t('dm_added')));
@@ -3266,7 +3283,7 @@ function render() {
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     navEl, main);
-  if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
+  if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); if (isLicensed()) paintMon();
   localizeTree($('#app'));
   if (activeIsBr) { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
