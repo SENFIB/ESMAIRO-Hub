@@ -42,13 +42,23 @@ object WorkerApi {
             val body = stream?.bufferedReader()?.readText() ?: ""
             conn.disconnect()
             val j = JSONObject(body)
+            val errMsg = if (j.has("error") && !j.isNull("error")) j.optString("error") else null
+            val errCode = if (j.has("code") && !j.isNull("code")) j.optString("code") else null
+            val lowErr = (errMsg ?: "").lowercase()
+            val inferReclaim = j.optBoolean("canReclaim", false) ||
+                errCode == "DEVICE_SLOT_TAKEN" ||
+                (code in listOf(403, 409) && (
+                    lowErr.contains("device") || lowErr.contains("slot") || lowErr.contains("seat") ||
+                    lowErr.contains("already") || lowErr.contains("limit") || lowErr.contains("max") ||
+                    lowErr.contains("دستگاه") || lowErr.contains("استفاده")
+                ))
             Result(
                 ok = j.optBoolean("ok", false),
                 plan = if (j.has("plan") && !j.isNull("plan")) j.optString("plan") else null,
                 expires = if (j.has("expires") && !j.isNull("expires")) j.optString("expires") else null,
-                error = if (j.has("error") && !j.isNull("error")) j.optString("error") else null,
-                code = if (j.has("code") && !j.isNull("code")) j.optString("code") else null,
-                canReclaim = j.optBoolean("canReclaim", false),
+                error = errMsg,
+                code = errCode,
+                canReclaim = inferReclaim,
                 networkError = false
             )
         } catch (e: Exception) {

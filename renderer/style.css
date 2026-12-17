@@ -45,8 +45,26 @@ button:hover{transform:translateY(-1px);border-color:var(--ac);box-shadow:inset 
 button:active{transform:scale(.97)}
 button.pr,.chip.on,.rb.on{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 72%,#fff),var(--ac));color:var(--actx);border-color:color-mix(in srgb,var(--ac) 75%,#fff)}
 
-[data-nav=top] #app{grid-template-columns:1fr;grid-template-rows:58px auto 1fr}[data-nav=top] header{grid-column:1}
-[data-nav=top] nav{flex-direction:row;width:auto!important;border-inline-end:0;border-bottom:1px solid var(--bd);overflow-x:auto;overflow-y:hidden}[data-nav=top] nav .l{display:inline!important}[data-nav=top] nav button:first-child{display:none}
+[data-nav=top] #app{grid-template-columns:1fr;grid-template-rows:58px auto minmax(0,1fr)}[data-nav=top] header{grid-column:1}
+[data-nav=top] nav{grid-row:2;flex-direction:row;align-items:center;justify-content:center;width:auto!important;border-inline-end:0;border-bottom:1px solid var(--bd);overflow-x:auto;overflow-y:hidden;padding:6px 10px;gap:6px}
+[data-nav=top] nav .l{display:inline!important}
+[data-nav=top] nav .nav-tgl,[data-nav=top] nav .nav-grip,[data-nav=top] nav .nav-mv-grp,[data-nav=top] nav .nav-sep{display:none!important}
+[data-nav=top] nav .nav-item,[data-nav=top] nav .nav-add-tab{flex:none;padding:7px 12px;gap:7px;white-space:nowrap}
+[data-nav=bottom] #app{grid-template-columns:1fr;grid-template-rows:58px minmax(0,1fr) auto}
+[data-nav=bottom] header{grid-column:1;grid-row:1}
+[data-nav=bottom] main{grid-column:1;grid-row:2}
+[data-nav=bottom] nav{grid-column:1;grid-row:3;flex-direction:row;align-items:center;justify-content:space-around;width:100%!important;border-inline-end:0;border-top:1px solid var(--bd);overflow-x:auto;overflow-y:hidden;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));gap:4px;z-index:30}
+[data-nav=bottom] nav .l{display:inline!important;font-size:11px;line-height:1.15}
+[data-nav=bottom] nav .nav-tgl,[data-nav=bottom] nav .nav-grip,[data-nav=bottom] nav .nav-mv-grp,[data-nav=bottom] nav .nav-sep{display:none!important}
+[data-nav=bottom] nav .nav-item,[data-nav=bottom] nav .nav-add-tab{flex:1 0 auto;min-width:64px;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:6px 10px;border-radius:11px;white-space:nowrap}
+[data-nav=bottom] nav .nav-add-tab{flex:0 0 auto;min-width:48px}
+[data-nav=bottom] .mob-menu-btn,[data-nav=top] .mob-menu-btn{display:none!important}
+.br-profs{display:flex;align-items:center;gap:6px;padding:6px 10px;overflow-x:auto;background:color-mix(in srgb,var(--bg) 55%,var(--pn));border-bottom:1px solid var(--bd);scrollbar-width:none}
+.br-profs::-webkit-scrollbar{display:none}
+.br-prof{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--bd);background:var(--pn);color:var(--tx);white-space:nowrap;flex:none}
+.br-prof.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,var(--pn));color:var(--tx)}
+.br-prof.add{border-style:dashed;color:var(--mu)}
+.br-pdot{width:9px;height:9px;border-radius:99px;flex:none;display:inline-block}
 [data-den=compact] .tile{padding:5px 4px}[data-den=compact] main{padding:10px}[data-den=compact] .wh{padding:5px 8px}[data-den=compact] .srow{padding:3px 0}
 [data-den=roomy] .tile{padding:16px 8px}[data-den=roomy] main{padding:26px}[data-den=roomy] .wh{padding:12px 14px}[data-den=roomy] .srow{padding:11px 0}
 
@@ -708,6 +726,8 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
     height:100dvh;
     width:100vw;
   }
+  [data-nav=bottom] #app{grid-template-rows:calc(54px + env(safe-area-inset-top,0px)) minmax(0,1fr) auto !important}
+  [data-nav=top] #app{grid-template-rows:calc(54px + env(safe-area-inset-top,0px)) auto minmax(0,1fr) !important}
   header{
     grid-column:1/-1;
     padding:env(safe-area-inset-top,0px) 10px 0;
@@ -717,14 +737,15 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
     scrollbar-width:none;
   }
   header::-webkit-scrollbar{display:none}
-  .mob-menu-btn{display:inline-flex}
+  [data-nav=side] .mob-menu-btn{display:inline-flex}
+  [data-nav=bottom] .mob-menu-btn,[data-nav=top] .mob-menu-btn{display:none !important}
   .logo b{font-size:14px;white-space:nowrap}
   .logo svg{width:24px;height:24px}
   .lic-pill{padding:4px 8px;font-size:11px;white-space:nowrap;flex:none}
   .chips{display:none}
   .clk{font-size:12px;white-space:nowrap;flex:none}
   header select{max-width:86px;padding:4px 6px;font-size:12px;flex:none}
-  nav{
+  [data-nav=side] nav{
     position:fixed;
     top:calc(54px + env(safe-area-inset-top,0px));
     bottom:0;
@@ -737,16 +758,16 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
     padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));
     overflow-y:auto;
   }
-  html[dir="rtl"] nav{
+  html[dir="rtl"][data-nav=side] nav{
     left:auto;
     right:0;
     transform:translateX(108%);
     box-shadow:-16px 0 42px rgba(0,0,0,.55);
   }
-  nav.mini{width:min(264px,82vw) !important}
-  nav.mini .l,nav.mini span.l{display:inline !important}
+  [data-nav=side] nav.mini{width:min(264px,82vw) !important}
+  [data-nav=side] nav.mini .l,[data-nav=side] nav.mini span.l{display:inline !important}
   .nav-tgl{display:none}
-  body.mob-nav-open nav{transform:translateX(0)}
+  [data-nav=side] body.mob-nav-open nav{transform:translateX(0)}
   body.mob-nav-open .mob-nav-backdrop{
     display:block;
     position:fixed;
