@@ -465,66 +465,174 @@
       return s;
     };
 
-    // 1. Pro Scientific Calculator (DEG/RAD, Memory, ANS, live preview, clickable history)
+    // 1. Windows-Style Interactive Calculator (Standard + Scientific, Memory, History, Keyboard, Localized Digits)
     if (k === 'calc') {
+      const ld = ctx.locDigits || (x => String(x));
       const hist = storeGet('calc_hist', []);
+      let mode = storeGet('calc_mode', 'std'); // 'std' | 'sci'
       let deg = storeGet('calc_deg', true);
       let mem = Number(storeGet('calc_mem', 0)) || 0;
-      let ans = Number(storeGet('calc_ans', 0)) || 0;
-      const inp = h('input', { class: 'ut-big ltr-in', placeholder: '(12 + 8) * sqrt(16) + sin(30)', dir: 'ltr' });
-      const prev = h('div', { class: 'ut-prev ltr-in' }, '');
-      const out = h('div', { class: 'ut-out ltr-in' }, '0');
-      const memTag = h('span', { class: 'pill ltr-in' }, 'M: ' + numStr(mem, 6));
-      const hbox = h('div', { class: 'ut-list' });
-      const paintH = () => hbox.replaceChildren(...(hist.length ? hist.slice(0, 20).map(([e, r]) =>
-        h('div', { class: 'ut-hi', onclick: () => { inp.value = e; out.textContent = r; prev.textContent = ''; } }, h('span', { class: 'mu ltr-in' }, e), h('b', { class: 'ltr-in' }, '= ' + r))
+      let disp = '0', acc = null, op = null, fresh = true, expr = '';
+      const exprEl = h('div', { class: 'wc-expr ltr-in' }, '');
+      const dispEl = h('div', { class: 'wc-disp ltr-in' }, ld('0'));
+      const memTag = h('span', { class: 'pill ltr-in' }, 'M: ' + ld(numStr(mem, 6)));
+      const hbox = h('div', { class: 'wc-hist' });
+      const padBox = h('div', { class: 'wc-pad' });
+      const fmtOp = o => ({ '+': '+', '-': '−', '*': '×', '/': '÷', '^': '^' }[o] || o);
+      const paintDisp = () => {
+        exprEl.textContent = ld(expr);
+        dispEl.textContent = ld(disp);
+        memTag.textContent = 'M: ' + ld(numStr(mem, 6));
+      };
+      const paintH = () => hbox.replaceChildren(...(hist.length ? hist.slice(0, 25).map(([e, r]) =>
+        h('div', { class: 'wc-hi', onclick: () => { disp = String(r); expr = ''; fresh = true; paintDisp(); } },
+          h('small', { class: 'mu ltr-in' }, ld(e) + ' ='),
+          h('b', { class: 'ltr-in' }, ld(r))
+        )
       ) : [h('div', { class: 'empty' }, L('No history yet', 'تاریخچه‌ای نیست', 'لا يوجد سجل'))]));
-      const evalNow = (push) => {
-        if (!inp.value.trim()) { prev.textContent = ''; if (push) out.textContent = '0'; return; }
-        try {
-          const r = evalMath(inp.value, deg, ans);
-          const rs = numStr(r, 12);
-          if (push) {
-            ans = r; storeSet('calc_ans', ans);
-            out.textContent = rs; out.classList.remove('err'); prev.textContent = '';
-            hist.unshift([inp.value.trim(), rs]); hist.length = Math.min(hist.length, 40); storeSet('calc_hist', hist); paintH();
-          } else { prev.textContent = '= ' + rs; prev.classList.remove('err'); }
-        } catch {
-          if (push) { out.textContent = L('Invalid expression', 'عبارت نامعتبر است', 'تعبير غير صالح'); out.classList.add('err'); }
-          else prev.textContent = '';
+      const curNum = () => { const n = Number(disp); return Number.isFinite(n) ? n : 0; };
+      const pushH = (e, r) => {
+        hist.unshift([e, r]); hist.length = Math.min(hist.length, 40);
+        storeSet('calc_hist', hist); paintH();
+      };
+      const binExec = (a, b, o) => {
+        if (o === '+') return a + b;
+        if (o === '-') return a - b;
+        if (o === '*') return a * b;
+        if (o === '/') return b === 0 ? NaN : a / b;
+        if (o === '^') return Math.pow(a, b);
+        return b;
+      };
+      const pressDigit = d => {
+        if (fresh || disp === 'Error') { disp = d === '.' ? '0.' : d; fresh = false; }
+        else {
+          if (d === '.' && disp.includes('.')) return;
+          if (disp === '0' && d !== '.') disp = d;
+          else if (disp.length < 18) disp += d;
+        }
+        paintDisp();
+      };
+      const pressOp = nextOp => {
+        const v = curNum();
+        if (acc !== null && op && !fresh) {
+          const r = binExec(acc, v, op);
+          if (!Number.isFinite(r)) { disp = 'Error'; acc = null; op = null; expr = ''; fresh = true; paintDisp(); return; }
+          acc = r; disp = numStr(r, 12);
+        } else acc = v;
+        op = nextOp; expr = `${numStr(acc, 12)} ${fmtOp(op)}`; fresh = true; paintDisp();
+      };
+      const pressEq = () => {
+        if (acc === null || !op) { pushH(disp, disp); fresh = true; paintDisp(); return; }
+        const v = curNum(), full = `${numStr(acc, 12)} ${fmtOp(op)} ${disp}`;
+        const r = binExec(acc, v, op);
+        const rs = Number.isFinite(r) ? numStr(r, 12) : 'Error';
+        expr = full + ' ='; disp = rs;
+        if (rs !== 'Error') pushH(full, rs);
+        acc = null; op = null; fresh = true; paintDisp();
+      };
+      const unary = (name, fn) => {
+        const v = curNum(), r = fn(v);
+        if (!Number.isFinite(r)) disp = 'Error';
+        else { const rs = numStr(r, 12); expr = `${name}(${disp})`; disp = rs; }
+        fresh = true; paintDisp();
+      };
+      const toRad = x => deg ? x * Math.PI / 180 : x;
+      const fromRad = x => deg ? x * 180 / Math.PI : x;
+      const fact = n => { if (n < 0 || !Number.isInteger(n) || n > 170) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+      const cbtn = (lbl, fn, cls = '') => h('button', { type: 'button', class: 'wc-btn ' + cls, onclick: fn }, lbl);
+      const paintPad = () => {
+        if (mode === 'std') {
+          padBox.className = 'wc-pad std';
+          padBox.replaceChildren(
+            cbtn(ld('%'), () => { const v = curNum(); disp = numStr(acc !== null ? acc * v / 100 : v / 100, 12); fresh = true; paintDisp(); }, 'fn'),
+            cbtn('CE', () => { disp = '0'; fresh = true; paintDisp(); }, 'fn'),
+            cbtn('C', () => { disp = '0'; acc = null; op = null; expr = ''; fresh = true; paintDisp(); }, 'fn'),
+            cbtn('⌫', () => { if (!fresh) disp = disp.length > 1 ? disp.slice(0, -1) : '0'; if (disp === '-' || !disp) disp = '0'; paintDisp(); }, 'fn'),
+            cbtn('1/x', () => unary('1/', x => x === 0 ? NaN : 1 / x), 'fn'),
+            cbtn('x²', () => unary('sqr', x => x * x), 'fn'),
+            cbtn('√x', () => unary('√', x => x < 0 ? NaN : Math.sqrt(x)), 'fn'),
+            cbtn('÷', () => pressOp('/'), 'op'),
+            cbtn(ld('7'), () => pressDigit('7'), 'num'), cbtn(ld('8'), () => pressDigit('8'), 'num'), cbtn(ld('9'), () => pressDigit('9'), 'num'), cbtn('×', () => pressOp('*'), 'op'),
+            cbtn(ld('4'), () => pressDigit('4'), 'num'), cbtn(ld('5'), () => pressDigit('5'), 'num'), cbtn(ld('6'), () => pressDigit('6'), 'num'), cbtn('−', () => pressOp('-'), 'op'),
+            cbtn(ld('1'), () => pressDigit('1'), 'num'), cbtn(ld('2'), () => pressDigit('2'), 'num'), cbtn(ld('3'), () => pressDigit('3'), 'num'), cbtn('+', () => pressOp('+'), 'op'),
+            cbtn('±', () => { if (disp !== '0' && disp !== 'Error') disp = disp.startsWith('-') ? disp.slice(1) : '-' + disp; paintDisp(); }, 'num'),
+            cbtn(ld('0'), () => pressDigit('0'), 'num'),
+            cbtn('.', () => pressDigit('.'), 'num'),
+            cbtn('=', pressEq, 'eq')
+          );
+        } else {
+          padBox.className = 'wc-pad sci';
+          padBox.replaceChildren(
+            cbtn('sin', () => unary('sin', x => Math.sin(toRad(x))), 'fn'),
+            cbtn('cos', () => unary('cos', x => Math.cos(toRad(x))), 'fn'),
+            cbtn('tan', () => unary('tan', x => Math.tan(toRad(x))), 'fn'),
+            cbtn('π', () => { disp = numStr(Math.PI, 12); fresh = true; paintDisp(); }, 'fn'),
+            cbtn('e', () => { disp = numStr(Math.E, 12); fresh = true; paintDisp(); }, 'fn'),
+            cbtn('asin', () => unary('asin', x => fromRad(Math.asin(x))), 'fn'),
+            cbtn('acos', () => unary('acos', x => fromRad(Math.acos(x))), 'fn'),
+            cbtn('atan', () => unary('atan', x => fromRad(Math.atan(x))), 'fn'),
+            cbtn('sinh', () => unary('sinh', Math.sinh), 'fn'),
+            cbtn('cosh', () => unary('cosh', Math.cosh), 'fn'),
+            cbtn('x²', () => unary('sqr', x => x * x), 'fn'),
+            cbtn('x³', () => unary('cube', x => x * x * x), 'fn'),
+            cbtn('xʸ', () => pressOp('^'), 'op'),
+            cbtn('√x', () => unary('√', x => x < 0 ? NaN : Math.sqrt(x)), 'fn'),
+            cbtn('n!', () => unary('fact', fact), 'fn'),
+            cbtn('log', () => unary('log', Math.log10), 'fn'),
+            cbtn('ln', () => unary('ln', Math.log), 'fn'),
+            cbtn('10ˣ', () => unary('10^', x => Math.pow(10, x)), 'fn'),
+            cbtn('1/x', () => unary('1/', x => x === 0 ? NaN : 1 / x), 'fn'),
+            cbtn('|x|', () => unary('abs', Math.abs), 'fn'),
+            cbtn('CE', () => { disp = '0'; fresh = true; paintDisp(); }, 'fn'),
+            cbtn('C', () => { disp = '0'; acc = null; op = null; expr = ''; fresh = true; paintDisp(); }, 'fn'),
+            cbtn('⌫', () => { if (!fresh) disp = disp.length > 1 ? disp.slice(0, -1) : '0'; paintDisp(); }, 'fn'),
+            cbtn('%', () => { const v = curNum(); disp = numStr(acc !== null ? acc * v / 100 : v / 100, 12); fresh = true; paintDisp(); }, 'fn'),
+            cbtn('÷', () => pressOp('/'), 'op'),
+            cbtn(ld('7'), () => pressDigit('7'), 'num'), cbtn(ld('8'), () => pressDigit('8'), 'num'), cbtn(ld('9'), () => pressDigit('9'), 'num'), cbtn('±', () => { if (disp !== '0' && disp !== 'Error') disp = disp.startsWith('-') ? disp.slice(1) : '-' + disp; paintDisp(); }, 'fn'), cbtn('×', () => pressOp('*'), 'op'),
+            cbtn(ld('4'), () => pressDigit('4'), 'num'), cbtn(ld('5'), () => pressDigit('5'), 'num'), cbtn(ld('6'), () => pressDigit('6'), 'num'), cbtn(ld('00'), () => { pressDigit('0'); pressDigit('0'); }, 'num'), cbtn('−', () => pressOp('-'), 'op'),
+            cbtn(ld('1'), () => pressDigit('1'), 'num'), cbtn(ld('2'), () => pressDigit('2'), 'num'), cbtn(ld('3'), () => pressDigit('3'), 'num'), cbtn('.', () => pressDigit('.'), 'num'), cbtn('+', () => pressOp('+'), 'op'),
+            cbtn(ld('0'), () => pressDigit('0'), 'num span2'), cbtn('=', pressEq, 'eq span3')
+          );
         }
       };
-      inp.addEventListener('input', () => evalNow(false));
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') evalNow(true); });
-      const degBtn = btn(deg ? 'DEG' : 'RAD', () => { deg = !deg; degBtn.textContent = deg ? 'DEG' : 'RAD'; storeSet('calc_deg', deg); evalNow(false); }, 'chip on');
-      const setMem = v => { mem = v; storeSet('calc_mem', mem); memTag.textContent = 'M: ' + numStr(mem, 6); };
-      const curVal = () => { const n = Number(out.textContent); return Number.isFinite(n) ? n : 0; };
-      const ins = s => { const p = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, p) + s + inp.value.slice(inp.selectionEnd ?? p); inp.focus(); inp.setSelectionRange(p + s.length, p + s.length); evalNow(false); };
-      const keys = [
-        'sin(', 'cos(', 'tan(', 'asin(', 'acos(', 'atan(',
-        'sinh(', 'cosh(', 'tanh(', 'log(', 'ln(', 'exp(',
-        'sqrt(', 'cbrt(', 'abs(', 'fact(', 'pi', 'φ',
-        '(', ')', '^', '%', '/', 'ans',
-        '7', '8', '9', '*', '1/(', 'e',
-        '4', '5', '6', '-', '^2', '^3',
-        '1', '2', '3', '+', 'floor(', 'ceil(',
-        '0', '.', '00', '⌫', 'C', '='
-      ];
-      const pad = h('div', { class: 'ut-keypad pro' }, keys.map(ch => btn(ch, () => {
-        if (ch === '=') evalNow(true);
-        else if (ch === 'C') { inp.value = ''; out.textContent = '0'; prev.textContent = ''; }
-        else if (ch === '⌫') { inp.value = inp.value.slice(0, -1); evalNow(false); }
-        else ins(ch);
-      }, ch === '=' ? 'pr' : '')));
-      paintH();
+      const onKey = e => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
+        if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pressDigit(e.key); }
+        else if (e.key === '.') pressDigit('.');
+        else if (['+', '-', '*', '/', '^'].includes(e.key)) { e.preventDefault(); pressOp(e.key); }
+        else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); pressEq(); }
+        else if (e.key === 'Backspace') { if (!fresh) disp = disp.length > 1 ? disp.slice(0, -1) : '0'; paintDisp(); }
+        else if (e.key === 'Escape') { disp = '0'; acc = null; op = null; expr = ''; fresh = true; paintDisp(); }
+        else if (e.key === '%') { const v = curNum(); disp = numStr(acc !== null ? acc * v / 100 : v / 100, 12); fresh = true; paintDisp(); }
+      };
+      window.addEventListener('keydown', onKey);
+      activeCleanup = () => window.removeEventListener('keydown', onKey);
+
+      const stdBtn = btn(L('Standard', 'استاندارد', 'قياسي'), () => { mode = 'std'; storeSet('calc_mode', mode); stdBtn.classList.add('on'); sciBtn.classList.remove('on'); paintPad(); }, 'chip' + (mode === 'std' ? ' on' : ''));
+      const sciBtn = btn(L('Scientific', 'مهندسی', 'علمي'), () => { mode = 'sci'; storeSet('calc_mode', mode); sciBtn.classList.add('on'); stdBtn.classList.remove('on'); paintPad(); }, 'chip' + (mode === 'sci' ? ' on' : ''));
+      const degBtn = btn(deg ? 'DEG' : 'RAD', () => { deg = !deg; degBtn.textContent = deg ? 'DEG' : 'RAD'; storeSet('calc_deg', deg); }, 'chip on');
+      const setMem = v => { mem = v; storeSet('calc_mem', mem); paintDisp(); };
+      paintPad(); paintH(); paintDisp();
       return wrap(
-        card(L('Pro Scientific Calculator', 'ماشین‌حساب علمی حرفه‌ای', 'آلة حاسبة علمية احترافية'),
-          row(degBtn, memTag, btn('MC', () => setMem(0)), btn('MR', () => ins(String(mem))), btn('M+', () => setMem(mem + curVal())), btn('M-', () => setMem(mem - curVal()))),
-          inp, prev, out,
-          row(btn('= ' + L('Calculate', 'محاسبه', 'احسب'), () => evalNow(true), 'pr'), copyBtn(() => out.textContent), btn(L('Clear', 'پاک', 'مسح'), () => { inp.value = ''; out.textContent = '0'; prev.textContent = ''; })),
-          pad
-        ),
-        card(L('History Tape', 'تاریخچه محاسبات', 'سجل الحسابات'), hbox, btn(L('Clear history', 'پاک‌سازی تاریخچه', 'مسح السجل'), () => { hist.length = 0; storeSet('calc_hist', []); paintH(); }))
+        h('div', { class: 'wc-layout' },
+          h('section', { class: 'card wc-shell' },
+            row(stdBtn, sciBtn, degBtn, h('span', { class: 'sp' }), copyBtn(() => disp)),
+            h('div', { class: 'wc-screen' }, exprEl, dispEl),
+            h('div', { class: 'wc-mem' },
+              btn('MC', () => setMem(0)), btn('MR', () => { disp = numStr(mem, 12); fresh = true; paintDisp(); }),
+              btn('M+', () => setMem(mem + curNum())), btn('M-', () => setMem(mem - curNum())),
+              btn('MS', () => setMem(curNum())), memTag
+            ),
+            padBox
+          ),
+          h('section', { class: 'card wc-side' },
+            h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:8px' },
+              h('h3', { style: 'margin:0' }, L('History', 'تاریخچه', 'السجل')),
+              btn('🗑', () => { hist.length = 0; storeSet('calc_hist', []); paintH(); })
+            ),
+            hbox
+          )
+        )
       );
     }
 
@@ -676,23 +784,25 @@
       };
       const draw = () => {
         const now = new Date();
+        const ld = ctx.locDigits || (x => String(x));
+        const dLoc = ctx.loc || (lang === 'fa' ? 'fa-IR-u-ca-persian-nu-arabext' : lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura-nu-arab' : 'en-US-u-ca-gregory-nu-latn');
         grid.replaceChildren(...saved.map(([n, tz], idx) => {
           let tm = '—', dt = '', hr = 12, off = '';
           try {
-            tm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
-            hr = Number(tm.slice(0, 2));
-            dt = new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar-SA' : 'en-GB', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(now);
+            tm = ld(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now));
+            hr = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(now));
+            dt = new Intl.DateTimeFormat(dLoc, { timeZone: tz, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }).format(now);
             const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(now);
-            off = (parts.find(p => p.type === 'timeZoneName') || {}).value || '';
+            off = ld((parts.find(p => p.type === 'timeZoneName') || {}).value || '');
           } catch {}
           return h('div', { class: 'ut-clock-card' },
             h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
               h('small', { class: 'mu' }, (hr >= 6 && hr < 19 ? '☀️ ' : '🌙 ') + n),
               h('button', { class: 'ut-x', title: L('Remove', 'حذف', 'حذف'), onclick: () => { saved.splice(idx, 1); saveZ(); draw(); } }, '✕')
             ),
-            h('b', { class: 'ltr-in' }, tm),
+            h('b', { dir: 'ltr' }, tm),
             h('small', {}, dt + (off ? ' · ' + off : '')),
-            h('small', { class: 'mu ltr-in', style: 'font-size:10px' }, tz)
+            h('small', { class: 'mu', style: 'font-size:10px' }, tz)
           );
         }));
       };
@@ -1234,13 +1344,34 @@
       ));
     }
 
-    // 23. Alarms & Event Reminders (3 Alert Levels + Lead Time + Custom Audio)
+    // 23. Alarms & Event Reminders (Calendar-Aware Jalali/Hijri/Gregorian + 3 Alert Levels + Lead Time + Custom Audio)
     if (k === 'alarms') {
+      const ld = ctx.locDigits || (x => String(x));
+      const dLoc = ctx.loc || (lang === 'fa' ? 'fa-IR-u-ca-persian-nu-arabext' : lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura-nu-arab' : 'en-US-u-ca-gregory-nu-latn');
+      const fmtCalDate = (iso, calTag) => {
+        try {
+          const dt = new Date(iso); if (isNaN(dt)) return iso;
+          const locStr = calTag ? `${lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar-SA' : 'en-US'}-u-ca-${calTag}-nu-${lang === 'fa' ? 'arabext' : lang === 'ar' ? 'arab' : 'latn'}` : dLoc;
+          return new Intl.DateTimeFormat(locStr, { dateStyle: 'medium', timeStyle: 'short', timeZone: ctx.tz || undefined }).format(dt);
+        } catch { return iso; }
+      };
       const list = storeGet('alarms', []);
       const titleIn = h('input', { placeholder: L('Event title (e.g. Birthday)…', 'عنوان هشدار (مثلاً تولد دوست)…', 'عنوان التنبيه (مثلاً عيد ميلاد)…') });
       const defDt = new Date(Date.now() + 3600000);
       defDt.setMinutes(defDt.getMinutes() - defDt.getTimezoneOffset());
       const dtIn = h('input', { type: 'datetime-local', value: defDt.toISOString().slice(0, 16), class: 'ltr-in', dir: 'ltr' });
+      const calPreview = h('div', { class: 'ut-alm-cals' });
+      const updCalPreview = () => {
+        const v = dtIn.value; if (!v) { calPreview.replaceChildren(); return; }
+        calPreview.replaceChildren(
+          h('span', { class: 'pill on' }, '🗓 ' + fmtCalDate(v, null)),
+          h('span', { class: 'pill' }, 'شمسی: ' + fmtCalDate(v, 'persian')),
+          h('span', { class: 'pill' }, 'قمری: ' + fmtCalDate(v, 'islamic-umalqura')),
+          h('span', { class: 'pill' }, 'Gregorian: ' + fmtCalDate(v, 'gregory'))
+        );
+      };
+      dtIn.oninput = updCalPreview;
+      updCalPreview();
       const leadValIn = h('input', { type: 'number', min: 0, max: 365, value: '1', style: 'width:80px', class: 'ltr-in' });
       let leadUnit = 'day', repeat = 'once', level = 2, sound = 'chime', customPath = '';
       const customLbl = h('small', { class: 'mu ltr-in' }, '');
@@ -1255,7 +1386,7 @@
           h('div', { style: 'flex:1;min-width:0' },
             h('b', {}, (a.enabled ? '🔔 ' : '🔕 ') + a.title),
             h('div', { class: 'mu', style: 'font-size:12px' },
-              `${a.datetime.replace('T', ' ')} · ${L('Remind', 'یادآوری', 'تذكير')} ${a.leadVal} ${unitLbl(a.leadUnit)} ${L('before', 'زودتر', 'قبل')} · ${lvName(a.level)}`)
+              `${fmtCalDate(a.datetime, null)} · ${L('Remind', 'یادآوری', 'تذكير')} ${ld(a.leadVal)} ${unitLbl(a.leadUnit)} ${L('before', 'زودتر', 'قبل')} · ${lvName(a.level)}`)
           ),
           row(
             btn(a.enabled ? L('On', 'فعال', 'مفعّل') : L('Off', 'خاموش', 'مطفأ'), () => { a.enabled = !a.enabled; saveAll(); paint(); }, a.enabled ? 'chip on' : 'chip'),
@@ -1285,7 +1416,7 @@
         card(L('New Event Alarm / Reminder', 'ایجاد هشدار و یادآور جدید', 'إنشاء منبه / تذكير جديد'),
           h('div', { class: 'frm' },
             h('label', {}, L('Event Title', 'عنوان رویداد', 'عنوان الحدث')), titleIn,
-            h('label', {}, L('Date & Time', 'تاریخ و ساعت رویداد', 'التاريخ والوقت')), dtIn,
+            h('label', {}, L('Date & Time', 'تاریخ و ساعت رویداد', 'التاريخ والوقت')), dtIn, calPreview,
             h('label', {}, L('Alert Early (Lead Time)', 'هشدار زودهنگام (چقدر قبل‌تر اطلاع دهد)', 'التنبيه المسبق')),
             row(leadValIn, sel([['min', unitLbl('min')], ['hr', unitLbl('hr')], ['day', unitLbl('day')], ['wk', unitLbl('wk')], ['mo', unitLbl('mo')]], leadUnit, v => { leadUnit = v; }),
               btn(L('1 Day', '۱ روز قبل', 'قبل يوم'), () => { leadValIn.value = '1'; leadUnit = 'day'; }),
