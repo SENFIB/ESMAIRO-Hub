@@ -303,6 +303,21 @@ class HubWebActivity : AppCompatActivity() {
             val parts = sm.divideMessage(body)
             if (parts.size > 1) sm.sendMultipartTextMessage(clean, null, parts, null, null)
             else sm.sendTextMessage(clean, null, body, null, null)
+            if (isDefaultSmsApp()) {
+                try {
+                    val cv = ContentValues().apply {
+                        put(Telephony.Sms.ADDRESS, clean)
+                        put(Telephony.Sms.BODY, body)
+                        put(Telephony.Sms.DATE, System.currentTimeMillis())
+                        put(Telephony.Sms.READ, 1)
+                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                        if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
+                    }
+                    contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, cv)
+                } catch (ie: Exception) {
+                    Log.e(TAG, "insert sent sms failed", ie)
+                }
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "doSendSms failed", e)
@@ -317,6 +332,18 @@ class HubWebActivity : AppCompatActivity() {
         } catch (_: Exception) { false }
     }
 
+    private fun isDefaultSmsApp(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val rm = getSystemService(RoleManager::class.java)
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_SMS)) {
+                    return rm.isRoleHeld(RoleManager.ROLE_SMS)
+                }
+            }
+            Telephony.Sms.getDefaultSmsPackage(this) == packageName
+        } catch (_: Exception) { false }
+    }
+
     private fun buildPermStatusObj(): JSONObject {
         fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
         return JSONObject()
@@ -328,6 +355,7 @@ class HubWebActivity : AppCompatActivity() {
             .put("sendSms", has(android.Manifest.permission.SEND_SMS))
             .put("phoneState", has(android.Manifest.permission.READ_PHONE_STATE))
             .put("isDefaultDialer", isDefaultDialerApp())
+            .put("isDefaultSms", isDefaultSmsApp())
     }
 
     private fun launchNativeMedia(target: String, titleHint: String = "") {
@@ -1580,6 +1608,10 @@ class HubWebActivity : AppCompatActivity() {
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
+    isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
+    setDefaultSms: () => { try { B.setDefaultSms(); } catch {} return okP(true); },
+    deleteSms: (ids) => okP(parse(B.deleteSmsJson(JSON.stringify(ids || [])), { ok: false, deleted: 0, needDefaultSms: false })),
+    deleteSmsThread: (tid, addr) => okP(parse(B.deleteSmsThread(String(tid || ''), String(addr || '')), { ok: false, deleted: 0, needDefaultSms: false })),
     openAppInfo: () => { try { B.openAppInfo(); } catch {} return okP(true); },
     openSmsCompose: (num, body) => { try { B.openSmsCompose(String(num || ''), String(body || '')); } catch {} return okP(true); },
     addContactNative: (name, num) => { try { B.addContactNative(String(name || ''), String(num || '')); } catch {} return okP(true); },
@@ -2156,6 +2188,98 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun isDefaultDialer(): Boolean = isDefaultDialerApp()
+
+        @JavascriptInterface
+        fun isDefaultSms(): Boolean = isDefaultSmsApp()
+
+        @JavascriptInterface
+        fun setDefaultSms() {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val rm = getSystemService(RoleManager::class.java)
+                        if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_SMS)) {
+                            startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_SMS), 9124)
+                            return@runOnUiThread
+                        }
+                    }
+                    val i = Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT).apply {
+                        putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, packageName)
+                    }
+                    startActivity(i)
+                } catch (_: Exception) {
+                    openAppInfo()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteSmsJson(idsJson: String): String {
+            if (!isDefaultSmsApp()) {
+                return JSONObject().put("ok", false).put("deleted", 0).put("needDefaultSms", true).put("error", "not_default_sms").toString()
+            }
+            return try {
+                val arr = JSONArray(idsJson)
+                val cleanIds = ArrayList<String>()
+                for (i in 0 until arr.length()) {
+                    val raw = arr.optString(i, "").trim()
+                    if (raw.matches(Regex("^\\d+$"))) cleanIds.add(raw)
+                }
+                if (cleanIds.isEmpty()) {
+                    return JSONObject().put("ok", false).put("deleted", 0).put("needDefaultSms", false).put("error", "empty").toString()
+                }
+                var total = 0
+                val chunkSize = 200
+                var pos = 0
+                while (pos < cleanIds.size) {
+                    val chunk = cleanIds.subList(pos, minOf(pos + chunkSize, cleanIds.size))
+                    val placeholders = chunk.joinToString(",") { "?" }
+                    total += contentResolver.delete(
+                        Telephony.Sms.CONTENT_URI,
+                        "${Telephony.Sms._ID} IN ($placeholders)",
+                        chunk.toTypedArray()
+                    )
+                    pos += chunkSize
+                }
+                JSONObject().put("ok", total > 0).put("deleted", total).put("needDefaultSms", false).put("error", if (total > 0) "" else "delete_failed").toString()
+            } catch (e: Exception) {
+                Log.e(TAG, "deleteSmsJson failed", e)
+                JSONObject().put("ok", false).put("deleted", 0).put("needDefaultSms", false).put("error", e.message ?: "error").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteSmsThread(threadId: String, address: String): String {
+            if (!isDefaultSmsApp()) {
+                return JSONObject().put("ok", false).put("deleted", 0).put("needDefaultSms", true).put("error", "not_default_sms").toString()
+            }
+            return try {
+                var total = 0
+                val tid = threadId.trim()
+                val addr = address.trim()
+                if (tid.matches(Regex("^\\d+$"))) {
+                    total = contentResolver.delete(
+                        Telephony.Sms.CONTENT_URI,
+                        "${Telephony.Sms.THREAD_ID} = ?",
+                        arrayOf(tid)
+                    )
+                    if (total == 0) {
+                        total = contentResolver.delete(Uri.parse("content://sms/conversations/$tid"), null, null)
+                    }
+                }
+                if (total == 0 && addr.isNotEmpty()) {
+                    total = contentResolver.delete(
+                        Telephony.Sms.CONTENT_URI,
+                        "${Telephony.Sms.ADDRESS} = ?",
+                        arrayOf(addr)
+                    )
+                }
+                JSONObject().put("ok", total > 0).put("deleted", total).put("needDefaultSms", false).put("error", if (total > 0) "" else "delete_failed").toString()
+            } catch (e: Exception) {
+                Log.e(TAG, "deleteSmsThread failed", e)
+                JSONObject().put("ok", false).put("deleted", 0).put("needDefaultSms", false).put("error", e.message ?: "error").toString()
+            }
+        }
 
         @JavascriptInterface
         fun setDefaultDialer() {

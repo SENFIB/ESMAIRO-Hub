@@ -22,6 +22,10 @@
 .cm-acts{display:flex;gap:6px;flex:none}
 .cm-round-sm{width:36px;height:36px;border-radius:999px;padding:0!important;display:grid;place-items:center;font-size:15px;border:1px solid var(--bd);background:color-mix(in srgb,var(--bg) 45%,var(--pn))}
 .cm-round-sm.call{background:linear-gradient(180deg,#10b981,#059669)!important;color:#fff!important;border-color:#059669!important}
+.cm-round-sm.del,.cm-del-btn{border-color:color-mix(in srgb,#ef4444 45%,var(--bd))!important;color:#f87171!important;background:color-mix(in srgb,#ef4444 12%,var(--pn))!important}
+.cm-round-sm.del:active,.cm-del-btn:active{transform:scale(.92)}
+.cm-del-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 13px;border-radius:14px;background:color-mix(in srgb,#ef4444 10%,var(--pn));border:1px solid color-mix(in srgb,#ef4444 42%,var(--bd));font-size:12px}
+.cm-del-bar .acts{display:flex;gap:6px;flex-wrap:wrap}
 .cm-chk{width:19px;height:19px;accent-color:var(--ac);flex:none;cursor:pointer}
 
 /* ===== Flagship Circular Glass Dialpad (ALWAYS standard LTR 1-2-3 / 4-5-6 / 7-8-9 / * 0 #) ===== */
@@ -69,6 +73,6 @@
 @media(max-width:440px){
   .cm-dial-grid{gap:12px 16px;max-width:244px}
   .cm-key{width:62px;height:62px;font-size:24px}
-  .cm-dial-foot{grid-template-columns:62px 62px 62px;gap:16px}
-  .cm-call-orb{width:62px;height:62px}
+  .cm-dial-foot{gap:10px}
+  .cm-call-orb{min-width:60px;height:60px;padding:0 14px}
 }
