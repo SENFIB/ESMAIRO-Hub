@@ -1836,7 +1836,9 @@ function ctlBar(k) {
       h('div', { class: 'grp' }, ...right)));
 }
 function toggleFsEl(id) { const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
+let _autoHideOff = null;
 function autoHide(el) {
+  if (_autoHideOff) { try { _autoHideOff(); } catch {} _autoHideOff = null; }
   let t0 = 0;
   // In fullscreen, ALWAYS hide cursor & controls after 2.5s of inactivity anywhere on the player (including right after Alt+Tab return!)
   const hide = () => { if (document.fullscreenElement === el) el.classList.add('idle'); };
@@ -1849,17 +1851,26 @@ function autoHide(el) {
     arm();
   };
   const onReturn = () => {
+    if (!el.isConnected) { cleanup(); return; }
     if (document.fullscreenElement === el) {
       el.classList.remove('idle');
       arm();
     }
   };
+  const onVis = () => { if (!document.hidden) onReturn(); };
+  const cleanup = () => {
+    clearTimeout(t0);
+    window.removeEventListener('focus', onReturn);
+    document.removeEventListener('visibilitychange', onVis);
+    if (_autoHideOff === cleanup) _autoHideOff = null;
+  };
   ['mousemove', 'mousedown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(ev => el.addEventListener(ev, wake, { passive: true }));
   el.addEventListener('fullscreenchange', wake);
   window.addEventListener('focus', onReturn);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) onReturn(); });
+  document.addEventListener('visibilitychange', onVis);
+  _autoHideOff = cleanup;
 }
-let FXSTOP = null;
+let FXSTOP = null, WX_FXSTOP = null;
 const fxName = i => { const m = SENFX.meta[i], k = 'fxn_' + m.k; return T[k] ? t(k) : (m.name || m.k); };
 const dirOf = p => String(p || '').replace(/[\\/][^\\/]*$/, '');
 const isUnderDir = (p, d) => { const pl = mkey(p), dl = mkey(d); return pl === dl || pl.startsWith(dl + '\\') || pl.startsWith(dl + '/'); };
@@ -2461,7 +2472,8 @@ function weatherView() {
     W.saved.map((x, i) => h('button', { class: 'chip', onclick: () => setLoc({ ...x }), oncontextmenu: e => { e.preventDefault(); W.saved.splice(i, 1); save(); render(); } }, (x.name || '').split(',')[0])));
   if (!d) return h('div', {}, head, h('div', { class: 'card' }, WX.busy ? '…' : (WX.err || '…')));
   const c = d.current, day = !!c.is_day, [em, lab] = WC(c.weather_code), dl = d.daily;
-  const cv = h('canvas', {}); SENFX.create(cv, ['mountain', WS(c.weather_code, day), 'none'], () => true);
+  if (WX_FXSTOP) { try { WX_FXSTOP(); } catch {} WX_FXSTOP = null; }
+  const cv = h('canvas', {}); WX_FXSTOP = SENFX.create(cv, ['mountain', WS(c.weather_code, day), 'none'], () => !document.hidden);
   let hi = d.hourly.time.findIndex(x => x >= c.time.slice(0, 13)); if (hi < 0) hi = 0;
   const wv = v => { const u = W.wu || 'kmh'; return u === 'ms' ? (v / 3.6).toFixed(1) + ' m/s' : u === 'mph' ? Math.round(v / 1.609) + ' mph' : Math.round(v) + ' km/h'; };
   const stat = (l, v) => h('div', { class: 'wxs' }, h('small', {}, l), h('b', {}, v));
@@ -2917,6 +2929,7 @@ function render() {
   const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
   if ((TOOL_KEYS.has(tab) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
   if (tab !== 'music' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'music') && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
+  if (tab !== 'weather' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'weather') && WX_FXSTOP) { try { WX_FXSTOP(); } catch {} WX_FXSTOP = null; }
   if (!EXTRA_TOOL_KEYS.has(tab) && !(activeCustomTab && ctSubTool && EXTRA_TOOL_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
   if (!GAME_KEYS.has(tab) && !(activeCustomTab && ctSubTool && GAME_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_GAMES) window.ESMAIRO_GAMES.clearCleanup();
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
