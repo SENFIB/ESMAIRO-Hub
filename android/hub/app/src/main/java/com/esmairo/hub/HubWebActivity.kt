@@ -218,6 +218,7 @@ class HubWebActivity : AppCompatActivity() {
     lyricsGet: () => okP({ text: '', lines: [], synced: false, source: 'none' }),
     lyricsSave: () => okP(true),
     lyricsDelete: () => okP(true),
+    streamStart: () => okP({ ok: false, error: 'noffmpeg' }),
     streamStop: () => okP(true),
     onLicenseChanged: noop, onBrandingChanged: noop, onPricingChanged: noop,
     onMediaKey: noop, onMon: noop, onDm: noop, onDmCap: noop, onDmClip: noop,
