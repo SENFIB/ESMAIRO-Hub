@@ -109,6 +109,7 @@ jobs:
             cp android/hub/app/build/outputs/apk/debug/app-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
           fi
           keytool -printcert -jarfile android/hub/app/build/outputs/esmairo/esmairo-output.apk | grep -E "Owner:|SHA256:" || true
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs android/hub/app/build/outputs/esmairo/esmairo-output.apk | head -n 30
       - name: Cleanup temp keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/esmairo-release.jks"

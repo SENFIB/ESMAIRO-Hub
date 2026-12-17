@@ -34,7 +34,10 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.app.role.RoleManager
 import android.provider.Telephony
+import android.telecom.TelecomManager
+import android.telephony.SmsManager
 import android.util.Base64
 import android.util.Log
 import android.view.MotionEvent
@@ -121,6 +124,9 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPickKind: String = "files"
     private var pendingFolderPickId: String? = null
     private var pendingPermKey: String = ""
+    private var pendingCallNumber: String = ""
+    private var pendingSmsTo: String = ""
+    private var pendingSmsBody: String = ""
     private var lastCpuTot: Long = 0L
     private var lastCpuIdle: Long = 0L
 
@@ -137,11 +143,50 @@ class HubWebActivity : AppCompatActivity() {
     ) { _ ->
         val pk = pendingPermKey
         pendingPermKey = ""
+        val pc = pendingCallNumber
+        pendingCallNumber = ""
+        if (pc.isNotBlank() && checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+            try { startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(pc)}"))) } catch (_: Exception) { }
+        }
+        val psTo = pendingSmsTo
+        val psBody = pendingSmsBody
+        pendingSmsTo = ""
+        pendingSmsBody = ""
+        if (psTo.isNotBlank() && psBody.isNotBlank() && checkSelfPermission(android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+            doSendSms(psTo, psBody)
+        }
         val status = buildPermStatusObj().toString()
         val safeK = JSONObject.quote(pk)
         webView?.post {
             webView?.evaluateJavascript("window.__esmairoPermDone && window.__esmairoPermDone($safeK, $status);", null)
         }
+    }
+
+    private fun doSendSms(number: String, body: String): Boolean {
+        return try {
+            val clean = number.replace(Regex("[^0-9+*#]"), "")
+            if (clean.isEmpty() || body.isBlank()) return false
+            val sm: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(SmsManager::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getDefault()
+            }
+            val parts = sm.divideMessage(body)
+            if (parts.size > 1) sm.sendMultipartTextMessage(clean, null, parts, null, null)
+            else sm.sendTextMessage(clean, null, body, null, null)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "doSendSms failed", e)
+            false
+        }
+    }
+
+    private fun isDefaultDialerApp(): Boolean {
+        return try {
+            val tm = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            tm?.defaultDialerPackage == packageName
+        } catch (_: Exception) { false }
     }
 
     private fun buildPermStatusObj(): JSONObject {
@@ -152,6 +197,8 @@ class HubWebActivity : AppCompatActivity() {
             .put("callLog", has(android.Manifest.permission.READ_CALL_LOG))
             .put("callPhone", has(android.Manifest.permission.CALL_PHONE))
             .put("sms", has(android.Manifest.permission.READ_SMS))
+            .put("sendSms", has(android.Manifest.permission.SEND_SMS))
+            .put("isDefaultDialer", isDefaultDialerApp())
     }
 
     private fun launchNativeMedia(target: String, titleHint: String = "") {
@@ -1396,6 +1443,10 @@ class HubWebActivity : AppCompatActivity() {
       try { B.loadSmsAsync(); } catch { resolve([]); }
     }),
     placeCall: (num) => { try { B.placeCall(String(num || '')); } catch {} return okP(true); },
+    sendSmsDirect: (num, body) => okP(parse(B.sendSmsDirect(String(num || ''), String(body || '')), { ok: false })),
+    setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
+    isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
+    openAppInfo: () => { try { B.openAppInfo(); } catch {} return okP(true); },
     openSmsCompose: (num, body) => { try { B.openSmsCompose(String(num || ''), String(body || '')); } catch {} return okP(true); },
     addContactNative: (name, num) => { try { B.addContactNative(String(name || ''), String(num || '')); } catch {} return okP(true); },
     importContacts: (items) => okP(parse(B.importContactsJson(JSON.stringify(items || [])), { ok: false, count: 0 })),
@@ -1720,13 +1771,15 @@ class HubWebActivity : AppCompatActivity() {
                 val perms = when (which.lowercase()) {
                     "contacts" -> arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS)
                     "calls" -> arrayOf(android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_CONTACTS)
-                    "sms" -> arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.READ_CONTACTS)
+                    "sms" -> arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.SEND_SMS, android.Manifest.permission.RECEIVE_SMS, android.Manifest.permission.READ_CONTACTS)
                     else -> arrayOf(
                         android.Manifest.permission.READ_CONTACTS,
                         android.Manifest.permission.WRITE_CONTACTS,
                         android.Manifest.permission.READ_CALL_LOG,
                         android.Manifest.permission.CALL_PHONE,
-                        android.Manifest.permission.READ_SMS
+                        android.Manifest.permission.READ_SMS,
+                        android.Manifest.permission.SEND_SMS,
+                        android.Manifest.permission.RECEIVE_SMS
                     )
                 }
                 try {
@@ -1873,16 +1926,76 @@ class HubWebActivity : AppCompatActivity() {
             val clean = number.replace(Regex("[^0-9+*#]"), "")
             if (clean.isEmpty()) return
             runOnUiThread {
-                try {
-                    val act = if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-                        Intent.ACTION_CALL
-                    } else {
-                        Intent.ACTION_DIAL
+                if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:${Uri.encode(clean)}")))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@HubWebActivity, "Cannot place call — check Phone permission", Toast.LENGTH_SHORT).show()
                     }
-                    startActivity(Intent(act, Uri.parse("tel:${Uri.encode(clean)}")))
-                } catch (_: Exception) {
-                    try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(clean)}"))) } catch (_: Exception) { }
+                } else {
+                    pendingCallNumber = clean
+                    pendingPermKey = "call"
+                    try {
+                        commsPermLauncher.launch(arrayOf(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_PHONE_STATE))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@HubWebActivity, "Grant Phone permission in App Info", Toast.LENGTH_LONG).show()
+                    }
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun sendSmsDirect(number: String, body: String): String {
+            val clean = number.replace(Regex("[^0-9+*#]"), "")
+            if (clean.isEmpty() || body.isBlank()) {
+                return JSONObject().put("ok", false).put("error", "empty").toString()
+            }
+            if (checkSelfPermission(android.Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread {
+                    pendingSmsTo = clean
+                    pendingSmsBody = body
+                    pendingPermKey = "sms"
+                    try {
+                        commsPermLauncher.launch(arrayOf(android.Manifest.permission.SEND_SMS, android.Manifest.permission.READ_SMS))
+                    } catch (_: Exception) { }
+                }
+                return JSONObject().put("ok", false).put("error", "perm_requested").toString()
+            }
+            val ok = doSendSms(clean, body)
+            return JSONObject().put("ok", ok).put("error", if (ok) "" else "send_failed").toString()
+        }
+
+        @JavascriptInterface
+        fun isDefaultDialer(): Boolean = isDefaultDialerApp()
+
+        @JavascriptInterface
+        fun setDefaultDialer() {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val rm = getSystemService(RoleManager::class.java)
+                        if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_DIALER)) {
+                            startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER), 9123)
+                            return@runOnUiThread
+                        }
+                    }
+                    val i = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER).apply {
+                        putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+                    }
+                    startActivity(i)
+                } catch (_: Exception) {
+                    openAppInfo()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openAppInfo() {
+            runOnUiThread {
+                try {
+                    val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    startActivity(i)
+                } catch (_: Exception) { }
             }
         }
 
@@ -2073,8 +2186,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.11.0"
-            } catch (_: Exception) { "2.11.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.12.0"
+            } catch (_: Exception) { "2.12.0" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")

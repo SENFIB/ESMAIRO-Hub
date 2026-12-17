@@ -1,37 +1,37 @@
 package com.esmairo.hub
 
-import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.annotation.OptIn
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
+import org.videolan.libvlc.LibVLC
+import org.videolan.libvlc.Media
+import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.util.VLCVideoLayout
 
 /**
- * Built-in native hardware-accelerated Media3 ExoPlayer Activity for ESMAIRO Hub Android.
- * Natively plays MKV (Matroska), TS/M2TS (MPEG-TS), MP4, WebM, AVI, FLV, 3GP, MP3, FLAC, OGG, Opus, WAV, AAC.
+ * Built-in All-Codec Video Player powered by LibVLC (FFmpeg inside ESMAIRO Hub).
+ * Plays MKV, TS, M2TS, MTS, AVI, FLV, WMV, VOB, MP4, WebM, MOV, HEVC/H.265, 10-bit,
+ * AC3, EAC3, DTS, AAC, MP3, FLAC, SRT/ASS/SSA subs — 100% natively INSIDE the app!
+ * Never kicks the user out to VLC/MX/external players.
  */
-@OptIn(UnstableApi::class)
 class NativeMediaActivity : AppCompatActivity() {
 
     companion object {
@@ -40,25 +40,74 @@ class NativeMediaActivity : AppCompatActivity() {
         const val EXTRA_MIME = "extra_mime"
     }
 
-    private var player: ExoPlayer? = null
-    private lateinit var playerView: PlayerView
+    private var libVLC: LibVLC? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var pfd: ParcelFileDescriptor? = null
+    private lateinit var videoLayout: VLCVideoLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var bottomBar: LinearLayout
+    private lateinit var seekBar: SeekBar
+    private lateinit var curTv: TextView
+    private lateinit var durTv: TextView
+    private lateinit var playBtn: TextView
+    private lateinit var speedBtn: TextView
+    private lateinit var fitBtn: TextView
+    private lateinit var audBtn: TextView
+    private lateinit var subBtn: TextView
+    private var controlsVisible = true
+    private var dragging = false
     private var mediaUri: Uri? = null
-    private var mediaTitle: String = "Media"
-    private var mediaMime: String = "*/*"
+    private var mediaTitle: String = "ESMAIRO Player"
     private var speedIdx = 1
     private val speeds = floatArrayOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-    private var resizeIdx = 0
-    private val resizeModes = intArrayOf(
-        AspectRatioFrameLayout.RESIZE_MODE_FIT,
-        AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-        AspectRatioFrameLayout.RESIZE_MODE_FILL
+    private var scaleIdx = 0
+    private val scaleModes = arrayOf(
+        MediaPlayer.ScaleType.SURFACE_BEST_FIT,
+        MediaPlayer.ScaleType.SURFACE_FILL,
+        MediaPlayer.ScaleType.SURFACE_16_9,
+        MediaPlayer.ScaleType.SURFACE_4_3
     )
-    private val resizeLabels = arrayOf("FIT", "ZOOM", "FILL")
+    private val scaleLabels = arrayOf("FIT", "FILL", "16:9", "4:3")
+    private val uiHandler = Handler(Looper.getMainLooper())
+
+    private val progressTask = object : Runnable {
+        override fun run() {
+            val mp = mediaPlayer
+            if (mp != null && !dragging) {
+                val len = mp.length
+                val tm = mp.time
+                if (len > 0) {
+                    seekBar.max = 1000
+                    seekBar.progress = ((tm * 1000L) / len).toInt().coerceIn(0, 1000)
+                    curTv.text = fmtMs(tm)
+                    durTv.text = fmtMs(len)
+                }
+                playBtn.text = if (mp.isPlaying) "⏸" else "▶"
+            }
+            uiHandler.postDelayed(this, 450)
+        }
+    }
+
+    private fun fmtMs(ms: Long): String {
+        val total = (ms / 1000L).coerceAtLeast(0L)
+        val h = total / 3600L
+        val m = (total % 3600L) / 60L
+        val s = total % 60L
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%02d:%02d", m, s)
+    }
+
+    private fun pillBg(color: String = "#55111d36"): GradientDrawable {
+        return GradientDrawable().apply {
+            cornerRadius = 24f
+            setColor(Color.parseColor(color))
+            setStroke(2, Color.parseColor("#3360a5fa"))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val darkBg = Color.parseColor("#070d19")
+        val darkBg = Color.parseColor("#040814")
         window.statusBarColor = darkBg
         window.navigationBarColor = darkBg
         window.decorView.setBackgroundColor(darkBg)
@@ -72,7 +121,6 @@ class NativeMediaActivity : AppCompatActivity() {
 
         val rawUri = intent.getStringExtra(EXTRA_URI)
         mediaTitle = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "ESMAIRO Player"
-        mediaMime = intent.getStringExtra(EXTRA_MIME)?.takeIf { it.isNotBlank() } ?: "*/*"
         if (rawUri.isNullOrBlank()) {
             Toast.makeText(this, "No media URI", Toast.LENGTH_SHORT).show()
             finish()
@@ -82,148 +130,262 @@ class NativeMediaActivity : AppCompatActivity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
-        playerView = PlayerView(this).apply {
+        videoLayout = VLCVideoLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            useController = true
-            setShowNextButton(false)
-            setShowPreviousButton(false)
-            setShowSubtitleButton(true)
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            setOnClickListener { toggleControls() }
         }
         root.addView(
-            playerView,
+            videoLayout,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
 
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(24, 28, 24, 18)
-            setBackgroundColor(Color.parseColor("#99070d19"))
-        }
-
-        fun pill(label: String, onClick: () -> Unit): TextView {
+        fun pill(label: String, bg: String = "#66111d36", onClick: () -> Unit): TextView {
             return TextView(this).apply {
                 text = label
                 setTextColor(Color.WHITE)
                 textSize = 13f
-                setPadding(24, 12, 24, 12)
-                setBackgroundColor(Color.parseColor("#331e293b"))
-                setOnClickListener { onClick() }
+                gravity = Gravity.CENTER
+                setPadding(24, 14, 24, 14)
+                background = pillBg(bg)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { marginStart = 10 }
+                setOnClickListener { onClick() }
             }
         }
 
+        // Top HUD bar
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(24, 34, 24, 20)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#cc040814"), Color.TRANSPARENT)
+            )
+        }
         val backBtn = pill("←") { finish() }
         val titleTv = TextView(this).apply {
             text = mediaTitle
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 14.5f
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = 16
                 marginEnd = 10
             }
         }
-        lateinit var speedBtn: TextView
+        audBtn = pill("♪") { cycleAudioTrack() }
+        subBtn = pill("CC") { cycleSubTrack() }
         speedBtn = pill("1x") {
             speedIdx = (speedIdx + 1) % speeds.size
             val sp = speeds[speedIdx]
-            player?.playbackParameters = PlaybackParameters(sp)
+            mediaPlayer?.rate = sp
             speedBtn.text = if (sp == 1.0f) "1x" else "${sp}x"
         }
-        lateinit var fitBtn: TextView
         fitBtn = pill("FIT") {
-            resizeIdx = (resizeIdx + 1) % resizeModes.size
-            playerView.resizeMode = resizeModes[resizeIdx]
-            fitBtn.text = resizeLabels[resizeIdx]
+            scaleIdx = (scaleIdx + 1) % scaleModes.size
+            mediaPlayer?.videoScale = scaleModes[scaleIdx]
+            fitBtn.text = scaleLabels[scaleIdx]
         }
-        val extBtn = pill("↗") { openExternal() }
-
         topBar.addView(backBtn)
         topBar.addView(titleTv)
+        topBar.addView(audBtn)
+        topBar.addView(subBtn)
         topBar.addView(speedBtn)
         topBar.addView(fitBtn)
-        topBar.addView(extBtn)
+
+        // Bottom HUD bar
+        bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 22, 28, 42)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(Color.parseColor("#dd040814"), Color.TRANSPARENT)
+            )
+        }
+        val seekRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        curTv = TextView(this).apply {
+            text = "00:00"
+            setTextColor(Color.parseColor("#e2e8f0"))
+            textSize = 12f
+        }
+        durTv = TextView(this).apply {
+            text = "00:00"
+            setTextColor(Color.parseColor("#94a3b8"))
+            textSize = 12f
+        }
+        seekBar = SeekBar(this).apply {
+            max = 1000
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = 14
+                marginEnd = 14
+            }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    val mp = mediaPlayer
+                    if (fromUser && mp != null && mp.length > 0) {
+                        curTv.text = fmtMs((mp.length * p) / 1000L)
+                    }
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) { dragging = true }
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    val mp = mediaPlayer
+                    if (mp != null && mp.length > 0 && sb != null) {
+                        mp.time = (mp.length * sb.progress) / 1000L
+                    }
+                    dragging = false
+                }
+            })
+        }
+        seekRow.addView(curTv)
+        seekRow.addView(seekBar)
+        seekRow.addView(durTv)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, 16, 0, 0)
+        }
+        val rewBtn = pill("⟲ 10s") {
+            val mp = mediaPlayer ?: return@pill
+            mp.time = (mp.time - 10_000L).coerceAtLeast(0L)
+        }
+        playBtn = pill("⏸", "#cc2563eb") {
+            val mp = mediaPlayer ?: return@pill
+            if (mp.isPlaying) mp.pause() else mp.play()
+        }.apply {
+            textSize = 18f
+            setPadding(52, 16, 52, 16)
+        }
+        val fwdBtn = pill("10s ⟳") {
+            val mp = mediaPlayer ?: return@pill
+            val len = mp.length
+            mp.time = if (len > 0) (mp.time + 10_000L).coerceAtMost(len) else mp.time + 10_000L
+        }
+        btnRow.addView(rewBtn)
+        btnRow.addView(playBtn)
+        btnRow.addView(fwdBtn)
+
+        bottomBar.addView(seekRow)
+        bottomBar.addView(btnRow)
 
         root.addView(
             topBar,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
         )
-
-        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { vis ->
-            topBar.visibility = vis
-        })
-
+        root.addView(
+            bottomBar,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        )
         setContentView(root)
-        initPlayer()
+        initVlc()
     }
 
-    private fun initPlayer() {
+    private fun toggleControls() {
+        controlsVisible = !controlsVisible
+        val v = if (controlsVisible) View.VISIBLE else View.GONE
+        topBar.visibility = v
+        bottomBar.visibility = v
+    }
+
+    private fun cycleAudioTrack() {
+        val mp = mediaPlayer ?: return
+        val tracks = mp.audioTracks ?: return
+        if (tracks.isEmpty()) { Toast.makeText(this, "No audio tracks", Toast.LENGTH_SHORT).show(); return }
+        val cur = mp.audioTrack
+        val idx = tracks.indexOfFirst { it.id == cur }
+        val next = tracks[(idx + 1) % tracks.size]
+        mp.audioTrack = next.id
+        Toast.makeText(this, "Audio: ${next.name}", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cycleSubTrack() {
+        val mp = mediaPlayer ?: return
+        val tracks = mp.spuTracks ?: return
+        if (tracks.isEmpty()) { Toast.makeText(this, "No subtitles", Toast.LENGTH_SHORT).show(); return }
+        val cur = mp.spuTrack
+        val idx = tracks.indexOfFirst { it.id == cur }
+        val next = tracks[(idx + 1) % tracks.size]
+        mp.spuTrack = next.id
+        Toast.makeText(this, "Sub: ${next.name}", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun initVlc() {
         val uri = mediaUri ?: return
         try {
-            val rf = DefaultRenderersFactory(this)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-                .setEnableDecoderFallback(true)
-            val exo = ExoPlayer.Builder(this, rf).build()
-            player = exo
-            playerView.player = exo
-            val b = MediaItem.Builder().setUri(uri)
-            if (mediaMime.isNotBlank() && mediaMime != "*/*") b.setMimeType(mediaMime)
-            exo.setMediaItem(b.build())
-            exo.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    Toast.makeText(
-                        this@NativeMediaActivity,
-                        "Unsupported codec (${error.errorCodeName}) — tap ↗ for external player",
-                        Toast.LENGTH_LONG
-                    ).show()
+            val opts = arrayListOf(
+                "--file-caching=1500",
+                "--network-caching=1500",
+                "--no-drop-late-frames",
+                "--no-skip-frames",
+                "--avcodec-fast"
+            )
+            val vlc = LibVLC(this, opts)
+            libVLC = vlc
+            val mp = MediaPlayer(vlc)
+            mediaPlayer = mp
+            mp.attachViews(videoLayout, null, true, false)
+            mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+
+            val media: Media = if (uri.scheme == "content") {
+                val fd = contentResolver.openFileDescriptor(uri, "r")
+                if (fd != null) {
+                    pfd = fd
+                    Media(vlc, fd.fileDescriptor)
+                } else {
+                    Media(vlc, uri)
                 }
-            })
-            exo.prepare()
-            exo.playWhenReady = true
-        } catch (e: Exception) {
-            Toast.makeText(this, "Player error: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun openExternal() {
-        val uri = mediaUri ?: return
-        try {
-            val vi = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mediaMime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                Media(vlc, uri)
             }
-            startActivity(Intent.createChooser(vi, mediaTitle))
-        } catch (_: Exception) {
-            Toast.makeText(this, "No external player found", Toast.LENGTH_SHORT).show()
+            media.setHWDecoderEnabled(true, false)
+            mp.media = media
+            media.release()
+
+            mp.setEventListener { ev ->
+                if (ev.type == MediaPlayer.Event.EncounteredError) {
+                    runOnUiThread {
+                        Toast.makeText(this@NativeMediaActivity, "Playback error — retrying software decode…", Toast.LENGTH_SHORT).show()
+                        try {
+                            val retryMedia: Media = if (pfd != null) Media(vlc, pfd!!.fileDescriptor) else Media(vlc, uri)
+                            retryMedia.setHWDecoderEnabled(false, false)
+                            mp.media = retryMedia
+                            retryMedia.release()
+                            mp.play()
+                        } catch (_: Exception) { }
+                    }
+                }
+            }
+            mp.play()
+            uiHandler.post(progressTask)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Player init error: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
     override fun onPause() {
-        player?.pause()
+        try { mediaPlayer?.pause() } catch (_: Exception) { }
         super.onPause()
     }
 
-    override fun onStop() {
-        super.onStop()
-        releasePlayer()
-    }
-
     override fun onDestroy() {
-        releasePlayer()
+        uiHandler.removeCallbacks(progressTask)
+        try {
+            mediaPlayer?.stop()
+            mediaPlayer?.detachViews()
+            mediaPlayer?.release()
+        } catch (_: Exception) { }
+        mediaPlayer = null
+        try { libVLC?.release() } catch (_: Exception) { }
+        libVLC = null
+        try { pfd?.close() } catch (_: Exception) { }
+        pfd = null
         super.onDestroy()
-    }
-
-    private fun releasePlayer() {
-        player?.let {
-            playerView.player = null
-            it.release()
-        }
-        player = null
     }
 }
