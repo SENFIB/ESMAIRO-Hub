@@ -36,16 +36,16 @@ class LicenseActivity : AppCompatActivity() {
 
         freeBtn.setOnClickListener { finish() }
 
-        activateBtn.setOnClickListener {
+        fun attemptActivate(reclaim: Boolean) {
             val key = LicenseStore.normalizeKey(input.text.toString())
             if (key.isEmpty()) {
                 status.text = if (lang == "fa") "کلید لایسنس را وارد کنید." else if (lang == "ar") "أدخل مفتاح الترخيص." else "Please enter a license key."
-                return@setOnClickListener
+                return
             }
             status.text = if (lang == "fa") "در حال بررسی…" else if (lang == "ar") "جارٍ التحقق…" else "Checking…"
             activateBtn.isEnabled = false
             Thread {
-                val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this), LicenseStore.getLegacyDeviceId(this))
+                val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this), LicenseStore.getLegacyDeviceId(this), reclaim)
                 runOnUiThread {
                     activateBtn.isEnabled = true
                     if (res.ok) {
@@ -53,6 +53,17 @@ class LicenseActivity : AppCompatActivity() {
                         LicenseStore.save(this, key, res.plan, res.expires)
                         setResult(RESULT_OK)
                         finish()
+                    } else if (res.canReclaim && !reclaim) {
+                        val title = if (lang == "fa") "انتقال لایسنس به این گوشی" else if (lang == "ar") "نقل الترخيص إلى هذا الهاتف" else "Transfer license to this phone"
+                        val btnTxt = if (lang == "fa") "انتقال و فعال‌سازی" else if (lang == "ar") "نقل وتفعيل" else "Transfer & Activate"
+                        val cancelTxt = if (lang == "fa") "انصراف" else if (lang == "ar") "إلغاء" else "Cancel"
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle(title)
+                            .setMessage(res.error ?: title)
+                            .setNegativeButton(cancelTxt, null)
+                            .setPositiveButton(btnTxt) { _, _ -> attemptActivate(true) }
+                            .show()
+                        status.text = res.error ?: title
                     } else {
                         status.text = if (res.networkError) {
                             if (lang == "fa") "اتصال به سرور برقرار نشد." else "Cannot reach the license server (offline?)."
@@ -63,5 +74,7 @@ class LicenseActivity : AppCompatActivity() {
                 }
             }.start()
         }
+
+        activateBtn.setOnClickListener { attemptActivate(false) }
     }
 }

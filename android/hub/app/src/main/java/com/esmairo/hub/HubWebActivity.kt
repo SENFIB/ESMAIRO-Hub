@@ -195,7 +195,7 @@ class HubWebActivity : AppCompatActivity() {
     open: (u) => { B.openExternal(String(u || '')); return okP(true); },
     launch: (x) => { const u = x && (x.url || x.path); if (u) B.openExternal(String(u)); return okP({ ok: true }); },
     licenseStatus: () => okP(parse(B.getLicenseJson(), { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 })),
-    licenseSubmit: (k) => okP(parse(B.submitLicense(String(k || '')), { ok: false, error: 'Error' })),
+    licenseSubmit: (k, rec) => okP(parse(B.submitLicense(String(k || ''), Boolean(rec)), { ok: false, error: 'Error' })),
     licenseClear: () => okP(parse(B.clearLicense(), { ok: true })),
     factoryReset: (o) => okP(parse(B.factoryReset(Boolean(o && o.includeLicense)), { ok: true })),
     json: (url) => okP(parse(B.fetchJson(String(url || '')), null)),
@@ -281,17 +281,22 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun submitLicense(rawKey: String): String {
+        fun submitLicense(rawKey: String, reclaim: Boolean = false): String {
             val ctx = this@HubWebActivity
             val key = LicenseStore.normalizeKey(rawKey)
             if (key.isEmpty()) return JSONObject().put("ok", false).put("error", "Please enter a license key.").toString()
-            val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(ctx), LicenseStore.getLegacyDeviceId(ctx))
+            val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(ctx), LicenseStore.getLegacyDeviceId(ctx), reclaim)
             return if (res.ok) {
                 LicenseStore.clearLegacyDeviceId(ctx)
                 LicenseStore.save(ctx, key, res.plan, res.expires)
                 JSONObject().put("ok", true).put("status", JSONObject(getLicenseJson())).toString()
             } else {
-                JSONObject().put("ok", false).put("error", res.error ?: "Invalid license key.").toString()
+                JSONObject()
+                    .put("ok", false)
+                    .put("code", res.code ?: "")
+                    .put("canReclaim", res.canReclaim)
+                    .put("error", res.error ?: "Invalid license key.")
+                    .toString()
             }
         }
 

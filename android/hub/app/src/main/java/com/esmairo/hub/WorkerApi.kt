@@ -14,10 +14,12 @@ object WorkerApi {
         val plan: String? = null,
         val expires: String? = null,
         val error: String? = null,
+        val code: String? = null,
+        val canReclaim: Boolean = false,
         val networkError: Boolean = false
     )
 
-    fun checkKey(key: String, deviceId: String = "", prevDeviceId: String = ""): Result {
+    fun checkKey(key: String, deviceId: String = "", prevDeviceId: String = "", reclaim: Boolean = false): Result {
         return try {
             val sb = StringBuilder(BASE + "/check?key=" + URLEncoder.encode(key, "UTF-8"))
             if (deviceId.isNotBlank()) {
@@ -26,6 +28,9 @@ object WorkerApi {
             }
             if (prevDeviceId.isNotBlank()) {
                 sb.append("&prevDeviceId=").append(URLEncoder.encode(prevDeviceId, "UTF-8"))
+            }
+            if (reclaim) {
+                sb.append("&reclaim=1")
             }
             val url = URL(sb.toString())
             val conn = url.openConnection() as HttpURLConnection
@@ -42,6 +47,8 @@ object WorkerApi {
                 plan = if (j.has("plan") && !j.isNull("plan")) j.optString("plan") else null,
                 expires = if (j.has("expires") && !j.isNull("expires")) j.optString("expires") else null,
                 error = if (j.has("error") && !j.isNull("error")) j.optString("error") else null,
+                code = if (j.has("code") && !j.isNull("code")) j.optString("code") else null,
+                canReclaim = j.optBoolean("canReclaim", false),
                 networkError = false
             )
         } catch (e: Exception) {

@@ -358,6 +358,7 @@ T.fx_cat_classic = ['Classic (23)', 'کلاسیک (۲۳)', 'كلاسيكي (23)'
 T.fx_cat_art = ['Artistic (37)', 'هنری (۳۷)', 'فني (37)'];
 T.fx_cat_3d = ['3D (8)', 'سه‌بعدی (۸)', 'ثلاثي الأبعاد (8)'];
 T.auto_next = ['Auto Next', 'پخش خودکار بعدی', 'تشغيل التالي تلقائياً'];
+T.lic_reclaim = ['Transfer license to this device', 'انتقال لایسنس به این دستگاه', 'نقل الترخيص إلى هذا الجهاز'];
 T.calc = ['Calculator', 'ماشین‌حساب علمی', 'آلة حاسبة علمية'];
 T.units = ['Unit Converter', 'تبدیل واحدها', 'محوّل الوحدات'];
 T.base = ['Base Converter', 'تبدیل مبنای عدد', 'محوّل الأنظمة'];
@@ -705,7 +706,8 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
         h('label', {}, t('lic_key_label')),
         keyInp,
         h('small', { style: 'opacity:.75;line-height:1.45' }, t('lic_key_hint')),
-        msgEl
+        msgEl,
+        reclaimBtn
       );
       setTimeout(() => keyInp.focus(), 0);
       return;
@@ -771,17 +773,44 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
     localizeTree(bodyHost);
   }
 
+  const reclaimBtn = h('button', {
+    type: 'button',
+    class: 'btn',
+    style: 'display:none;margin-top:8px;width:100%;border-color:#f59e0b;color:#f59e0b',
+    onclick: () => submitLicenseKey(keyInp.value.trim(), true)
+  }, t('lic_reclaim'));
+
+  function clearReclaim() {
+    reclaimBtn.style.display = 'none';
+  }
+
+  async function submitLicenseKey(val, reclaim = false) {
+    if (busy) return;
+    msgEl.className = 'lic-err';
+    clearReclaim();
+    if (!val) { msgEl.textContent = t('lic_key_label'); keyInp.focus(); return; }
+    busy = true; actBtn.disabled = true; reclaimBtn.disabled = true; msgEl.textContent = t('lic_checking');
+    const r = await api.licenseSubmit(val, Boolean(reclaim));
+    busy = false; actBtn.disabled = false; reclaimBtn.disabled = false;
+    if (r && r.ok) {
+      LIC = r.status || { ...LIC, licensed: true };
+      toast(t('lic_ok'));
+      closeFn(true);
+      render();
+      return;
+    }
+    msgEl.textContent = (r && r.error) || 'Invalid license key.';
+    if (r && (r.canReclaim || r.code === 'DEVICE_SLOT_TAKEN') && !reclaim) {
+      reclaimBtn.style.display = '';
+    }
+  }
+
   async function doAction() {
     if (busy) return;
     msgEl.className = 'lic-err';
+    clearReclaim();
     if (mode === 'key') {
-      const val = keyInp.value.trim();
-      if (!val) { msgEl.textContent = t('lic_key_label'); keyInp.focus(); return; }
-      busy = true; actBtn.disabled = true; msgEl.textContent = t('lic_checking');
-      const r = await api.licenseSubmit(val);
-      busy = false; actBtn.disabled = false;
-      if (r && r.ok) { LIC = r.status || { ...LIC, licensed: true }; toast(t('lic_ok')); closeFn(true); render(); }
-      else msgEl.textContent = (r && r.error) || 'Invalid license key.';
+      await submitLicenseKey(keyInp.value.trim(), false);
       return;
     }
     if (isFa) {
