@@ -287,6 +287,7 @@ const UI_ICO = {
   essheet: sIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>', 22),
   esslide: sIcon('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 13h10"/>', 22),
   esbase: sIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>', 22),
+  eslink: sIcon('<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 17h5M8.5 14v3"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M19 17h.01M10 9l5 3"/>', 22),
   refresh: sIcon('<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>', 18),
   plus: sIcon('<path d="M12 5v14M5 12h14"/>', 20),
   calculator: sIcon('<rect x="4" y="2" width="16" height="20" rx="2"/><rect x="8" y="6" width="8" height="3" rx="0.5"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/>', 22),
@@ -331,6 +332,7 @@ T.esdoc = ['ESMAIRO Docs', 'اسناد ESMAIRO', 'مستندات ESMAIRO'];
 T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
+T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
 T.cal_sys = ['Calendar System', 'تقویم برنامه', 'نظام التقويم'];
 T.cal_auto = ['Auto (Follow language)', 'خودکار (هماهنگ با زبان)', 'تلقائي (حسب اللغة)'];
 T.cal_greg = ['Gregorian (میلادی)', 'میلادی (Gregorian)', 'ميلادي (Gregorian)'];
@@ -415,11 +417,12 @@ const FOLDER_PALETTE = [
   '#a3e635', '#fb923c', '#e879f9', '#2dd4bf', '#818cf8', '#facc15'
 ];
 
-const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browser', 'esdoc', 'essheet', 'esslide', 'esbase', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar', 'bell'];
+const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browser', 'esdoc', 'essheet', 'esslide', 'esbase', 'eslink', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar', 'bell'];
 const CORE_TOOLS = [
   ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
   ['downloads', 'downloads', 'web'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
+  ['eslink', 'eslink', 'sys'],
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys']
 ];
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
@@ -1120,12 +1123,13 @@ function customTabView(ct) {
       : tk === 'downloads' ? dmView()
       : tk === 'weather' ? weatherView()
       : tk === 'look' ? lookView()
+      : tk === 'eslink' ? (window.ESMAIRO_LINK ? window.ESMAIRO_LINK.render(toolCtx()) : h('div', { class: 'empty' }, '—'))
       : (window.ESMAIRO_OFFICE && OFFICE_KEYS.has(tk)) ? window.ESMAIRO_OFFICE.renderApp(tk, toolCtx())
       : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tk)) ? window.ESMAIRO_TOOLS.renderTool(tk, toolCtx())
       : h('div', { class: 'empty' }, '—');
     return h('div', {},
       h('div', { class: 'tool-back-bar' },
-        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); ctSubTool = null; render(); } }, (rtl ? '→ ' : '← ') + ct.name),
+        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); ctSubTool = null; render(); } }, (rtl ? '→ ' : '← ') + ct.name),
         h('b', {}, t(tk))
       ),
       body
@@ -1939,7 +1943,8 @@ async function addMedia(k, paths) {
     if (i.kind === 'folder' && !fHave.has(mkey(i.path))) { fHave.add(mkey(i.path)); M.folders.push(i.path); }
     const files = i.kind === 'folder' ? await api.scan(i.path, k) : [i.path];
     for (const f of files) {
-      const checkName = String((i.kind !== 'folder' && i.name) ? i.name : bn(f));
+      const mm = typeof mediaMetaFromPath === 'function' ? mediaMetaFromPath(f) : null;
+      const checkName = String(mm ? mm.name : ((i.kind !== 'folder' && i.name) ? i.name : bn(f)));
       if (!MEXT[k].includes(('.' + checkName.split('.').pop()).toLowerCase()) || have.has(mkey(f))) continue;
       have.add(mkey(f)); M.list.push(f); n++;
     }
@@ -1964,7 +1969,9 @@ async function rescanMedia(k) {
     try {
       const files = await api.scan(dir, k);
       for (const f of (files || [])) {
-        if (!MEXT[k].includes(('.' + f.split('.').pop()).toLowerCase()) || have.has(mkey(f))) continue;
+        const mm = typeof mediaMetaFromPath === 'function' ? mediaMetaFromPath(f) : null;
+        const cn = String(mm ? mm.name : bn(f));
+        if (!MEXT[k].includes(('.' + cn.split('.').pop()).toLowerCase()) || have.has(mkey(f))) continue;
         have.add(mkey(f)); M.list.push(f); added++;
       }
     } catch {}
@@ -2188,6 +2195,20 @@ const fxName = i => {
 const dirOf = p => String(p || '').replace(/[\\/][^\\/]*$/, '');
 const isUnderDir = (p, d) => { const pl = mkey(p), dl = mkey(d); return pl === dl || pl.startsWith(dl + '\\') || pl.startsWith(dl + '/'); };
 
+function mediaMetaFromPath(p) {
+  const s = String(p || '');
+  if (s.includes('__esmairo_uri?')) {
+    try {
+      const u = new URL(s);
+      const name = u.searchParams.get('name') || '';
+      const dir = u.searchParams.get('dir') || '';
+      const cleanName = name || bn(s);
+      return { name: cleanName, dir: dir.replace(/^\/+|\/+$/g, '') };
+    } catch {}
+  }
+  return null;
+}
+
 // Recursive nested folder tree builder (handles arbitrarily deep movie/music folder hierarchies!)
 function buildMediaTree(list, filterQ) {
   const f = (filterQ || '').trim().toLowerCase();
@@ -2196,10 +2217,12 @@ function buildMediaTree(list, filterQ) {
   const seenKeys = new Set();
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
-    if (f && !p.toLowerCase().includes(f)) continue;
-    const parts = p.split(/[\\/]+/).filter(Boolean);
-    const sep = p.includes('\\') ? '\\' : '/';
-    let node = root, pathAcc = p.startsWith('/') ? '/' : '';
+    const mm = mediaMetaFromPath(p);
+    const displayPath = mm ? (mm.dir ? mm.dir + '/' + mm.name : mm.name) : p;
+    if (f && !displayPath.toLowerCase().includes(f)) continue;
+    const parts = displayPath.split(/[\\/]+/).filter(Boolean);
+    const sep = displayPath.includes('\\') ? '\\' : '/';
+    let node = root, pathAcc = displayPath.startsWith('/') ? '/' : '';
     for (let d = 0; d < parts.length - 1; d++) {
       const seg = parts[d];
       pathAcc = pathAcc && pathAcc !== '/' ? pathAcc + sep + seg : pathAcc + seg;
@@ -2212,7 +2235,7 @@ function buildMediaTree(list, filterQ) {
       next.count++;
       node = next;
     }
-    node.files.push({ p, i, name: parts[parts.length - 1] || p });
+    node.files.push({ p, i, name: parts[parts.length - 1] || displayPath });
     root.count++;
   }
   // Compress single-child outer root prefixes (e.g. D:\Media\Movies -> Movies) when no files sit there directly
@@ -3301,6 +3324,7 @@ function render() {
   if (tab !== 'weather' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'weather') && WX_FXSTOP) { try { WX_FXSTOP(); } catch {} WX_FXSTOP = null; }
   if (!EXTRA_TOOL_KEYS.has(tab) && !(activeCustomTab && ctSubTool && EXTRA_TOOL_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
   if (!OFFICE_KEYS.has(tab) && !(activeCustomTab && ctSubTool && OFFICE_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
+  if (tab !== 'eslink' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'eslink') && window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); document.body.classList.remove('mob-nav-open'); const rtl = D.s.lang !== 'en', root = document.documentElement;
   const effTheme = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme;
@@ -3313,7 +3337,7 @@ function render() {
   }
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
+    h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
     h('b', {}, t(tab))
   ) : null;
   const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
@@ -3326,6 +3350,7 @@ function render() {
     : tab === 'downloads' ? dmView()
     : tab === 'weather' ? weatherView()
     : tab === 'look' ? lookView()
+    : tab === 'eslink' ? (window.ESMAIRO_LINK ? window.ESMAIRO_LINK.render(toolCtx()) : h('div', { class: 'empty' }, '—'))
     : (window.ESMAIRO_OFFICE && OFFICE_KEYS.has(tab)) ? window.ESMAIRO_OFFICE.renderApp(tab, toolCtx())
     : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tab)) ? window.ESMAIRO_TOOLS.renderTool(tab, toolCtx())
     : activeCustomTab ? customTabView(activeCustomTab)

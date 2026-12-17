@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, Notification, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, Notification, clipboard, desktopCapturer, screen } = require('electron');
+const { createLinkHost } = require('./link-host');
 const path = require('path'), fs = require('fs'), cp = require('child_process'), http = require('http'), crypto = require('crypto');
 const si = require('systeminformation');
 // Portable builds set PORTABLE_EXECUTABLE_DIR: keep app data next to the .exe when writable.
@@ -1237,3 +1238,12 @@ app.whenReady().then(async () => {
   try { globalShortcut.register('MediaPreviousTrack', () => sendMk('prev')); } catch {}
   try { globalShortcut.register('MediaPlayPause', () => sendMk('playpause')); } catch {}
 });
+
+// ---------- ESMAIRO Link (Offline LAN / Wi-Fi / Hotspot Remote Control) ----------
+const linkHost = createLinkHost({ desktopCapturer, screen, clipboard });
+ipcMain.handle('link:status', () => linkHost.status());
+ipcMain.handle('link:start', (_, port) => linkHost.start(port));
+ipcMain.handle('link:stop', () => linkHost.stop());
+ipcMain.handle('link:regenPin', () => linkHost.regenPin());
+ipcMain.handle('link:ifaces', () => linkHost.ifaces());
+app.on('before-quit', () => { linkHost.stop().catch(() => {}); });

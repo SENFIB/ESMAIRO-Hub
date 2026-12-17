@@ -373,20 +373,67 @@
 .sh-grid tr.frozen-row td, .sh-grid tr.frozen-row th { position: sticky; top: 28px; z-index: 2; background: color-mix(in srgb, var(--off-ac) 10%, var(--pn)); font-weight: 700; }
 .sh-grid td.frozen-col { position: sticky; left: 44px; z-index: 1; background: color-mix(in srgb, var(--off-ac) 7%, var(--pn)); }
 .sh-cell {
+  position: relative;
   border-inline-end: 1px solid var(--bd);
   border-bottom: 1px solid var(--bd);
-  padding: 4px 8px;
-  height: 28px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 2px 7px;
+  height: 24px;
+  overflow: visible;
   white-space: nowrap;
   outline: none;
   cursor: cell;
   vertical-align: middle;
+  font-size: 12.5px;
+  user-select: none;
 }
+.sh-cell:not(.sel) { overflow: hidden; text-overflow: ellipsis; }
 .sh-cell.wrap { white-space: normal; word-break: break-word; }
-.sh-cell.sel { outline: 2px solid var(--off-ac); outline-offset: -2px; z-index: 1; }
+.sh-cell.sel { outline: 2px solid var(--off-ac); outline-offset: -1px; z-index: 2; background: color-mix(in srgb, var(--off-ac) 5%, var(--pn)); }
 .sh-cell.in-range { background: color-mix(in srgb, var(--off-ac) 14%, transparent) !important; }
+.sh-cell-editor {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  border: 2px solid var(--off-ac) !important;
+  border-radius: 0 !important;
+  padding: 2px 6px !important;
+  margin: 0 !important;
+  font: inherit;
+  background: var(--pn) !important;
+  color: var(--tx) !important;
+  outline: none;
+  z-index: 6;
+  box-shadow: 0 2px 10px rgba(0,0,0,.22);
+}
+.sh-fill-handle {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--off-ac);
+  border: 1.5px solid #fff;
+  cursor: crosshair;
+  z-index: 5;
+  touch-action: none;
+}
+.doc-ruler {
+  max-width: 794px;
+  margin: 0 auto 10px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--pn);
+  border: 1px solid var(--bd);
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  align-items: center;
+  font-size: 10px;
+  color: var(--mu);
+  user-select: none;
+}
+.doc-rtick { text-align: center; border-inline-end: 1px solid color-mix(in srgb, var(--bd) 70%, transparent); line-height: 1; }
+.doc-rtick:last-child { border-inline-end: 0; }
 .sh-cell.bold { font-weight: 700; }
 .sh-cell.italic { font-style: italic; }
 .sh-cell.underline { text-decoration: underline; }

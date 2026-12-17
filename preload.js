@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   fsList: i('fs:list'), fsDrives: i('fs:drives'), fsKnown: i('fs:known'), brPart: i('br:part'), shot: i('br:shot'),
   brAllow: i('br:allow'), brClearSite: i('br:clear-site'),
   clipRead: i('sys:clip-read'), clipWrite: i('sys:clip-write'),
+  linkStatus: i('link:status'), linkStart: i('link:start'), linkStop: i('link:stop'), linkRegenPin: i('link:regenPin'), linkIfaces: i('link:ifaces'),
   netIfaces: i('net:ifaces'), netPing: i('net:ping'),
   diskScanLarge: i('disk:scan-large'), revealPath: i('shell:reveal'),
   saveTextFile: i('file:save-text'),
