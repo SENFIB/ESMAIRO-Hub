@@ -6,6 +6,7 @@ import android.app.ActivityManager
 import android.app.DownloadManager
 import android.bluetooth.BluetoothManager
 import android.content.ClipData
+import android.content.ComponentCallbacks2
 import android.content.ClipboardManager
 import android.content.ContentProviderOperation
 import android.content.ContentValues
@@ -43,6 +44,7 @@ import android.telecom.PhoneAccountHandle
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.util.Base64
+import android.util.LruCache
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
@@ -115,6 +117,7 @@ class HubWebActivity : AppCompatActivity() {
         private const val APP_HOST = "appassets.androidplatform.net"
         private const val BASE_URL = "https://$APP_HOST/assets/hub/index.html"
         private const val MEDIA_PROXY_PATH = "/__esmairo_uri"
+        private const val APP_ICON_PATH = "/__esmairo_icon"
         private const val DEFAULT_DARK_BG = "#070d19"
         private const val LINK_DEFAULT_PORT = 48250
     }
@@ -140,6 +143,19 @@ class HubWebActivity : AppCompatActivity() {
     private var lastGoodGpuTemp: Double? = null
     private var lastGoodBattTemp: Double? = null
     private var lastGoodOverallTemp: Double? = null
+    private val monLock = Any()
+    private var lastPssCheckMs: Long = 0L
+    private var lastAppRamBytes: Long = 0L
+    private var lastDiskCheckMs: Long = 0L
+    private var lastDiskTotal: Long = 0L
+    private var lastDiskFree: Long = 0L
+    @Volatile private var thermalZonesScanned: Boolean = false
+    private val cachedCpuThermalPaths = ArrayList<String>()
+    private val cachedGpuThermalPaths = ArrayList<String>()
+    private val monPushRunning = AtomicBoolean(false)
+    private val iconCache = object : LruCache<String, ByteArray>(2 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray): Int = value.size
+    }
     private var immersiveActive: Boolean = false
     private var immersiveLandscape: Boolean = false
     private var lastCpuTot: Long = 0L
@@ -423,7 +439,7 @@ class HubWebActivity : AppCompatActivity() {
         override fun run() {
             if (!monRunning) return
             pushTelemetry()
-            mainHandler.postDelayed(this, 4000L)
+            mainHandler.postDelayed(this, 8000L)
         }
     }
 
@@ -1115,6 +1131,9 @@ class HubWebActivity : AppCompatActivity() {
                 if (uri.host == APP_HOST && uri.path == MEDIA_PROXY_PATH) {
                     return serveContentUri(uri, request)
                 }
+                if (uri.host == APP_HOST && uri.path == APP_ICON_PATH) {
+                    return serveAppIcon(uri)
+                }
                 if (uri.host == APP_HOST && uri.path == "/assets/hub/android-shim.js") {
                     return WebResourceResponse(
                         "application/javascript",
@@ -1213,6 +1232,16 @@ class HubWebActivity : AppCompatActivity() {
         monRunning = false
         mainHandler.removeCallbacks(monRunnable)
         super.onPause()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE || level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            iconCache.evictAll()
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+                runOnUiThread { try { webView?.clearCache(false) } catch (_: Exception) { } }
+            }
+        }
     }
 
     private fun serveContentUri(proxyUri: Uri, request: WebResourceRequest): WebResourceResponse? {
@@ -1322,27 +1351,182 @@ class HubWebActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildMonLiveJson(): String {
+        synchronized(monLock) {
+            val out = JSONObject()
+            try {
+                val nowMs = SystemClock.elapsedRealtime()
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                if (am != null) {
+                    val mi = ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(mi)
+                    out.put("ram", JSONObject()
+                        .put("total", mi.totalMem)
+                        .put("avail", mi.availMem)
+                        .put("used", (mi.totalMem - mi.availMem).coerceAtLeast(0L)))
+                }
+                if (lastDiskTotal == 0L || nowMs - lastDiskCheckMs > 30000L) {
+                    val sf = StatFs(Environment.getDataDirectory().path)
+                    lastDiskTotal = sf.totalBytes
+                    lastDiskFree = sf.availableBytes
+                    lastDiskCheckMs = nowMs
+                }
+                out.put("disk", JSONArray().put(
+                    JSONObject().put("mount", "/data").put("size", lastDiskTotal).put("used", (lastDiskTotal - lastDiskFree).coerceAtLeast(0L))
+                ))
+                val bIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val lvl = bIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scl = bIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                val batPct = if (lvl >= 0 && scl > 0) (lvl * 100 / scl) else -1
+                val status = bIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+                val batTempRaw = bIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+                val rawBatTemp: Double? = if (batTempRaw != Int.MIN_VALUE && batTempRaw in 50..850) batTempRaw / 10.0 else null
+                if (rawBatTemp != null) lastGoodBattTemp = rawBatTemp
+                val batTemp: Double? = rawBatTemp ?: lastGoodBattTemp
+                if (lastAppRamBytes == 0L || nowMs - lastPssCheckMs > 20000L) {
+                    try {
+                        val memInfo = Debug.MemoryInfo()
+                        Debug.getMemoryInfo(memInfo)
+                        lastAppRamBytes = memInfo.totalPss.toLong() * 1024L
+                    } catch (_: Exception) {
+                        val rt = Runtime.getRuntime()
+                        lastAppRamBytes = (rt.totalMemory() - rt.freeMemory()).coerceAtLeast(0L)
+                    }
+                    lastPssCheckMs = nowMs
+                }
+                out.put("appRamBytes", lastAppRamBytes)
+                out.put("batt", JSONObject()
+                    .put("pct", if (batPct >= 0) batPct else JSONObject.NULL)
+                    .put("charging", charging)
+                    .put("temp", batTemp ?: JSONObject.NULL))
+                var cpuT: Double? = null
+                var gpuT: Double? = readSysTemp("/sys/class/kgsl/kgsl-3d0/temp")
+                val temps = mutableListOf<Double>()
+                if (batTemp != null) temps.add(batTemp)
+                if (!thermalZonesScanned) {
+                    thermalZonesScanned = true
+                    try {
+                        val tzDir = java.io.File("/sys/class/thermal")
+                        val zones = tzDir.listFiles { f -> f.name.startsWith("thermal_zone") } ?: emptyArray()
+                        for (z in zones.take(28)) {
+                            val tp = (try { java.io.File(z, "type").readText().trim().lowercase() } catch (_: Exception) { "" })
+                            val zp = "${z.absolutePath}/temp"
+                            if (tp.contains("cpu") || tp.contains("soc") || tp.contains("ap_") || tp.contains("tsens") || tp.contains("big") || tp.contains("little")) {
+                                cachedCpuThermalPaths.add(zp)
+                            } else if (tp.contains("gpu") || tp.contains("gfx") || tp.contains("mali") || tp.contains("adreno")) {
+                                cachedGpuThermalPaths.add(zp)
+                            }
+                        }
+                    } catch (_: Exception) { }
+                }
+                for (zp in cachedCpuThermalPaths.take(6)) {
+                    val tv = readSysTemp(zp) ?: continue
+                    if (cpuT == null || tv > cpuT) cpuT = tv
+                    if (tv in 15.0..110.0) temps.add(tv)
+                }
+                for (zp in cachedGpuThermalPaths.take(4)) {
+                    val tv = readSysTemp(zp) ?: continue
+                    if (gpuT == null || tv > gpuT) gpuT = tv
+                    if (tv in 15.0..110.0) temps.add(tv)
+                }
+                var cpuLoadPct: Double? = null
+                try {
+                    val line = java.io.File("/proc/stat").bufferedReader().use { it.readLine() } ?: ""
+                    val parts = line.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+                    if (parts.size >= 4) {
+                        val tot = parts.sum()
+                        val idle = parts[3] + (parts.getOrNull(4) ?: 0L)
+                        val prevTot = lastCpuTot
+                        val prevIdle = lastCpuIdle
+                        lastCpuTot = tot
+                        lastCpuIdle = idle
+                        if (prevTot > 0 && tot > prevTot) {
+                            cpuLoadPct = ((1.0 - (idle - prevIdle).toDouble() / (tot - prevTot).toDouble()) * 100.0).coerceIn(0.0, 100.0)
+                        }
+                    }
+                } catch (_: Exception) { }
+                if (cpuLoadPct == null) {
+                    try {
+                        val cur = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").readText().trim().toDoubleOrNull()
+                        val max = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").readText().trim().toDoubleOrNull()
+                        if (cur != null && max != null && max > 0) cpuLoadPct = ((cur / max) * 100.0).coerceIn(1.0, 100.0)
+                    } catch (_: Exception) { }
+                }
+                if (cpuT != null) lastGoodCpuTemp = cpuT
+                if (gpuT != null) lastGoodGpuTemp = gpuT
+                val effCpuT = cpuT ?: lastGoodCpuTemp
+                val effGpuT = gpuT ?: lastGoodGpuTemp
+                val freshOverall: Double? = when {
+                    effCpuT != null && effGpuT != null -> maxOf(effCpuT, effGpuT)
+                    effCpuT != null -> effCpuT
+                    effGpuT != null -> effGpuT
+                    temps.isNotEmpty() -> temps.maxOrNull()
+                    else -> batTemp
+                }
+                if (freshOverall != null) lastGoodOverallTemp = freshOverall
+                val overallT: Double? = freshOverall ?: lastGoodOverallTemp
+                out.put("cpu", cpuLoadPct ?: JSONObject.NULL)
+                out.put("cpuT", effCpuT ?: JSONObject.NULL)
+                out.put("overallT", overallT ?: JSONObject.NULL)
+                out.put("gpu", JSONObject().put("load", JSONObject.NULL).put("temp", effGpuT ?: JSONObject.NULL).put("vu", JSONObject.NULL).put("vt", JSONObject.NULL))
+                out.put("net", JSONObject.NULL)
+            } catch (_: Exception) { }
+            return out.toString()
+        }
+    }
+
     private fun pushTelemetry() {
-        try {
-            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val mi = ActivityManager.MemoryInfo()
-            am.getMemoryInfo(mi)
-            val usedRam = (mi.totalMem - mi.availMem).coerceAtLeast(0L)
-            val sf = StatFs(Environment.getDataDirectory().path)
-            val totalDisk = sf.totalBytes
-            val freeDisk = sf.availableBytes
-            val usedDisk = (totalDisk - freeDisk).coerceAtLeast(0L)
-            val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-            val bat = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-            val payload = JSONObject()
-                .put("ram", JSONObject().put("used", usedRam).put("total", mi.totalMem).put("avail", mi.availMem))
-                .put("disk", JSONArray().put(JSONObject().put("mount", "Internal").put("used", usedDisk).put("size", totalDisk)))
-                .put("bat", if (bat in 0..100) bat else JSONObject.NULL)
-                .toString()
-            webView?.post {
-                webView?.evaluateJavascript("window.__esmairoOnMon && window.__esmairoOnMon($payload);", null)
+        if (!monPushRunning.compareAndSet(false, true)) return
+        Thread {
+            try {
+                val payload = buildMonLiveJson()
+                webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoOnMon && window.__esmairoOnMon($payload);", null)
+                }
+            } catch (_: Exception) { } finally {
+                monPushRunning.set(false)
             }
-        } catch (_: Exception) { }
+        }.start()
+    }
+
+    private fun serveAppIcon(uri: Uri): WebResourceResponse? {
+        val pkg = uri.getQueryParameter("pkg")?.trim() ?: return null
+        if (pkg.isEmpty()) return null
+        return try {
+            var bytes = iconCache.get(pkg)
+            if (bytes == null) {
+                val d = packageManager.getApplicationIcon(pkg)
+                val size = 44
+                val origBmp = (d as? BitmapDrawable)?.bitmap
+                val bmp = if (origBmp != null) {
+                    Bitmap.createScaledBitmap(origBmp, size, size, true)
+                } else {
+                    val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                    val c = Canvas(b)
+                    d.setBounds(0, 0, size, size)
+                    d.draw(c)
+                    b
+                }
+                val bos = ByteArrayOutputStream()
+                val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.PNG
+                bmp.compress(fmt, 80, bos)
+                if (bmp !== origBmp) bmp.recycle()
+                bytes = bos.toByteArray()
+                iconCache.put(pkg, bytes)
+            }
+            val mime = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "image/webp" else "image/png"
+            WebResourceResponse(
+                mime,
+                null,
+                200,
+                "OK",
+                mapOf("Cache-Control" to "max-age=86400"),
+                ByteArrayInputStream(bytes)
+            )
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun saveDataUrl(dataUrl: String, name: String) {
@@ -1414,7 +1598,7 @@ class HubWebActivity : AppCompatActivity() {
                     val pkg = ri.activityInfo.packageName
                     if (!seen.add(pkg)) continue
                     val label = ri.loadLabel(pm).toString()
-                    val icon = try { drawableToDataUrl(ri.loadIcon(pm)) } catch (_: Exception) { "" }
+                    val icon = "https://$APP_HOST$APP_ICON_PATH?pkg=${Uri.encode(pkg)}"
                     out.put(
                         JSONObject()
                             .put("name", label)
@@ -1555,6 +1739,8 @@ class HubWebActivity : AppCompatActivity() {
     monCfg: () => okP(true),
     launcherGetMode: () => okP({ mode: B.isDefaultHomeLauncher() ? 'shell' : 'app', isDefault: Boolean(B.isDefaultHomeLauncher()), platform: 'android' }),
     launcherSetMode: () => { try { B.openHomeSettings(); } catch {} return okP({ ok: true }); },
+    openNavSettings: () => { try { B.openNavSettings(); } catch {} return okP(true); },
+    expandShade: () => { try { B.expandShade(); } catch {} return okP(true); },
     openExplorer: () => okP({ ok: false }),
     onMon: (cb) => { if (typeof cb === 'function') monCbs.push(cb); },
     brandingRefresh: () => okP(parse(B.getBootJson(), {}).branding || null),
@@ -1718,103 +1904,7 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun getMonLiveJson(): String {
-            val out = JSONObject()
-            try {
-                val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                if (am != null) {
-                    val mi = ActivityManager.MemoryInfo()
-                    am.getMemoryInfo(mi)
-                    out.put("ram", JSONObject()
-                        .put("total", mi.totalMem)
-                        .put("avail", mi.availMem)
-                        .put("used", (mi.totalMem - mi.availMem).coerceAtLeast(0L)))
-                }
-                val sf = StatFs(Environment.getDataDirectory().path)
-                val totalSt = sf.totalBytes
-                val freeSt = sf.availableBytes
-                out.put("disk", JSONArray().put(
-                    JSONObject().put("mount", "/data").put("size", totalSt).put("used", (totalSt - freeSt).coerceAtLeast(0L))
-                ))
-                val bIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val lvl = bIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                val scl = bIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-                val batPct = if (lvl >= 0 && scl > 0) (lvl * 100 / scl) else -1
-                val status = bIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-                val batTempRaw = bIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
-                val rawBatTemp: Double? = if (batTempRaw != Int.MIN_VALUE && batTempRaw in 50..850) batTempRaw / 10.0 else null
-                if (rawBatTemp != null) lastGoodBattTemp = rawBatTemp
-                val batTemp: Double? = rawBatTemp ?: lastGoodBattTemp
-                val memInfo = Debug.MemoryInfo()
-                Debug.getMemoryInfo(memInfo)
-                out.put("appRamBytes", memInfo.totalPss.toLong() * 1024L)
-                out.put("batt", JSONObject()
-                    .put("pct", if (batPct >= 0) batPct else JSONObject.NULL)
-                    .put("charging", charging)
-                    .put("temp", batTemp ?: JSONObject.NULL))
-                var cpuT: Double? = null
-                var gpuT: Double? = readSysTemp("/sys/class/kgsl/kgsl-3d0/temp")
-                val temps = mutableListOf<Double>()
-                if (batTemp != null) temps.add(batTemp)
-                try {
-                    val tzDir = java.io.File("/sys/class/thermal")
-                    val zones = tzDir.listFiles { f -> f.name.startsWith("thermal_zone") } ?: emptyArray()
-                    for (z in zones.take(28)) {
-                        val tp = (try { java.io.File(z, "type").readText().trim().lowercase() } catch (_: Exception) { "" })
-                        val tv = readSysTemp("${z.absolutePath}/temp") ?: continue
-                        if (tp.contains("cpu") || tp.contains("soc") || tp.contains("ap_") || tp.contains("tsens") || tp.contains("big") || tp.contains("little")) {
-                            if (cpuT == null || tv > cpuT) cpuT = tv
-                        } else if (tp.contains("gpu") || tp.contains("gfx") || tp.contains("mali") || tp.contains("adreno")) {
-                            if (gpuT == null || tv > gpuT) gpuT = tv
-                        }
-                        if (tv in 15.0..110.0) temps.add(tv)
-                    }
-                } catch (_: Exception) { }
-                var cpuLoadPct: Double? = null
-                try {
-                    val line = java.io.File("/proc/stat").bufferedReader().use { it.readLine() } ?: ""
-                    val parts = line.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
-                    if (parts.size >= 4) {
-                        val tot = parts.sum()
-                        val idle = parts[3] + (parts.getOrNull(4) ?: 0L)
-                        val prevTot = lastCpuTot
-                        val prevIdle = lastCpuIdle
-                        lastCpuTot = tot
-                        lastCpuIdle = idle
-                        if (prevTot > 0 && tot > prevTot) {
-                            cpuLoadPct = ((1.0 - (idle - prevIdle).toDouble() / (tot - prevTot).toDouble()) * 100.0).coerceIn(0.0, 100.0)
-                        }
-                    }
-                } catch (_: Exception) { }
-                if (cpuLoadPct == null) {
-                    try {
-                        val cur = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").readText().trim().toDoubleOrNull()
-                        val max = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").readText().trim().toDoubleOrNull()
-                        if (cur != null && max != null && max > 0) cpuLoadPct = ((cur / max) * 100.0).coerceIn(1.0, 100.0)
-                    } catch (_: Exception) { }
-                }
-                if (cpuT != null) lastGoodCpuTemp = cpuT
-                if (gpuT != null) lastGoodGpuTemp = gpuT
-                val effCpuT = cpuT ?: lastGoodCpuTemp
-                val effGpuT = gpuT ?: lastGoodGpuTemp
-                val freshOverall: Double? = when {
-                    effCpuT != null && effGpuT != null -> maxOf(effCpuT, effGpuT)
-                    effCpuT != null -> effCpuT
-                    effGpuT != null -> effGpuT
-                    temps.isNotEmpty() -> temps.maxOrNull()
-                    else -> batTemp
-                }
-                if (freshOverall != null) lastGoodOverallTemp = freshOverall
-                val overallT: Double? = freshOverall ?: lastGoodOverallTemp
-                out.put("cpu", cpuLoadPct ?: JSONObject.NULL)
-                out.put("cpuT", effCpuT ?: JSONObject.NULL)
-                out.put("overallT", overallT ?: JSONObject.NULL)
-                out.put("gpu", JSONObject().put("load", JSONObject.NULL).put("temp", effGpuT ?: JSONObject.NULL).put("vu", JSONObject.NULL).put("vt", JSONObject.NULL))
-                out.put("net", JSONObject.NULL)
-            } catch (_: Exception) { }
-            return out.toString()
-        }
+        fun getMonLiveJson(): String = buildMonLiveJson()
 
         @JavascriptInterface
         fun isDefaultHomeLauncher(): Boolean = this@HubWebActivity.isDefaultHomeLauncher()
@@ -1827,6 +1917,29 @@ class HubWebActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { }
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun openNavSettings() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent("android.settings.SYSTEM_NAVIGATION_SETTINGS"))
+                } catch (_: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        @SuppressLint("WrongConstant")
+        fun expandShade() {
+            runOnUiThread {
+                try {
+                    val sb = getSystemService("statusbar") ?: return@runOnUiThread
+                    val cls = Class.forName("android.app.StatusBarManager")
+                    cls.getMethod("expandNotificationsPanel").invoke(sb)
+                } catch (_: Exception) { }
             }
         }
 
@@ -2499,8 +2612,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.13.0"
-            } catch (_: Exception) { "2.13.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.14.0"
+            } catch (_: Exception) { "2.14.0" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")
@@ -2621,6 +2734,7 @@ class HubWebActivity : AppCompatActivity() {
         stopLinkServer()
         monRunning = false
         mainHandler.removeCallbacks(monRunnable)
+        iconCache.evictAll()
         printWebView?.destroy()
         printWebView = null
         webView?.destroy()
