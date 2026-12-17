@@ -9,3 +9,5 @@ renderer/logo.png
 .env.*
 *.log
 .wrangler.deploy.toml
+*.jks
+*.keystore
