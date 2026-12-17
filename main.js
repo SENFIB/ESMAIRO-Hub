@@ -1,6 +1,20 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process'), http = require('http'), crypto = require('crypto');
 const si = require('systeminformation');
+// Portable builds set PORTABLE_EXECUTABLE_DIR: keep app data next to the .exe when writable.
+const PORTABLE_DIR = (() => {
+  const raw = process.env.PORTABLE_EXECUTABLE_DIR;
+  if (!raw) return null;
+  try {
+    const d = path.join(raw, 'ESMAIRO-Hub-Data');
+    fs.mkdirSync(d, { recursive: true });
+    const probe = path.join(d, '.write-test');
+    fs.writeFileSync(probe, '');
+    fs.unlinkSync(probe);
+    return d;
+  } catch { return null; }
+})();
+if (PORTABLE_DIR) app.setPath('userData', PORTABLE_DIR);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,AutofillServerCommunication,OptimizationHints');
 app.commandLine.appendSwitch('disable-component-update'); app.commandLine.appendSwitch('no-pings'); app.commandLine.appendSwitch('disable-background-networking');

@@ -8,7 +8,7 @@
   "scripts": {
     "icon": "python scripts/make_icon.py",
     "start": "electron .",
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "electron-builder --win nsis portable --publish never"
   },
   "dependencies": {
     "systeminformation": "^5.23.5",
@@ -38,6 +38,12 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.ico"
@@ -46,8 +52,11 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "artifactName": "ESMAIRO Hub-Setup-${version}.${ext}",
+      "artifactName": "ESMAIRO-Hub-Setup-${version}.${ext}",
       "include": "build/installer.nsh"
+    },
+    "portable": {
+      "artifactName": "ESMAIRO-Hub-Portable-${version}.${ext}"
     },
     "asarUnpack": [
       "node_modules/@ffmpeg-installer/**/*"
