@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, Notification, clipboard } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process'), http = require('http'), crypto = require('crypto');
 const si = require('systeminformation');
 // Portable builds set PORTABLE_EXECUTABLE_DIR: keep app data next to the .exe when writable.
@@ -809,7 +809,61 @@ ipcMain.handle('disk:scan-large', async (_, rootDir, maxFiles = 15000) => {
 setInterval(() => { if (win && blocked !== bsent) { bsent = blocked; win.webContents.send('br:blocked', blocked); } }, 2000);
 app.on('web-contents-created', (_, wc) => {
   wc.on('will-attach-webview', (e, wp) => { delete wp.preload; delete wp.preloadURL; wp.nodeIntegration = false; wp.contextIsolation = true; wp.sandbox = true; });
-  if (wc.getType() === 'webview') wc.setWindowOpenHandler(({ url }) => { if (win) win.webContents.send('br:open', url); return { action: 'deny' }; });
+  if (wc.getType() === 'webview') {
+    wc.setWindowOpenHandler(({ url }) => { if (win) win.webContents.send('br:open', url); return { action: 'deny' }; });
+    wc.on('context-menu', (_, p) => {
+      const items = [];
+      const addUrl = (url, label) => {
+        if (!url || !/^https?:/i.test(url)) return;
+        items.push({ label, click: () => dm.add([{ url, referer: p.pageURL || '' }], true) });
+      };
+      if (p.linkURL) {
+        items.push({ label: 'Open link in new tab', click: () => { if (win) win.webContents.send('br:open', p.linkURL); } });
+        items.push({ label: 'Copy link address', click: () => clipboard.writeText(p.linkURL) });
+        addUrl(p.linkURL, 'Download link with ESMAIRO DM');
+        items.push({ type: 'separator' });
+      }
+      if (p.mediaType === 'image' && p.srcURL) {
+        items.push({ label: 'Open image in new tab', click: () => { if (win) win.webContents.send('br:open', p.srcURL); } });
+        items.push({ label: 'Copy image address', click: () => clipboard.writeText(p.srcURL) });
+        addUrl(p.srcURL, 'Save image with ESMAIRO DM');
+        items.push({ type: 'separator' });
+      }
+      if ((p.mediaType === 'video' || p.mediaType === 'audio') && p.srcURL) {
+        items.push({ label: 'Copy media address', click: () => clipboard.writeText(p.srcURL) });
+        addUrl(p.srcURL, 'Download media with ESMAIRO DM');
+        items.push({ type: 'separator' });
+      }
+      if (p.isEditable) {
+        items.push(
+          { label: 'Undo', role: 'undo', enabled: p.editFlags.canUndo },
+          { label: 'Redo', role: 'redo', enabled: p.editFlags.canRedo },
+          { type: 'separator' },
+          { label: 'Cut', role: 'cut', enabled: p.editFlags.canCut },
+          { label: 'Copy', role: 'copy', enabled: p.editFlags.canCopy },
+          { label: 'Paste', role: 'paste', enabled: p.editFlags.canPaste },
+          { label: 'Select all', role: 'selectAll', enabled: p.editFlags.canSelectAll },
+          { type: 'separator' }
+        );
+      } else if (p.selectionText) {
+        items.push(
+          { label: 'Copy', click: () => clipboard.writeText(p.selectionText) },
+          { label: `Search Google for "${p.selectionText.slice(0, 28)}${p.selectionText.length > 28 ? '…' : ''}"`, click: () => { if (win) win.webContents.send('br:open', 'https://www.google.com/search?q=' + encodeURIComponent(p.selectionText)); } },
+          { type: 'separator' }
+        );
+      }
+      items.push(
+        { label: 'Back', enabled: wc.canGoBack(), click: () => wc.goBack() },
+        { label: 'Forward', enabled: wc.canGoForward(), click: () => wc.goForward() },
+        { label: 'Reload', click: () => wc.reload() },
+        { type: 'separator' },
+        { label: 'Copy page URL', click: () => clipboard.writeText(p.pageURL || wc.getURL()) },
+        { label: 'Print…', click: () => wc.print() },
+        { label: 'Inspect element', click: () => wc.inspectElement(p.x, p.y) }
+      );
+      Menu.buildFromTemplate(items).popup({ window: win || undefined });
+    });
+  }
 });
 
 // ---------- Analysis / market-streaming engine removed for low hardware footprint ----------
