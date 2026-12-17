@@ -39,7 +39,13 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.5.0";
+const SERVICE_VERSION = "2.6.0";
+
+const LEGACY_UUID_RE = /^((win|and)-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HW_ID_RE = /^(win|and)-[0-9a-f]{32}$/i;
+const STALE_SEAT_MS = 7 * 24 * 60 * 60 * 1000;
+const RECLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_RECLAIMS_PER_WINDOW = 5;
 
 const LICENSE_PREFIX = "license:";
 const SESSION_PREFIX = "session:";
@@ -1838,6 +1844,7 @@ async function handlePublicCheck(request, env, url, cors) {
   const rawDeviceId = url.searchParams.get("deviceId") || url.searchParams.get("device") || request.headers.get("x-device-id") || "";
   const rawPrevDeviceId = url.searchParams.get("prevDeviceId") || request.headers.get("x-prev-device-id") || "";
   const rawPlatform = url.searchParams.get("platform") || request.headers.get("x-device-platform") || "";
+  const wantReclaim = url.searchParams.get("reclaim") === "1" || url.searchParams.get("reclaim") === "true";
   const deviceId = normalizeDeviceId(rawDeviceId);
   const prevDeviceId = normalizeDeviceId(rawPrevDeviceId);
   const slots = getDeviceSlots(lic);
@@ -1847,38 +1854,60 @@ async function handlePublicCheck(request, env, url, cors) {
     if (deviceId) {
       const slot = resolveDeviceSlot(rawPlatform, deviceId, request.headers.get("user-agent") || "");
       const current = slots[slot];
-      if (!current) {
+      const platformVal = cleanText(rawPlatform || (slot === "mobile" ? "android" : "windows"), 24).toLowerCase();
+      const bindSeat = () => {
         const nextDevices = { desktop: slots.desktop, mobile: slots.mobile };
-        nextDevices[slot] = {
-          id: deviceId,
-          platform: cleanText(rawPlatform || (slot === "mobile" ? "android" : "windows"), 24).toLowerCase(),
-          firstSeen: now,
-          lastSeen: now,
-        };
+        nextDevices[slot] = { id: deviceId, platform: platformVal, firstSeen: now, lastSeen: now };
         lic.devices = nextDevices;
         slots[slot] = nextDevices[slot];
         dirty = true;
+      };
+      if (!current) {
+        bindSeat();
+      } else if (current.id === deviceId) {
+        if (!current.lastSeen || now - current.lastSeen > CHECK_STAT_THROTTLE_MS) {
+          current.lastSeen = now;
+          lic.devices = { desktop: slots.desktop, mobile: slots.mobile };
+          dirty = true;
+        }
       } else if (prevDeviceId && current.id === prevDeviceId) {
-        // Seamless one-time upgrade migration from random UUID to deterministic OS machine ID
-        current.id = deviceId;
-        current.platform = cleanText(rawPlatform || current.platform || (slot === "mobile" ? "android" : "windows"), 24).toLowerCase();
-        current.lastSeen = now;
-        lic.devices = { desktop: slots.desktop, mobile: slots.mobile };
-        dirty = true;
-      } else if (current.id !== deviceId) {
+        // Explicit one-time upgrade migration from old local ID to deterministic OS hardware ID
+        bindSeat();
+        res.body.migrated = true;
+      } else if (LEGACY_UUID_RE.test(current.id) && HW_ID_RE.test(deviceId)) {
+        // Seamless auto-upgrade: old version saved a random UUIDv4 (e.g. Portable vs Setup), new client uses deterministic MachineGuid/ANDROID_ID hash!
+        bindSeat();
+        res.body.migrated = true;
+      } else if (!current.lastSeen || (now - current.lastSeen) >= STALE_SEAT_MS) {
+        // Auto-release abandoned seat inactive for >= 7 days
+        bindSeat();
+        res.body.reclaimed = true;
+      } else if (wantReclaim) {
+        // Self-service transfer to this device (rate-limited to MAX_RECLAIMS_PER_WINDOW per 24h)
+        const recent = (Array.isArray(lic.reclaims) ? lic.reclaims : []).filter(ts => typeof ts === "number" && (now - ts) < RECLAIM_WINDOW_MS);
+        if (recent.length >= MAX_RECLAIMS_PER_WINDOW) {
+          return json({
+            ok: false,
+            code: "RECLAIM_LIMIT",
+            slot,
+            error: "Too many device transfers in the last 24 hours. Please try again later or ask admin to reset the slot.",
+          }, 429, cors);
+        }
+        recent.push(now);
+        lic.reclaims = recent;
+        bindSeat();
+        res.body.reclaimed = true;
+      } else {
         const slotMsg = slot === "mobile"
-          ? "This license is already active on another mobile phone. Disconnect the previous phone or ask admin to reset the mobile slot."
-          : "This license is already active on another desktop/PC. Disconnect the previous PC or ask admin to reset the desktop slot.";
+          ? "This license is already active on another mobile phone. You can transfer it to this phone or ask admin to reset the mobile slot."
+          : "This license is already active on another desktop/PC. You can transfer it to this PC or ask admin to reset the desktop slot.";
         return json({
           ok: false,
           code: "DEVICE_SLOT_TAKEN",
           slot,
+          canReclaim: true,
           error: slotMsg,
         }, 403, cors);
-      } else if (!current.lastSeen || now - current.lastSeen > CHECK_STAT_THROTTLE_MS) {
-        current.lastSeen = now;
-        lic.devices = { desktop: slots.desktop, mobile: slots.mobile };
-        dirty = true;
       }
     }
     res.body.slots = {

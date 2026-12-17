@@ -747,4 +747,49 @@ describe('ESMAIRO Hub License Worker v2', () => {
     const otherPc = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-new-laptop-2222&platform=windows`);
     assert.equal(otherPc.status, 200);
   });
+
+  it('auto-migrates legacy UUIDv4 seats to deterministic hardware IDs and supports rate-limited reclaim=1', async () => {
+    const sess = await loginAsAdmin(env);
+    const created = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { plan: 'pro', months: 3, holderName: 'Upgrade User' },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.license.key;
+
+    // 1) Old app saved random UUIDv4 (Portable / pre-v2.7)
+    const oldUuid = 'win-550e8400-e29b-41d4-a716-446655440000';
+    const r1 = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=${oldUuid}&platform=windows`);
+    assert.equal(r1.status, 200);
+
+    // 2) New app sends deterministic SHA-256 MachineGuid hash WITHOUT prevDeviceId -> auto-migrated!
+    const hwId = 'win-0123456789abcdef0123456789abcdef';
+    const rMig = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=${hwId}&platform=windows`);
+    assert.equal(rMig.status, 200);
+    assert.equal(rMig.json.migrated, true);
+
+    // 3) Re-installed/different hardware ID without reclaim gets DEVICE_SLOT_TAKEN + canReclaim: true
+    const hw2 = 'win-fedcba9876543210fedcba9876543210';
+    const rBlocked = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=${hw2}&platform=windows`);
+    assert.equal(rBlocked.status, 403);
+    assert.equal(rBlocked.json.code, 'DEVICE_SLOT_TAKEN');
+    assert.equal(rBlocked.json.canReclaim, true);
+
+    // 4) With reclaim=1, user transfers seat immediately (up to 5x per 24h)
+    const rRec = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=${hw2}&platform=windows&reclaim=1`);
+    assert.equal(rRec.status, 200);
+    assert.equal(rRec.json.reclaimed, true);
+
+    // Exhaust remaining 4 transfers then verify 6th returns 429 RECLAIM_LIMIT
+    for (let i = 0; i < 4; i++) {
+      const target = i % 2 === 0 ? hwId : hw2;
+      const ok = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=${target}&platform=windows&reclaim=1`);
+      assert.equal(ok.status, 200);
+    }
+    const over = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=${hwId}&platform=windows&reclaim=1`);
+    assert.equal(over.status, 429);
+    assert.equal(over.json.code, 'RECLAIM_LIMIT');
+  });
 });

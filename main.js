@@ -1051,12 +1051,13 @@ function clearLegacyDeviceId() {
   try { fs.writeFileSync(DEVICE_FILE, JSON.stringify({ id: cur.id })); } catch {}
 }
 
-async function checkKey(key) {
+async function checkKey(key, reclaim = false) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
   try {
     const ids = getDeviceIds();
     let q = 'key=' + encodeURIComponent(key) + '&deviceId=' + encodeURIComponent(ids.id) + '&platform=windows';
     if (ids.legacyId) q += '&prevDeviceId=' + encodeURIComponent(ids.legacyId);
+    if (reclaim) q += '&reclaim=1';
     const r = await fetch(LICENSE_URL + '/check?' + q, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
     const j = await r.json().catch(() => ({ ok: false, error: 'bad response' }));
     if (j && j.ok) clearLegacyDeviceId();
@@ -1116,25 +1117,35 @@ ipcMain.handle('license:status', async (_, forceRefresh = false) => {
   return { ...licState, maxFreeApps: FREE_MAX_APPS };
 });
 ipcMain.handle('license:clear', async () => {
+  const prev = loadLicense();
+  if (prev && prev.key) {
+    try { await deactivateKey(normalizeLicKey(prev.key)); } catch {}
+  }
   clearLicenseFile();
   licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
   broadcastLicense();
   return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
 });
-ipcMain.handle('license:submit', async (_, key) => {
+ipcMain.handle('license:submit', async (_, key, reclaim = false) => {
   key = normalizeLicKey(key);
   if (!key) return { ok: false, error: 'Please enter a license key.' };
   let res;
-  try { res = await checkKey(key); } catch { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
+  try { res = await checkKey(key, Boolean(reclaim)); } catch { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
   if (res && res.ok) {
     const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: Date.now() };
     saveLicense(rec);
     licState = { licensed: true, plan: rec.plan, expires: rec.expires, keyMasked: maskLicKey(key), checkedAt: Date.now() };
     broadcastLicense();
     if (licenseDone) licenseDone(true);
-    return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
+    return { ok: true, migrated: Boolean(res.migrated), reclaimed: Boolean(res.reclaimed), status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
   }
-  return { ok: false, error: (res && res.error) || 'Invalid license key.' };
+  return {
+    ok: false,
+    code: (res && res.code) || '',
+    slot: (res && res.slot) || '',
+    canReclaim: Boolean(res && res.canReclaim),
+    error: (res && res.error) || 'Invalid license key.',
+  };
 });
 app.whenReady().then(async () => {
   hook(session.fromPartition('persist:sen-web'));
