@@ -214,7 +214,10 @@ ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(4000, ms | 0); if 
 ipcMain.handle('notify:show', (_, title, body) => { try { if (Notification.isSupported()) new Notification({ title: String(title || 'ESMAIRO Hub').slice(0, 120), body: String(body || '').slice(0, 260) }).show(); return true; } catch { return false; } });
 
 // ---------- media helpers (fast async scan, cached probe, lazy subs, VLC-grade audio track switch, lyrics) ----------
-const MEDIA = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg'], music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'] };
+const MEDIA = {
+  video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg', '.flv', '.vob', '.3gp', '.ogv', '.asf', '.m2ts', '.mts'],
+  music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma', '.aiff', '.aif', '.alac', '.ac3', '.eac3', '.dts', '.ape', '.wv', '.mka', '.amr', '.mp2', '.mp1', '.weba', '.caf', '.tta', '.mpc', '.tak']
+};
 const MEDIA_SET = { video: new Set(MEDIA.video), music: new Set(MEDIA.music) };
 const SUB_EXTS = new Set(['.srt', '.vtt', '.ass', '.ssa']);
 const TXT_SUB_CODECS = new Set(['subrip', 'ass', 'ssa', 'mov_text', 'webvtt', 'text', 'srt']);
@@ -370,14 +373,27 @@ ipcMain.handle('media:subs', async (_, file) => {
   return { tracks, embedded: p.subs, ffmpeg: p.ffmpeg, skipped: p.skipped };
 });
 
-// Local loopback HTTP streaming server for instant VLC-style embedded multi-audio track switching (zero full re-encode!)
-let streamServer = null, streamPort = 0, activeStreamProc = null, activeStreamCfg = null;
+// Local loopback HTTP streaming server for instant VLC-style embedded multi-audio track switching
+// AND universal FFmpeg codec fallback for unsupported audio/video formats (WMA, ALAC, AC3, DTS, APE, AIFF, HEVC, AVI, etc.)
+let streamServer = null, streamPort = 0, activeStreamProc = null, activeStreamCfg = null, _ffEnc = null;
 const killStreamProc = () => {
   if (activeStreamProc) {
     try { activeStreamProc.kill('SIGKILL'); } catch {}
     activeStreamProc = null;
   }
 };
+function detectFfEncoders() {
+  if (_ffEnc) return _ffEnc;
+  const info = { mp3: false, aac: true, h264: false, pcm: true };
+  if (!FF) return (_ffEnc = info);
+  try {
+    const out = cp.execFileSync(FF, ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+    info.mp3 = /\blibmp3lame\b/.test(out);
+    info.aac = /\baac\b/.test(out);
+    info.h264 = /\blibx264\b/.test(out);
+  } catch {}
+  return (_ffEnc = info);
+}
 function ensureStreamServer() {
   if (streamServer && streamPort) return Promise.resolve(streamPort);
   return new Promise((resolve, reject) => {
@@ -391,28 +407,83 @@ function ensureStreamServer() {
           return;
         }
         const cfg = activeStreamCfg;
+        const enc = detectFfEncoders();
+        const mode = cfg.mode || 'video-audio';
+        const isAudio = mode === 'audio';
+        const useMp3 = isAudio && enc.mp3;
+        const useWav = isAudio && !enc.mp3 && !enc.aac;
+        const contentType = isAudio ? (useMp3 ? 'audio/mpeg' : (useWav ? 'audio/wav' : 'audio/mp4')) : 'video/mp4';
+
+        if (req.method === 'HEAD') {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', contentType);
+          res.setHeader('Accept-Ranges', 'none');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end();
+          return;
+        }
+
         const tSec = Math.max(0, Number(u.searchParams.get('t') ?? cfg.startSec) || 0);
         killStreamProc();
+
+        let args = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-ignore_unknown'];
+        if (tSec > 0.25) args.push('-ss', tSec.toFixed(2));
+        args.push('-i', cfg.file);
+
+        if (isAudio) {
+          const aMap = cfg.audioIdx >= 0 ? `0:${cfg.audioIdx}` : '0:a:0';
+          args.push('-map', aMap, '-vn', '-sn', '-dn', '-ac', '2', '-ar', '44100');
+          if (useMp3) {
+            args.push('-c:a', 'libmp3lame', '-b:a', '256k', '-f', 'mp3', 'pipe:1');
+          } else if (useWav) {
+            args.push('-c:a', 'pcm_s16le', '-f', 'wav', 'pipe:1');
+          } else {
+            args.push('-c:a', 'aac', '-b:a', '192k', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1');
+          }
+        } else if (mode === 'video-compat') {
+          if (!enc.h264) {
+            res.statusCode = 501;
+            res.end('h264 encoder unavailable');
+            return;
+          }
+          const aMap = cfg.audioIdx >= 0 ? `0:${cfg.audioIdx}` : '0:a:0?';
+          args.push(
+            '-map', '0:v:0',
+            '-map', aMap,
+            '-c:v', 'libx264',
+            '-preset', 'ultrafast',
+            '-tune', 'zerolatency',
+            '-pix_fmt', 'yuv420p',
+            '-crf', '23',
+            '-c:a', 'aac',
+            '-ac', '2',
+            '-b:a', '192k',
+            '-sn', '-dn',
+            '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
+            '-f', 'mp4',
+            'pipe:1'
+          );
+        } else {
+          args.push(
+            '-map', '0:v:0',
+            '-map', `0:${cfg.audioIdx >= 0 ? cfg.audioIdx : 'a:0?'}`,
+            '-c:v', 'copy',
+            '-c:a', 'aac',
+            '-ac', '2',
+            '-b:a', '192k',
+            '-sn', '-dn',
+            '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
+            '-f', 'mp4',
+            'pipe:1'
+          );
+        }
+
         res.statusCode = 200;
-        res.setHeader('Content-Type', 'video/mp4');
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Accept-Ranges', 'none');
         res.setHeader('Cache-Control', 'no-store');
         res.setHeader('Connection', 'close');
 
-        const args = ['-hide_banner', '-nostdin', '-loglevel', 'error'];
-        if (tSec > 0.25) args.push('-ss', tSec.toFixed(2));
-        args.push(
-          '-i', cfg.file,
-          '-map', '0:v:0',
-          '-map', `0:${cfg.audioIdx}`,
-          '-c:v', 'copy',
-          '-c:a', 'aac',
-          '-ac', '2',
-          '-b:a', '192k',
-          '-sn',
-          '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
-          '-f', 'mp4',
-          'pipe:1'
-        );
         const proc = cp.spawn(FF, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
         activeStreamProc = proc;
         let errTxt = '';
@@ -440,18 +511,25 @@ function ensureStreamServer() {
     });
   });
 }
-ipcMain.handle('media:stream-start', async (_, file, audioIdx, startSec = 0) => {
+ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0, opts = {}) => {
   if (!FF) return { ok: false, error: 'noffmpeg' };
   try {
-    if (!fs.existsSync(file)) return { ok: false, error: 'missing' };
+    if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return { ok: false, error: 'missing' };
+    const mode = (opts && typeof opts === 'object' && (opts.mode === 'audio' || opts.mode === 'video-compat' || opts.mode === 'video-audio'))
+      ? opts.mode
+      : 'video-audio';
+    const enc = detectFfEncoders();
+    if (mode === 'video-compat' && !enc.h264) return { ok: false, error: 'noh264' };
     killStreamProc();
     const port = await ensureStreamServer();
     const token = crypto.randomBytes(16).toString('hex');
     const sec = Math.max(0, Number(startSec) || 0);
-    activeStreamCfg = { token, file, audioIdx: audioIdx | 0, startSec: sec };
+    const aIdx = Number.isInteger(audioIdx) ? audioIdx : -1;
+    activeStreamCfg = { token, file, audioIdx: aIdx, startSec: sec, mode };
     const p = await probeMedia(file);
     return {
       ok: true,
+      mode,
       url: `http://127.0.0.1:${port}/s/${token}?t=${sec.toFixed(2)}`,
       offset: sec,
       duration: p.duration || 0,
