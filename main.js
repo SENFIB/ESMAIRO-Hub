@@ -185,6 +185,49 @@ ipcMain.handle('json:save', async (_, d) => {
 });
 ipcMain.handle('prefs', (_, p) => { toTray = !!p.tray; app.setLoginItemSettings({ openAtLogin: !!p.autostart }); return true; });
 ipcMain.handle('opendate', () => ext('ms-settings:dateandtime'));
+// ---- Windows selectable Launcher mode (app | autostart | shell via per-user HKCU Winlogon\Shell — zero admin needed, 100% reversible!) ----
+const SHELL_REG_KEY = 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon';
+function readWinShellReg() {
+  return new Promise(resolve => {
+    if (process.platform !== 'win32') return resolve('');
+    cp.execFile('reg.exe', ['query', SHELL_REG_KEY, '/v', 'Shell'], { windowsHide: true }, (err, out) => {
+      if (err || !out) return resolve('');
+      const m = String(out).match(/Shell\s+REG_SZ\s+(.+)/i);
+      resolve(m ? m[1].trim() : '');
+    });
+  });
+}
+ipcMain.handle('launcher:get-mode', async () => {
+  if (process.platform !== 'win32') return { mode: 'app', platform: process.platform, isDefault: false, customShell: '' };
+  const sh = await readWinShellReg();
+  const exe = process.execPath.toLowerCase();
+  const isShell = !!(sh && sh.toLowerCase().includes(exe));
+  const login = app.getLoginItemSettings ? !!app.getLoginItemSettings().openAtLogin : false;
+  return { mode: isShell ? 'shell' : login ? 'autostart' : 'app', platform: 'win32', isDefault: isShell, customShell: sh };
+});
+ipcMain.handle('launcher:set-mode', async (_, mode) => {
+  if (process.platform !== 'win32') return { ok: false, error: 'win_only' };
+  const m = String(mode || 'app');
+  if (m === 'shell') {
+    if (!app.isPackaged) return { ok: false, error: 'dev_mode' };
+    const val = `"${process.execPath}"`;
+    app.setLoginItemSettings({ openAtLogin: false });
+    return await new Promise(resolve => {
+      cp.execFile('reg.exe', ['add', SHELL_REG_KEY, '/v', 'Shell', '/t', 'REG_SZ', '/d', val, '/f'], { windowsHide: true }, err => {
+        resolve(err ? { ok: false, error: err.message } : { ok: true, mode: 'shell' });
+      });
+    });
+  }
+  await new Promise(resolve => {
+    cp.execFile('reg.exe', ['delete', SHELL_REG_KEY, '/v', 'Shell', '/f'], { windowsHide: true }, () => resolve());
+  });
+  app.setLoginItemSettings({ openAtLogin: m === 'autostart' });
+  return { ok: true, mode: m === 'autostart' ? 'autostart' : 'app' };
+});
+ipcMain.handle('launcher:open-explorer', () => {
+  try { if (process.platform === 'win32') cp.spawn('explorer.exe', [], { detached: true, stdio: 'ignore' }).unref(); return { ok: true }; }
+  catch (e) { return { ok: false, error: String(e) }; }
+});
 ipcMain.handle('app:title', (_, title) => { const t = String(title || 'ESMAIRO Hub').trim() || 'ESMAIRO Hub'; if (win && !win.isDestroyed()) win.setTitle(t); if (tray) { try { tray.setToolTip(t); } catch {} } return true; });
 
 // ---- hardware monitor ----
@@ -197,21 +240,24 @@ const os = require('os');
 let sens = { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, prevCpu = null, cache = { t: null, d: [], g: null, n: null, io: null }, tk = 0;
 function cpuLoad() { const c = os.cpus(); let idle = 0, tot = 0; c.forEach(x => { for (const k in x.times) tot += x.times[k]; idle += x.times.idle; }); const r = prevCpu ? (1 - (idle - prevCpu.idle) / Math.max(1, tot - prevCpu.tot)) * 100 : null; prevCpu = { idle, tot }; return r; }
 async function sample() {
-  if (busy || !licState.licensed || !win || !win.isVisible() || win.isMinimized() || !win.isFocused()) return;
+  if (busy || !win || !win.isVisible() || win.isMinimized()) return;
   const T = tk++;
   busy = true;
   try {
     const ok = p => p.catch(() => null);
-    if (sens.cpu && T % 6 === 0) { const t = await ok(si.cpuTemperature()); cache.t = t ? num(t.main) : null; }
+    if (sens.cpu && T % 4 === 0) { const t = await ok(si.cpuTemperature()); cache.t = t ? num(t.main) : null; }
+    if (T % 12 === 0) { const bt = await ok(si.battery()); cache.b = bt && bt.hasBattery ? { pct: num(bt.percent), charging: !!bt.isCharging, temp: num(bt.temperature) } : null; }
     if (sens.disk && T % 24 === 0) { const d = await ok(si.fsSize()); if (Array.isArray(d)) cache.d = d.filter(x => x.size > 0).map(x => ({ mount: x.mount, size: x.size, used: x.used })); }
-    if (sens.disk && T % 3 === 0) { const io = await ok(si.fsStats()); cache.io = io ? { r: num(io.rx_sec), w: num(io.wx_sec) } : null; }
-    if (sens.net && T % 3 === 0) { const n = await ok(si.networkStats()); if (Array.isArray(n)) cache.n = { d: n.reduce((a, x) => a + (num(x.rx_sec) || 0), 0), u: n.reduce((a, x) => a + (num(x.tx_sec) || 0), 0) }; }
-    if (sens.gpu && T % 10 === 0) { const g = await ok(si.graphics()); const c = g && g.controllers && g.controllers[0]; cache.g = c ? { load: num(c.utilizationGpu), temp: num(c.temperatureGpu), vu: num(c.memoryUsed), vt: num(c.memoryTotal) } : null; }
+    if (sens.disk && T % 4 === 0) { const io = await ok(si.fsStats()); cache.io = io ? { r: num(io.rx_sec), w: num(io.wx_sec) } : null; }
+    if (sens.net && T % 4 === 0) { const n = await ok(si.networkStats()); if (Array.isArray(n)) cache.n = { d: n.reduce((a, x) => a + (num(x.rx_sec) || 0), 0), u: n.reduce((a, x) => a + (num(x.tx_sec) || 0), 0) }; }
+    if (sens.gpu && T % 6 === 0) { const g = await ok(si.graphics()); const c = g && g.controllers && g.controllers[0]; cache.g = c ? { load: num(c.utilizationGpu), temp: num(c.temperatureGpu), vu: num(c.memoryUsed), vt: num(c.memoryTotal) } : null; }
     const tm = os.totalmem(), fm = os.freemem();
-    win.webContents.send('mon', { cpu: sens.cpu ? cpuLoad() : null, cpuT: cache.t, ram: sens.ram ? { total: tm, used: tm - fm, avail: fm } : null, disk: cache.d, io: cache.io, net: cache.n, gpu: cache.g });
+    const tList = [cache.t, cache.g && cache.g.temp, cache.b && cache.b.temp].filter(v => typeof v === 'number' && v > 0 && v < 125);
+    const overallT = tList.length ? Math.max(...tList) : null;
+    win.webContents.send('mon', { cpu: sens.cpu ? cpuLoad() : null, cpuT: cache.t, overallT, batt: cache.b || null, ram: sens.ram ? { total: tm, used: tm - fm, avail: fm } : null, disk: cache.d, io: cache.io, net: cache.n, gpu: cache.g });
   } catch (e) { log('mon ' + e.message); } finally { busy = false; }
 }
-ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(4000, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(() => { if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || !win.isFocused()) return; sample(); }, interval); if (win && win.isVisible() && !win.isMinimized() && win.isFocused()) sample(); return true; });
+ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(5000, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(() => { if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return; sample(); }, interval); if (win && win.isVisible() && !win.isMinimized()) sample(); return true; });
 ipcMain.handle('notify:show', (_, title, body) => { try { if (Notification.isSupported()) new Notification({ title: String(title || 'ESMAIRO Hub').slice(0, 120), body: String(body || '').slice(0, 260) }).show(); return true; } catch { return false; } });
 
 // ---------- media helpers (fast async scan, cached probe, lazy subs, VLC-grade audio track switch, lyrics) ----------

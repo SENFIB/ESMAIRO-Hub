@@ -340,6 +340,34 @@ T.essms = ['Smart SMS', 'پیامک هوشمند ESMAIRO', 'رسائل ESMAIRO �
 T.free_badge = ['FREE', 'رایگان', 'مجاني'];
 T.exit_back_hint = ['Press back again to exit', 'برای خروج دوباره بازگشت را بزنید', 'اضغط رجوع مرة أخرى للخروج'];
 T.playing_native = ['Opened in Native ExoPlayer', 'در پخش‌کننده بومی ExoPlayer باز شد', 'تم التشغيل في المشغل الأصلي'];
+T.overall_temp = ['Overall Temp', 'دمای کلی سیستم', 'الحرارة الكلية'];
+T.batt_lbl = ['Battery', 'باتری', 'البطارية'];
+T.wp_title = ['Launcher Background (Zero-CPU CSS)', 'پس‌زمینه لانچر (کم‌مصرف)', 'خلفية المشغل (خفيفة)'];
+T.wp_aurora = ['Sapphire Aurora', 'شفق یاقوتی', 'شفق الياقوت'];
+T.wp_obsidian = ['OLED Obsidian', 'مشکی OLED کم‌مصرف', 'أسود OLED'];
+T.wp_nebula = ['Cosmic Nebula', 'سحابی کیهانی', 'سديم كوني'];
+T.wp_emerald = ['Emerald Carbon', 'زمرد کربن', 'زمردي كربوني'];
+T.wp_solar = ['Warm Dusk', 'غروب گرم', 'غروب دافئ'];
+T.wp_frost = ['Daylight Frost', 'یخی روشن', 'جليدي نهاري'];
+T.lm_title = ['Launcher Mode', 'حالت لانچر سیستم', 'وضع المشغل'];
+T.lm_app = ['Normal App', 'برنامه معمولی', 'تطبيق عادي'];
+T.lm_app_d = ['Open only when you launch it. Windows Explorer stays unchanged.', 'هر وقت خواستید باز کنید؛ دسکتاپ اصلی ویندوز دست‌نخورده می‌ماند.', 'يعمل فقط عند فتحه دون تغيير واجهة ويندوز.'];
+T.lm_auto = ['Startup Launcher', 'لانچر هنگام شروع', 'مشغل عند بدء التشغيل'];
+T.lm_auto_d = ['Starts automatically when Windows opens. Explorer taskbar stays available.', 'با روشن شدن سیستم خودکار اجرا می‌شود؛ تسک‌بار ویندوز هم در دسترس است.', 'يعمل تلقائياً عند تشغيل النظام مع بقاء شريط المهام.'];
+T.lm_shell = ['Replace Windows Shell', 'جایگزین لانچر ویندوز', 'استبدال واجهة ويندوز'];
+T.lm_shell_d = ['Sets HKCU Winlogon Shell (per-user, no admin). Reversible in 1 click.', 'جایگزینی Explorer با ESMAIRO Hub برای همین کاربر (بدون نیاز به ادمین، قابل برگشت با یک کلیک).', 'استبدال Explorer لهذا المستخدم فقط مع إمكانية الاستعادة بنقرة.'];
+T.lm_open_exp = ['Open Explorer', 'باز کردن دسکتاپ ویندوز', 'فتح Explorer'];
+T.lm_and_home = ['Set as Phone Home Launcher', 'تنظیم به عنوان لانچر اصلی گوشی', 'تعيين كمشغل رئيسي للهاتف'];
+T.lm_and_active = ['Active as Default Home Launcher', 'به‌عنوان لانچر اصلی گوشی فعال است', 'نشط كمشغل رئيسي للهاتف'];
+T.lm_and_desc = ['Pick ESMAIRO Hub in Android Home settings to replace your phone launcher with ultra-low RAM/battery usage.', 'در تنظیمات Home اندروید، ESMAIRO Hub را انتخاب کنید تا جایگزین لانچر اصلی با مصرف بسیار پایین شود.', 'اختر ESMAIRO Hub في إعدادات الشاشة الرئيسية كمشغل خفيف للهاتف.'];
+T.lm_shell_confirm = ['Replace your Windows Shell (Explorer) with ESMAIRO Hub on next sign-in? You can restore Explorer anytime from Settings or press Open Explorer.', 'آیا می‌خواهید ESMAIRO Hub جایگزین لانچر اصلی ویندوز (Explorer) در ورود بعدی شود؟ هر زمان با یک کلیک از تنظیمات قابل برگشت است.', 'هل تريد استبدال واجهة ويندوز في تسجيل الدخول القادم؟ يمكنك الاستعادة بأي وقت.'];
+T.lm_saved = ['Launcher mode updated ✓', 'حالت لانچر ذخیره شد ✓', 'تم تحديث وضع المشغل ✓'];
+T.lm_relogin = ['Sign out and sign back in to apply Windows Shell change.', 'برای اعمال جایگزینی Shell یک‌بار Sign out و دوباره وارد شوید.', 'سجّل الخروج ثم ادخل لتطبيق التغيير.'];
+T.lh_greet_m = ['Good morning', 'صبح بخیر', 'صباح الخير'];
+T.lh_greet_a = ['Good afternoon', 'عصر بخیر', 'مساء الخير'];
+T.lh_greet_e = ['Good evening', 'شب بخیر', 'مساء النور'];
+T.lh_sub = ['Ultra-light Command Launcher · zero background bloat', 'لانچر فوق‌کم‌مصرف و یکپارچه · بدون مصرف اضافی رم و باتری', 'مشغل فائق الخفة · بدون استهلاك زائد للموارد'];
+T.lm_wp_cycle = ['Wallpaper', 'پس‌زمینه', 'الخلفية'];
 T.l_bottom = ['Bottom bar', 'نوار افقی پایین', 'شريط سفلي'];
 T.sys_and_settings = ['Phone Settings', 'تنظیمات گوشی', 'إعدادات الهاتف'];
 T.sys_and_wifi = ['Wi-Fi', 'وای‌فای', 'واي فاي'];
@@ -451,7 +479,7 @@ const CORE_TOOLS = [
   ['eslink', 'eslink', 'sys'],
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms']);
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -480,7 +508,7 @@ const IS_ANDROID = !!(window.EsmairoAndroidHub || (typeof document !== 'undefine
 const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16', '#f97316', '#14b8a6'];
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
-  look: { scheme: 'default', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
+  look: { scheme: 'default', wp: 'aurora', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null },
   widgets: [
     { id: 'system', kind: 'system', col: 0, view: 'm', sort: 'custom', h: 0 },
@@ -1033,6 +1061,85 @@ function splitter(i) {
 }
 const colBtns = () => h('div', { class: 'row' }, [1, 2].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
 function resetLayout() { const d = DEF(); D.cols = 2; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
+const WPS = [
+  ['aurora', 'linear-gradient(135deg,#040814,#0b2548 52%,#10b981)'],
+  ['obsidian', 'linear-gradient(135deg,#02040a,#081226 65%,#1d4ed8)'],
+  ['nebula', 'linear-gradient(135deg,#070513,#3b1d6b 54%,#ec4899)'],
+  ['emerald', 'linear-gradient(135deg,#03100d,#064e3b 58%,#06b6d4)'],
+  ['solar', 'linear-gradient(135deg,#120a07,#78350f 56%,#e11d48)'],
+  ['frost', 'linear-gradient(135deg,#eef5ff,#cfe4ff 55%,#d1fae5)']
+];
+let LAUNCHER_INFO = { mode: 'app', isDefault: false, platform: IS_ANDROID ? 'android' : 'win32' };
+const tempCls = c => c == null ? '' : c >= 72 ? 'hot' : c >= 52 ? 'warm' : 'cool';
+function refreshLauncherInfo() {
+  if (api && typeof api.launcherGetMode === 'function') {
+    api.launcherGetMode().then(r => { if (r) { LAUNCHER_INFO = r; if (tab === 'home' || tab === 'settings') render(); } }).catch(() => {});
+  }
+}
+function launcherHero() {
+  const hr = new Date().getHours();
+  const gr = hr < 12 ? t('lh_greet_m') : hr < 18 ? t('lh_greet_a') : t('lh_greet_e');
+  const m = mon || {};
+  const ramPct = m.ram && m.ram.total ? Math.round((m.ram.used / m.ram.total) * 100) : null;
+  const ovT = m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null)));
+  const wpNow = (D.look && D.look.wp) || 'aurora';
+  const cycleWp = () => {
+    const idx = Math.max(0, WPS.findIndex(x => x[0] === wpNow));
+    D.look.wp = WPS[(idx + 1) % WPS.length][0];
+    if (D.look.wp === 'frost') D.s.theme = 'light';
+    else if (D.s.theme === 'light' && wpNow === 'frost') D.s.theme = 'dark';
+    save(); applyLook(); render();
+  };
+  return h('div', { class: 'launch-hero' },
+    h('div', { class: 'launch-hero-l' },
+      h('b', {}, '✦ ' + gr, LAUNCHER_INFO.isDefault ? h('span', { class: 'lv-pill cool' }, '⌂ Launcher') : null),
+      h('small', {}, t('lh_sub'))
+    ),
+    h('div', { class: 'launch-vitals', id: 'hero-vitals' },
+      ovT != null ? h('span', { class: 'lv-pill ' + tempCls(ovT), onclick: () => { tab = 'monitor'; render(); } }, '🌡 ' + temp(ovT)) : null,
+      m.cpu != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'CPU ' + pc(m.cpu)) : null,
+      m.gpu && m.gpu.load != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'GPU ' + pc(m.gpu.load)) : null,
+      ramPct != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'RAM ' + ramPct + '%') : null,
+      m.batt && m.batt.pct != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, (m.batt.charging ? '⚡ ' : '🔋 ') + m.batt.pct + '%') : null,
+      h('button', { class: 'lv-pill', onclick: cycleWp }, '🎨 ' + t('lm_wp_cycle')),
+      !IS_ANDROID && LAUNCHER_INFO.mode === 'shell' ? h('button', { class: 'lv-pill', onclick: () => api.openExplorer && api.openExplorer() }, '⊞ ' + t('lm_open_exp')) : null
+    )
+  );
+}
+function launcherModeSec() {
+  if (IS_ANDROID) {
+    return h('section', { class: 'card' },
+      h('h3', {}, '⌂ ' + t('lm_title')),
+      h('p', { style: 'margin:0 0 10px;font-size:12.5px;color:var(--mu);line-height:1.55' }, LAUNCHER_INFO.isDefault ? t('lm_and_active') : t('lm_and_desc')),
+      h('div', { class: 'row' },
+        h('button', { class: 'pr', onclick: () => { api.launcherSetMode && api.launcherSetMode('shell'); setTimeout(refreshLauncherInfo, 1200); } }, LAUNCHER_INFO.isDefault ? ('✓ ' + t('lm_and_active')) : ('⌂ ' + t('lm_and_home')))
+      )
+    );
+  }
+  const setMode = async m => {
+    if (m === 'shell' && !(await yes(t('lm_shell_confirm')))) return;
+    const r = await (api.launcherSetMode && api.launcherSetMode(m));
+    if (r && r.ok) {
+      LAUNCHER_INFO.mode = r.mode || m;
+      LAUNCHER_INFO.isDefault = m === 'shell';
+      toast(t('lm_saved') + (m === 'shell' ? ' — ' + t('lm_relogin') : ''));
+      render();
+    } else toast(r && r.error === 'dev_mode' ? 'Packaged .exe required for Shell mode' : ((r && r.error) || 'Failed'));
+  };
+  const opts = [['app', t('lm_app'), t('lm_app_d')], ['autostart', t('lm_auto'), t('lm_auto_d')], ['shell', t('lm_shell'), t('lm_shell_d')]];
+  return h('section', { class: 'card' },
+    h('h3', {}, '⌂ ' + t('lm_title')),
+    h('div', { class: 'lm-row' }, opts.map(([id, ti, ds]) =>
+      h('button', { class: 'lm-opt' + (LAUNCHER_INFO.mode === id ? ' on' : ''), onclick: () => setMode(id) },
+        h('b', {}, (LAUNCHER_INFO.mode === id ? '✓ ' : '') + ti),
+        h('small', {}, ds)
+      )
+    )),
+    h('div', { class: 'row', style: 'margin-top:10px' },
+      h('button', { onclick: () => api.openExplorer && api.openExplorer() }, '⊞ ' + t('lm_open_exp'))
+    )
+  );
+}
 function home() {
   const cols = h('div', { class: 'cols' }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
   for (let c = 0; c < D.cols; c++) {
@@ -1049,7 +1156,7 @@ function home() {
     ),
     h('button', { class: 'pr', onclick: () => showLicenseModal(t('lic_free_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
   ) : null;
-  return h('div', {}, quotaBanner, h('div', { class: 'bar2' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
+  return h('div', {}, launcherHero(), quotaBanner, h('div', { class: 'bar2' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
     h('button', { onclick: async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, uiEl('tools'), ' ' + t('newgroup')),
     h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
     h('button', { onclick: resetLayout }, t('resetlayout'))), cols);
@@ -1285,6 +1392,8 @@ const bar = v => h('div', { class: 'bar' }, h('i', { style: `width:${v == null ?
 const mcard = (ic, ti, main, sub, ...x) => h('div', { class: 'card mc' }, h('div', {}, ic + ' ' + ti), h('b', {}, main), h('small', {}, sub || ''), x);
 function cards() {
   const S = D.s.sensors, m = mon || {}, c = [];
+  const ovT = m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null)));
+  c.push(mcard('🌡', t('overall_temp'), temp(ovT), m.batt && m.batt.pct != null ? `${t('batt_lbl')}: ${m.batt.pct}%${m.batt.charging ? ' ⚡' : ''} · ${temp(m.batt.temp)}` : (IS_ANDROID ? 'Android Thermal' : 'Composite CPU/GPU'), ovT != null ? bar(Math.min(100, ovT)) : null));
   if (S.cpu) c.push(mcard('💻', t('cpu'), pc(m.cpu), monInfo.cpu || t('na'), bar(m.cpu), h('div', {}, t('temp') + ': ' + temp(m.cpuT))));
   if (S.gpu) { const g = m.gpu || {}; c.push(mcard('🎮', t('gpu'), pc(g.load), monInfo.gpu || t('na'), bar(g.load), h('div', {}, t('temp') + ': ' + temp(g.temp)), h('div', {}, t('vram') + ': ' + (g.vu != null && g.vt ? `${Math.round(g.vu)} / ${Math.round(g.vt)} MB` : t('na'))))); }
   if (S.ram) { const r = m.ram; const p = r ? r.used / r.total * 100 : null; c.push(mcard('🧠', t('ram'), pc(p), r ? `${B(r.used)} / ${B(r.total)} · ${B(r.avail)} ${t('free')}` : t('na'), bar(p))); }
@@ -1295,7 +1404,9 @@ function cards() {
 function paintMon() {
   if (document.hidden) return;
   const S = D.s.sensors, m = mon || {}, ch = $('#chips');
-  if (ch) { const a = []; if (S.cpu) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu) a.push(`GPU ${pc(m.gpu && m.gpu.load)}`); if (S.ram) a.push(`RAM ${pc(m.ram ? m.ram.used / m.ram.total * 100 : null)}`); if (S.net) a.push(m.net ? `↓${B(m.net.d)}/s` : 'NET ' + t('na')); ch.replaceChildren(...a.map(x => h('span', {}, x))); localizeTree(ch); }
+  const ovT = m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null)));
+  if (ch) { const a = []; if (ovT != null) a.push(`🌡 ${temp(ovT)}`); if (S.cpu && m.cpu != null) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu && m.gpu && m.gpu.load != null) a.push(`GPU ${pc(m.gpu.load)}`); if (S.ram && m.ram) a.push(`RAM ${pc(m.ram.used / m.ram.total * 100)}`); if (S.net && m.net) a.push(`↓${B(m.net.d)}/s`); if (!a.length) a.push('…'); ch.replaceChildren(...a.map(x => h('span', {}, x))); localizeTree(ch); }
+  const hv = $('#hero-vitals'); if (hv && tab === 'home') { const next = launcherHero().querySelector('#hero-vitals'); if (next) { hv.replaceChildren(...next.childNodes); localizeTree(hv); } }
   const p = $('#mpanel'); if (p) { p.replaceChildren(...cards()); localizeTree(p); }
   const g = $('#mtab'); if (g) { g.replaceChildren(...cards()); localizeTree(g); }
 }
@@ -1356,6 +1467,7 @@ function settings() {
   const proGate = fn => async () => { if (!isLicensed()) { showLicenseModal(t('lic_pro_only')); return; } await fn(); };
   return h('div', { class: 'set' },
     licenseSec(),
+    launcherModeSec(),
     sec(t('g_general'),
       row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], D.look.layout.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { D.look.layout.nav = v; D.look._mobNavSet = 1; save(); render(); })),
@@ -3032,7 +3144,7 @@ function applyLook(vars) {
   const L = D.look, r = document.documentElement, sc = [...SCHEMES, ...L.custom].find(x => x.id === L.scheme), v = vars || (sc && sc.ac ? sc : null);
   if (v) { CK.forEach(k => r.style.setProperty('--' + k, v[k])); r.dataset.t = (vars ? lum(v.bg) < .5 : v.dark) ? 'dark' : 'light'; } else CK.forEach(k => r.style.removeProperty('--' + k));
   r.style.setProperty('--actx', lum(cssv('ac')) > .62 ? '#111111' : '#ffffff');
-  const g = L.layout; r.style.setProperty('--r', g.radius + 'px'); r.style.setProperty('--pa', (100 - g.glass * .45) + '%'); r.style.setProperty('--bl', (g.glass * .24) + 'px'); r.style.setProperty('--fz', g.font / 100); r.dataset.nav = g.nav; r.dataset.den = g.den;
+  const g = L.layout; r.style.setProperty('--r', g.radius + 'px'); r.style.setProperty('--pa', (100 - g.glass * .45) + '%'); r.style.setProperty('--bl', (g.glass * .24) + 'px'); r.style.setProperty('--fz', g.font / 100); r.dataset.nav = g.nav; r.dataset.den = g.den; r.dataset.wp = L.wp || 'aurora';
 }
 function lookView() {
   const L = D.look, g = L.layout, all = [...SCHEMES, ...L.custom];
@@ -3045,6 +3157,12 @@ function lookView() {
   const lay = (lbl, ctl) => h('div', { class: 'srow' }, h('label', {}, lbl), ctl);
   const rng = (key, min, max, step) => h('input', { type: 'range', min, max, step, value: g[key], oninput: e => { g[key] = +e.target.value; applyLook(); }, onchange: () => save() });
   return h('div', { class: 'set' },
+    h('section', { class: 'card' }, h('h3', {}, '🎨 ' + t('wp_title')), h('div', { class: 'wp-grid' }, WPS.map(([id, grad]) =>
+      h('button', { class: 'wp-card' + ((L.wp || 'aurora') === id ? ' on' : ''), onclick: () => { L.wp = id; if (id === 'frost') D.s.theme = 'light'; else if (D.s.theme === 'light') D.s.theme = 'dark'; save(); applyLook(); render(); } },
+        h('div', { class: 'wp-prev', style: `background:${grad}` }),
+        t('wp_' + id)
+      )
+    ))),
     h('section', { class: 'card' }, h('h3', {}, t('l_scheme')), h('div', { class: 'swg' }, all.map(sw))),
     h('section', { class: 'card' }, h('h3', {}, t('l_layout')),
       lay(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], g.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { g.nav = v; D.look._mobNavSet = 1; save(); render(); })),
@@ -3624,13 +3742,13 @@ function render() {
       h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? t('cmp_pro') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
       wxHeaderPill(),
-      isLicensed() ? h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }) : null,
+      h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
-      (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
+      monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     mobBackdrop,
     navEl, main);
   if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
-  tickClock(); if (isLicensed()) paintMon();
+  tickClock(); paintMon();
   localizeTree($('#app'));
   if (activeIsBr) { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
   if (activeIsWx) wxEnter();
@@ -3695,8 +3813,24 @@ try {
   if (startTab && (['home', 'tools', 'settings', 'monitor', 'look'].includes(startTab) || TOOL_KEYS.has(startTab))) tab = startTab;
 } catch {}
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
-api.monStatic().then(i => { monInfo = i || {}; if (isLicensed()) paintMon(); });
-api.onMon(m => { mon = m; if (isLicensed()) paintMon(); });
+api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
+api.onMon(m => { mon = m; paintMon(); });
+if (IS_ANDROID && typeof api.monLive === 'function') {
+  const pollAndroidMon = async () => {
+    if (document.hidden) return;
+    try { const m = await api.monLive(); if (m) { mon = m; if (m.batt && m.batt.pct != null) BATT.low = m.batt.pct <= 20 && !m.batt.charging; paintMon(); } } catch {}
+  };
+  pollAndroidMon();
+  let _amIv = null;
+  const resetAm = () => {
+    if (_amIv) clearInterval(_amIv);
+    const ms = Math.max(5000, (D.s.interval || 8) * 1000 * (ecoOn() ? 2 : 1));
+    _amIv = setInterval(pollAndroidMon, ms);
+  };
+  resetAm();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollAndroidMon(); });
+}
+refreshLauncherInfo();
 setInterval(() => { if (!document.hidden) tickClock(); }, 1000);
 if (window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.startDaemon(showAlarmAlert);
 let _lastFocusSync = 0;

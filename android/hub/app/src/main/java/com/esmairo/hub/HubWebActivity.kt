@@ -121,6 +121,16 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPickKind: String = "files"
     private var pendingFolderPickId: String? = null
     private var pendingPermKey: String = ""
+    private var lastCpuTot: Long = 0L
+    private var lastCpuIdle: Long = 0L
+
+    private fun isDefaultHomeLauncher(): Boolean {
+        return try {
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val ri = packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
+            ri?.activityInfo?.packageName == packageName
+        } catch (_: Exception) { false }
+    }
 
     private val commsPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -728,7 +738,7 @@ class HubWebActivity : AppCompatActivity() {
                 wv.evaluateJavascript("(function(){try{return window.__esmairoHandleBack?window.__esmairoHandleBack():'exit';}catch(e){return 'exit';}})()") { res ->
                     val clean = (res ?: "").trim().trim('"')
                     if (clean == "exit") {
-                        finish()
+                        if (!isDefaultHomeLauncher()) finish()
                     } else if (clean == "webview_back" && wv.canGoBack()) {
                         wv.goBack()
                     }
@@ -1335,7 +1345,11 @@ class HubWebActivity : AppCompatActivity() {
     fsList: () => okP({ items: [] }),
     gStatus: () => okP({ has: false, email: '' }),
     monStatic: () => okP(parse(B.getMonStaticJson(), {})),
+    monLive: () => okP(parse(B.getMonLiveJson(), null)),
     monCfg: () => okP(true),
+    launcherGetMode: () => okP({ mode: B.isDefaultHomeLauncher() ? 'shell' : 'app', isDefault: Boolean(B.isDefaultHomeLauncher()), platform: 'android' }),
+    launcherSetMode: () => { try { B.openHomeSettings(); } catch {} return okP({ ok: true }); },
+    openExplorer: () => okP({ ok: false }),
     onMon: (cb) => { if (typeof cb === 'function') monCbs.push(cb); },
     brandingRefresh: () => okP(parse(B.getBootJson(), {}).branding || null),
     pricingRefresh: () => okP(null),
@@ -1473,9 +1487,119 @@ class HubWebActivity : AppCompatActivity() {
             val cores = Runtime.getRuntime().availableProcessors()
             val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
             return JSONObject()
-                .put("cpu", "Android ${Build.VERSION.RELEASE} · $cores cores ($abi)")
+                .put("cpu", "${Build.HARDWARE.ifBlank { "SoC" }} · $cores cores ($abi)")
                 .put("gpu", "${Build.MANUFACTURER} ${Build.MODEL}")
                 .toString()
+        }
+
+        private fun readSysTemp(path: String): Double? {
+            return try {
+                val raw = java.io.File(path).readText().trim().toDoubleOrNull() ?: return null
+                val c = if (raw > 200) raw / 1000.0 else if (raw > 120) raw / 10.0 else raw
+                if (c in 10.0..118.0) c else null
+            } catch (_: Exception) { null }
+        }
+
+        @JavascriptInterface
+        fun getMonLiveJson(): String {
+            val out = JSONObject()
+            try {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                if (am != null) {
+                    val mi = ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(mi)
+                    out.put("ram", JSONObject()
+                        .put("total", mi.totalMem)
+                        .put("avail", mi.availMem)
+                        .put("used", (mi.totalMem - mi.availMem).coerceAtLeast(0L)))
+                }
+                val sf = StatFs(Environment.getDataDirectory().path)
+                val totalSt = sf.totalBytes
+                val freeSt = sf.availableBytes
+                out.put("disk", JSONArray().put(
+                    JSONObject().put("mount", "/data").put("size", totalSt).put("used", (totalSt - freeSt).coerceAtLeast(0L))
+                ))
+                val bIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val lvl = bIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scl = bIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                val batPct = if (lvl >= 0 && scl > 0) (lvl * 100 / scl) else -1
+                val status = bIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+                val batTempRaw = bIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+                val batTemp: Double? = if (batTempRaw != Int.MIN_VALUE && batTempRaw in 50..850) batTempRaw / 10.0 else null
+                out.put("batt", JSONObject()
+                    .put("pct", if (batPct >= 0) batPct else JSONObject.NULL)
+                    .put("charging", charging)
+                    .put("temp", batTemp ?: JSONObject.NULL))
+                var cpuT: Double? = null
+                var gpuT: Double? = readSysTemp("/sys/class/kgsl/kgsl-3d0/temp")
+                val temps = mutableListOf<Double>()
+                if (batTemp != null) temps.add(batTemp)
+                try {
+                    val tzDir = java.io.File("/sys/class/thermal")
+                    val zones = tzDir.listFiles { f -> f.name.startsWith("thermal_zone") } ?: emptyArray()
+                    for (z in zones.take(28)) {
+                        val tp = (try { java.io.File(z, "type").readText().trim().lowercase() } catch (_: Exception) { "" })
+                        val tv = readSysTemp("${z.absolutePath}/temp") ?: continue
+                        if (tp.contains("cpu") || tp.contains("soc") || tp.contains("ap_") || tp.contains("tsens") || tp.contains("big") || tp.contains("little")) {
+                            if (cpuT == null || tv > cpuT) cpuT = tv
+                        } else if (tp.contains("gpu") || tp.contains("gfx") || tp.contains("mali") || tp.contains("adreno")) {
+                            if (gpuT == null || tv > gpuT) gpuT = tv
+                        }
+                        if (tv in 15.0..110.0) temps.add(tv)
+                    }
+                } catch (_: Exception) { }
+                var cpuLoadPct: Double? = null
+                try {
+                    val line = java.io.File("/proc/stat").bufferedReader().use { it.readLine() } ?: ""
+                    val parts = line.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+                    if (parts.size >= 4) {
+                        val tot = parts.sum()
+                        val idle = parts[3] + (parts.getOrNull(4) ?: 0L)
+                        val prevTot = lastCpuTot
+                        val prevIdle = lastCpuIdle
+                        lastCpuTot = tot
+                        lastCpuIdle = idle
+                        if (prevTot > 0 && tot > prevTot) {
+                            cpuLoadPct = ((1.0 - (idle - prevIdle).toDouble() / (tot - prevTot).toDouble()) * 100.0).coerceIn(0.0, 100.0)
+                        }
+                    }
+                } catch (_: Exception) { }
+                if (cpuLoadPct == null) {
+                    try {
+                        val cur = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").readText().trim().toDoubleOrNull()
+                        val max = java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").readText().trim().toDoubleOrNull()
+                        if (cur != null && max != null && max > 0) cpuLoadPct = ((cur / max) * 100.0).coerceIn(1.0, 100.0)
+                    } catch (_: Exception) { }
+                }
+                val overallT: Double? = when {
+                    cpuT != null && gpuT != null -> maxOf(cpuT, gpuT)
+                    cpuT != null -> cpuT
+                    gpuT != null -> gpuT
+                    temps.isNotEmpty() -> temps.maxOrNull()
+                    else -> batTemp
+                }
+                out.put("cpu", cpuLoadPct ?: JSONObject.NULL)
+                out.put("cpuT", cpuT ?: JSONObject.NULL)
+                out.put("overallT", overallT ?: JSONObject.NULL)
+                out.put("gpu", JSONObject().put("load", JSONObject.NULL).put("temp", gpuT ?: JSONObject.NULL).put("vu", JSONObject.NULL).put("vt", JSONObject.NULL))
+                out.put("net", JSONObject.NULL)
+            } catch (_: Exception) { }
+            return out.toString()
+        }
+
+        @JavascriptInterface
+        fun isDefaultHomeLauncher(): Boolean = this@HubWebActivity.isDefaultHomeLauncher()
+
+        @JavascriptInterface
+        fun openHomeSettings() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                } catch (_: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { }
+                }
+            }
         }
 
         @JavascriptInterface
@@ -1949,8 +2073,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.10.0"
-            } catch (_: Exception) { "2.10.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.11.0"
+            } catch (_: Exception) { "2.11.0" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")

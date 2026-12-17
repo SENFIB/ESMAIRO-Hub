@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   launch: i('launch'), pick: i('pick'), boot: i('boot'), jsonOpen: i('json:open'),
   jsonSave: i('json:save'), prefs: i('prefs'), openDate: i('opendate'), setTitle: i('app:title'),
   monCfg: i('mon:cfg'), monStatic: i('mon:static'),
+  launcherGetMode: i('launcher:get-mode'), launcherSetMode: i('launcher:set-mode'), openExplorer: i('launcher:open-explorer'),
   onMon: f => r.on('mon', (_, d) => f(d)),
   subs: i('media:subs'), subFile: i('media:subfile'), scan: i('media:scan'),
   mediaProbe: i('media:probe'), subExtract: i('media:sub-extract'),
