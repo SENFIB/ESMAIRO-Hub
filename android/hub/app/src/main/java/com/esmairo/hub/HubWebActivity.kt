@@ -3,6 +3,7 @@ package com.esmairo.hub
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.DownloadManager
 import android.bluetooth.BluetoothManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -29,6 +30,7 @@ import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Base64
 import android.util.Log
 import android.view.MotionEvent
@@ -918,12 +920,39 @@ class HubWebActivity : AppCompatActivity() {
 
     private fun serveContentUri(proxyUri: Uri, request: WebResourceRequest): WebResourceResponse? {
         return try {
+            // Uri.getQueryParameter() ALREADY decodes once! Do NOT call URLDecoder.decode() a second time
+            // or Document URIs like primary%3AMusic%2Fsong.mp3 break into invalid primary:Music/song.mp3!
             val rawTarget = proxyUri.getQueryParameter("u") ?: return null
-            val target = Uri.parse(URLDecoder.decode(rawTarget, "UTF-8"))
-            if (target.scheme != "content") return null
-            val nameHint = proxyUri.getQueryParameter("name")?.let { URLDecoder.decode(it, "UTF-8") } ?: ""
+            val target = Uri.parse(rawTarget)
+            if (target.scheme != "content") {
+                Log.e(TAG, "serveContentUri rejected non-content scheme: ${target.scheme}")
+                return null
+            }
+            val nameHint = proxyUri.getQueryParameter("name") ?: ""
             val extFromName = nameHint.substringAfterLast('.', "").lowercase()
-            val mime = contentResolver.getType(target)
+            val explicitMime = when (extFromName) {
+                "mp3" -> "audio/mpeg"
+                "m4a", "alac" -> "audio/mp4"
+                "aac" -> "audio/aac"
+                "flac" -> "audio/flac"
+                "wav" -> "audio/wav"
+                "ogg" -> "audio/ogg"
+                "opus" -> "audio/opus"
+                "amr" -> "audio/amr"
+                "mid", "midi" -> "audio/midi"
+                "mp4", "m4v" -> "video/mp4"
+                "webm" -> "video/webm"
+                "mkv" -> "video/x-matroska"
+                "mov" -> "video/quicktime"
+                "avi" -> "video/x-msvideo"
+                "3gp" -> "video/3gpp"
+                "ogv" -> "video/ogg"
+                "ts", "m2ts", "mts" -> "video/mp2t"
+                else -> null
+            }
+            val resolvedType = try { contentResolver.getType(target) } catch (_: Exception) { null }
+            val mime = (if (!resolvedType.isNullOrBlank() && resolvedType != "application/octet-stream") resolvedType else null)
+                ?: explicitMime
                 ?: (if (extFromName.isNotEmpty()) MimeTypeMap.getSingleton().getMimeTypeFromExtension(extFromName) else null)
                 ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                     MimeTypeMap.getFileExtensionFromUrl(target.toString()).lowercase()
@@ -936,6 +965,19 @@ class HubWebActivity : AppCompatActivity() {
                     if (c.moveToFirst() && !c.isNull(0)) totalLen = c.getLong(0)
                 }
             } catch (_: Exception) { }
+            if (totalLen <= 0L) {
+                try {
+                    contentResolver.openAssetFileDescriptor(target, "r")?.use { afd ->
+                        if (afd.length > 0L) totalLen = afd.length
+                    }
+                } catch (_: Exception) { }
+            }
+
+            val baseHeaders = mutableMapOf(
+                "Accept-Ranges" to "bytes",
+                "Access-Control-Allow-Origin" to "*",
+                "Content-Disposition" to "inline"
+            )
 
             val rangeHdr = request.requestHeaders["Range"] ?: request.requestHeaders["range"]
             if (rangeHdr != null && rangeHdr.startsWith("bytes=") && totalLen > 0) {
@@ -969,19 +1011,16 @@ class HubWebActivity : AppCompatActivity() {
                     }
                     override fun close() = stream.close()
                 }
-                val headers = mapOf(
-                    "Accept-Ranges" to "bytes",
-                    "Content-Range" to "bytes $start-$end/$totalLen",
-                    "Content-Length" to len.toString()
-                )
-                WebResourceResponse(mime, null, 206, "Partial Content", headers, bounded)
+                baseHeaders["Content-Range"] = "bytes $start-$end/$totalLen"
+                baseHeaders["Content-Length"] = len.toString()
+                WebResourceResponse(mime, null, 206, "Partial Content", baseHeaders, bounded)
             } else {
                 val stream = contentResolver.openInputStream(target) ?: return null
-                val headers = mutableMapOf("Accept-Ranges" to "bytes")
-                if (totalLen > 0) headers["Content-Length"] = totalLen.toString()
-                WebResourceResponse(mime, null, 200, "OK", headers, stream)
+                if (totalLen > 0) baseHeaders["Content-Length"] = totalLen.toString()
+                WebResourceResponse(mime, null, 200, "OK", baseHeaders, stream)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "serveContentUri failed for $proxyUri", e)
             null
         }
     }
@@ -1464,6 +1503,53 @@ class HubWebActivity : AppCompatActivity() {
         fun launchTarget(target: String) {
             runOnUiThread {
                 try {
+                    if (target.startsWith("android-setting:")) {
+                        val key = target.removePrefix("android-setting:").uppercase()
+                        val act = when (key) {
+                            "WIFI" -> Settings.ACTION_WIFI_SETTINGS
+                            "BT", "BLUETOOTH" -> Settings.ACTION_BLUETOOTH_SETTINGS
+                            "NET", "HOTSPOT", "WIRELESS" -> Settings.ACTION_WIRELESS_SETTINGS
+                            "DISPLAY" -> Settings.ACTION_DISPLAY_SETTINGS
+                            "SOUND" -> Settings.ACTION_SOUND_SETTINGS
+                            "BATTERY" -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+                            "STORAGE" -> Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+                            "APPS" -> Settings.ACTION_APPLICATION_SETTINGS
+                            "DATE" -> Settings.ACTION_DATE_SETTINGS
+                            "DOWNLOADS", "FILES" -> {
+                                try {
+                                    startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+                                    return@runOnUiThread
+                                } catch (_: Exception) {
+                                    Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+                                }
+                            }
+                            else -> Settings.ACTION_SETTINGS
+                        }
+                        try {
+                            startActivity(Intent(act))
+                        } catch (_: Exception) {
+                            startActivity(Intent(Settings.ACTION_SETTINGS))
+                        }
+                        return@runOnUiThread
+                    }
+                    if (target.contains("__esmairo_uri?")) {
+                        val pu = Uri.parse(target)
+                        val rawU = pu.getQueryParameter("u")
+                        val nm = pu.getQueryParameter("name") ?: ""
+                        if (!rawU.isNullOrBlank()) {
+                            val cu = Uri.parse(rawU)
+                            val ext = nm.substringAfterLast('.', "").lowercase()
+                            val mime = contentResolver.getType(cu)
+                                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                                ?: "*/*"
+                            val vi = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(cu, mime)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(vi, nm.ifBlank { "Open with" }))
+                            return@runOnUiThread
+                        }
+                    }
                     if (target.startsWith("http://") || target.startsWith("https://")) {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
                         return@runOnUiThread
@@ -1504,8 +1590,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.9.0"
-            } catch (_: Exception) { "2.9.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.9.1"
+            } catch (_: Exception) { "2.9.1" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")

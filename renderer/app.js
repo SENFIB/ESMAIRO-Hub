@@ -333,6 +333,24 @@ T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
 T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
+T.l_bottom = ['Bottom bar', 'نوار افقی پایین', 'شريط سفلي'];
+T.sys_and_settings = ['Phone Settings', 'تنظیمات گوشی', 'إعدادات الهاتف'];
+T.sys_and_wifi = ['Wi-Fi', 'وای‌فای', 'واي فاي'];
+T.sys_and_bt = ['Bluetooth', 'بلوتوث', 'بلوتوث'];
+T.sys_and_net = ['Hotspot & Network', 'هات‌اسپات و شبکه', 'نقطة الاتصال والشبكة'];
+T.sys_and_display = ['Display', 'صفحه‌نمایش', 'الشاشة'];
+T.sys_and_sound = ['Sound', 'صدا و ویبره', 'الصوت'];
+T.sys_and_battery = ['Battery', 'باتری', 'البطارية'];
+T.sys_and_storage = ['Storage', 'حافظه', 'التخزين'];
+T.sys_and_apps = ['Apps', 'برنامه‌ها', 'التطبيقات'];
+T.sys_and_files = ['Downloads', 'دانلودها', 'التنزيلات'];
+T.sys_and_date = ['Date & Time', 'تاریخ و ساعت', 'التاريخ والوقت'];
+T.br_prof_add = ['Add Account', 'افزودن اکانت', 'إضافة حساب'];
+T.br_prof_name = ['Account / Profile name (e.g. Work, Google 2)', 'نام اکانت / پروفایل (مثلاً کاری یا گوگل ۲)', 'اسم الحساب / الملف الشخصي'];
+T.br_prof_del = ['Delete profile', 'حذف پروفایل', 'حذف الملف'];
+T.br_android_note = ['Android WebView shares one cookie session globally. Choose a Google account slot below or open in your phone browser:', 'در اندروید هر لینک با اسلات حساب گوگل انتخابی باز می‌شود یا می‌توانید مستقیماً در مرورگر گوشی باز کنید:', 'افتح الرابط بحساب Google المحدد أو في متصفح الهاتف:'];
+T.br_open_chrome = ['Open in Browser', 'باز کردن در مرورگر', 'فتح في المتصفح'];
+T.open_phone_player = ['Open in Phone Player', 'پخش در پلیر گوشی', 'فتح في مشغل الهاتف'];
 T.cal_sys = ['Calendar System', 'تقویم برنامه', 'نظام التقويم'];
 T.cal_auto = ['Auto (Follow language)', 'خودکار (هماهنگ با زبان)', 'تلقائي (حسب اللغة)'];
 T.cal_greg = ['Gregorian (میلادی)', 'میلادی (Gregorian)', 'ميلادي (Gregorian)'];
@@ -436,10 +454,12 @@ function activeToolKey() {
   return tab;
 }
 
+const IS_ANDROID = !!(window.EsmairoAndroidHub || (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('is-android')));
+const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16', '#f97316', '#14b8a6'];
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
-  look: { scheme: 'default', custom: [], layout: { nav: 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
-  b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [] }, weather: { loc: null, saved: [], cache: null },
+  look: { scheme: 'default', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
+  b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null },
   widgets: [
     { id: 'system', kind: 'system', col: 0, view: 'm', sort: 'custom', h: 0 },
     { id: 'popular', kind: 'popular', col: 0, view: 'm', sort: 'custom', h: 0 },
@@ -527,12 +547,31 @@ const SYSI = [
   ['devmgr', 'Device Manager', '', '', 'sys_wrench'],
   ['network', 'Network Settings', '', '', 'sys_net'],
 ];
+const ANDROID_SYSI = [
+  ['and_settings', 'Phone Settings', '', 'android-setting:SETTINGS', 'sys_settings'],
+  ['and_wifi', 'Wi-Fi', '', 'android-setting:WIFI', 'sys_net'],
+  ['and_bt', 'Bluetooth', '', 'android-setting:BT', 'sys_wrench'],
+  ['and_net', 'Hotspot & Network', '', 'android-setting:HOTSPOT', 'wifi'],
+  ['and_display', 'Display', '', 'android-setting:DISPLAY', 'palette'],
+  ['and_sound', 'Sound', '', 'android-setting:SOUND', 'music'],
+  ['and_battery', 'Battery', '', 'android-setting:BATTERY', 'shield'],
+  ['and_storage', 'Storage', '', 'android-setting:STORAGE', 'diskScan'],
+  ['and_apps', 'Apps', '', 'android-setting:APPS', 'apps'],
+  ['and_files', 'Downloads', '', 'android-setting:DOWNLOADS', 'downloads'],
+  ['and_date', 'Date & Time', '', 'android-setting:DATE', 'calendar'],
+];
+const WIN_ONLY_SYS_IDS = new Set(SYSI.map(x => 'sys:' + x[0]));
 const WEBI = [['telegram', 'Telegram Web', 'https://web.telegram.org/', 'telegram'], ['instagram', 'Instagram', 'https://www.instagram.com/', 'instagram'], ['whatsapp', 'WhatsApp Web', 'https://web.whatsapp.com/', 'whatsapp'], ['youtube', 'YouTube', 'https://www.youtube.com/', 'youtube'],
   ['spotify', 'Spotify Web', 'https://open.spotify.com/', 'spotify'], ['discord', 'Discord Web', 'https://discord.com/app', 'discord'], ['gmail', 'Gmail', 'https://mail.google.com/'], ['x', 'X (Twitter)', 'https://x.com/'], ['facebook', 'Facebook', 'https://www.facebook.com/'],
   ['linkedin', 'LinkedIn', 'https://www.linkedin.com/'], ['reddit', 'Reddit', 'https://www.reddit.com/'], ['github', 'GitHub', 'https://github.com/'], ['chatgpt', 'ChatGPT', 'https://chatgpt.com/'], ['netflix', 'Netflix', 'https://www.netflix.com/'], ['twitch', 'Twitch', 'https://www.twitch.tv/']];
 function seed() {
   const has = new Set(D.items.map(i => i.id)), now = Date.now();
-  SYSI.forEach(([id, name, em, ip, ico]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path: '', emoji: em, iconKey: ico || '', iconPath: ip || '', widget: 'system', added: now, last: 0, count: 0 }); });
+  if (IS_ANDROID) {
+    D.items = D.items.filter(i => !WIN_ONLY_SYS_IDS.has(i.id));
+    ANDROID_SYSI.forEach(([id, name, em, path, ico]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path, emoji: em, iconKey: ico || 'sys_settings', iconPath: '', widget: 'system', added: now, last: 0, count: 0 }); });
+  } else {
+    SYSI.forEach(([id, name, em, ip, ico]) => { if (!has.has('sys:' + id)) D.items.push({ id: 'sys:' + id, name, type: 'system', path: '', emoji: em, iconKey: ico || '', iconPath: ip || '', widget: 'system', added: now, last: 0, count: 0 }); });
+  }
   boot.pop.forEach(p => { if (!has.has(p.id)) D.items.push({ id: p.id, name: p.name, type: 'popular', path: '', widget: 'popular', added: now, last: 0, count: 0 }); });
   WEBI.forEach(([id, name, url, gl]) => { if (!has.has('web:' + id)) D.items.push({ id: 'web:' + id, name, type: 'web', path: url, glyph: gl || '', widget: 'web', added: now, last: 0, count: 0 }); });
 }
@@ -547,7 +586,10 @@ function applyLoaded(o) {
   seed();
   if (!D.m) { const keep = ['pop:telegram', 'pop:spotify', 'pop:discord', 'pop:youtube', 'pop:chrome']; D.items.forEach(i => { if (i.type === 'popular' && !keep.includes(i.id)) i.hidden = true; }); D.m = 1; }
   D.look = { ...d.look, ...(D.look || {}), layout: { ...d.look.layout, ...((D.look || {}).layout || {}) } }; D.look.custom = D.look.custom || [];
+  if (IS_ANDROID && !D.look._mobNavSet) { D.look.layout.nav = 'bottom'; D.look._mobNavSet = 1; }
   D.b = { ...d.b, ...(D.b || {}) }; D.weather = { ...d.weather, ...(D.weather || {}) };
+  if (!Array.isArray(D.b.profiles) || !D.b.profiles.length) D.b.profiles = [{ id: 'default', name: 'Personal', color: '#3b82f6' }];
+  if (!D.b.activeProf || !D.b.profiles.some(p => p.id === D.b.activeProf)) D.b.activeProf = D.b.profiles[0].id;
   // Deduplicate customTabs & navOrder to prevent duplicate sidebar entries
   const seenCt = new Set();
   D.customTabs = Array.isArray(D.customTabs) ? D.customTabs.filter(x => x && x.id && x.name && !seenCt.has(x.id) && seenCt.add(x.id)) : [];
@@ -812,7 +854,10 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
       return;
     }
     msgEl.textContent = (r && r.error) || 'Invalid license key.';
-    if (r && (r.canReclaim || r.code === 'DEVICE_SLOT_TAKEN') && !reclaim) {
+    const errLow = String((r && r.error) || '').toLowerCase();
+    const isSlotErr = Boolean(r && (r.canReclaim || r.code === 'DEVICE_SLOT_TAKEN' ||
+      /device|slot|seat|already|used|limit|max|دستگاه|استفاده/.test(errLow)));
+    if (isSlotErr && !reclaim) {
       reclaimBtn.style.display = '';
     }
   }
@@ -1289,6 +1334,7 @@ function settings() {
     licenseSec(),
     sec(t('g_general'),
       row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
+      row(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], D.look.layout.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { D.look.layout.nav = v; D.look._mobNavSet = 1; save(); render(); })),
       row(t('cal_sys'), sel([['auto', t('cal_auto')], ['persian', t('cal_persian')], ['islamic-umalqura', t('cal_hijri')], ['gregory', t('cal_greg')]], S.cal || 'auto', v => set('cal', v))),
       row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
       row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); })), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
@@ -1518,7 +1564,7 @@ function attachMediaListeners(k, el) {
   on('error', () => {
     if (S.switching) return;
     const curFile = M.list[M.i];
-    if (curFile && !S._compatTried && typeof api.streamStart === 'function') {
+    if (!IS_ANDROID && curFile && !S._compatTried && typeof api.streamStart === 'function') {
       const pos = trueCur(k) || 0;
       startCompatStream(k, curFile, pos, true, true);
       return;
@@ -1694,7 +1740,12 @@ function playIdx(k, i) {
         el.play().catch(() => {});
         paintNotice('video'); paintSubs(); paintAudioBadge();
       } else {
+        el.setAttribute('playsinline', '');
+        el.setAttribute('webkit-playsinline', '');
+        el.style.display = 'none';
+        host.appendChild(el);
         el.src = fileUrl(p);
+        try { el.load(); } catch {}
         el.play().catch(() => {});
         mountMusicFx(p);
         paintNotice('music'); paintLyrics();
@@ -1702,15 +1753,19 @@ function playIdx(k, i) {
       refreshPl(k); updUI(k);
       const a = document.querySelector('#pl-list-' + k + ' .pi.on'); if (a) a.scrollIntoView({ block: 'nearest' });
     } else {
+      if (k === 'music') { el.style.display = 'none'; document.body.appendChild(el); }
       el.src = fileUrl(p);
+      try { el.load(); } catch {}
       el.play().catch(() => {});
       render();
     }
   } else {
+    if (k === 'music') { el.style.display = 'none'; document.body.appendChild(el); }
     el.src = fileUrl(p);
+    try { el.load(); } catch {}
     el.play().catch(() => {});
   }
-  if (k === 'video') probeVideo(p, el);
+  if (k === 'video') { if (!IS_ANDROID) probeVideo(p, el); }
   else loadTrackLyrics(p);
 }
 
@@ -2358,7 +2413,10 @@ function mediaView(k) {
     k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
     k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
     h('button', { onclick: () => { savePos(k, true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear')));
-  const err = S.err && !S.switching ? h('div', { class: 'card' }, t('nofmt') + ' ', h('button', { onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, t('opendef'))) : null;
+  const err = S.err && !S.switching ? h('div', { class: 'card row', style: 'justify-content:space-between;align-items:center' },
+    h('span', {}, t('nofmt')),
+    h('button', { class: 'pr', onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, IS_ANDROID ? ('▶ ' + t('open_phone_player')) : t('opendef'))
+  ) : null;
   let player;
   if (k === 'video') {
     const vw = h('div', { class: 'vw', id: 'vw' }, S.el || h('div', { class: 'vph' }, uiEl('video')), h('div', { id: 'n-video', class: 'nv' }, noticeEl('video') || ''), h('div', { id: 'subbox', class: 'subbox' }, subBox().filter(Boolean)), ctlBar('video'));
@@ -2369,6 +2427,7 @@ function mediaView(k) {
     try { FXSTOP = (fxi >= 0 && window.SENFX) ? SENFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null; } catch { FXSTOP = null; }
     const lyrPanel = h('div', { id: 'lyr-panel', class: 'lyr-panel', style: MP.music.lyrOpen ? '' : 'display:none' });
     const ap = h('div', { class: 'card ap', id: 'ap' },
+      k === 'music' && S.el ? S.el : null,
       h('div', { class: 'fxw' }, fxi >= 0 ? cv : h('div', { class: 'big' }, uiEl('music')), h('div', { class: 'fxt' }, cur ? bn(cur) : '—')),
       lyrPanel,
       h('div', { id: 'n-music', class: 'nv' }, noticeEl('music') || ''), err, ctlBar('music'));
@@ -2466,7 +2525,18 @@ const toUrl = s => {
   return (ENG[D.b.engine] || ENG.google) + encodeURIComponent(s);
 };
 const bcur = () => BR.tabs[BR.cur[BR.ap]];
-const partOf = c => c.priv ? 'sen-private' : c.ct ? 'persist:sen-ct-' + c.ct : 'persist:sen-web';
+const partOf = c => c.priv ? 'sen-private' : c.ct ? 'persist:sen-ct-' + c.ct : 'persist:sen-prof-' + (c.prof || (D.b && D.b.activeProf) || 'default');
+const profList = () => (Array.isArray(D.b.profiles) && D.b.profiles.length) ? D.b.profiles : [{ id: 'default', name: 'Personal', color: '#3b82f6' }];
+const activeProfObj = () => profList().find(p => p.id === D.b.activeProf) || profList()[0];
+const authUserIdx = () => Math.max(0, profList().findIndex(p => p.id === (D.b.activeProf || 'default')));
+const withGoogleAuth = u => {
+  if (!u || !/google\.com|youtube\.com/i.test(u)) return u;
+  try {
+    const urlObj = new URL(u);
+    if (!urlObj.searchParams.has('authuser')) urlObj.searchParams.set('authuser', String(authUserIdx()));
+    return urlObj.toString();
+  } catch { return u; }
+};
 const mobileUA = () => 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) ' + ((boot.ua || '').match(/Chrome\/[\d.]+/) || ['Chrome/130.0.0.0'])[0] + ' Mobile Safari/537.36';
 const DARKCSS = 'html{filter:invert(1) hue-rotate(180deg)!important}img,video,canvas,picture{filter:invert(1) hue-rotate(180deg)!important}';
 const READER = `(function(){const a=document.querySelector('article')||document.querySelector('main')||document.body;const ps=[...a.querySelectorAll('h1,h2,h3,p,li,blockquote,img')].filter(e=>e.tagName==='IMG'?e.width>200:/^H/.test(e.tagName)||e.textContent.trim().length>30);const t=document.title;document.body.innerHTML='';document.body.style.cssText='max-width:720px;margin:40px auto;padding:0 20px;font:19px/1.8 Georgia,serif;background:#faf8f3;color:#222';const h=document.createElement('h1');h.textContent=t;document.body.append(h);ps.forEach(e=>{const c=e.cloneNode(true);if(c.tagName==='IMG')c.style.maxWidth='100%';document.body.append(c)})})()`;
@@ -2476,13 +2546,13 @@ function histAdd(c) {
   if (c.priv || !/^https?:/.test(c.url)) return; const H = D.b.hist;
   if (H[0] && H[0].url === c.url) return; H.unshift({ url: c.url, title: c.title || hostOf(c.url), at: Date.now() }); if (H.length > 1000) H.length = 1000; save();
 }
-function syncSess() { D.b.sess = BR.tabs.filter(x => !x.priv && (x.url || x.kind === 'fs')).map(x => ({ k: x.kind, u: x.url, path: x.fs.path, pin: x.pin, ct: x.ct, pane: x.pane })).slice(0, 14); save(); }
+function syncSess() { D.b.sess = BR.tabs.filter(x => !x.priv && (x.url || x.kind === 'fs')).map(x => ({ k: x.kind, u: x.url, path: x.fs.path, pin: x.pin, ct: x.ct, prof: x.prof, pane: x.pane })).slice(0, 14); save(); }
 function fixCur() {
   for (const p of [0, 1]) { const c = BR.tabs[BR.cur[p]]; if (!c || c.pane !== p) { let k = -1; BR.tabs.forEach((x, i) => { if (x.pane === p) k = i; }); BR.cur[p] = k; } }
   if (!BR.tabs.some(x => x.pane === BR.ap)) BR.ap = BR.ap ? 0 : 1;
 }
 function mkWv(c) {
-  if (c.wv || c.mk) return; c.mk = true;
+  if (IS_ANDROID || c.wv || c.mk) return; c.mk = true;
   api.brPart(partOf(c)).then(() => {
     c.mk = false; if (!BR.tabs.includes(c)) return;
     const wv = document.createElement('webview');
@@ -2500,7 +2570,7 @@ function mkWv(c) {
   });
 }
 function newTab(o = {}) {
-  const c = { id: ++BR.n, kind: o.kind || 'web', url: o.url || '', title: '', fav: '', priv: !!o.priv, ct: o.ct || '', pane: D.b.cols === 2 ? (o.pane != null ? o.pane : BR.ap) : 0, pin: !!o.pin,
+  const c = { id: ++BR.n, kind: o.kind || 'web', url: o.url || '', title: '', fav: '', priv: !!o.priv, ct: o.ct || '', prof: o.prof || D.b.activeProf || 'default', pane: D.b.cols === 2 ? (o.pane != null ? o.pane : BR.ap) : 0, pin: !!o.pin,
     muted: false, audible: false, loading: false, ready: false, wv: null, mobile: false, at: Date.now(), fsv: 0, fs: { path: '', back: [], fwd: [], items: [], drives: [], known: [], err: '' } };
   BR.tabs.push(c); const i = BR.tabs.length - 1;
   if (!o.bg) { BR.cur[c.pane] = i; BR.ap = c.pane; } else if (BR.cur[c.pane] < 0) BR.cur[c.pane] = i;
@@ -2522,6 +2592,7 @@ function setCols(n) {
 function movePane(i) { const c = BR.tabs[i]; if (!c || D.b.cols !== 2) return; const old = c.pane; c.pane = 1 - old; if (BR.cur[old] === i) BR.cur[old] = -1; BR.cur[c.pane] = i; BR.ap = c.pane; fixCur(); paintBr(); }
 function toggleMute(x) { x.muted = !x.muted; if (x.wv && x.ready) { try { x.wv.setAudioMuted(x.muted); } catch {} } paintBr(); }
 function navTo(u) {
+  if (IS_ANDROID) { api.open(withGoogleAuth(u)); return; }
   let c = bcur(); if (!c) { newTab({ url: u }); return; }
   if (c.kind === 'fs') c.kind = 'web';
   c.url = u; c.ready = false; if (!c.wv) mkWv(c); else c.wv.setAttribute('src', u); paintBr();
@@ -2531,7 +2602,7 @@ function openWeb(u) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast'
 function openExplorer(p) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ kind: 'fs', path: p || '' }); render(); }
 function initBr() {
   const s = D.b.sess || []; if (D.b.cols !== 2) D.b.cols = 1;
-  s.forEach((e, i) => { const o = typeof e === 'string' ? { u: e } : e; newTab({ kind: o.k === 'fs' ? 'fs' : 'web', url: o.u, path: o.path, pin: o.pin, ct: o.ct, pane: o.pane, bg: i > 0 }); });
+  s.forEach((e, i) => { const o = typeof e === 'string' ? { u: e } : e; newTab({ kind: o.k === 'fs' ? 'fs' : 'web', url: o.u, path: o.path, pin: o.pin, ct: o.ct, prof: o.prof, pane: o.pane, bg: i > 0 }); });
   if (!BR.tabs.length) newTab({}); if (D.b.cols === 2 && !BR.tabs.some(x => x.pane === 1)) newTab({ pane: 1, bg: true });
 }
 function placeBrowser() {
@@ -2597,11 +2668,37 @@ function dialEl() {
   return h('div', { class: 'dial' }, dialList().map(tile), h('div', { class: 'tile', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, '＋'), h('span', { class: 'nm' }, t('add'))));
 }
 // ----- painting -----
+function androidBrowserPane() {
+  const ap = activeProfObj(), idx = authUserIdx();
+  const quickLinks = [
+    ['Gmail', `https://mail.google.com/mail/u/${idx}/`],
+    ['YouTube', `https://www.youtube.com/?authuser=${idx}`],
+    ['Google Drive', `https://drive.google.com/drive/u/${idx}/`],
+    ['Gemini', `https://gemini.google.com/u/${idx}/app`],
+    ['Google Account', `https://myaccount.google.com/u/${idx}/`],
+    ['Add Google Account', 'https://accounts.google.com/AddSession']
+  ];
+  return h('div', { class: 'card', style: 'margin:12px;display:grid;gap:12px' },
+    h('div', { class: 'row', style: 'align-items:center;gap:8px' },
+      h('span', { style: `width:12px;height:12px;border-radius:99px;background:${ap.color};display:inline-block` }),
+      h('b', {}, `${ap.name} (#${idx + 1})`),
+      h('small', { class: 'mu' }, t('br_android_note'))
+    ),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
+      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => api.open(u) }, lbl))
+    ),
+    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => api.open(withGoogleAuth(x.u)) },
+      h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 38, height: 38 }),
+      h('span', { class: 'nm' }, x.t)
+    )))
+  );
+}
 function paintPane(p) {
   const el = $('#bp' + p); if (!el) return; const c = BR.tabs[BR.cur[p]];
   el.classList.toggle('act', D.b.cols === 2 && BR.ap === p);
-  const key = c ? `${c.id}:${c.kind}:${c.url ? 1 : 0}:${c.fsv}:${D.s.lang}` : 'none';
+  const key = c ? `${c.id}:${c.kind}:${c.url ? 1 : 0}:${c.fsv}:${D.s.lang}:${D.b.activeProf}:${IS_ANDROID ? 1 : 0}` : 'none';
   if (el._k === key) return; el._k = key;
+  if (IS_ANDROID) { el.replaceChildren(androidBrowserPane()); return; }
   el.replaceChildren(...(c && c.kind === 'fs' ? [fsView(c)] : !c || !c.url ? [dialEl()] : []));
 }
 function paintBr() {
@@ -2746,8 +2843,50 @@ function brView() {
     }
   }, b.title.slice(0, 22)))) : null;
   const act = p => () => { if (BR.ap !== p) { BR.ap = p; paintBr(); } };
+  const profBar = h('div', { class: 'br-profs', id: 'brprofs' },
+    profList().map((p, pi) => h('button', {
+      type: 'button',
+      class: 'br-prof' + (p.id === D.b.activeProf ? ' on' : ''),
+      title: p.name + (IS_ANDROID ? ` (authuser=${pi})` : ' (isolated session)'),
+      onclick: () => {
+        D.b.activeProf = p.id; save();
+        if (!IS_ANDROID) {
+          const hit = BR.tabs.findIndex(x => x.kind === 'web' && !x.priv && !x.ct && (x.prof || 'default') === p.id);
+          if (hit >= 0) selectTab(hit);
+          else newTab({ prof: p.id, url: 'https://accounts.google.com/' });
+        }
+        render();
+      },
+      oncontextmenu: e => {
+        e.preventDefault();
+        const list = profList();
+        popMenu(e, [
+          [t('rename'), async () => { const nm = await ask(t('br_prof_name'), p.name); if (nm && nm.trim()) { p.name = nm.trim(); save(); render(); } }],
+          ...(list.length > 1 ? [[t('br_prof_del'), () => {
+            D.b.profiles = list.filter(x => x.id !== p.id);
+            if (D.b.activeProf === p.id) D.b.activeProf = D.b.profiles[0].id;
+            save(); render();
+          }]] : [])
+        ]);
+      }
+    }, h('i', { class: 'br-pdot', style: `background:${p.color}` }), h('span', {}, p.name))),
+    h('button', {
+      type: 'button', class: 'br-prof add', title: t('br_prof_add'),
+      onclick: async () => {
+        const list = profList();
+        const nm = await ask(t('br_prof_name'), `Account ${list.length + 1}`);
+        if (!nm || !nm.trim()) return;
+        const np = { id: 'p' + Date.now(), name: nm.trim(), color: PROF_COLORS[list.length % PROF_COLORS.length] };
+        D.b.profiles = [...list, np];
+        D.b.activeProf = np.id;
+        save();
+        if (!IS_ANDROID) newTab({ prof: np.id, url: 'https://accounts.google.com/' });
+        render();
+      }
+    }, '＋ ' + t('br_prof_add'))
+  );
   const panes = h('div', { class: 'panes' }, h('div', { id: 'bp0', class: 'bpane', onmousedown: act(0) }), B2.cols === 2 ? h('div', { id: 'bp1', class: 'bpane', onmousedown: act(1) }) : null, brPanel());
-  return h('div', { class: 'brw pro' + (B2.vt ? ' vt' : '') }, h('div', { id: 'brtabs', class: 'brtabs pro' }), h('div', { class: 'brmain' }, bar, find, bms, panes));
+  return h('div', { class: 'brw pro' + (B2.vt ? ' vt' : '') }, h('div', { id: 'brtabs', class: 'brtabs pro' }), h('div', { class: 'brmain' }, profBar, bar, find, bms, panes));
 }
 api.onBrOpen(u => { if (!isLicensed()) return; newTab({ url: u }); if (activeToolKey() === 'browser') render(); });
 api.onMedia(m => { if (!BR.media.some(x => x.url === m.url)) { BR.media.unshift(m); BR.media.length = Math.min(BR.media.length, 15); const mb = $('#brmedia'); if (mb) mb.textContent = '📥 ' + BR.media.length; } });
@@ -2871,7 +3010,7 @@ function lookView() {
   return h('div', { class: 'set' },
     h('section', { class: 'card' }, h('h3', {}, t('l_scheme')), h('div', { class: 'swg' }, all.map(sw))),
     h('section', { class: 'card' }, h('h3', {}, t('l_layout')),
-      lay(t('l_nav'), sel([['side', t('l_side')], ['top', t('l_top')]], g.nav, v => { g.nav = v; save(); render(); })),
+      lay(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], g.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { g.nav = v; D.look._mobNavSet = 1; save(); render(); })),
       lay(t('l_den'), sel([['compact', t('l_compact')], ['cozy', t('l_cozy')], ['roomy', t('l_roomy')]], g.den, v => { g.den = v; save(); render(); })),
       lay(t('l_rad'), rng('radius', 0, 28, 1)), lay(t('l_glass'), rng('glass', 0, 100, 1)), lay(t('l_font'), rng('font', 85, 125, 1))),
     h('section', { class: 'card' }, h('h3', {}, t('l_cust')), h('div', { class: 'cpg' }, ins),
@@ -3360,7 +3499,8 @@ function render() {
   const activeIsWx = tab === 'weather' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'weather');
   const main = h('main', { class: activeIsBr ? 'br' : '' }, backBar, (secDescKey && !activeIsBr) ? h('p', { class: 'sec-desc' }, t(secDescKey)) : null, content);
   const orderedIds = getOrderedNavIds();
-  const navEl = h('nav', { class: D.s.sb ? '' : 'mini' });
+  const isHorizNav = (D.look.layout.nav === 'bottom' || D.look.layout.nav === 'top');
+  const navEl = h('nav', { class: (!isHorizNav && !D.s.sb) ? 'mini' : '' });
   const navBtn = (id, ic, label, lockedFlag, extraMenu, ctObj) => {
     const idx = orderedIds.indexOf(id);
     const el = h('div', {

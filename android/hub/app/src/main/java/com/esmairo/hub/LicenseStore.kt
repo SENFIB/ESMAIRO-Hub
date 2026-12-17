@@ -29,33 +29,46 @@ object LicenseStore {
         return md.digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
-    fun getDeviceId(context: Context): String {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val saved = p.getString(DEVICE_ID, null)
+    private fun getAndroidIdHash(context: Context): String {
         val androidId = try {
             android.provider.Settings.Secure.getString(
                 context.contentResolver,
                 android.provider.Settings.Secure.ANDROID_ID
             )
         } catch (_: Exception) { null }
-        if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
-            val hwId = "and-" + sha256Hex("esmairo-and:$androidId").take(32)
-            if (!saved.isNullOrBlank() && saved != hwId) {
-                p.edit().putString(LEGACY_DEVICE_ID, saved).putString(DEVICE_ID, hwId).apply()
-            } else if (saved != hwId) {
-                p.edit().putString(DEVICE_ID, hwId).apply()
-            }
-            return hwId
+        if (androidId.isNullOrBlank() || androidId == "9774d56d682e549c") return ""
+        return "and-" + sha256Hex("esmairo-and:$androidId").take(32)
+    }
+
+    fun getDeviceId(context: Context): String {
+        // Stable hardware fingerprint independent of ephemeral debug keystores & app reinstalls!
+        val hwParts = listOf(
+            android.os.Build.MANUFACTURER,
+            android.os.Build.BRAND,
+            android.os.Build.MODEL,
+            android.os.Build.DEVICE,
+            android.os.Build.HARDWARE,
+            android.os.Build.BOARD,
+            android.os.Build.PRODUCT
+        ).joinToString("|") { (it ?: "").trim().lowercase() }
+        val hwStable = "and-" + sha256Hex("esmairo-hw:$hwParts").take(32)
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val oldSaved = p.getString(DEVICE_ID, null)
+        val oldAidHash = getAndroidIdHash(context)
+        if (!oldSaved.isNullOrBlank() && oldSaved != hwStable) {
+            p.edit().putString(LEGACY_DEVICE_ID, oldSaved).putString(DEVICE_ID, hwStable).apply()
+        } else if (oldAidHash.isNotEmpty() && oldAidHash != hwStable && p.getString(LEGACY_DEVICE_ID, "").isNullOrBlank()) {
+            p.edit().putString(LEGACY_DEVICE_ID, oldAidHash).putString(DEVICE_ID, hwStable).apply()
+        } else if (oldSaved != hwStable) {
+            p.edit().putString(DEVICE_ID, hwStable).apply()
         }
-        if (!saved.isNullOrBlank() && saved.startsWith("and-")) return saved
-        val id = "and-" + java.util.UUID.randomUUID().toString()
-        p.edit().putString(DEVICE_ID, id).apply()
-        return id
+        return hwStable
     }
 
     fun getLegacyDeviceId(context: Context): String {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return p.getString(LEGACY_DEVICE_ID, "") ?: ""
+        val saved = p.getString(LEGACY_DEVICE_ID, "") ?: ""
+        return if (saved.isNotBlank()) saved else getAndroidIdHash(context)
     }
 
     fun clearLegacyDeviceId(context: Context) {
