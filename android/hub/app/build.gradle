@@ -3,6 +3,21 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def webHubSrc = file("../../../renderer")
+def mainIconSrc = file("../../../assets/icon-main.png")
+def generatedHubDir = new File(project.buildDir, "generated/web_hub/assets")
+
+tasks.register('syncWebRenderer', Copy) {
+    from(webHubSrc)
+    into(new File(generatedHubDir, "hub"))
+    doLast {
+        def dst = new File(generatedHubDir, "hub/logo.png")
+        if (mainIconSrc.exists()) {
+            dst.bytes = mainIconSrc.bytes
+        }
+    }
+}
+
 android {
     namespace 'com.esmairo.hub'
     compileSdk 34
@@ -11,8 +26,8 @@ android {
         applicationId "com.esmairo.hub"
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName "1.3"
+        versionCode 5
+        versionName "2.7.0"
     }
 
     buildTypes {
@@ -28,12 +43,22 @@ android {
     kotlinOptions {
         jvmTarget = '17'
     }
+    sourceSets {
+        main {
+            assets.srcDirs += generatedHubDir
+        }
+    }
     lint {
         abortOnError false
     }
 }
 
+tasks.named('preBuild').configure {
+    dependsOn(tasks.named('syncWebRenderer'))
+}
+
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.webkit:webkit:1.11.0'
 }

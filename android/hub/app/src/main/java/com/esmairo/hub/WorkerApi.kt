@@ -17,12 +17,15 @@ object WorkerApi {
         val networkError: Boolean = false
     )
 
-    fun checkKey(key: String, deviceId: String = ""): Result {
+    fun checkKey(key: String, deviceId: String = "", prevDeviceId: String = ""): Result {
         return try {
             val sb = StringBuilder(BASE + "/check?key=" + URLEncoder.encode(key, "UTF-8"))
             if (deviceId.isNotBlank()) {
                 sb.append("&deviceId=").append(URLEncoder.encode(deviceId, "UTF-8"))
                 sb.append("&platform=android")
+            }
+            if (prevDeviceId.isNotBlank()) {
+                sb.append("&prevDeviceId=").append(URLEncoder.encode(prevDeviceId, "UTF-8"))
             }
             val url = URL(sb.toString())
             val conn = url.openConnection() as HttpURLConnection
@@ -43,6 +46,29 @@ object WorkerApi {
             )
         } catch (e: Exception) {
             Result(ok = false, error = e.message ?: "network error", networkError = true)
+        }
+    }
+
+    fun deactivate(key: String, deviceId: String, prevDeviceId: String = ""): Boolean {
+        return try {
+            val conn = URL(BASE + "/deactivate").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android")
+            val payload = JSONObject()
+                .put("key", key)
+                .put("deviceId", deviceId)
+                .put("platform", "android")
+            if (prevDeviceId.isNotBlank()) payload.put("prevDeviceId", prevDeviceId)
+            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            conn.disconnect()
+            code in 200..299
+        } catch (_: Exception) {
+            false
         }
     }
 

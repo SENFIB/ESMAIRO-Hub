@@ -45,10 +45,11 @@ class LicenseActivity : AppCompatActivity() {
             status.text = if (lang == "fa") "در حال بررسی…" else if (lang == "ar") "جارٍ التحقق…" else "Checking…"
             activateBtn.isEnabled = false
             Thread {
-                val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this))
+                val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this), LicenseStore.getLegacyDeviceId(this))
                 runOnUiThread {
                     activateBtn.isEnabled = true
                     if (res.ok) {
+                        LicenseStore.clearLegacyDeviceId(this)
                         LicenseStore.save(this, key, res.plan, res.expires)
                         setResult(RESULT_OK)
                         finish()

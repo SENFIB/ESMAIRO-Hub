@@ -1,6 +1,6 @@
 {
   "name": "esmairo-hub-admin-desktop",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "ESMAIRO Hub Admin Panel (Desktop Shell for unified web panel)",
   "main": "main.js",
   "author": "ESMAIRO Hub",
