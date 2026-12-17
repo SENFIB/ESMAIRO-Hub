@@ -7,6 +7,7 @@ import android.app.DownloadManager
 import android.bluetooth.BluetoothManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentProviderOperation
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -27,10 +28,13 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.provider.CallLog
+import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.provider.Telephony
 import android.util.Base64
 import android.util.Log
 import android.view.MotionEvent
@@ -116,6 +120,74 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPickId: String? = null
     private var pendingPickKind: String = "files"
     private var pendingFolderPickId: String? = null
+    private var pendingPermKey: String = ""
+
+    private val commsPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        val pk = pendingPermKey
+        pendingPermKey = ""
+        val status = buildPermStatusObj().toString()
+        val safeK = JSONObject.quote(pk)
+        webView?.post {
+            webView?.evaluateJavascript("window.__esmairoPermDone && window.__esmairoPermDone($safeK, $status);", null)
+        }
+    }
+
+    private fun buildPermStatusObj(): JSONObject {
+        fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+        return JSONObject()
+            .put("contacts", has(android.Manifest.permission.READ_CONTACTS))
+            .put("writeContacts", has(android.Manifest.permission.WRITE_CONTACTS))
+            .put("callLog", has(android.Manifest.permission.READ_CALL_LOG))
+            .put("callPhone", has(android.Manifest.permission.CALL_PHONE))
+            .put("sms", has(android.Manifest.permission.READ_SMS))
+    }
+
+    private fun launchNativeMedia(target: String, titleHint: String = "") {
+        try {
+            var uriStr = target
+            var title = titleHint
+            var mime = "*/*"
+            if (target.contains("__esmairo_uri?")) {
+                val pu = Uri.parse(target)
+                val rawU = pu.getQueryParameter("u")
+                val nm = pu.getQueryParameter("name") ?: ""
+                if (!rawU.isNullOrBlank()) {
+                    uriStr = rawU
+                    if (title.isBlank()) title = nm
+                    val ext = nm.substringAfterLast('.', "").lowercase()
+                    mime = when (ext) {
+                        "mkv" -> "video/x-matroska"
+                        "ts", "m2ts", "mts" -> "video/mp2t"
+                        "mp4", "m4v" -> "video/mp4"
+                        "webm" -> "video/webm"
+                        "avi" -> "video/x-msvideo"
+                        "mov" -> "video/quicktime"
+                        "flv" -> "video/x-flv"
+                        "wmv" -> "video/x-ms-wmv"
+                        "3gp" -> "video/3gpp"
+                        "mp3" -> "audio/mpeg"
+                        "m4a" -> "audio/mp4"
+                        "flac" -> "audio/flac"
+                        "wav" -> "audio/wav"
+                        "ogg" -> "audio/ogg"
+                        "opus" -> "audio/opus"
+                        else -> (try { contentResolver.getType(Uri.parse(rawU)) } catch (_: Exception) { null }) ?: "*/*"
+                    }
+                }
+            }
+            val i = Intent(this, NativeMediaActivity::class.java).apply {
+                putExtra(NativeMediaActivity.EXTRA_URI, uriStr)
+                putExtra(NativeMediaActivity.EXTRA_TITLE, title.ifBlank { "ESMAIRO Player" })
+                putExtra(NativeMediaActivity.EXTRA_MIME, mime)
+            }
+            startActivity(i)
+        } catch (e: Exception) {
+            Log.e(TAG, "launchNativeMedia failed", e)
+            Toast.makeText(this, e.message ?: "Cannot open player", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Offline ESMAIRO Link Android host server state
     @Volatile private var linkRunning = false
@@ -647,10 +719,19 @@ class HubWebActivity : AppCompatActivity() {
                 val wv = webView
                 if (customView != null) {
                     wv?.webChromeClient?.onHideCustomView()
-                } else if (wv != null && wv.canGoBack()) {
-                    wv.goBack()
-                } else {
+                    return
+                }
+                if (wv == null) {
                     finish()
+                    return
+                }
+                wv.evaluateJavascript("(function(){try{return window.__esmairoHandleBack?window.__esmairoHandleBack():'exit';}catch(e){return 'exit';}})()") { res ->
+                    val clean = (res ?: "").trim().trim('"')
+                    if (clean == "exit") {
+                        finish()
+                    } else if (clean == "webview_back" && wv.canGoBack()) {
+                        wv.goBack()
+                    }
                 }
             }
         })
@@ -1281,6 +1362,29 @@ class HubWebActivity : AppCompatActivity() {
     linkIfaces: () => okP(parse(B.linkIfaces(), [])),
     linkBtDevices: () => okP(parse(B.linkBtDevices(), [])),
     linkRequestScreen: () => okP(parse(B.linkRequestScreen(), { ok: true, mode: 'app' })),
+    openNativePlayer: (u, title) => { try { B.openNativePlayer(String(u || ''), String(title || '')); } catch {} return okP(true); },
+    phonePermStatus: () => okP(parse(B.phonePermStatus(), { contacts: false, writeContacts: false, callLog: false, callPhone: false, sms: false })),
+    requestCommsPerm: (which) => new Promise(resolve => {
+      const k = String(which || 'all');
+      window.__esmairoPermDone = (_k, res) => resolve(res || {});
+      try { B.requestCommsPerm(k); } catch { resolve({}); }
+    }),
+    getContacts: () => new Promise(resolve => {
+      window.__esmairoContactsDone = (res) => resolve(Array.isArray(res) ? res : []);
+      try { B.loadContactsAsync(); } catch { resolve([]); }
+    }),
+    getCallLogs: () => new Promise(resolve => {
+      window.__esmairoCallsDone = (res) => resolve(Array.isArray(res) ? res : []);
+      try { B.loadCallLogsAsync(); } catch { resolve([]); }
+    }),
+    getSmsList: () => new Promise(resolve => {
+      window.__esmairoSmsDone = (res) => resolve(Array.isArray(res) ? res : []);
+      try { B.loadSmsAsync(); } catch { resolve([]); }
+    }),
+    placeCall: (num) => { try { B.placeCall(String(num || '')); } catch {} return okP(true); },
+    openSmsCompose: (num, body) => { try { B.openSmsCompose(String(num || ''), String(body || '')); } catch {} return okP(true); },
+    addContactNative: (name, num) => { try { B.addContactNative(String(name || ''), String(num || '')); } catch {} return okP(true); },
+    importContacts: (items) => okP(parse(B.importContactsJson(JSON.stringify(items || [])), { ok: false, count: 0 })),
     info: (p) => okP(infoFromPath(p)),
     mediaProbe: () => okP({ ffmpeg: false, duration: 0, audio: [], subs: [], sidecars: [], skipped: 0 }),
     lyricsGet: () => okP({ text: '', lines: [], synced: false, source: 'none' }),
@@ -1478,6 +1582,261 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openNativePlayer(target: String, title: String) {
+            runOnUiThread { launchNativeMedia(target, title) }
+        }
+
+        @JavascriptInterface
+        fun phonePermStatus(): String = buildPermStatusObj().toString()
+
+        @JavascriptInterface
+        fun requestCommsPerm(which: String) {
+            runOnUiThread {
+                pendingPermKey = which
+                val perms = when (which.lowercase()) {
+                    "contacts" -> arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS)
+                    "calls" -> arrayOf(android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_CONTACTS)
+                    "sms" -> arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.READ_CONTACTS)
+                    else -> arrayOf(
+                        android.Manifest.permission.READ_CONTACTS,
+                        android.Manifest.permission.WRITE_CONTACTS,
+                        android.Manifest.permission.READ_CALL_LOG,
+                        android.Manifest.permission.CALL_PHONE,
+                        android.Manifest.permission.READ_SMS
+                    )
+                }
+                try {
+                    commsPermLauncher.launch(perms)
+                } catch (_: Exception) {
+                    val status = buildPermStatusObj().toString()
+                    webView?.evaluateJavascript("window.__esmairoPermDone && window.__esmairoPermDone('', $status);", null)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun loadContactsAsync() {
+            Thread {
+                val arr = JSONArray()
+                try {
+                    if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                        val proj = arrayOf(
+                            ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER,
+                            ContactsContract.CommonDataKinds.Phone.TYPE
+                        )
+                        val seen = HashSet<String>()
+                        contentResolver.query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            proj,
+                            null,
+                            null,
+                            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
+                        )?.use { c ->
+                            while (c.moveToNext() && arr.length() < 2000) {
+                                val id = c.getString(0) ?: ""
+                                val name = c.getString(1) ?: ""
+                                val num = (c.getString(2) ?: "").trim()
+                                val ty = c.getInt(3)
+                                if (num.isEmpty()) continue
+                                val dk = "${name.lowercase()}|${num.replace(Regex("[\\s\\-()]"), "")}"
+                                if (!seen.add(dk)) continue
+                                arr.put(JSONObject().put("id", id).put("name", name.ifBlank { num }).put("number", num).put("type", ty))
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "loadContactsAsync failed", e)
+                }
+                val json = arr.toString()
+                webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoContactsDone && window.__esmairoContactsDone($json);", null)
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun loadCallLogsAsync() {
+            Thread {
+                val arr = JSONArray()
+                try {
+                    if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
+                        val proj = arrayOf(
+                            CallLog.Calls._ID,
+                            CallLog.Calls.CACHED_NAME,
+                            CallLog.Calls.NUMBER,
+                            CallLog.Calls.TYPE,
+                            CallLog.Calls.DATE,
+                            CallLog.Calls.DURATION
+                        )
+                        contentResolver.query(
+                            CallLog.Calls.CONTENT_URI,
+                            proj,
+                            null,
+                            null,
+                            "${CallLog.Calls.DATE} DESC"
+                        )?.use { c ->
+                            while (c.moveToNext() && arr.length() < 400) {
+                                val id = c.getString(0) ?: ""
+                                val nm = c.getString(1) ?: ""
+                                val num = c.getString(2) ?: ""
+                                val ty = c.getInt(3)
+                                val dt = c.getLong(4)
+                                val dur = c.getLong(5)
+                                arr.put(JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur))
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "loadCallLogsAsync failed", e)
+                }
+                val json = arr.toString()
+                webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoCallsDone && window.__esmairoCallsDone($json);", null)
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun loadSmsAsync() {
+            Thread {
+                val arr = JSONArray()
+                try {
+                    if (checkSelfPermission(android.Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+                        val proj = arrayOf(
+                            Telephony.Sms._ID,
+                            Telephony.Sms.THREAD_ID,
+                            Telephony.Sms.ADDRESS,
+                            Telephony.Sms.BODY,
+                            Telephony.Sms.DATE,
+                            Telephony.Sms.TYPE,
+                            Telephony.Sms.READ
+                        )
+                        contentResolver.query(
+                            Telephony.Sms.CONTENT_URI,
+                            proj,
+                            null,
+                            null,
+                            "${Telephony.Sms.DATE} DESC"
+                        )?.use { c ->
+                            while (c.moveToNext() && arr.length() < 1500) {
+                                arr.put(
+                                    JSONObject()
+                                        .put("id", c.getString(0) ?: "")
+                                        .put("threadId", c.getString(1) ?: "")
+                                        .put("address", c.getString(2) ?: "")
+                                        .put("body", c.getString(3) ?: "")
+                                        .put("date", c.getLong(4))
+                                        .put("type", c.getInt(5))
+                                        .put("read", c.getInt(6) == 1)
+                                )
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "loadSmsAsync failed", e)
+                }
+                val json = arr.toString()
+                webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoSmsDone && window.__esmairoSmsDone($json);", null)
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun placeCall(number: String) {
+            val clean = number.replace(Regex("[^0-9+*#]"), "")
+            if (clean.isEmpty()) return
+            runOnUiThread {
+                try {
+                    val act = if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                        Intent.ACTION_CALL
+                    } else {
+                        Intent.ACTION_DIAL
+                    }
+                    startActivity(Intent(act, Uri.parse("tel:${Uri.encode(clean)}")))
+                } catch (_: Exception) {
+                    try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(clean)}"))) } catch (_: Exception) { }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openSmsCompose(number: String, body: String) {
+            runOnUiThread {
+                try {
+                    val uri = if (number.isNotBlank()) Uri.parse("smsto:${Uri.encode(number)}") else Uri.parse("smsto:")
+                    val i = Intent(Intent.ACTION_SENDTO, uri)
+                    if (body.isNotBlank()) i.putExtra("sms_body", body)
+                    startActivity(i)
+                } catch (_: Exception) {
+                    Toast.makeText(this@HubWebActivity, "No SMS app found", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun addContactNative(name: String, number: String) {
+            runOnUiThread {
+                try {
+                    val i = Intent(ContactsContract.Intents.Insert.ACTION).apply {
+                        type = ContactsContract.RawContacts.CONTENT_TYPE
+                        if (name.isNotBlank()) putExtra(ContactsContract.Intents.Insert.NAME, name)
+                        if (number.isNotBlank()) putExtra(ContactsContract.Intents.Insert.PHONE, number)
+                    }
+                    startActivity(i)
+                } catch (_: Exception) { }
+            }
+        }
+
+        @JavascriptInterface
+        fun importContactsJson(jsonStr: String): String {
+            return try {
+                if (checkSelfPermission(android.Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                    return JSONObject().put("ok", false).put("error", "no_perm").toString()
+                }
+                val arr = JSONArray(jsonStr)
+                var count = 0
+                for (i in 0 until minOf(arr.length(), 1000)) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val nm = obj.optString("name", "").trim()
+                    val num = obj.optString("number", "").trim()
+                    if (num.isEmpty()) continue
+                    val ops = ArrayList<ContentProviderOperation>()
+                    ops.add(
+                        ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                            .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                            .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                            .build()
+                    )
+                    if (nm.isNotEmpty()) {
+                        ops.add(
+                            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                                .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                                .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, nm)
+                                .build()
+                        )
+                    }
+                    ops.add(
+                        ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                            .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                            .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, num)
+                            .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                            .build()
+                    )
+                    contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+                    count++
+                }
+                JSONObject().put("ok", true).put("count", count).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "import_failed").toString()
+            }
+        }
+
+        @JavascriptInterface
         fun printHtml(title: String, html: String) {
             runOnUiThread {
                 try {
@@ -1590,8 +1949,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.9.1"
-            } catch (_: Exception) { "2.9.1" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.10.0"
+            } catch (_: Exception) { "2.10.0" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")
