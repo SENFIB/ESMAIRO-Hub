@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, Notification } = require('electron');
 const path = require('path'), fs = require('fs'), cp = require('child_process'), http = require('http'), crypto = require('crypto');
 const si = require('systeminformation');
 // Portable builds set PORTABLE_EXECUTABLE_DIR: keep app data next to the .exe when writable.
@@ -210,7 +210,8 @@ async function sample() {
     win.webContents.send('mon', { cpu: sens.cpu ? cpuLoad() : null, cpuT: cache.t, ram: sens.ram ? { total: tm, used: tm - fm, avail: fm } : null, disk: cache.d, io: cache.io, net: cache.n, gpu: cache.g });
   } catch (e) { log('mon ' + e.message); } finally { busy = false; }
 }
-ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(3000, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(sample, interval); sample(); return true; });
+ipcMain.handle('mon:cfg', (_, ms, s) => { interval = Math.max(4000, ms | 0); if (s) sens = { ...sens, ...s }; clearInterval(timer); timer = setInterval(() => { if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return; sample(); }, interval); if (win && win.isVisible() && !win.isMinimized()) sample(); return true; });
+ipcMain.handle('notify:show', (_, title, body) => { try { if (Notification.isSupported()) new Notification({ title: String(title || 'ESMAIRO Hub').slice(0, 120), body: String(body || '').slice(0, 260) }).show(); return true; } catch { return false; } });
 
 // ---------- media helpers (fast async scan, cached probe, lazy subs, VLC-grade audio track switch, lyrics) ----------
 const MEDIA = { video: ['.mp4', '.mkv', '.webm', '.avi', '.mov', '.m4v', '.wmv', '.ts', '.mpg', '.mpeg'], music: ['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma'] };

@@ -63,7 +63,7 @@ tzfor:['Timezone for this language','منطقه زمانی این زبان','ا�
 clocknote2:['By default the clock shows the time of the selected language country (Persian: Tehran, English: London, Arabic: Riyadh). Windows system time is never changed.','به‌طور پیش‌فرض ساعت زمان کشور مربوط به زبان را نشان می‌دهد (فارسی: تهران، انگلیسی: لندن، عربی: ریاض). ساعت ویندوز هرگز تغییر نمی‌کند.','افتراضياً تعرض الساعة وقت بلد اللغة المختارة (الفارسية: طهران، الإنجليزية: لندن، العربية: الرياض). لا يتم تغيير وقت ويندوز أبداً.'],
 
 ty_store:['Store app','برنامه استور','تطبيق المتجر'],st_installed:['Installed apps…','برنامه‌های نصب‌شده…','التطبيقات المثبتة…'],st_none:['Could not read installed apps','خواندن برنامه‌های نصب‌شده ممکن نشد','تعذّر قراءة التطبيقات المثبتة'],
-browser:['Workspace','فضای کار','مساحة العمل'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
+browser:['Browser','مرورگر','المتصفح'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
 m_left:['left','مانده','متبقي'],m_end:['ends at','پایان در','ينتهي في'],fx_l:['Scene','صحنه','المشهد'],fx_off:['Off','خاموش','إيقاف'],
 e_mountain:['Mountain road','جاده کوهستانی','طريق جبلي'],e_desert:['Desert','کویر','صحراء'],e_forest:['Forest','جنگل','غابة'],e_snow:['Snowy pass','گردنه برفی','ممر ثلجي'],e_coast:['Coast','ساحل','شاطئ'],e_city:['City','شهر','مدينة'],
 x_sun:['Sunny','آفتابی','مشمس'],x_rain:['Rain','بارانی','ماطر'],x_storm:['Storm','طوفانی','عاصف'],x_fog:['Fog','مه‌آلود','ضباب'],x_snow:['Snow','برفی','ثلج'],x_night:['Night','شب','ليل'],x_sunset:['Sunset','غروب','غروب'],x_neon:['Neon night','شب نئونی','ليل نيون'],
@@ -109,7 +109,7 @@ b_reopen:['Reopen closed tab','بازکردن تب بسته‌شده','إعاد�
 b_aloud:['Read aloud','خواندن با صدا','قراءة بصوت عالٍ'],b_mobile:['Mobile view','نمای موبایل','عرض الجوال'],b_src:['View source','مشاهده سورس','عرض المصدر'],b_pip:['Picture in picture','تصویر در تصویر','صورة داخل صورة'],b_zrst:['Reset zoom','بازنشانی بزرگ‌نمایی','إعادة التكبير'],
 b_apps:['Web apps','برنامه‌های وب','تطبيقات الويب'],b_reload:['Reload','بارگذاری مجدد','إعادة التحميل'],
 ex_quick:['Quick access','دسترسی سریع','وصول سريع'],ex_mod:['Modified','تاریخ تغییر','تاريخ التعديل'],ex_size:['Size','اندازه','الحجم'],ex_win:['Open in Windows Explorer','باز کردن در اکسپلورر ویندوز','فتح في مستكشف ويندوز'],ex_copy:['Copy path','کپی مسیر','نسخ المسار'],
-s_pcin:['Open This PC and folders in','باز کردن رایانه و پوشه‌ها در','فتح هذا الكمبيوتر والمجلدات في'],s_wsp:['Workspace tab','تب فضای کار','تبويب مساحة العمل'],s_winx:['Windows Explorer','اکسپلورر ویندوز','مستكشف ويندوز'],open_ws:['Open in Workspace (web version)','باز کردن در فضای کار (نسخه وب)','فتح في مساحة العمل (نسخة الويب)'],
+s_pcin:['Open This PC and folders in','باز کردن رایانه و پوشه‌ها در','فتح هذا الكمبيوتر والمجلدات في'],s_wsp:['Browser tab','تب مرورگر','تبويب المتصفح'],s_winx:['Windows Explorer','اکسپلورر ویندوز','مستكشف ويندوز'],open_ws:['Open in Browser (web version)','باز کردن در مرورگر (نسخه وب)','فتح في المتصفح (نسخة الويب)'],
 g_title:['Google sync (Drive)','همگام‌سازی گوگل (درایو)','مزامنة جوجل (درايف)'],g_cid:['OAuth client ID','شناسه کلاینت OAuth','معرّف عميل OAuth'],g_cs:['Client secret','رمز کلاینت','سر العميل'],g_in:['Sign in with Google','ورود با گوگل','تسجيل الدخول بجوجل'],g_out:['Sign out','خروج از حساب','تسجيل الخروج'],
 g_ok:['Signed in as','واردشده با','مسجّل باسم'],g_up:['Upload to Drive','ارسال به درایو','رفع إلى درايف'],g_down:['Download from Drive','دریافت از درایو','تنزيل من درايف'],g_done:['Done','انجام شد','تم'],g_err:['Error','خطا','خطأ'],g_overwrite:['Replace local bookmarks, layout and settings with the Drive copy?','نشان‌ها، چیدمان و تنظیمات این دستگاه با نسخه‌ی درایو جایگزین شود؟','استبدال الإشارات والتخطيط والإعدادات المحلية بنسخة درايف؟'],
 g_hint:['Syncs bookmarks, speed dial, layout, theme, saved places and your added apps to a private folder in your Google Drive. Needs an OAuth "Desktop app" client (see README). Chrome Sync itself cannot be used by third-party apps.','نشان‌ها، دسترسی سریع، چیدمان، پوسته، مکان‌های ذخیره‌شده و برنامه‌های افزوده‌شده را در یک پوشه‌ی خصوصی گوگل درایو شما همگام می‌کند. به یک کلاینت OAuth از نوع «Desktop app» نیاز دارد (README). همگام‌سازی خود کروم برای برنامه‌های دیگر ممکن نیست.','تتم مزامنة الإشارات والوصول السريع والتخطيط والمظهر والأماكن المحفوظة وتطبيقاتك المضافة إلى مجلد خاص في Google Drive. يتطلب عميل OAuth من نوع Desktop (راجع README). لا يمكن استخدام مزامنة Chrome نفسها.'],
@@ -131,7 +131,7 @@ an_derived:['Derived from global gold × USD rate; it does not include the Irani
 ms_l:['Control style','سبک کنترل‌ها','نمط التحكم'],ms_ring:['Ring','حلقه‌ای','حلقي'],ms_neon:['Neon','نئونی','نيون'],ms_bar:['Bar','نواری','شريط'],ms_pill:['Pill','کپسولی','حبة'],ms_minimal:['Minimal','مینیمال','بسيط'],
 fxn_dance:['Dancing crowd','رقص گروهی','رقص جماعي'],fxn_club:['Night club','کلاب شبانه','نادٍ ليلي'],fxn_fireworks:['Fireworks','آتش‌بازی','ألعاب نارية'],fxn_tunnel:['Neon tunnel','تونل نئونی','نفق نيون'],fxn_vinyl:['Spinning vinyl','صفحه‌ی گرامافون','أسطوانة دوارة'],fxn_ripples:['Pulse rings','حلقه‌های ضربان','حلقات نابضة'],fxn_birds:['Flock at sunset','پرندگان در غروب','طيور عند الغروب'],fxn_campfire:['Campfire','آتش کمپ','نار المخيم'],
 s_eco:['Power saving','صرفه‌جویی در مصرف','توفير الطاقة'],eco_auto:['Auto (on battery)','خودکار (روی باتری)','تلقائي (على البطارية)'],eco_on:['Always on','همیشه روشن','دائماً'],eco_off:['Off','خاموش','متوقف'],
-defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Workspace tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب فضای کار باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في مساحة العمل وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
+defapps:['Default apps','برنامه‌های پیش‌فرض','التطبيقات الافتراضية'],defapps_txt:['Windows does not let an app make itself the default. Open Windows Default apps and choose ESMAIRO Hub for web links (browser) and for video / audio file types. Links opened from other programs then load in the Browser tab and downloads are captured by the download manager.','ویندوز اجازه نمی‌دهد برنامه خودش را پیش‌فرض کند. تنظیمات برنامه‌های پیش‌فرض ویندوز را باز کنید و ESMAIRO Hub را برای لینک‌های وب (مرورگر) و فایل‌های ویدئو و صدا انتخاب کنید. بعد از آن لینک‌هایی که از برنامه‌های دیگر باز می‌شوند در تب مرورگر باز می‌شوند و دانلودها به دانلود منیجر می‌روند.','لا يسمح ويندوز للتطبيق بتعيين نفسه افتراضياً. افتح إعدادات التطبيقات الافتراضية واختر ESMAIRO Hub لروابط الويب (المتصفح) وملفات الفيديو والصوت. ستُفتح الروابط في المتصفح وتلتقط التنزيلات في مدير التنزيل.'],defapps_btn:['Open Windows Default apps','باز کردن تنظیمات برنامه‌های پیش‌فرض ویندوز','فتح إعدادات التطبيقات الافتراضية'],
 };
 T.s_popular = ['Windows Apps', 'برنامه‌های ویندوز', 'تطبيقات ويندوز'];
 T.tools = ['Tools', 'ابزار', 'الأدوات'];
@@ -298,10 +298,49 @@ const UI_ICO = {
   markdown: sIcon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l3 3 3-3v6M16 12v3m0 0l-2-2m2 2l2-2"/>', 22),
   wifi: sIcon('<path d="M5 12.5a11 11 0 0114 0M8.5 16a6 6 0 017 0M12 20h.01M2 9a16 16 0 0120 0"/>', 22),
   diskScan: sIcon('<circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><circle cx="12" cy="12" r="2"/>', 22),
+  bell: sIcon('<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/>', 22),
+  heart: sIcon('<path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z"/>', 22),
+  grid: sIcon('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>', 22),
+  gamepad: sIcon('<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/>', 22),
 };
 const uiEl = (key, cls = '') => h('span', { class: 'ui-ic ' + cls, html: UI_ICO[key] || '' });
 
 // New tool translations & categories
+T.alarms = ['Alarms & Reminders', 'هشدار و یادآور', 'المنبهات والتذكيرات'];
+T.loan = ['Loan / EMI Calc', 'محاسبه وام و قسط', 'حاسبة القروض'];
+T.bmi = ['BMI & Calories', 'BMI و کالری', 'مؤشر الكتلة والسعرات'];
+T.uuid = ['UUID & NanoID', 'تولید UUID و NanoID', 'مولد UUID و NanoID'];
+T.textops = ['Text Transform', 'ویرایش و مرتب‌سازی متن', 'تحويل وفرز النصوص'];
+T.gradient = ['CSS Gradient', 'گرادینت CSS', 'تدرجات CSS'];
+T.csv = ['CSV Table Viewer', 'نمایشگر جدول CSV', 'عارض جداول CSV'];
+T.cron = ['Cron Inspector', 'مفسر Cron', 'محلل Cron'];
+T.imgcomp = ['Image Compressor', 'فشرده‌ساز تصویر', 'ضغط الصور'];
+T.g_racer = ['Neon Racer (Car)', 'مسابقه نئونی (ماشینی)', 'سباق النيون'];
+T.g_fight = ['Shadow Duel (Fight)', 'مبارزه سایه (مبارزه‌ای)', 'قتال الظل'];
+T.g_soccer = ['Pixel Pitch (Soccer)', 'فوتبال آرکید (فوتبالی)', 'كرة القدم'];
+T.g_shooter = ['Star Vanguard (Space)', 'مدافع فضا (اکشن)', 'حارس الفضاء'];
+T.g_snake = ['Cyber Snake', 'مار نئونی', 'ثعبان النيون'];
+T.g_breakout = ['Prism Breakout', 'آجرشکن نئونی', 'كسر الطوب'];
+T.g_2048 = ['2048 Neon', 'بازی ۲۰۴۸', 'لعبة 2048'];
+T.g_tetris = ['Block Drop (Tetris)', 'تتریس نئونی', 'تتريس النيون'];
+T.g_memory = ['Memory Match', 'تطبیق کارت (حافظه)', 'لعبة الذاكرة'];
+T.g_runner = ['Sky Dash (Jet)', 'جت نئونی (دونده)', 'اندفاع السماء'];
+T.tcat_games = ['Games', 'بازی‌ها', 'الألعاب'];
+T.wx_hdr_on = ['Show in header', 'نمایش در هدر', 'إظهار في الرأس'];
+T.wx_hdr_off = ['Hide from header', 'حذف از هدر', 'إخفاء من الرأس'];
+T.alm_dismiss = ['Dismiss', 'رد کردن / خاموش', 'إغلاق'];
+T.alm_snooze = ['Snooze 5 min', 'تعویق ۵ دقیقه‌ای', 'غفوة 5 د'];
+T.sec_desc_home = ['Launch apps, organize custom groups, and drag widgets freely.', 'اجرای سریع برنامه‌ها، مدیریت گروه‌ها و جابه‌جایی ویجت‌ها.', 'شغّل التطبيقات ونظّم المجموعات بسهولة.'];
+T.sec_desc_settings = ['Manage license, language, performance, header options, and backup.', 'مدیریت لایسنس، زبان، صرفه‌جویی سخت‌افزار، تنظیمات هدر و ریست.', 'إدارة الترخيص واللغة والأداء والنسخ الاحتياطي.'];
+T.sec_desc_browser = ['Fast tabbed browser with ad-blocker, vertical tabs, tab sleep, split view & built-in file explorer.', 'مرورگر سریع با مسدودساز تبلیغ، خواباندن تب‌های بیکار، نمای دوتایی و فایل منیجر داخلی.', 'متصفح سريع مع حاجب إعلانات وعرض مزدوج وإسبات التبويبات.'];
+T.sec_desc_dm = ['Multi-connection resumable download manager with speed graph, priority queue, SHA-256 verifier & night schedule.', 'دانلود منیجر چندکاناله با نمودار زنده سرعت، اولویت صف، بررسی SHA-256 و زمان‌بندی شبانه.', 'مدير تنزيلات متعدد الاتصالات مع جدول ليلي وفحص SHA-256.'];
+T.sec_desc_weather = ['Live multi-model forecast, air quality, radar maps & optional compact header widget.', 'پیش‌بینی زنده چندمدله، کیفیت هوا، رادار و نمایش اختیاری در نوار بالای برنامه.', 'توقعات طقس مباشرة وخرائط رادار وخيار إظهار في الشريط العلوي.'];
+T.sec_desc_video = ['Hardware-accelerated player with multi-audio switcher, dub track, 12-color folders & optional subtitles.', 'پخش‌کننده ویدیو با تغییر صدای داخلی/دوبله، رنگ‌بندی ۱۲ سطحی پوشه‌ها و زیرنویس اختیاری.', 'مشغل فيديو سريع مع تبديل الصوت والترجمة الاختيارية.'];
+T.sec_desc_music = ['Audio player with lyrics editor, 1,299 visual scenes & 12-color nested folder playlists.', 'پخش‌کننده موسیقی با ویرایشگر متن ترانه، ۱۲۹۹ افکت تصویری و پوشه‌بندی ۱۲ رنگ.', 'مشغل موسيقى مع كلمات الأغاني و1299 مؤثراً بصرياً.'];
+T.fx_cat_all = ['All', 'همه', 'الكل'];
+T.fx_cat_classic = ['Classic', 'کلاسیک', 'كلاسيكي'];
+T.fx_cat_art = ['Artistic (1020)', 'هنری (۱۰۲۰)', 'فني (1020)'];
+T.fx_cat_3d = ['3D (256)', 'سه‌بعدی (۲۵۶)', 'ثلاثي الأبعاد (256)'];
 T.calc = ['Calculator', 'ماشین‌حساب علمی', 'آلة حاسبة علمية'];
 T.units = ['Unit Converter', 'تبدیل واحدها', 'محوّل الوحدات'];
 T.base = ['Base Converter', 'تبدیل مبنای عدد', 'محوّل الأنظمة'];
@@ -355,15 +394,17 @@ const FOLDER_PALETTE = [
   '#a3e635', '#fb923c', '#e879f9', '#2dd4bf', '#818cf8', '#facc15'
 ];
 
-const CT_ICONS = ['folderSm', 'apps', 'games', 'favs', 'tools', 'video', 'music', 'browser', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar'];
+const CT_ICONS = ['folderSm', 'apps', 'games', 'favs', 'tools', 'video', 'music', 'browser', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar', 'bell', 'gamepad'];
 const CORE_TOOLS = [
   ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
   ['downloads', 'downloads', 'web'], ['weather', 'weather', 'sys'], ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys']
 ];
-const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || [])];
+const GAME_ITEMS = Object.keys((window.ESMAIRO_GAMES && window.ESMAIRO_GAMES.META) || {}).map(k => [k, 'gamepad', 'games']);
+const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []), ...GAME_ITEMS];
 const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
 const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
-const TOOL_CATS = ['all', 'media', 'web', 'prod', 'dev', 'math', 'sec', 'sys'];
+const GAME_KEYS = new Set(GAME_ITEMS.map(x => x[0]));
+const TOOL_CATS = ['all', 'games', 'media', 'web', 'prod', 'dev', 'math', 'sec', 'sys'];
 let toolCat = 'all', toolQ = '', ctSubTool = null;
 
 const DEF = () => ({
@@ -377,7 +418,7 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 4, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: -1, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'] }
+  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 8, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: -1, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
 });
 const DEFAULT_PRICING = {
   plans: [1, 3, 6, 9, 12],
@@ -960,16 +1001,18 @@ async function createCustomTabModal(existingCt = null) {
     ),
     [[t('cancel'), false], [t('save'), true, 'pr']]);
   if (!ok) return;
-  const nm = nameIn.value.trim(); if (!nm) return;
+  let nm = nameIn.value.trim();
+  if (!nm && selTools.size) nm = t([...selTools][0]);
+  if (!nm) { toast(t('ct_name')); return; }
   if (existingCt) {
     existingCt.name = nm; existingCt.icon = pickIc; existingCt.toolKeys = [...selTools];
-    save(); render(); return;
+    save(); toast('✓ ' + nm); render(); return;
   }
   const id = 'ct:' + Date.now();
   D.customTabs = Array.isArray(D.customTabs) ? D.customTabs : [];
   D.customTabs.push({ id, name: nm, icon: pickIc, itemIds: [], toolKeys: [...selTools] });
-  if (Array.isArray(D.s.navOrder)) D.s.navOrder.push(id);
-  tab = id; ctSubTool = null; save(); render();
+  D.s.navOrder = getOrderedNavIds().concat(id);
+  tab = id; ctSubTool = null; save(); toast('✓ ' + nm); render();
 }
 function customTabView(ct) {
   ct.itemIds = Array.isArray(ct.itemIds) ? ct.itemIds : [];
@@ -983,10 +1026,11 @@ function customTabView(ct) {
       : tk === 'weather' ? weatherView()
       : tk === 'look' ? lookView()
       : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tk)) ? window.ESMAIRO_TOOLS.renderTool(tk, { h, toast, lang: D.s.lang })
+      : (window.ESMAIRO_GAMES && GAME_KEYS.has(tk)) ? window.ESMAIRO_GAMES.renderGame(tk, { h, toast, lang: D.s.lang })
       : h('div', { class: 'empty' }, '—');
     return h('div', {},
       h('div', { class: 'tool-back-bar' },
-        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); ctSubTool = null; render(); } }, (rtl ? '→ ' : '← ') + ct.name),
+        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_GAMES) window.ESMAIRO_GAMES.clearCleanup(); ctSubTool = null; render(); } }, (rtl ? '→ ' : '← ') + ct.name),
         h('b', {}, t(tk))
       ),
       body
@@ -1548,8 +1592,8 @@ async function probeVideo(p, el) {
     const embMatch = S.embSubs.findIndex(s => { const l = (s.lang || '').toLowerCase(); return want.includes(l) || want.includes(l.slice(0, 2)) || want.includes(l.slice(0, 3)); });
     if (embMatch >= 0) ensureEmbSub(S, embMatch).catch(() => {});
   }
-  const hasAnySub = S.subs.length || S.embSubs.length;
-  S.msg = hasAnySub ? (r.skipped ? t('sub_img') : '') : ((!r.ffmpeg ? t('sub_noff') : t('sub_none')) + (r.skipped ? ' — ' + t('sub_img') : ''));
+  // NEVER show a permanent "No text subtitles found" banner over the video corner!
+  S.msg = '';
   paintSubs(); updUI('video');
 }
 
@@ -1707,18 +1751,36 @@ function popMenu(e, A) {
 const SLEEP = { t: 0 };
 function setSleep(m) { clearTimeout(SLEEP.t); if (m) { SLEEP.t = setTimeout(() => { ['music', 'video'].forEach(k => { if (MP[k].el) MP[k].el.pause(); }); toast(t('done')); }, m * 60000); toast(locDigits(m + ' min')); } else toast('✕'); }
 function scenePicker() {
-  return modal(t('fx_l'), close => {
+  return modal(t('fx_l') + ` (${locDigits(SENFX.count)})`, close => {
     const q = h('input', { placeholder: t('search') }), grid = h('div', { class: 'scg' });
+    let cat = 'all', cap = 120;
+    const catRow = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' });
     const pick = i => { D.s.fx = i; save(); close(null); render(); };
+    const drawCats = () => catRow.replaceChildren(...[['all', 'fx_cat_all'], ['classic', 'fx_cat_classic'], ['art', 'fx_cat_art'], ['3d', 'fx_cat_3d']].map(([k, l]) =>
+      h('button', { type: 'button', class: 'chip' + (cat === k ? ' on' : ''), onclick: () => { cat = k; cap = 120; drawCats(); draw(); } }, t(l))));
     const draw = () => {
       const f = q.value.trim().toLowerCase(), out = [];
-      const put = (i, label) => { if (!f || label.toLowerCase().includes(f)) out.push(h('button', { class: 'sc' + (D.s.fx === i ? ' on' : ''), onclick: () => pick(i) }, label)); };
-      put(-2, t('fx_auto')); put(-1, t('fx_off'));
-      for (let i = 0; i < SENFX.count; i++) put(i, fxName(i));
+      let matched = 0;
+      const put = (i, label) => {
+        if (f && !label.toLowerCase().includes(f)) return;
+        matched++;
+        if (out.length < cap) out.push(h('button', { class: 'sc' + (D.s.fx === i ? ' on' : ''), onclick: () => pick(i) }, label));
+      };
+      if (cat === 'all') { put(-2, t('fx_auto')); put(-1, t('fx_off')); }
+      for (let i = 0; i < SENFX.count; i++) {
+        const is3d = i >= 1043 || String(SENFX.meta[i]?.k || '').startsWith('x3d');
+        const isArt = !is3d && String(SENFX.meta[i]?.k || '').startsWith('gen');
+        if (cat === 'classic' && (is3d || isArt)) continue;
+        if (cat === 'art' && !isArt) continue;
+        if (cat === '3d' && !is3d) continue;
+        put(i, fxName(i));
+      }
+      if (matched > cap) out.push(h('button', { class: 'sc pr', onclick: () => { cap += 240; draw(); } }, `+ ${locDigits(matched - cap)}…`));
       grid.replaceChildren(...out);
     };
-    q.oninput = draw; draw();
-    return h('div', { class: 'frm' }, q, grid);
+    q.oninput = () => { cap = 120; draw(); };
+    drawCats(); draw();
+    return h('div', { class: 'frm' }, q, catRow, grid);
   }, [[t('cancel'), null]]);
 }
 
@@ -1776,15 +1838,26 @@ function ctlBar(k) {
 function toggleFsEl(id) { const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 function autoHide(el) {
   let t0 = 0;
-  // In fullscreen, ALWAYS hide cursor & controls after 2.5s of inactivity anywhere on the player (even paused or over controls!)
+  // In fullscreen, ALWAYS hide cursor & controls after 2.5s of inactivity anywhere on the player (including right after Alt+Tab return!)
   const hide = () => { if (document.fullscreenElement === el) el.classList.add('idle'); };
-  const wake = () => {
-    el.classList.remove('idle');
+  const arm = () => {
     clearTimeout(t0);
     if (document.fullscreenElement === el) t0 = setTimeout(hide, 2500);
   };
+  const wake = () => {
+    el.classList.remove('idle');
+    arm();
+  };
+  const onReturn = () => {
+    if (document.fullscreenElement === el) {
+      el.classList.remove('idle');
+      arm();
+    }
+  };
   ['mousemove', 'mousedown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(ev => el.addEventListener(ev, wake, { passive: true }));
   el.addEventListener('fullscreenchange', wake);
+  window.addEventListener('focus', onReturn);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) onReturn(); });
 }
 let FXSTOP = null;
 const fxName = i => { const m = SENFX.meta[i], k = 'fxn_' + m.k; return T[k] ? t(k) : (m.name || m.k); };
@@ -2282,23 +2355,43 @@ function brView() {
   const panel = k => () => { B2.panel = B2.panel === k ? null : k; save(); render(); };
   const url = h('input', { id: 'brurl', class: 'brurl', placeholder: t('b_ph'), onkeydown: e => { if (e.key === 'Enter') { const c = bcur(), v = e.target.value; if (c && c.kind === 'fs') fsGo(c, v.trim() === t('sys_thispc') ? '' : v.trim()); else { const u2 = toUrl(v); if (u2) navTo(u2); } e.target.blur(); } } });
   url.addEventListener('focus', () => url.select());
-  const bar = h('div', { class: 'brbar' }, nb(rt ? '▶' : '◀', () => wvDo(w => { if (w.canGoBack()) w.goBack(); }), 'Alt+←'), nb(rt ? '◀' : '▶', () => wvDo(w => { if (w.canGoForward()) w.goForward(); }), 'Alt+→'), nb('⟳', () => wvDo(w => w.reload()), 'Ctrl+R'),
-    nb('⌂', () => { const c = bcur(); if (c) { c.kind = 'web'; c.url = ''; paintBr(); } }), url, h('button', { id: 'brstar', class: 'rb sm', onclick: toggleBm, title: 'Ctrl+D' }, '☆'),
-    h('button', { id: 'brmedia', class: 'chip', title: t('b_media'), onclick: mediaMenu }, '📥 ' + BR.media.length),
-    h('button', { class: 'rb sm' + (B2.adblock ? ' on' : ''), title: t('b_blk'), onclick: () => { B2.adblock = !B2.adblock; api.adblock(B2.adblock); save(); render(); } }, '🛡 ', h('span', { id: 'brblk' }, String(BR.blk))),
-    nb(B2.cols === 2 ? '◫' : '▢', () => setCols(B2.cols === 2 ? 1 : 2), t('b_cols'), B2.cols === 2 ? 'on' : ''), nb('🗂️', () => newTab({ kind: 'fs' }), t('b_explorer')),
-    nb('📑', panel('bm'), t('b_bm'), B2.panel === 'bm' ? 'on' : ''), nb('📜', panel('hist'), t('b_hist'), B2.panel === 'hist' ? 'on' : ''), nb('🧭', panel('apps'), t('b_apps'), B2.panel === 'apps' ? 'on' : ''), nb('⬇', panel('dl'), t('b_dl'), B2.panel === 'dl' ? 'on' : ''), nb('⋯', brMenu));
-  const find = BR.find ? h('div', { class: 'brbar' }, h('input', { id: 'brfind', placeholder: t('b_find'), style: 'flex:1', onkeydown: e => {
+  const curTab = bcur(), isSec = curTab && curTab.url && /^https:/i.test(curTab.url);
+  const omni = h('div', { class: 'br-omni' },
+    h('span', { class: 'br-lock' + (isSec ? ' ok' : '') }, isSec ? '🔒' : '🌐'),
+    url,
+    h('button', { id: 'brstar', class: 'br-inbtn', onclick: toggleBm, title: 'Ctrl+D' }, '☆')
+  );
+  const bar = h('div', { class: 'brbar pro' },
+    h('div', { class: 'br-navgrp' },
+      nb(rt ? '▶' : '◀', () => wvDo(w => { if (w.canGoBack()) w.goBack(); }), 'Alt+←'),
+      nb(rt ? '◀' : '▶', () => wvDo(w => { if (w.canGoForward()) w.goForward(); }), 'Alt+→'),
+      nb('⟳', () => wvDo(w => w.reload()), 'Ctrl+R'),
+      nb('⌂', () => { const c = bcur(); if (c) { c.kind = 'web'; c.url = ''; paintBr(); } })
+    ),
+    omni,
+    h('div', { class: 'br-actgrp' },
+      h('button', { id: 'brmedia', class: 'chip br-pill', title: t('b_media'), onclick: mediaMenu }, '📥 ' + BR.media.length),
+      h('button', { class: 'chip br-pill' + (B2.adblock ? ' on' : ''), title: t('b_blk'), onclick: () => { B2.adblock = !B2.adblock; api.adblock(B2.adblock); save(); render(); } }, '🛡 ', h('span', { id: 'brblk' }, String(BR.blk))),
+      nb(B2.cols === 2 ? '◫' : '▢', () => setCols(B2.cols === 2 ? 1 : 2), t('b_cols'), B2.cols === 2 ? 'on' : ''),
+      nb('🗂️', () => newTab({ kind: 'fs' }), t('b_explorer')),
+      nb('📑', panel('bm'), t('b_bm'), B2.panel === 'bm' ? 'on' : ''),
+      nb('📜', panel('hist'), t('b_hist'), B2.panel === 'hist' ? 'on' : ''),
+      nb('🧭', panel('apps'), t('b_apps'), B2.panel === 'apps' ? 'on' : ''),
+      nb('⬇', panel('dl'), t('b_dl'), B2.panel === 'dl' ? 'on' : ''),
+      nb('⋯', brMenu)
+    )
+  );
+  const find = BR.find ? h('div', { class: 'brbar find' }, h('input', { id: 'brfind', placeholder: t('b_find'), style: 'flex:1', onkeydown: e => {
     if (e.key === 'Enter') wvDo(w => { if (e.target.value) w.findInPage(e.target.value, { forward: !e.shiftKey, findNext: true }); });
     if (e.key === 'Escape') { wvDo(w => w.stopFindInPage('clearSelection')); BR.find = false; render(); } } }), nb('✕', () => { wvDo(w => w.stopFindInPage('clearSelection')); BR.find = false; render(); })) : null;
-  const bms = B2.bm.length ? h('div', { class: 'bmbar' }, B2.bm.slice(0, 14).map(b => h('button', { class: 'chip', onclick: () => navTo(b.url) }, b.title.slice(0, 20)))) : null;
+  const bms = B2.bm.length ? h('div', { class: 'bmbar pro' }, B2.bm.slice(0, 14).map(b => h('button', { class: 'chip', onclick: () => navTo(b.url) }, b.title.slice(0, 22)))) : null;
   const act = p => () => { if (BR.ap !== p) { BR.ap = p; paintBr(); } };
   const panes = h('div', { class: 'panes' }, h('div', { id: 'bp0', class: 'bpane', onmousedown: act(0) }), B2.cols === 2 ? h('div', { id: 'bp1', class: 'bpane', onmousedown: act(1) }) : null, brPanel());
-  return h('div', { class: 'brw' + (B2.vt ? ' vt' : '') }, h('div', { id: 'brtabs', class: 'brtabs' }), h('div', { class: 'brmain' }, bar, find, bms, panes));
+  return h('div', { class: 'brw pro' + (B2.vt ? ' vt' : '') }, h('div', { id: 'brtabs', class: 'brtabs pro' }), h('div', { class: 'brmain' }, bar, find, bms, panes));
 }
 api.onBrOpen(u => { if (!isLicensed()) return; newTab({ url: u }); if (tab === 'browser') render(); });
 api.onMedia(m => { if (!BR.media.some(x => x.url === m.url)) { BR.media.unshift(m); BR.media.length = Math.min(BR.media.length, 15); const mb = $('#brmedia'); if (mb) mb.textContent = '📥 ' + BR.media.length; } });
-setInterval(() => { BR.tabs.forEach((x, i) => { if (x.wv && i !== BR.cur[0] && i !== BR.cur[1] && !x.loading && !x.audible && Date.now() - (x.at || 0) > 600000) { x.wv.remove(); x.wv = null; x.ready = false; } }); }, 60000);
+setInterval(() => { BR.tabs.forEach((x, i) => { if (x.wv && i !== BR.cur[0] && i !== BR.cur[1] && !x.loading && !x.audible && Date.now() - (x.at || 0) > 180000) { x.wv.remove(); x.wv = null; x.ready = false; } }); }, 30000);
 api.onBlocked(n => { BR.blk = n; const e = $('#brblk'); if (e) e.textContent = String(n); });
 document.addEventListener('keydown', e => {
   if (tab !== 'browser' || !e.ctrlKey || document.querySelector('.ov')) return; const k = e.key.toLowerCase();
@@ -2361,6 +2454,7 @@ function weatherView() {
   }
   const d = W.cache && W.cache.d, aq = W.cache && W.cache.aq;
   const head = h('div', { class: 'bar2' }, h('b', { class: 'wxh1' }, '📍 ' + (L.name || t('w_my'))), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_cur')),
+    h('button', { class: D.s.wxInHeader ? 'chip on' : 'chip', onclick: () => { D.s.wxInHeader = !D.s.wxInHeader; save(); render(); } }, (D.s.wxInHeader ? '✓ ' : '') + t(D.s.wxInHeader ? 'wx_hdr_off' : 'wx_hdr_on')),
     h('button', { title: t('w_save'), onclick: () => { if (!W.saved.some(x => x.lat === L.lat && x.lon === L.lon)) W.saved.push({ lat: L.lat, lon: L.lon, name: L.name }); save(); render(); } }, '★'),
     h('button', { onclick: () => { WX.err = ''; wxFetch(); } }, '⟳'), sel([['kmh', 'km/h'], ['ms', 'm/s'], ['mph', 'mph']], W.wu || 'kmh', v => { W.wu = v; save(); render(); }),
     sel([['avg', t('w_avg')], ['best', t('w_best')]], W.model || 'avg', v => { W.model = v; W.cache = null; save(); wxFetch(); }),
@@ -2509,9 +2603,12 @@ function paintDmSpark() {
   ctx2.clearRect(0, 0, w, hh);
   if (arr.length < 2) return;
   const mx = Math.max(1024, ...arr);
+  const grad = ctx2.createLinearGradient(0, 0, 0, hh);
+  grad.addColorStop(0, 'rgba(56,189,248,0.4)'); grad.addColorStop(1, 'rgba(56,189,248,0.0)');
   ctx2.beginPath();
-  arr.forEach((v, i) => { const x = i / (arr.length - 1) * w, y = hh - 4 - (v / mx) * (hh - 8); if (i === 0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y); });
-  ctx2.strokeStyle = '#38bdf8'; ctx2.lineWidth = 2; ctx2.stroke();
+  arr.forEach((v, i) => { const x = i / (arr.length - 1) * w, y = hh - 4 - (v / mx) * (hh - 10); if (i === 0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y); });
+  ctx2.strokeStyle = '#38bdf8'; ctx2.lineWidth = 2.2; ctx2.stroke();
+  ctx2.lineTo(w, hh); ctx2.lineTo(0, hh); ctx2.closePath(); ctx2.fillStyle = grad; ctx2.fill();
 }
 function paintDm() {
   const c = $('#dml'); if (!c) return; const list = dmFiltered(), sig = DMS.f + '|' + (DMS.q || '') + '|' + list.map(j => j.id + j.status + (j.prio || 0) + (j.hash ? 'h' : '') + (j.error || '')).join(',');
@@ -2521,20 +2618,42 @@ function paintDm() {
   paintDmSpark();
 }
 function dmView() {
-  const srch = h('input', { type: 'search', placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:220px', oninput: e => { DMS.q = e.target.value; paintDm(); } });
-  const bar = h('div', { class: 'bar2' },
-    h('button', { class: 'pr', onclick: dmAddDlg }, '＋ ' + t('dm_add')),
-    h('button', { onclick: () => dmCall('resumeall') }, '▶ ' + t('dm_resumeall')),
-    h('button', { onclick: () => dmCall('pauseall') }, '⏸ ' + t('dm_pauseall')),
-    h('button', { onclick: () => dmCall('clear') }, '🧹 ' + t('dm_clear')),
-    h('button', { onclick: async () => { const json = await api.dmExport(); if (api.saveTextFile) api.saveTextFile('downloads-queue.json', json); } }, '⤓ ' + t('dm_export')),
-    h('button', { onclick: dmSettings }, '⚙'),
-    srch,
-    h('span', { id: 'dmsum', class: 'pill' }));
+  const jobs = DMS.jobs || [];
+  const activeCnt = jobs.filter(j => j.status === 'downloading').length;
+  const queuedCnt = jobs.filter(j => j.status === 'queued').length;
+  const doneCnt = jobs.filter(j => j.status === 'completed').length;
+  const totSpd = jobs.reduce((a, j) => a + (j.status === 'downloading' ? j.speed || 0 : 0), 0);
+  const statCard = (lbl, val, cls = '') => h('div', { class: 'dm-stat ' + cls }, h('small', {}, lbl), h('b', { class: 'ltr-in' }, val));
+  const stats = h('div', { class: 'dm-stats' },
+    statCard(t('dm_downloading'), locDigits(activeCnt), 'ac'),
+    statCard('⚡ Speed', totSpd ? B(totSpd) + '/s' : '0 B/s', 'sp'),
+    statCard(t('dm_queued'), locDigits(queuedCnt)),
+    statCard(t('dm_completed'), locDigits(doneCnt), 'ok')
+  );
+  const srch = h('input', { type: 'search', placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:240px;flex:1', oninput: e => { DMS.q = e.target.value; paintDm(); } });
+  const bar = h('div', { class: 'dm-toolbar card' },
+    h('div', { class: 'bar2', style: 'margin:0' },
+      h('button', { class: 'pr', onclick: dmAddDlg }, '＋ ' + t('dm_add')),
+      h('button', { onclick: () => dmCall('resumeall') }, '▶ ' + t('dm_resumeall')),
+      h('button', { onclick: () => dmCall('pauseall') }, '⏸ ' + t('dm_pauseall')),
+      h('button', { onclick: () => dmCall('clear') }, '🧹 ' + t('dm_clear')),
+      h('button', { onclick: async () => { const json = await api.dmExport(); if (api.saveTextFile) api.saveTextFile('downloads-queue.json', json); } }, '⤓ ' + t('dm_export')),
+      h('button', { onclick: dmSettings }, '⚙'),
+      srch,
+      h('span', { id: 'dmsum', class: 'pill' })
+    )
+  );
   const chips = [['all', 'f_all'], ['active', 'dm_downloading'], ['queued', 'dm_queued'], ['done', 'dm_completed'], ['fail', 'dm_error']].map(([k, l]) => h('button', { class: 'chip' + (DMS.f === k ? ' on' : ''), onclick: () => { DMS.f = k; render(); } }, t(l)));
-  const schedInfo = DMS.cfg && DMS.cfg.sched && DMS.cfg.sched.on ? h('span', { class: 'pill' }, `🕒 ${DMS.cfg.sched.start || DMS.cfg.sched.time} → ${DMS.cfg.sched.end || '07:00'}`) : null;
+  const schedInfo = DMS.cfg && DMS.cfg.sched && DMS.cfg.sched.on ? h('span', { class: 'pill on' }, `🕒 ${DMS.cfg.sched.start || DMS.cfg.sched.time} → ${DMS.cfg.sched.end || '07:00'}`) : null;
   dmSig = ''; setTimeout(paintDm, 0);
-  return h('div', {}, bar, h('div', { class: 'bar2' }, chips, schedInfo), h('canvas', { id: 'dmspark', class: 'dm-spark', width: 640, height: 42 }), h('div', { class: 'card', id: 'dml' }));
+  return h('div', { class: 'dm-wrap' },
+    h('p', { class: 'ut-desc' }, t('sec_desc_dm')),
+    stats,
+    bar,
+    h('div', { class: 'card dm-spark-card' }, h('canvas', { id: 'dmspark', class: 'dm-spark', width: 800, height: 56 })),
+    h('div', { class: 'bar2' }, chips, schedInfo),
+    h('div', { class: 'card dm-list-card', id: 'dml' })
+  );
 }
 
 // ---------- Google sync (Drive appDataFolder) ----------
@@ -2691,20 +2810,124 @@ function toolsView() {
     locked ? freeProCompare() : null
   );
 }
-let _navDragId = null;
+// ---------- Global 3-Level Alarm Alert UI (Level 1: Full-screen cover, Level 2: Persistent top banner, Level 3: Toast/OS) ----------
+let _activeAlm = null;
+function showAlarmAlert(alm) {
+  if (!alm) return;
+  const lv = Number(alm.level) || 2;
+  if (lv === 3) {
+    toast('🔔 ' + alm.title);
+    if (window.api && window.api.notifyShow) window.api.notifyShow('ESMAIRO Hub — Alarm', alm.title);
+    if (window.ESMAIRO_ALARMS) { window.ESMAIRO_ALARMS.testSound(alm.sound, alm.customPath); setTimeout(() => window.ESMAIRO_ALARMS.stopSound(), 4500); }
+    return;
+  }
+  _activeAlm = alm;
+  if (window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.testSound(alm.sound, alm.customPath);
+  paintAlarmOverlay();
+}
+function dismissAlarm() {
+  if (window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.stopSound();
+  _activeAlm = null;
+  paintAlarmOverlay();
+}
+function snoozeAlarm() {
+  const a = _activeAlm;
+  dismissAlarm();
+  if (a) {
+    toast('⏰ +5m: ' + a.title);
+    setTimeout(() => showAlarmAlert(a), 5 * 60000);
+  }
+}
+function paintAlarmOverlay() {
+  let host = document.getElementById('alm-overlay-root');
+  if (!_activeAlm) { if (host) host.remove(); return; }
+  if (!host) { host = document.createElement('div'); host.id = 'alm-overlay-root'; document.body.append(host); }
+  const a = _activeAlm, isL1 = Number(a.level) === 1;
+  host.className = isL1 ? 'alm-l1' : 'alm-l2';
+  host.replaceChildren(
+    h('div', { class: 'alm-box' },
+      h('div', { class: 'alm-ic' }, '🔔'),
+      h('div', { class: 'alm-txt' },
+        h('b', {}, a.title),
+        h('small', {}, isL1 ? 'CRITICAL ALARM · Level 1' : 'REMINDER · Level 2')
+      ),
+      h('div', { class: 'alm-acts' },
+        h('button', { onclick: snoozeAlarm }, '⏰ ' + t('alm_snooze')),
+        h('button', { class: 'pr', onclick: dismissAlarm }, '✓ ' + t('alm_dismiss'))
+      )
+    )
+  );
+  localizeTree(host);
+}
+
+let _navDragState = null;
+function startNavPointerDrag(ev, id, rowEl, navEl) {
+  if (ev.button !== 0 || ev.target.closest('.nav-mv-btn')) return;
+  const startY = ev.clientY;
+  let moved = false, dropTargetId = null, dropAfter = false;
+  const onMove = e => {
+    if (!moved && Math.abs(e.clientY - startY) < 6) return;
+    moved = true;
+    rowEl.classList.add('dragging');
+    navEl.querySelectorAll('.nav-item').forEach(el => el.classList.remove('drag-before', 'drag-after'));
+    const els = [...navEl.querySelectorAll('.nav-item')].filter(el => el.dataset.nid && el.dataset.nid !== id);
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (e.clientY >= r.top && e.clientY <= r.bottom) {
+        dropTargetId = el.dataset.nid;
+        dropAfter = e.clientY > r.top + r.height / 2;
+        el.classList.add(dropAfter ? 'drag-after' : 'drag-before');
+        break;
+      }
+    }
+  };
+  const onUp = () => {
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    rowEl.classList.remove('dragging');
+    navEl.querySelectorAll('.nav-item').forEach(el => el.classList.remove('drag-before', 'drag-after'));
+    if (moved && dropTargetId && dropTargetId !== id) {
+      _navDragState = { ignoreClickAt: Date.now() };
+      const list = getOrderedNavIds();
+      const si = list.indexOf(id);
+      if (si >= 0) list.splice(si, 1);
+      let di = list.indexOf(dropTargetId);
+      if (di < 0) list.push(id);
+      else list.splice(dropAfter ? di + 1 : di, 0, id);
+      D.s.navOrder = list; save(); render();
+    }
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+function wxHeaderPill() {
+  if (!D.s.wxInHeader || !D.weather || !D.weather.loc) return null;
+  const d = D.weather.cache && D.weather.cache.d;
+  if (!d || !d.current) {
+    if (!WX.busy && !WX.err) wxFetch();
+    return h('button', { class: 'wx-pill', onclick: () => { tab = 'weather'; render(); } }, '⛅ ' + (D.weather.loc.name || t('weather')).split(',')[0]);
+  }
+  const c = d.current, [em] = WC(c.weather_code);
+  return h('button', { class: 'wx-pill', title: D.weather.loc.name || t('weather'), onclick: () => { tab = 'weather'; render(); } },
+    em, ' ', h('b', { class: 'ltr-in' }, temp(c.temperature_2m)), ' ',
+    h('small', {}, (D.weather.loc.name || '').split(',')[0])
+  );
+}
 function render() {
   const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
   if ((TOOL_KEYS.has(tab) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
-  if (tab !== 'music' && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
+  if (tab !== 'music' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'music') && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
   if (!EXTRA_TOOL_KEYS.has(tab) && !(activeCustomTab && ctSubTool && EXTRA_TOOL_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
+  if (!GAME_KEYS.has(tab) && !(activeCustomTab && ctSubTool && GAME_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_GAMES) window.ESMAIRO_GAMES.clearCleanup();
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
+    h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_GAMES) window.ESMAIRO_GAMES.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
     h('b', {}, t(tab))
   ) : null;
+  const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
   const content = tab === 'home' ? home()
     : tab === 'tools' ? toolsView()
     : tab === 'settings' ? settings()
@@ -2715,41 +2938,68 @@ function render() {
     : tab === 'weather' ? weatherView()
     : tab === 'look' ? lookView()
     : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tab)) ? window.ESMAIRO_TOOLS.renderTool(tab, { h, toast, lang: D.s.lang })
+    : (window.ESMAIRO_GAMES && GAME_KEYS.has(tab)) ? window.ESMAIRO_GAMES.renderGame(tab, { h, toast, lang: D.s.lang })
     : activeCustomTab ? customTabView(activeCustomTab)
     : home();
   const activeNav = inSubTool ? 'tools' : tab;
   const activeIsBr = tab === 'browser' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'browser');
   const activeIsWx = tab === 'weather' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'weather');
-  const main = h('main', { class: activeIsBr ? 'br' : '' }, backBar, content);
+  const main = h('main', { class: activeIsBr ? 'br' : '' }, backBar, (secDescKey && !activeIsBr) ? h('p', { class: 'sec-desc' }, t(secDescKey)) : null, content);
   const orderedIds = getOrderedNavIds();
-  const navBtn = (id, ic, label, lockedFlag, extraMenu) => h('button', {
-    class: activeNav === id ? 'on' : '',
-    title: label,
-    draggable: true,
-    ondragstart: e => { _navDragId = id; try { e.dataTransfer.setData('text/plain', id); } catch {} },
-    ondragover: e => { if (_navDragId && _navDragId !== id) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); } },
-    ondragleave: e => e.currentTarget.classList.remove('drag-over'),
-    ondrop: e => { e.preventDefault(); e.currentTarget.classList.remove('drag-over'); reorderNavTab(_navDragId, id); _navDragId = null; },
-    ondragend: () => { _navDragId = null; },
-    oncontextmenu: e => {
-      e.preventDefault();
-      const idx = orderedIds.indexOf(id);
-      const items = [];
-      if (idx > 0) items.push(['↑ ' + t('ct_move_up'), () => moveNavTab(id, -1)]);
-      if (idx < orderedIds.length - 1) items.push(['↓ ' + t('ct_move_down'), () => moveNavTab(id, 1)]);
-      if (extraMenu) items.push(...extraMenu);
-      if (items.length) popMenu(e, items);
+  const navEl = h('nav', { class: D.s.sb ? '' : 'mini' });
+  const navBtn = (id, ic, label, lockedFlag, extraMenu, ctObj) => {
+    const idx = orderedIds.indexOf(id);
+    const el = h('div', {
+      role: 'button',
+      tabindex: 0,
+      'data-nid': id,
+      class: 'nav-item' + (activeNav === id ? ' on' : ''),
+      title: label,
+      onpointerdown: e => startNavPointerDrag(e, id, el, navEl),
+      oncontextmenu: e => {
+        e.preventDefault();
+        const items = [];
+        if (idx > 0) items.push(['↑ ' + t('ct_move_up'), () => moveNavTab(id, -1)]);
+        if (idx < orderedIds.length - 1) items.push(['↓ ' + t('ct_move_down'), () => moveNavTab(id, 1)]);
+        if (extraMenu) items.push(...extraMenu);
+        if (items.length) popMenu(e, items);
+      },
+      onclick: () => {
+        if (_navDragState && Date.now() - _navDragState.ignoreClickAt < 250) return;
+        ctSubTool = null; tab = id; q = ''; render();
+      }
     },
-    onclick: () => { ctSubTool = null; tab = id; q = ''; render(); }
-  }, uiEl(ic, 'nav-ic'), h('span', { class: 'l' }, label), lockedFlag ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null);
+      D.s.sb ? h('span', { class: 'nav-grip', title: 'Drag to reorder' }, '⋮⋮') : null,
+      uiEl(ic, 'nav-ic'),
+      h('span', { class: 'l' }, label),
+      lockedFlag ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null,
+      D.s.sb ? h('span', { class: 'nav-mv-grp' },
+        idx > 0 ? h('button', { class: 'nav-mv-btn', title: t('ct_move_up'), onclick: e => { e.stopPropagation(); moveNavTab(id, -1); } }, '▲') : null,
+        idx < orderedIds.length - 1 ? h('button', { class: 'nav-mv-btn', title: t('ct_move_down'), onclick: e => { e.stopPropagation(); moveNavTab(id, 1); } }, '▼') : null
+      ) : null
+    );
+    // Show custom tab's attached tools right beneath it in the sidebar!
+    if (ctObj && D.s.sb && Array.isArray(ctObj.toolKeys) && ctObj.toolKeys.length && activeNav === id) {
+      return h('div', { class: 'nav-group' }, el,
+        h('div', { class: 'nav-subtools' }, ctObj.toolKeys.filter(tk => TOOL_KEYS.has(tk)).map(tk => {
+          const meta = TOOLS_ITEMS.find(x => x[0] === tk);
+          return h('button', {
+            class: 'nav-sub-btn' + (ctSubTool && ctSubTool.ctId === ctObj.id && ctSubTool.tool === tk ? ' on' : ''),
+            onclick: e => { e.stopPropagation(); tab = ctObj.id; ctSubTool = { ctId: ctObj.id, tool: tk }; render(); }
+          }, uiEl(meta ? meta[1] : 'tools', 'nav-ic'), h('span', {}, t(tk)));
+        }))
+      );
+    }
+    return el;
+  };
   const navEls = orderedIds.map(id => {
     const bi = TABS.find(x => x[0] === id);
-    if (bi) return navBtn(bi[0], bi[1], t(bi[0]), bi[0] === 'tools' && !isLicensed(), null);
+    if (bi) return navBtn(bi[0], bi[1], t(bi[0]), bi[0] === 'tools' && !isLicensed(), null, null);
     const ct = (D.customTabs || []).find(x => x.id === id);
     if (ct) return navBtn(ct.id, ct.icon || 'folderSm', ct.name, false, [
       [t('ct_edit'), () => createCustomTabModal(ct)],
       [t('ct_del'), async () => { if (await yes(t('ct_del_q'))) { D.customTabs = D.customTabs.filter(x => x.id !== ct.id); if (Array.isArray(D.s.navOrder)) D.s.navOrder = D.s.navOrder.filter(x => x !== ct.id); if (tab === ct.id) tab = 'home'; save(); render(); } }]
-    ]);
+    ], ct);
     return null;
   }).filter(Boolean);
   const addTabBtn = h('button', {
@@ -2757,17 +3007,21 @@ function render() {
     title: isLicensed() ? t('ct_add') : t('ct_pro_only'),
     onclick: () => createCustomTabModal()
   }, uiEl('plus', 'nav-ic'), h('span', { class: 'l' }, t('ct_add')), !isLicensed() ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null);
+  navEl.append(
+    h('button', { class: 'nav-tgl', onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, uiEl('menu')),
+    ...navEls,
+    h('div', { class: 'nav-sep' }),
+    addTabBtn
+  );
   $('#app').replaceChildren(
     h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
       h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? t('cmp_pro') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
+      wxHeaderPill(),
       isLicensed() ? h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
-    h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { class: 'nav-tgl', onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, uiEl('menu')),
-      navEls,
-      h('div', { class: 'nav-sep' }),
-      addTabBtn), main);
+    navEl, main);
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); if (isLicensed()) paintMon();
   localizeTree($('#app'));
@@ -2799,8 +3053,17 @@ if (!saved) save();
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
 api.monStatic().then(i => { monInfo = i || {}; if (isLicensed()) paintMon(); });
 api.onMon(m => { mon = m; if (isLicensed()) paintMon(); });
-setInterval(tickClock, 1000);
-addEventListener('focus', async () => { boot = await api.boot(); if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5, maxFreeGroups: boot.maxFreeGroups || 1 }; if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding }; api.brandingRefresh().catch(() => {}); if (tab === 'home' || tab === 'settings') render(); });
+setInterval(() => { if (!document.hidden) tickClock(); }, 1000);
+if (window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.startDaemon(showAlarmAlert);
+let _lastFocusSync = 0;
+addEventListener('focus', async () => {
+  if (Date.now() - _lastFocusSync < 60000) return;
+  _lastFocusSync = Date.now();
+  boot = await api.boot();
+  if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5, maxFreeGroups: boot.maxFreeGroups || 1 };
+  if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
+  api.brandingRefresh().catch(() => {});
+});
 render(); applyEco(); api.appReady();
 api.apps().then(async () => { boot = await api.boot(); render(); });
 })();

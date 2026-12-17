@@ -182,7 +182,7 @@
       if (!alive || !canvas.isConnected) { alive = false; return; }
       raf = requestAnimationFrame(loop);
       if (document.hidden) return;
-      const live = !playing || playing(), fps = live ? (window.SEN_ECO ? 15 : 26) : 2;
+      const live = !playing || playing(), fps = live ? (window.SEN_ECO ? 12 : 22) : 0.5;
       if (now - last < 1000 / fps) return;
       const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
       if (live) tt += dt * M.s;
