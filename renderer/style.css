@@ -65,6 +65,76 @@ body{font:calc(14px*var(--fz)) 'Estedad','Segoe UI',Tahoma,sans-serif;background
   background-size:auto,auto,auto,28px 28px,auto;
   background-attachment:fixed;
 }
+:root[data-wp=cybergrid][data-t=dark] body{
+  background:
+    linear-gradient(rgba(34,211,238,.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168,85,247,.09) 1px, transparent 1px),
+    radial-gradient(900px 520px at 50% -10%, rgba(34,211,238,.22), transparent 60%),
+    radial-gradient(820px 540px at 85% 110%, rgba(236,72,153,.18), transparent 60%),
+    linear-gradient(165deg,#040514 0%,#0f0b30 55%,#050718 100%);
+  background-size:36px 36px,36px 36px,auto,auto,auto;
+  background-attachment:fixed;
+}
+:root[data-wp=midnight][data-t=dark] body{
+  background:
+    repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 1px, transparent 1px 10px),
+    radial-gradient(960px 540px at 18% -12%, rgba(37,99,235,.22), transparent 58%),
+    radial-gradient(820px 500px at 90% 108%, rgba(56,189,248,.12), transparent 58%),
+    linear-gradient(155deg,#020617 0%,#0b132b 54%,#030712 100%);
+  background-attachment:fixed;
+}
+:root[data-wp=oceanic][data-t=dark] body{
+  background:
+    radial-gradient(1080px 580px at 12% -10%, rgba(20,184,166,.24), transparent 58%),
+    radial-gradient(960px 560px at 88% 106%, rgba(14,165,233,.22), transparent 60%),
+    linear-gradient(160deg,#021019 0%,#062c43 52%,#02131c 100%);
+  background-attachment:fixed;
+}
+:root[data-wp=crimson][data-t=dark] body{
+  background:
+    radial-gradient(1000px 540px at 16% -10%, rgba(225,29,72,.22), transparent 58%),
+    radial-gradient(880px 520px at 88% 110%, rgba(244,63,94,.14), transparent 60%),
+    linear-gradient(155deg,#0b0406 0%,#26080f 52%,#090407 100%);
+  background-attachment:fixed;
+}
+:root[data-wp=dune][data-t=dark] body{
+  background:
+    radial-gradient(1100px 560px at 20% -8%, rgba(245,158,11,.24), transparent 58%),
+    radial-gradient(940px 540px at 86% 108%, rgba(217,119,6,.18), transparent 60%),
+    linear-gradient(165deg,#130c05 0%,#2b1b0a 52%,#0d0805 100%);
+  background-attachment:fixed;
+}
+:root[data-wp=sakura][data-t=dark] body{
+  background:
+    radial-gradient(1060px 580px at 12% -10%, rgba(244,114,182,.24), transparent 58%),
+    radial-gradient(980px 560px at 88% 104%, rgba(139,92,246,.22), transparent 60%),
+    linear-gradient(165deg,#120718 0%,#2c1038 52%,#0b0714 100%);
+  background-attachment:fixed;
+}
+/* Wallpaper photo backdrop (0% idle CPU, zero extra blur) */
+#wp-bg,#wp-dim{display:none;position:fixed;inset:0;pointer-events:none}
+#wp-bg{z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat}
+#wp-dim{z-index:1}
+#app{position:relative;z-index:2}
+html.has-photo-wp{--tx:#f1f5f9;--mu:#cbd5e1;--pn:rgba(10,16,30,.74)}
+html.has-photo-wp body{background:#030712 !important;color:#f1f5f9}
+html.has-photo-wp header,html.has-photo-wp nav,html.has-photo-wp .wg,html.has-photo-wp .card,html.has-photo-wp .mpanel,html.has-photo-wp .launch-hero{background:rgba(10,16,30,.72) !important;border-color:rgba(148,163,184,.24) !important}
+html.has-photo-wp .mob-vitals{background:rgba(10,16,30,.82) !important}
+/* Wallpaper Studio UI */
+.wp-mode-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.wp-mode-bar button{flex:1;min-width:140px;font-weight:600;padding:8px 12px}
+.wp-photo-box{display:flex;flex-direction:column;gap:4px}
+.wp-prev-big{position:relative;height:176px;border-radius:var(--r);overflow:hidden;border:1px solid var(--bd);background:linear-gradient(135deg,#081226,#1e293b);background-size:cover;background-position:center;display:flex;align-items:flex-end}
+.wp-prev-shade{position:absolute;inset:0;pointer-events:none}
+.wp-prev-meta{position:relative;z-index:1;padding:10px 12px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:#f8fafc;text-shadow:0 1px 6px rgba(0,0,0,.75)}
+.wp-status{padding:7px 10px;border-radius:9px;font-size:12px;font-weight:600;margin-top:6px;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.35);color:#6ee7b7}
+.wp-status.err{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.4);color:#fcd34d}
+.wp-sub{font-size:12px;font-weight:700;color:var(--mu);margin:6px 0 6px}
+.wp-cats,.wp-qual-bar{display:flex;flex-wrap:wrap;gap:6px}
+.wp-cat{padding:5px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--bd);background:rgba(148,163,184,.08);color:var(--tx)}
+.wp-cat.on{background:var(--ac,#2563eb);border-color:var(--ac,#2563eb);color:var(--actx,#fff)}
+.wp-cat.custom{border-style:dashed}
+.wp-sched{padding:10px;border-radius:10px;border:1px solid var(--bd);background:rgba(148,163,184,.05);margin-bottom:4px}
 /* ===== Sleek Home Launcher Hero Strip ===== */
 .launch-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px;padding:15px 18px;border-radius:calc(var(--r) + 4px);background:linear-gradient(135deg,color-mix(in srgb,var(--pn) 84%,transparent),color-mix(in srgb,var(--ac) 11%,var(--pn) 76%));border:1px solid color-mix(in srgb,var(--ac) 28%,var(--bd));box-shadow:0 12px 34px -18px rgba(2,6,23,.55);-webkit-backdrop-filter:blur(var(--bl)) saturate(1.25);backdrop-filter:blur(var(--bl)) saturate(1.25)}
 .launch-hero-l{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -804,10 +874,14 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
   }
   [data-nav=bottom] #app{grid-template-rows:calc(52px + env(safe-area-inset-top,0px)) 28px minmax(0,1fr) auto !important}
   [data-nav=top] #app{grid-template-rows:calc(52px + env(safe-area-inset-top,0px)) 28px auto minmax(0,1fr) !important}
-  .mob-vitals{grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0 10px;height:28px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:var(--pn,#0e1628);border-bottom:1px solid var(--bd);font-size:11px;font-weight:700;cursor:pointer;z-index:19}
+  header{grid-row:1 !important;grid-column:1/-1 !important}
+  .mob-vitals{grid-row:2 !important;grid-column:1/-1 !important;display:flex;align-items:center;gap:6px;padding:0 10px;height:28px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:var(--pn,#0e1628);border-bottom:1px solid var(--bd);font-size:11px;font-weight:700;cursor:pointer;z-index:19}
   .mob-vitals::-webkit-scrollbar{display:none}
-  [data-nav=top] nav{grid-row:3 !important}
-  [data-nav=bottom] nav{grid-column:1;grid-row:4 !important}
+  main{grid-row:3 !important;grid-column:1/-1 !important}
+  [data-nav=top] nav{grid-row:3 !important;grid-column:1/-1 !important}
+  [data-nav=top] main{grid-row:4 !important;grid-column:1/-1 !important}
+  [data-nav=bottom] main{grid-row:3 !important;grid-column:1/-1 !important}
+  [data-nav=bottom] nav{grid-column:1/-1 !important;grid-row:4 !important}
   .mob-vitals span{padding:2px 8px;border-radius:99px;background:rgba(148,163,184,.14);color:var(--tx);white-space:nowrap;flex:none}
   .mob-vitals span.cool{background:rgba(16,185,129,.16);color:#34d399}
   .mob-vitals span.warm{background:rgba(245,158,11,.18);color:#fbbf24}
@@ -906,9 +980,21 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
  * backdrop-filter blur + background-attachment:fixed + heavy canvases/video.
  * Also supplies crisp solid fallbacks for older Android WebViews without color-mix(). */
 html.is-android,html.is-android body{
-  background:var(--bg,#070d19) !important;
   background-attachment:scroll !important;
   color:var(--tx,#eff4ff);
+}
+html.is-android:not(.has-photo-wp) body{
+  background-color:var(--bg,#070d19);
+}
+html.is-android .card,html.is-android .wg,html.is-android .launch-hero{
+  background:rgba(14,22,40,.88);
+}
+html.is-android.has-photo-wp .card,
+html.is-android.has-photo-wp .wg,
+html.is-android.has-photo-wp .launch-hero,
+html.is-android.has-photo-wp header,
+html.is-android.has-photo-wp nav{
+  background:rgba(8,14,26,.76) !important;
 }
 html.is-android header,
 html.is-android nav,

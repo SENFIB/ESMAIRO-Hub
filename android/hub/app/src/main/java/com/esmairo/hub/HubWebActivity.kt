@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
@@ -82,6 +83,7 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -118,6 +120,8 @@ class HubWebActivity : AppCompatActivity() {
         private const val BASE_URL = "https://$APP_HOST/assets/hub/index.html"
         private const val MEDIA_PROXY_PATH = "/__esmairo_uri"
         private const val APP_ICON_PATH = "/__esmairo_icon"
+        private const val WALLPAPER_PROXY_PATH = "/__esmairo_wp"
+        private const val WALLPAPER_FILE = "esmairo_wp.jpg"
         private const val DEFAULT_DARK_BG = "#070d19"
         private const val LINK_DEFAULT_PORT = 48250
     }
@@ -153,7 +157,7 @@ class HubWebActivity : AppCompatActivity() {
     private val cachedCpuThermalPaths = ArrayList<String>()
     private val cachedGpuThermalPaths = ArrayList<String>()
     private val monPushRunning = AtomicBoolean(false)
-    private val iconCache = object : LruCache<String, ByteArray>(2 * 1024 * 1024) {
+    private val iconCache = object : LruCache<String, ByteArray>(1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
     private var immersiveActive: Boolean = false
@@ -1008,7 +1012,10 @@ class HubWebActivity : AppCompatActivity() {
             textZoom = 100
             cacheMode = WebSettings.LOAD_DEFAULT
             setSupportMultipleWindows(false)
-            userAgentString = "$userAgentString ESMAIROHubAndroid/2.8"
+            userAgentString = "$userAgentString ESMAIROHubAndroid/2.15"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try { wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true) } catch (_: Exception) { }
         }
 
         wv.addJavascriptInterface(AndroidHubBridge(), "EsmairoAndroidHub")
@@ -1133,6 +1140,9 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 if (uri.host == APP_HOST && uri.path == APP_ICON_PATH) {
                     return serveAppIcon(uri)
+                }
+                if (uri.host == APP_HOST && uri.path == WALLPAPER_PROXY_PATH) {
+                    return serveWallpaper()
                 }
                 if (uri.host == APP_HOST && uri.path == "/assets/hub/android-shim.js") {
                     return WebResourceResponse(
@@ -1507,7 +1517,7 @@ class HubWebActivity : AppCompatActivity() {
                 cached
             } else {
                 val d = packageManager.getApplicationIcon(pkg)
-                val size = 44
+                val size = 36
                 val origBmp = (d as? BitmapDrawable)?.bitmap
                 val bmp = if (origBmp != null) {
                     Bitmap.createScaledBitmap(origBmp, size, size, true)
@@ -1520,7 +1530,7 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 val bos = ByteArrayOutputStream()
                 val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.PNG
-                bmp.compress(fmt, 80, bos)
+                bmp.compress(fmt, 72, bos)
                 if (bmp !== origBmp) bmp.recycle()
                 val arr = bos.toByteArray()
                 iconCache.put(pkg, arr)
@@ -1538,6 +1548,165 @@ class HubWebActivity : AppCompatActivity() {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun wallpaperFile(): File = File(filesDir, WALLPAPER_FILE)
+
+    private fun serveWallpaper(): WebResourceResponse? {
+        return try {
+            val f = wallpaperFile()
+            if (!f.exists() || f.length() < 64L) return null
+            WebResourceResponse(
+                "image/jpeg",
+                null,
+                200,
+                "OK",
+                mapOf("Cache-Control" to "no-store"),
+                FileInputStream(f)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeDownsampledWallpaper(raw: ByteArray, maxDimRaw: Int): JSONObject {
+        val maxDim = maxDimRaw.coerceIn(720, 3200)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+        val srcW = bounds.outWidth
+        val srcH = bounds.outHeight
+        if (srcW <= 0 || srcH <= 0) {
+            return JSONObject().put("ok", false).put("error", "Invalid image")
+        }
+        var sample = 1
+        while (srcW / sample > maxDim * 2 || srcH / sample > maxDim * 2) sample *= 2
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        var bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size, opts)
+            ?: return JSONObject().put("ok", false).put("error", "Decode failed")
+        val maxSide = Math.max(bmp.width, bmp.height)
+        if (maxSide > maxDim) {
+            val ratio = maxDim.toFloat() / maxSide.toFloat()
+            val nw = Math.max(1, (bmp.width * ratio).toInt())
+            val nh = Math.max(1, (bmp.height * ratio).toInt())
+            val scaled = Bitmap.createScaledBitmap(bmp, nw, nh, true)
+            if (scaled !== bmp) {
+                bmp.recycle()
+                bmp = scaled
+            }
+        }
+        val tmp = File(filesDir, "$WALLPAPER_FILE.tmp")
+        val dst = wallpaperFile()
+        FileOutputStream(tmp).use { out ->
+            bmp.compress(Bitmap.CompressFormat.JPEG, 86, out)
+        }
+        val fw = bmp.width
+        val fh = bmp.height
+        bmp.recycle()
+        if (tmp.length() < 128L) {
+            tmp.delete()
+            return JSONObject().put("ok", false).put("error", "Empty image")
+        }
+        if (dst.exists()) dst.delete()
+        if (!tmp.renameTo(dst)) {
+            tmp.copyTo(dst, overwrite = true)
+            tmp.delete()
+        }
+        val ts = System.currentTimeMillis()
+        return JSONObject()
+            .put("ok", true)
+            .put("url", "https://$APP_HOST$WALLPAPER_PROXY_PATH?t=$ts")
+            .put("bytes", dst.length())
+            .put("w", fw)
+            .put("h", fh)
+    }
+
+    private fun resolveWpDone(id: String, json: JSONObject) {
+        val safeId = JSONObject.quote(id)
+        val lit = json.toString()
+        webView?.post {
+            webView?.evaluateJavascript("window.__esmairoWpDone && window.__esmairoWpDone($safeId, $lit);", null)
+        }
+    }
+
+    private fun downloadWallpaperAsync(id: String, rawUrl: String, maxDim: Int) {
+        Thread {
+            val res = try {
+                if (!rawUrl.startsWith("https://") && !rawUrl.startsWith("http://")) {
+                    JSONObject().put("ok", false).put("error", "Bad URL")
+                } else {
+                    var currentUrl = rawUrl
+                    var bytes: ByteArray? = null
+                    for (hop in 0 until 5) {
+                        val conn = URL(currentUrl).openConnection() as HttpURLConnection
+                        conn.instanceFollowRedirects = true
+                        conn.connectTimeout = 12000
+                        conn.readTimeout = 25000
+                        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.15")
+                        conn.setRequestProperty("Accept", "image/avif,image/webp,image/jpeg,image/png,*/*")
+                        val code = conn.responseCode
+                        if (code in 300..399) {
+                            val loc = conn.getHeaderField("Location")
+                            conn.disconnect()
+                            if (loc.isNullOrBlank()) break
+                            currentUrl = URL(URL(currentUrl), loc).toString()
+                            continue
+                        }
+                        if (code !in 200..299) {
+                            conn.disconnect()
+                            break
+                        }
+                        val ctype = (conn.contentType ?: "").lowercase()
+                        if (ctype.isNotBlank() && !ctype.startsWith("image/") && !ctype.contains("octet-stream")) {
+                            conn.disconnect()
+                            break
+                        }
+                        val bos = ByteArrayOutputStream()
+                        val buf = ByteArray(16384)
+                        var total = 0
+                        val maxRaw = 24 * 1024 * 1024
+                        conn.inputStream.use { inp ->
+                            while (true) {
+                                val r = inp.read(buf)
+                                if (r <= 0) break
+                                total += r
+                                if (total > maxRaw) throw IllegalStateException("Image too large")
+                                bos.write(buf, 0, r)
+                            }
+                        }
+                        conn.disconnect()
+                        bytes = bos.toByteArray()
+                        break
+                    }
+                    if (bytes == null || bytes.size < 512) {
+                        JSONObject().put("ok", false).put("error", "Download failed")
+                    } else {
+                        writeDownsampledWallpaper(bytes, maxDim)
+                    }
+                }
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Network error")
+            }
+            resolveWpDone(id, res)
+        }.start()
+    }
+
+    private fun saveWallpaperDataUrlAsync(id: String, dataUrl: String, maxDim: Int) {
+        Thread {
+            val res = try {
+                val comma = dataUrl.indexOf(',')
+                if (comma < 0) JSONObject().put("ok", false).put("error", "Invalid file")
+                else {
+                    val raw = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
+                    writeDownsampledWallpaper(raw, maxDim)
+                }
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Decode error")
+            }
+            resolveWpDone(id, res)
+        }.start()
     }
 
     private fun saveDataUrl(dataUrl: String, name: String) {
@@ -1688,6 +1857,11 @@ class HubWebActivity : AppCompatActivity() {
   const monCbs = [];
   window.__esmairoOnMon = (m) => monCbs.forEach(cb => { try { cb(m); } catch {} });
   const pickWaiters = {};
+  const wpWaiters = Object.create(null);
+  window.__esmairoWpDone = (id, res) => {
+    const fn = wpWaiters[id];
+    if (fn) { delete wpWaiters[id]; fn(res || { ok: false }); }
+  };
   window.__esmairoPickDone = (id, res) => {
     const fn = pickWaiters[id];
     if (fn) { delete pickWaiters[id]; fn(res); }
@@ -1782,6 +1956,18 @@ class HubWebActivity : AppCompatActivity() {
     openNativePlayer: (u, title, listJson, idx) => { try { B.openNativePlayerEx(String(u || ''), String(title || ''), String(listJson || ''), Number(idx || 0)); } catch {} return okP(true); },
     setFullscreenMode: (on, landscape) => { try { B.setFullscreenMode(Boolean(on), Boolean(landscape)); } catch {} return okP(true); },
     trimAppMemory: () => okP(parse(B.trimAppMemory(), { ok: true })),
+    cacheWallpaper: (url, maxDim) => new Promise(resolve => {
+      const id = 'w' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      wpWaiters[id] = resolve;
+      try { B.cacheWallpaperAsync(id, String(url || ''), Number(maxDim || 1920)); } catch { delete wpWaiters[id]; resolve({ ok: false }); }
+    }),
+    saveWallpaperDataUrl: (dataUrl, maxDim) => new Promise(resolve => {
+      const id = 'wl' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      wpWaiters[id] = resolve;
+      try { B.saveWallpaperDataUrlAsync(id, String(dataUrl || ''), Number(maxDim || 1920)); } catch { delete wpWaiters[id]; resolve({ ok: false }); }
+    }),
+    getCachedWallpaper: () => okP(parse(B.getCachedWallpaperJson(), { ok: false })),
+    clearCachedWallpaper: () => okP(parse(B.clearCachedWallpaper(), { ok: true })),
     getSims: () => okP(parse(B.getSimsJson(), [])),
     phonePermStatus: () => okP(parse(B.phonePermStatus(), { contacts: false, writeContacts: false, callLog: false, callPhone: false, sms: false })),
     requestCommsPerm: (which) => new Promise(resolve => {
@@ -1854,6 +2040,45 @@ class HubWebActivity : AppCompatActivity() {
         @JavascriptInterface
         fun logJsError(msg: String) {
             Log.e(TAG, "JS: $msg")
+        }
+
+        @JavascriptInterface
+        fun cacheWallpaperAsync(id: String, url: String, maxDim: Int) {
+            downloadWallpaperAsync(id, url, maxDim)
+        }
+
+        @JavascriptInterface
+        fun saveWallpaperDataUrlAsync(id: String, dataUrl: String, maxDim: Int) {
+            this@HubWebActivity.saveWallpaperDataUrlAsync(id, dataUrl, maxDim)
+        }
+
+        @JavascriptInterface
+        fun getCachedWallpaperJson(): String {
+            return try {
+                val f = wallpaperFile()
+                if (f.exists() && f.length() >= 128L) {
+                    JSONObject()
+                        .put("ok", true)
+                        .put("url", "https://$APP_HOST$WALLPAPER_PROXY_PATH?t=${f.lastModified()}")
+                        .put("bytes", f.length())
+                        .toString()
+                } else {
+                    JSONObject().put("ok", false).toString()
+                }
+            } catch (_: Exception) {
+                JSONObject().put("ok", false).toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun clearCachedWallpaper(): String {
+            return try {
+                val f = wallpaperFile()
+                if (f.exists()) f.delete()
+                JSONObject().put("ok", true).toString()
+            } catch (_: Exception) {
+                JSONObject().put("ok", false).toString()
+            }
         }
 
         @JavascriptInterface
@@ -2615,8 +2840,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.14.0"
-            } catch (_: Exception) { "2.14.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.15.0"
+            } catch (_: Exception) { "2.15.0" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")
@@ -2672,7 +2897,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.8")
+                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.15")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()
