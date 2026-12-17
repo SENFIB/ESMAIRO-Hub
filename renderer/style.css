@@ -700,14 +700,16 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
 .mob-nav-backdrop{display:none}
 
 @media(max-width:780px){
-  html,body{font-size:14px;-webkit-text-size-adjust:100%}
+  html,body{font-size:14px;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--tx)}
   #app{
     grid-template-columns:1fr;
     grid-template-rows:calc(54px + env(safe-area-inset-top,0px)) minmax(0,1fr);
+    height:100vh;
     height:100dvh;
     width:100vw;
   }
   header{
+    grid-column:1/-1;
     padding:env(safe-area-inset-top,0px) 10px 0;
     gap:7px;
     overflow-x:auto;
@@ -769,6 +771,62 @@ nav button.drag-over{outline:2px dashed var(--ac);outline-offset:-2px;background
   .tb,.toolbar{flex-wrap:wrap;gap:6px}
   video{max-height:56vw !important}
 }
+
+/* Android WebView GPU stability layer:
+ * Eliminates compositor white-tile flashes & renderer crashes caused by stacked
+ * backdrop-filter blur + background-attachment:fixed + heavy canvases/video.
+ * Also supplies crisp solid fallbacks for older Android WebViews without color-mix(). */
+html.is-android,html.is-android body{
+  background:var(--bg,#070d19) !important;
+  background-attachment:scroll !important;
+  color:var(--tx,#eff4ff);
+}
+html.is-android header,
+html.is-android nav,
+html.is-android .wg,
+html.is-android .card,
+html.is-android .mpanel,
+html.is-android .md,
+html.is-android .cm,
+html.is-android .ctl,
+html.is-android .mc,
+html.is-android .off-ribbon,
+html.is-android .mob-nav-backdrop{
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+html.is-android header,
+html.is-android nav,
+html.is-android .mpanel,
+html.is-android .md,
+html.is-android .cm{
+  background:var(--pn,#0e1628) !important;
+}
+html.is-android .wg,
+html.is-android .card,
+html.is-android .ctl,
+html.is-android .mc{
+  background:var(--pn,#0e1628);
+}
+html.is-android button{
+  background:var(--pn,#0e1628);
+  border-color:var(--bd,rgba(148,163,184,.22));
+}
+html.is-android button.pr,
+html.is-android .chip.on,
+html.is-android .rb.on,
+html.is-android .rb.big,
+html.is-android nav button.on{
+  background:var(--ac,#2563eb);
+  color:var(--actx,#ffffff);
+}
+html.is-android .fxc{
+  height:220px;
+}
+html.is-android .vw video{
+  transform:translateZ(0);
+}
+
 
 
 

@@ -1334,9 +1334,19 @@ const MP = {
   music: { el: null, pend: null, col: new Set(), q: '', lyrics: null, lyrOpen: false, lyrIdx: -1, transcode: false, streamOffset: 0, duration: 0, switching: false, _compatTried: false }
 };
 const _furlC = new Map();
-const mkey = p => String(p || '').toLowerCase(), bn = p => String(p || '').split(/[\\/]/).pop();
+const mkey = p => String(p || '').toLowerCase(), bn = p => {
+  const s = String(p || '');
+  if (s.includes('__esmairo_uri?')) {
+    try { const nm = new URL(s).searchParams.get('name'); if (nm) return nm; } catch {}
+  }
+  return s.split(/[\\/]/).pop();
+};
 const fmtT = s => { s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const fileUrl = p => { let u = _furlC.get(p); if (!u) { u = 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()); if (_furlC.size > 4000) _furlC.clear(); _furlC.set(p, u); } return u; };
+const fileUrl = p => {
+  if (!p) return '';
+  if (/^(https?:|blob:|data:|file:|content:)/i.test(String(p))) return String(p);
+  let u = _furlC.get(p); if (!u) { u = 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()); if (_furlC.size > 4000) _furlC.clear(); _furlC.set(p, u); } return u;
+};
 const svg = (d, st) => `<svg viewBox="0 0 24 24" width="20" height="20" ${st ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}><path d="${d}"/></svg>`;
 const ICO = { play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
   back: svg('M3 12a9 9 0 109-9M3 4v5h5', 1), fwd: svg('M21 12a9 9 0 11-9-9M21 4v5h-5', 1), vol: svg('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11', 1),
@@ -1649,7 +1659,7 @@ function mountMusicFx(cur) {
   if (FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
   const cv = h('canvas', { class: 'fxc' });
   fxw.replaceChildren(fxi >= 0 ? cv : h('div', { class: 'big' }, uiEl('music')), h('div', { class: 'fxt' }, cur ? bn(cur) : '—'));
-  FXSTOP = fxi >= 0 ? SENFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null;
+  try { FXSTOP = (fxi >= 0 && window.SENFX) ? SENFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null; } catch { FXSTOP = null; }
 }
 
 function playIdx(k, i) {
@@ -1664,7 +1674,7 @@ function playIdx(k, i) {
   M.i = i; const p = M.list[i]; save();
   const el = document.createElement(k === 'video' ? 'video' : 'audio');
   el.preload = 'auto';
-  if (k === 'video') { el.setAttribute('playsinline', ''); el.style.background = '#000'; }
+  if (k === 'video') { el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); el.style.background = '#000'; }
   el.volume = S.vol == null ? 1 : S.vol; el.playbackRate = S.rate || 1; S.el = el;
   const pos = D.media.pos[mkey(p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
   attachMediaListeners(k, el);
@@ -1929,7 +1939,8 @@ async function addMedia(k, paths) {
     if (i.kind === 'folder' && !fHave.has(mkey(i.path))) { fHave.add(mkey(i.path)); M.folders.push(i.path); }
     const files = i.kind === 'folder' ? await api.scan(i.path, k) : [i.path];
     for (const f of files) {
-      if (!MEXT[k].includes(('.' + f.split('.').pop()).toLowerCase()) || have.has(mkey(f))) continue;
+      const checkName = String((i.kind !== 'folder' && i.name) ? i.name : bn(f));
+      if (!MEXT[k].includes(('.' + checkName.split('.').pop()).toLowerCase()) || have.has(mkey(f))) continue;
       have.add(mkey(f)); M.list.push(f); n++;
     }
   }
@@ -2332,7 +2343,7 @@ function mediaView(k) {
   } else {
     const fxi = D.s.fx === -2 ? autoFx(cur) : D.s.fx, cv = h('canvas', { class: 'fxc' });
     if (FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
-    FXSTOP = fxi >= 0 ? SENFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null;
+    try { FXSTOP = (fxi >= 0 && window.SENFX) ? SENFX.create(cv, fxi, () => !!(MP.music.el && !MP.music.el.paused)) : null; } catch { FXSTOP = null; }
     const lyrPanel = h('div', { id: 'lyr-panel', class: 'lyr-panel', style: MP.music.lyrOpen ? '' : 'display:none' });
     const ap = h('div', { class: 'card ap', id: 'ap' },
       h('div', { class: 'fxw' }, fxi >= 0 ? cv : h('div', { class: 'big' }, uiEl('music')), h('div', { class: 'fxt' }, cur ? bn(cur) : '—')),
@@ -2788,7 +2799,7 @@ function weatherView() {
   if (!d) return h('div', {}, head, h('div', { class: 'card' }, WX.busy ? '…' : (WX.err || '…')));
   const c = d.current, day = !!c.is_day, [em, lab] = WC(c.weather_code), dl = d.daily;
   if (WX_FXSTOP) { try { WX_FXSTOP(); } catch {} WX_FXSTOP = null; }
-  const cv = h('canvas', {}); WX_FXSTOP = SENFX.create(cv, ['mountain', WS(c.weather_code, day), 'none'], () => !document.hidden);
+  const cv = h('canvas', {}); try { WX_FXSTOP = window.SENFX ? SENFX.create(cv, ['mountain', WS(c.weather_code, day), 'none'], () => !document.hidden) : null; } catch { WX_FXSTOP = null; }
   let hi = d.hourly.time.findIndex(x => x >= c.time.slice(0, 13)); if (hi < 0) hi = 0;
   const wv = v => { const u = W.wu || 'kmh'; return u === 'ms' ? (v / 3.6).toFixed(1) + ' m/s' : u === 'mph' ? Math.round(v / 1.609) + ' mph' : Math.round(v) + ' km/h'; };
   const stat = (l, v) => h('div', { class: 'wxs' }, h('small', {}, l), h('b', {}, v));
@@ -2847,7 +2858,7 @@ function lookView() {
 // ---------- download manager (UI) ----------
 const DMS = { jobs: [], cfg: null, f: 'all' };
 const DCAT = { Video: '🎬', Music: '🎵', Documents: '📄', Programs: '⚙️', Compressed: '🗜️', Images: '🖼️', Other: '📦' };
-api.dmList().then(r => { DMS.jobs = r.jobs; DMS.cfg = r.cfg; DMS.speedHist = r.speedHist || []; if (activeToolKey() === 'downloads') paintDm(); });
+api.dmList().then(r => { if (r && Array.isArray(r.jobs)) { DMS.jobs = r.jobs; DMS.cfg = r.cfg; DMS.speedHist = r.speedHist || []; if (activeToolKey() === 'downloads') paintDm(); } }).catch(() => {});
 api.onDm((ty, d) => {
   if (ty === 'all') DMS.jobs = d;
   else {

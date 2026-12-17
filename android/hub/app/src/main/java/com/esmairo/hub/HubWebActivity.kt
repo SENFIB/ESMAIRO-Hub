@@ -27,15 +27,19 @@ import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.MimeTypeMap
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -61,29 +65,33 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
-import kotlin.math.abs
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * ESMAIRO Hub Full Suite (Android WebView — 1:1 Parity with Windows).
- * Direct LAUNCHER activity embedding the exact same renderer/ bundle as Windows
- * Installer & Portable (copied at build time via Gradle syncWebRenderer):
- *   - Home launcher with real installed Android apps + icons
- *   - Full ESMAIRO Office Suite (Docs, Sheets, Slides, VaultDB)
- *   - All 31 offline tools, 68 Music visualizers, Video player, Weather, Settings
- *   - Real SAF file chooser, HTTP Range local media stream proxy, MediaStore downloads,
- *     Android PrintManager PDF/print, live RAM/Storage telemetry, dynamic theme bars
+ * Hardened in v2.8.1 against blank/white screens and Music/Video renderer crashes:
+ *   - Dark #070d19 background on Activity, FrameLayout, WebView & index.html
+ *   - Non-blocking background app enumeration (never stalls JS bridge thread)
+ *   - WebViewAssetLoader with Cache-Control: no-store on index.html & android-shim.js
+ *   - html.is-android disables stacked backdrop-filter blur & fixed gradients on mobile GPUs
+ *   - Element/Document replaceChildren & replaceWith polyfills for older WebView (< Chrome 86)
+ *   - onRenderProcessGone auto-recovery + JS error / load error dark fallback screen
+ *   - Real display-name preserving content:// Range proxy for local Music & Video playback
  */
 class HubWebActivity : AppCompatActivity() {
 
     companion object {
+        private const val TAG = "EsmairoHubWeb"
         const val EXTRA_TAB = "extra_tab"
         private const val APP_HOST = "appassets.androidplatform.net"
         private const val BASE_URL = "https://$APP_HOST/assets/hub/index.html"
         private const val MEDIA_PROXY_PATH = "/__esmairo_uri"
+        private const val DEFAULT_DARK_BG = "#070d19"
     }
 
-    private lateinit var webView: WebView
+    private var webView: WebView? = null
     private lateinit var rootFrame: FrameLayout
+    private lateinit var assetLoader: WebViewAssetLoader
     private var customView: View? = null
     private var customCallback: WebChromeClient.CustomViewCallback? = null
     private var printWebView: WebView? = null
@@ -102,7 +110,10 @@ class HubWebActivity : AppCompatActivity() {
         }
     }
 
-    private var cachedAppsJson: String? = null
+    @Volatile
+    private var cachedAppsJson: String = "[]"
+    private val appsLoading = AtomicBoolean(false)
+    private var recoverCount = 0
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -118,9 +129,7 @@ class HubWebActivity : AppCompatActivity() {
         val uris = mutableListOf<Uri>()
         val clip = data.clipData
         if (clip != null) {
-            for (i in 0 until clip.itemCount) {
-                clip.getItemAt(i)?.uri?.let { uris.add(it) }
-            }
+            for (i in 0 until clip.itemCount) clip.getItemAt(i)?.uri?.let { uris.add(it) }
         } else {
             data.data?.let { uris.add(it) }
         }
@@ -150,16 +159,17 @@ class HubWebActivity : AppCompatActivity() {
             resolvePick(pid, "null")
             return@registerForActivityResult
         }
-        for (u in uris) {
+        val proxyUrls = uris.map { u ->
             try {
                 contentResolver.takePersistableUriPermission(
                     u,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             } catch (_: Exception) { }
-        }
-        val proxyUrls = uris.map { u ->
-            "https://$APP_HOST$MEDIA_PROXY_PATH?u=${URLEncoder.encode(u.toString(), "UTF-8")}"
+            val dName = resolveDisplayName(u)
+            val encU = URLEncoder.encode(u.toString(), "UTF-8")
+            val encN = URLEncoder.encode(dName, "UTF-8")
+            "https://$APP_HOST$MEDIA_PROXY_PATH?u=$encU&name=$encN"
         }
         val jsonResult = if (kind == "image" || kind == "sub") {
             JSONObject.quote(proxyUrls.first())
@@ -169,32 +179,84 @@ class HubWebActivity : AppCompatActivity() {
         resolvePick(pid, jsonResult)
     }
 
+    private fun resolveDisplayName(uri: Uri): String {
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) {
+                    val nm = c.getString(0)
+                    if (!nm.isNullOrBlank()) return nm
+                }
+            }
+        } catch (_: Exception) { }
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "media"
+    }
+
     private fun resolvePick(id: String, jsonLiteral: String) {
         val safeId = JSONObject.quote(id)
-        webView.post {
-            webView.evaluateJavascript("window.__esmairoPickDone && window.__esmairoPickDone($safeId, $jsonLiteral);", null)
+        webView?.post {
+            webView?.evaluateJavascript("window.__esmairoPickDone && window.__esmairoPickDone($safeId, $jsonLiteral);", null)
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        rootFrame = FrameLayout(this)
-        rootFrame.setBackgroundColor(Color.parseColor("#070b14"))
-        webView = WebView(this)
-        rootFrame.addView(
-            webView,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        )
+        val darkBg = Color.parseColor(DEFAULT_DARK_BG)
+        window.statusBarColor = darkBg
+        window.navigationBarColor = darkBg
+        window.decorView.setBackgroundColor(darkBg)
+
+        rootFrame = FrameLayout(this).apply { setBackgroundColor(darkBg) }
         setContentView(rootFrame)
 
-        val assetLoader = WebViewAssetLoader.Builder()
+        assetLoader = WebViewAssetLoader.Builder()
             .setDomain(APP_HOST)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
-        webView.settings.apply {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val wv = webView
+                if (customView != null) {
+                    wv?.webChromeClient?.onHideCustomView()
+                } else if (wv != null && wv.canGoBack()) {
+                    wv.goBack()
+                } else {
+                    finish()
+                }
+            }
+        })
+
+        // Warm installed apps cache on background thread so JS startup is instant (<1ms)
+        preloadInstalledAppsAsync()
+
+        val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
+        mountWebView(if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" else BASE_URL)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun mountWebView(targetUrl: String) {
+        try {
+            webView?.let { old ->
+                rootFrame.removeView(old)
+                old.destroy()
+            }
+        } catch (_: Exception) { }
+
+        val darkBg = Color.parseColor(DEFAULT_DARK_BG)
+        val wv = WebView(this).apply {
+            setBackgroundColor(darkBg)
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            isVerticalScrollBarEnabled = true
+            isHorizontalScrollBarEnabled = false
+        }
+        webView = wv
+        rootFrame.addView(
+            wv,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+
+        wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
@@ -203,18 +265,19 @@ class HubWebActivity : AppCompatActivity() {
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             useWideViewPort = true
-            loadWithOverviewMode = true
+            loadWithOverviewMode = false
+            textZoom = 100
+            cacheMode = WebSettings.LOAD_DEFAULT
             setSupportMultipleWindows(false)
             userAgentString = "$userAgentString ESMAIROHubAndroid/2.8"
         }
 
-        webView.addJavascriptInterface(AndroidHubBridge(), "EsmairoAndroidHub")
+        wv.addJavascriptInterface(AndroidHubBridge(), "EsmairoAndroidHub")
 
-        webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+        wv.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
             if (url.startsWith("data:")) {
                 saveDataUrl(url, URLUtil.guessFileName(url, contentDisposition, mimeType))
             } else if (url.startsWith("blob:")) {
-                // Blob URLs are intercepted inside the injected shim helper
                 Toast.makeText(this, "Preparing download…", Toast.LENGTH_SHORT).show()
             } else {
                 val i = Intent(this, DownloadManagerActivity::class.java)
@@ -223,9 +286,16 @@ class HubWebActivity : AppCompatActivity() {
             }
         }
 
-        webView.webChromeClient = object : WebChromeClient() {
+        wv.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(cm: ConsoleMessage?): Boolean {
+                if (cm != null && cm.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    Log.e(TAG, "JS ERROR [${cm.sourceId()}:${cm.lineNumber()}] ${cm.message()}")
+                }
+                return super.onConsoleMessage(cm)
+            }
+
             override fun onShowFileChooser(
-                wv: WebView?,
+                view: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
                 fileChooserParams: FileChooserParams?
             ): Boolean {
@@ -299,7 +369,7 @@ class HubWebActivity : AppCompatActivity() {
                     view,
                     FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 )
-                webView.visibility = View.GONE
+                webView?.visibility = View.GONE
             }
 
             override fun onHideCustomView() {
@@ -307,11 +377,11 @@ class HubWebActivity : AppCompatActivity() {
                 customView = null
                 customCallback?.onCustomViewHidden()
                 customCallback = null
-                webView.visibility = View.VISIBLE
+                webView?.visibility = View.VISIBLE
             }
         }
 
-        webView.webViewClient = object : WebViewClient() {
+        wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest
@@ -324,6 +394,9 @@ class HubWebActivity : AppCompatActivity() {
                     return WebResourceResponse(
                         "application/javascript",
                         "utf-8",
+                        200,
+                        "OK",
+                        mapOf("Cache-Control" to "no-store"),
                         ByteArrayInputStream(buildApiShimJs().toByteArray(Charsets.UTF_8))
                     )
                 }
@@ -339,13 +412,42 @@ class HubWebActivity : AppCompatActivity() {
                         WebResourceResponse(
                             "text/html",
                             "utf-8",
+                            200,
+                            "OK",
+                            mapOf("Cache-Control" to "no-store"),
                             ByteArrayInputStream(out.toByteArray(Charsets.UTF_8))
                         )
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.e(TAG, "index.html load failed", e)
                         assetLoader.shouldInterceptRequest(uri)
                     }
                 }
                 return assetLoader.shouldInterceptRequest(uri)
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    Log.e(TAG, "Main frame load error: ${error.errorCode} ${error.description}")
+                    showDarkFallback("Load error (${error.errorCode}): ${error.description}")
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                Log.e(TAG, "WebView render process gone! didCrash=${detail?.didCrash()}")
+                if (recoverCount < 3) {
+                    recoverCount++
+                    runOnUiThread {
+                        Toast.makeText(this@HubWebActivity, "Recovering ESMAIRO Hub…", Toast.LENGTH_SHORT).show()
+                        mountWebView(BASE_URL)
+                    }
+                } else {
+                    runOnUiThread { showDarkFallback("Display renderer stopped. Tap Reload to restart.") }
+                }
+                return true
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -360,21 +462,20 @@ class HubWebActivity : AppCompatActivity() {
             }
         }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (customView != null) {
-                    webView.webChromeClient?.onHideCustomView()
-                } else if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    finish()
-                }
-            }
-        })
+        wv.loadUrl(targetUrl)
+    }
 
-        val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
-        val target = if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" else BASE_URL
-        webView.loadUrl(target)
+    private fun showDarkFallback(message: String) {
+        val safeMsg = message.replace("<", "&lt;").replace(">", "&gt;")
+        val html = """
+            <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#070d19;color:#eff4ff;font-family:system-ui,sans-serif;padding:20px;box-sizing:border-box}
+            .c{max-width:420px;width:100%;background:#0e1628;border:1px solid rgba(148,163,184,.25);border-radius:16px;padding:22px;text-align:center}
+            h2{margin:0 0 10px;font-size:18px;color:#38bdf8}p{margin:0 0 18px;font-size:13px;color:#8ea0c0;word-break:break-word}
+            a{display:inline-block;padding:10px 20px;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700}</style></head>
+            <body><div class="c"><h2>ESMAIRO Hub</h2><p>$safeMsg</p><a href="$BASE_URL">Reload</a></div></body></html>
+        """.trimIndent()
+        webView?.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null)
     }
 
     override fun onResume() {
@@ -394,7 +495,10 @@ class HubWebActivity : AppCompatActivity() {
             val rawTarget = proxyUri.getQueryParameter("u") ?: return null
             val target = Uri.parse(URLDecoder.decode(rawTarget, "UTF-8"))
             if (target.scheme != "content") return null
+            val nameHint = proxyUri.getQueryParameter("name")?.let { URLDecoder.decode(it, "UTF-8") } ?: ""
+            val extFromName = nameHint.substringAfterLast('.', "").lowercase()
             val mime = contentResolver.getType(target)
+                ?: (if (extFromName.isNotEmpty()) MimeTypeMap.getSingleton().getMimeTypeFromExtension(extFromName) else null)
                 ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                     MimeTypeMap.getFileExtensionFromUrl(target.toString()).lowercase()
                 )
@@ -473,8 +577,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("disk", JSONArray().put(JSONObject().put("mount", "Internal").put("used", usedDisk).put("size", totalDisk)))
                 .put("bat", if (bat in 0..100) bat else JSONObject.NULL)
                 .toString()
-            webView.post {
-                webView.evaluateJavascript("window.__esmairoOnMon && window.__esmairoOnMon($payload);", null)
+            webView?.post {
+                webView?.evaluateJavascript("window.__esmairoOnMon && window.__esmairoOnMon($payload);", null)
             }
         } catch (_: Exception) { }
     }
@@ -483,8 +587,7 @@ class HubWebActivity : AppCompatActivity() {
         try {
             val comma = dataUrl.indexOf(',')
             if (comma < 0) return
-            val b64 = dataUrl.substring(comma + 1)
-            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
             saveBytesToDownloads(name, bytes, "application/octet-stream")
         } catch (_: Exception) { }
     }
@@ -515,7 +618,7 @@ class HubWebActivity : AppCompatActivity() {
 
     private fun drawableToDataUrl(d: Drawable): String {
         return try {
-            val size = 64
+            val size = 48
             val bmp = if (d is BitmapDrawable && d.bitmap != null) {
                 Bitmap.createScaledBitmap(d.bitmap, size, size, true)
             } else {
@@ -526,46 +629,100 @@ class HubWebActivity : AppCompatActivity() {
                 b
             }
             val bos = ByteArrayOutputStream()
-            bmp.compress(Bitmap.CompressFormat.PNG, 85, bos)
+            bmp.compress(Bitmap.CompressFormat.PNG, 75, bos)
             "data:image/png;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
         } catch (_: Exception) {
             ""
         }
     }
 
-    private fun loadInstalledAppsJson(): String {
-        cachedAppsJson?.let { return it }
-        val out = JSONArray()
-        try {
-            val pm = packageManager
-            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val resolved = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-                .filter { it.activityInfo.packageName != packageName }
-                .sortedBy { it.loadLabel(pm).toString().lowercase() }
-            val seen = HashSet<String>()
-            for (ri in resolved) {
-                val pkg = ri.activityInfo.packageName
-                if (!seen.add(pkg)) continue
-                val label = ri.loadLabel(pm).toString()
-                val icon = try { drawableToDataUrl(ri.loadIcon(pm)) } catch (_: Exception) { "" }
-                out.put(
-                    JSONObject()
-                        .put("name", label)
-                        .put("path", pkg)
-                        .put("id", pkg)
-                        .put("type", "app")
-                        .put("icon", icon)
-                )
-            }
-        } catch (_: Exception) { }
-        val s = out.toString()
-        cachedAppsJson = s
-        return s
+    private fun preloadInstalledAppsAsync() {
+        if (!appsLoading.compareAndSet(false, true)) return
+        Thread {
+            val out = JSONArray()
+            try {
+                val pm = packageManager
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val resolved = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                    .filter { it.activityInfo.packageName != packageName }
+                    .sortedBy { it.loadLabel(pm).toString().lowercase() }
+                    .take(120)
+                val seen = HashSet<String>()
+                for (ri in resolved) {
+                    val pkg = ri.activityInfo.packageName
+                    if (!seen.add(pkg)) continue
+                    val label = ri.loadLabel(pm).toString()
+                    val icon = try { drawableToDataUrl(ri.loadIcon(pm)) } catch (_: Exception) { "" }
+                    out.put(
+                        JSONObject()
+                            .put("name", label)
+                            .put("path", pkg)
+                            .put("id", pkg)
+                            .put("type", "app")
+                            .put("icon", icon)
+                    )
+                }
+            } catch (_: Exception) { }
+            cachedAppsJson = out.toString()
+            appsLoading.set(false)
+        }.start()
     }
 
     private fun buildApiShimJs(): String {
         return """
 (function(){
+  try { document.documentElement.classList.add('is-android'); } catch {}
+  // Polyfill replaceChildren & replaceWith for older Android WebViews (< Chrome 86)
+  if (!Element.prototype.replaceChildren) {
+    Element.prototype.replaceChildren = function(...nodes) {
+      while (this.firstChild) this.removeChild(this.firstChild);
+      nodes.forEach(n => {
+        if (n == null || n === false) return;
+        this.appendChild(typeof n === 'object' && n.nodeType ? n : document.createTextNode(String(n)));
+      });
+    };
+  }
+  if (!Document.prototype.replaceChildren) {
+    Document.prototype.replaceChildren = Element.prototype.replaceChildren;
+  }
+  if (!Element.prototype.replaceWith) {
+    Element.prototype.replaceWith = function(...nodes) {
+      const p = this.parentNode; if (!p) return;
+      nodes.forEach(n => {
+        if (n == null || n === false) return;
+        p.insertBefore(typeof n === 'object' && n.nodeType ? n : document.createTextNode(String(n)), this);
+      });
+      p.removeChild(this);
+    };
+  }
+  // Never silently leave a blank white page if an unexpected JS error occurs
+  const showErr = (msg) => {
+    try {
+      const app = document.getElementById('app');
+      if (app && app.childNodes.length > 0) return;
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:0;background:#070d19;color:#eff4ff;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;z-index:999999';
+      const inner = document.createElement('div');
+      inner.style.cssText = 'max-width:420px;width:100%;background:#0e1628;border:1px solid rgba(148,163,184,.28);border-radius:16px;padding:20px;text-align:center';
+      const h = document.createElement('h3'); h.textContent = 'ESMAIRO Hub Error'; h.style.color = '#38bdf8'; h.style.margin = '0 0 8px';
+      const p = document.createElement('p'); p.textContent = String(msg || 'Unknown error'); p.style.cssText = 'font-size:12px;color:#8ea0c0;word-break:break-word;margin:0 0 14px';
+      const b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'padding:9px 18px;border-radius:9px;background:#2563eb;color:#fff;border:0;font-weight:700';
+      b.onclick = () => location.reload();
+      inner.append(h, p, b); box.appendChild(inner);
+      (document.body || document.documentElement).appendChild(box);
+    } catch {}
+  };
+  window.addEventListener('error', (e) => {
+    try { window.EsmairoAndroidHub.logJsError(String((e && (e.message || (e.error && e.error.message))) || e)); } catch {}
+    showErr((e && e.message) || 'Script error');
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e && e.reason;
+    const msg = (r && (r.stack || r.message)) || String(r || 'Promise rejection');
+    try { window.EsmairoAndroidHub.logJsError(msg); } catch {}
+    showErr(msg);
+  });
+
   if (window.api) return;
   const B = window.EsmairoAndroidHub;
   const noop = () => {};
@@ -578,8 +735,16 @@ class HubWebActivity : AppCompatActivity() {
     const fn = pickWaiters[id];
     if (fn) { delete pickWaiters[id]; fn(res); }
   };
+  const infoFromPath = (p) => {
+    const s = String(p || '');
+    let name = s.split(/[\\/]/).pop() || s;
+    if (s.includes('__esmairo_uri?')) {
+      try { const nm = new URL(s).searchParams.get('name'); if (nm) name = nm; } catch {}
+    }
+    return { kind: 'file', path: s, name };
+  };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '2.8.0', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '2.8.1', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -604,10 +769,15 @@ class HubWebActivity : AppCompatActivity() {
     saveTextFile: (name, text) => okP(parse(B.saveTextFile(String(name || 'export.txt'), String(text || '')), { ok: false })),
     saveBinaryBase64: (name, b64, mime) => okP(parse(B.saveBinaryBase64(String(name || 'export.bin'), String(b64 || ''), String(mime || 'application/octet-stream')), { ok: false })),
     printHtml: (title, html) => { B.printHtml(String(title || 'Document'), String(html || '')); return okP(true); },
-    dmAdd: (url) => { B.openDownloads(String(url || '')); return okP({ ok: true }); },
-    dmList: () => okP([]),
+    dmAdd: (url) => { B.openDownloads(typeof url === 'string' ? url : (Array.isArray(url) && url[0] && url[0].url ? url[0].url : '')); return okP({ ok: true }); },
+    dmList: () => okP({ jobs: [], cfg: { dir: 'Downloads/ESMAIRO Hub', conn: 4, limit: 0 }, speedHist: [] }),
+    dmExport: () => okP('[]'),
     dmAct: () => okP({ ok: true }),
-    dmCfg: () => okP({ ok: true }),
+    dmCfg: (p) => okP(Object.assign({ dir: 'Downloads/ESMAIRO Hub', conn: 4, limit: 0 }, p || {})),
+    fsDrives: () => okP([]),
+    fsKnown: () => okP([]),
+    fsList: () => okP({ items: [] }),
+    gStatus: () => okP({ has: false, email: '' }),
     monStatic: () => okP(parse(B.getMonStaticJson(), {})),
     monCfg: () => okP(true),
     onMon: (cb) => { if (typeof cb === 'function') monCbs.push(cb); },
@@ -621,8 +791,8 @@ class HubWebActivity : AppCompatActivity() {
       try { B.startPick(id, k); } catch { delete pickWaiters[id]; resolve(null); }
     }),
     scan: () => okP([]),
-    info: () => okP(null),
-    mediaProbe: () => okP({ ffmpeg: false, duration: 0, audio: [], subs: [], sidecars: [] }),
+    info: (p) => okP(infoFromPath(p)),
+    mediaProbe: () => okP({ ffmpeg: false, duration: 0, audio: [], subs: [], sidecars: [], skipped: 0 }),
     lyricsGet: () => okP({ text: '', lines: [], synced: false, source: 'none' }),
     lyricsSave: () => okP(true),
     lyricsDelete: () => okP(true),
@@ -660,6 +830,11 @@ class HubWebActivity : AppCompatActivity() {
 
     private inner class AndroidHubBridge {
         @JavascriptInterface
+        fun logJsError(msg: String) {
+            Log.e(TAG, "JS: $msg")
+        }
+
+        @JavascriptInterface
         fun loadState(): String = LicenseStore.loadHubJson(this@HubWebActivity)
 
         @JavascriptInterface
@@ -676,13 +851,16 @@ class HubWebActivity : AppCompatActivity() {
             runOnUiThread {
                 try {
                     val col = try {
-                        if (bgHex.startsWith("#")) Color.parseColor(bgHex) else if (dark) Color.parseColor("#070b14") else Color.parseColor("#f1f5f9")
+                        if (bgHex.startsWith("#")) Color.parseColor(bgHex)
+                        else if (dark) Color.parseColor(DEFAULT_DARK_BG)
+                        else Color.parseColor("#f1f5f9")
                     } catch (_: Exception) {
-                        if (dark) Color.parseColor("#070b14") else Color.parseColor("#f1f5f9")
+                        if (dark) Color.parseColor(DEFAULT_DARK_BG) else Color.parseColor("#f1f5f9")
                     }
                     window.statusBarColor = col
                     window.navigationBarColor = col
                     rootFrame.setBackgroundColor(col)
+                    webView?.setBackgroundColor(col)
                     val ctl = WindowInsetsControllerCompat(window, window.decorView)
                     ctl.isAppearanceLightStatusBars = !dark
                     ctl.isAppearanceLightNavigationBars = !dark
@@ -691,7 +869,10 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun getAppsJson(): String = loadInstalledAppsJson()
+        fun getAppsJson(): String {
+            if (cachedAppsJson == "[]") preloadInstalledAppsAsync()
+            return cachedAppsJson
+        }
 
         @JavascriptInterface
         fun getMonStaticJson(): String {
@@ -795,11 +976,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.8.0"
-            } catch (_: Exception) { "2.8.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.8.1"
+            } catch (_: Exception) { "2.8.1" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", webView.settings.userAgentString ?: "")
+                .put("ua", "ESMAIROHubAndroid/2.8")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -918,7 +1099,8 @@ class HubWebActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(monRunnable)
         printWebView?.destroy()
         printWebView = null
-        webView.destroy()
+        webView?.destroy()
+        webView = null
         super.onDestroy()
     }
 }
