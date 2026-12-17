@@ -277,15 +277,94 @@ const UI_ICO = {
   sys_term: sIcon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>', 24),
   sys_wrench: sIcon('<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>', 24),
   plus: sIcon('<path d="M12 5v14M5 12h14"/>', 20),
+  calculator: sIcon('<rect x="4" y="2" width="16" height="20" rx="2"/><rect x="8" y="6" width="8" height="3" rx="0.5"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/>', 22),
+  ruler: sIcon('<path d="M21 7L7 21a2 2 0 01-2.8 0L3 19.8a2 2 0 010-2.8L17 3a2 2 0 012.8 0L21 4.2a2 2 0 010 2.8z"/><path d="M14 6l2 2M11 9l2 2M8 12l2 2"/>', 22),
+  binary: sIcon('<rect x="5" y="4" width="6" height="7" rx="1.5"/><path d="M16 4v7M14 11h4M5 13v7M13 13h6v7h-6z"/>', 22),
+  percent: sIcon('<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>', 22),
+  calendar: sIcon('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/>', 22),
+  clock: sIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 22),
+  timer: sIcon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/>', 22),
+  note: sIcon('<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', 22),
+  checklist: sIcon('<path d="M9 6h11M9 12h11M9 18h11M4 6l1.2 1.2L7 5M4 12l1.2 1.2L7 11M4 18l1.2 1.2L7 17"/>', 22),
+  clipboard: sIcon('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9zM9 11h6M9 15h4"/>', 22),
+  textTool: sIcon('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>', 22),
+  braces: sIcon('<path d="M8 3H7a2 2 0 00-2 2v5a2 2 0 01-2 2 2 2 0 012 2v5c0 1.1.9 2 2 2h1M16 3h1a2 2 0 012 2v5a2 2 0 002 2 2 2 0 00-2 2v5a2 2 0 01-2 2h-1"/>', 22),
+  regex: sIcon('<path d="M17 3v10M12.67 5.5l8.66 5M12.67 10.5l8.66-5M9 17a2 2 0 00-2-2H5a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2z"/>', 22),
+  hash: sIcon('<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>', 22),
+  shield: sIcon('<path d="M12 2l8 4v6c0 5-3.4 9.7-8 10-4.6-.3-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>', 22),
+  palette: sIcon('<path d="M12 2a10 10 0 100 20c1.4 0 2-1 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.4 0-1.1.9-2 2-2h2a5 5 0 005-5c0-4.4-4.5-8-10-8z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>', 22),
+  qr: sIcon('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"/>', 22),
+  imageTool: sIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', 22),
+  markdown: sIcon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l3 3 3-3v6M16 12v3m0 0l-2-2m2 2l2-2"/>', 22),
+  wifi: sIcon('<path d="M5 12.5a11 11 0 0114 0M8.5 16a6 6 0 017 0M12 20h.01M2 9a16 16 0 0120 0"/>', 22),
+  diskScan: sIcon('<circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><circle cx="12" cy="12" r="2"/>', 22),
 };
 const uiEl = (key, cls = '') => h('span', { class: 'ui-ic ' + cls, html: UI_ICO[key] || '' });
 
-const CT_ICONS = ['folderSm', 'apps', 'games', 'favs', 'tools', 'video', 'music', 'browser'];
-const TOOLS_ITEMS = [
-  ['video', 'video'], ['music', 'music'], ['browser', 'browser'], ['downloads', 'downloads'],
-  ['weather', 'weather'], ['monitor', 'monitor'], ['look', 'look']
+// New tool translations & categories
+T.calc = ['Calculator', 'ماشین‌حساب علمی', 'آلة حاسبة علمية'];
+T.units = ['Unit Converter', 'تبدیل واحدها', 'محوّل الوحدات'];
+T.base = ['Base Converter', 'تبدیل مبنای عدد', 'محوّل الأنظمة'];
+T.fin = ['Finance & Loan', 'درصد، وام و تخفیف', 'القرض والخصم'];
+T.calendar = ['Date Converter', 'تبدیل تاریخ شمسی', 'محوّل التاريخ'];
+T.clock = ['World Clock', 'ساعت جهانی', 'الساعة العالمية'];
+T.timer = ['Timer & Pomodoro', 'تایمر و پومودورو', 'المؤقت وبومودورو'];
+T.notes = ['Quick Notes', 'یادداشت‌های سریع', 'ملاحظات سريعة'];
+T.todo = ['To-Do List', 'لیست کارها', 'قائمة المهام'];
+T.clip = ['Clipboard History', 'تاریخچه کلیپ‌بورد', 'سجل الحافظة'];
+T.text = ['Text Lab', 'جعبه ابزار متن', 'مختبر النصوص'];
+T.json = ['JSON & Diff', 'مرتب‌سازی JSON', 'تنسيق JSON'];
+T.regex = ['Regex Tester', 'تست Regex', 'مختبر Regex'];
+T.hash = ['Hash & JWT', 'هش و Base64 / JWT', 'التجزئة و JWT'];
+T.pass = ['Password & UUID', 'ساخت رمز و UUID', 'كلمة مرور و UUID'];
+T.color = ['Color Studio', 'استودیو رنگ', 'استوديو الألوان'];
+T.qr = ['QR Generator', 'ساخت کیوآرکد', 'مولّد QR'];
+T.imgtool = ['Image Tool', 'فشرده‌ساز تصویر', 'ضاغط الصور'];
+T.md = ['Markdown Studio', 'ویرایشگر Markdown', 'محرر Markdown'];
+T.net = ['Network & Ping', 'شبکه و پینگ', 'الشبكة والبنغ'];
+T.screen = ['Screen & Bitrate', 'نسبت تصویر و حجم', 'الشاشة ومعدل البت'];
+T.disk = ['Large & Dupes', 'فایل‌های حجیم و تکراری', 'الملفات الكبيرة والمكررة'];
+T.tcat_all = ['All', 'همه', 'الكل'];
+T.tcat_media = ['Media', 'رسانه', 'الوسائط'];
+T.tcat_web = ['Web & Downloads', 'وب و دانلود', 'الويب والتنزيل'];
+T.tcat_prod = ['Productivity', 'بهره‌وری', 'الإنتاجية'];
+T.tcat_dev = ['Text & Dev', 'متن و برنامه‌نویسی', 'النص والبرمجة'];
+T.tcat_math = ['Math & Date', 'ریاضی و تاریخ', 'الرياضيات والتاريخ'];
+T.tcat_sec = ['Security', 'امنیت', 'الأمان'];
+T.tcat_sys = ['System & Files', 'سیستم و فایل', 'النظام والملفات'];
+T.ct_tools = ['Tools in this tab', 'ابزارهای این تب', 'الأدوات في التبويب'];
+T.ct_edit = ['Edit tab', 'ویرایش تب', 'تعديل التبويب'];
+T.ct_move_up = ['Move tab up', 'انتقال تب به بالا', 'تحريك لأعلى'];
+T.ct_move_down = ['Move tab down', 'انتقال تب به پایین', 'تحريك لأسفل'];
+T.br_hibernate = ['Sleep idle tabs', 'خواباندن تب‌های بیکار', 'إسبات التبويبات الخاملة'];
+T.br_switcher = ['Search tabs', 'جستجو در تب‌ها', 'البحث في التبويبات'];
+T.br_clear_site = ['Clear browser cache', 'پاک‌سازی کش مرورگر', 'مسح ذاكرة المتصفح'];
+T.br_allow_site = ['Allow ads on this site', 'اجازه نمایش در این سایت', 'السماح لهذا الموقع'];
+T.dm_hash = ['Verify SHA-256', 'بررسی SHA-256', 'تحقق SHA-256'];
+T.dm_export = ['Export queue', 'خروجی لیست دانلود', 'تصدير القائمة'];
+T.dm_end = ['End time', 'ساعت پایان', 'وقت الانتهاء'];
+T.dm_autopause = ['Pause automatically at end time', 'توقف خودکار در ساعت پایان', 'إيقاف تلقائي عند الانتهاء'];
+T.dm_onfinish = ['When finished', 'پس از اتمام صف', 'عند الانتهاء'];
+T.dm_days = ['Active days', 'روزهای فعال', 'الأيام النشطة'];
+T.dm_search = ['Search downloads…', 'جستجو در دانلودها…', 'بحث في التنزيلات…'];
+T.dm_prio = ['Priority ↑', 'اولویت ↑', 'أولوية ↑'];
+
+// 12 crisp distinct colors for nested media folder depth levels
+const FOLDER_PALETTE = [
+  '#38bdf8', '#34d399', '#a78bfa', '#fbbf24', '#fb7185', '#60a5fa',
+  '#a3e635', '#fb923c', '#e879f9', '#2dd4bf', '#818cf8', '#facc15'
 ];
+
+const CT_ICONS = ['folderSm', 'apps', 'games', 'favs', 'tools', 'video', 'music', 'browser', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar'];
+const CORE_TOOLS = [
+  ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
+  ['downloads', 'downloads', 'web'], ['weather', 'weather', 'sys'], ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys']
+];
+const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || [])];
 const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
+const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
+const TOOL_CATS = ['all', 'media', 'web', 'prod', 'dev', 'math', 'sec', 'sys'];
+let toolCat = 'all', toolQ = '', ctSubTool = null;
 
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], i: -1 }, music: { list: [], i: -1 } },
@@ -298,7 +377,7 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 4, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: -1, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring' }
+  s: { lang: 'en', theme: 'system', tray: true, autostart: false, interval: 4, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: false, sb: true, fx: -1, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'] }
 });
 const DEFAULT_PRICING = {
   plans: [1, 3, 6, 9, 12],
@@ -843,11 +922,12 @@ document.addEventListener('click', e => {
 document.addEventListener('contextmenu', e => { const el = e.target.closest('[data-iid]'); if (el) { const it = D.items.find(x => x.id === el.dataset.iid); if (it) itemMenu(e, it); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); const o = [...document.querySelectorAll('.ov')].pop(); if (o && o._close) o._close(null); } });
 
-// ---------- custom sidebar tabs (Pro-only, created via "+" below Settings) ----------
-async function createCustomTabModal() {
+// ---------- custom sidebar tabs (Pro-only, created via "+" below Settings, supports Tools + reorder) ----------
+async function createCustomTabModal(existingCt = null) {
   if (!isLicensed()) { showLicenseModal(t('ct_pro_only')); return; }
-  const nameIn = h('input', { placeholder: t('ct_name'), maxlength: 40 });
-  let pickIc = CT_ICONS[0];
+  const nameIn = h('input', { placeholder: t('ct_name'), maxlength: 40, value: existingCt ? existingCt.name : '' });
+  let pickIc = (existingCt && existingCt.icon) || CT_ICONS[0];
+  const selTools = new Set((existingCt && Array.isArray(existingCt.toolKeys)) ? existingCt.toolKeys : []);
   const grid = h('div', { class: 'ct-icon-grid' },
     CT_ICONS.map(ic => h('button', {
       type: 'button',
@@ -859,16 +939,61 @@ async function createCustomTabModal() {
       }
     }, uiEl(ic)))
   );
-  const ok = await modal(t('ct_add'), h('div', { class: 'frm' }, h('label', {}, t('ct_name')), nameIn, h('label', {}, t('ct_icon')), grid), [[t('cancel'), false], [t('save'), true, 'pr']]);
+  const toolsPick = h('div', { class: 'ct-tools-pick' },
+    TOOLS_ITEMS.map(([tk, ic]) => {
+      const b = h('button', {
+        type: 'button',
+        class: 'ct-tool-opt' + (selTools.has(tk) ? ' on' : ''),
+        onclick: () => {
+          if (selTools.has(tk)) { selTools.delete(tk); b.classList.remove('on'); }
+          else { selTools.add(tk); b.classList.add('on'); }
+        }
+      }, uiEl(ic), ' ', t(tk));
+      return b;
+    })
+  );
+  const ok = await modal(existingCt ? t('ct_edit') : t('ct_add'),
+    h('div', { class: 'frm' },
+      h('label', {}, t('ct_name')), nameIn,
+      h('label', {}, t('ct_icon')), grid,
+      h('label', {}, t('ct_tools')), toolsPick
+    ),
+    [[t('cancel'), false], [t('save'), true, 'pr']]);
   if (!ok) return;
   const nm = nameIn.value.trim(); if (!nm) return;
+  if (existingCt) {
+    existingCt.name = nm; existingCt.icon = pickIc; existingCt.toolKeys = [...selTools];
+    save(); render(); return;
+  }
   const id = 'ct:' + Date.now();
   D.customTabs = Array.isArray(D.customTabs) ? D.customTabs : [];
-  D.customTabs.push({ id, name: nm, icon: pickIc, itemIds: [] });
-  tab = id; save(); render();
+  D.customTabs.push({ id, name: nm, icon: pickIc, itemIds: [], toolKeys: [...selTools] });
+  if (Array.isArray(D.s.navOrder)) D.s.navOrder.push(id);
+  tab = id; ctSubTool = null; save(); render();
 }
 function customTabView(ct) {
-  const items = (ct.itemIds || []).map(id => D.items.find(x => x.id === id)).filter(Boolean);
+  ct.itemIds = Array.isArray(ct.itemIds) ? ct.itemIds : [];
+  ct.toolKeys = Array.isArray(ct.toolKeys) ? ct.toolKeys : [];
+  if (ctSubTool && ctSubTool.ctId === ct.id && TOOL_KEYS.has(ctSubTool.tool)) {
+    const tk = ctSubTool.tool, rtl = D.s.lang !== 'en';
+    const body = tk === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' })
+      : (tk === 'video' || tk === 'music') ? mediaView(tk)
+      : tk === 'browser' ? brView()
+      : tk === 'downloads' ? dmView()
+      : tk === 'weather' ? weatherView()
+      : tk === 'look' ? lookView()
+      : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tk)) ? window.ESMAIRO_TOOLS.renderTool(tk, { h, toast, lang: D.s.lang })
+      : h('div', { class: 'empty' }, '—');
+    return h('div', {},
+      h('div', { class: 'tool-back-bar' },
+        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); ctSubTool = null; render(); } }, (rtl ? '→ ' : '← ') + ct.name),
+        h('b', {}, t(tk))
+      ),
+      body
+    );
+  }
+  const items = ct.itemIds.map(id => D.items.find(x => x.id === id)).filter(Boolean);
+  const tools = ct.toolKeys.map(k => TOOLS_ITEMS.find(x => x[0] === k)).filter(Boolean);
   const addApp = async () => {
     const f = await api.pick('files'); if (!f) return;
     for (const p of f) {
@@ -889,35 +1014,54 @@ function customTabView(ct) {
     }
     save(); render();
   };
-  const rename = async () => {
-    const n = await ask(t('ct_rename'), ct.name);
-    if (n) { ct.name = n; save(); render(); }
-  };
+  const moveArr = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; save(); render(); };
   const del = async () => {
     if (!await yes(t('ct_del_q'))) return;
     D.customTabs = D.customTabs.filter(x => x.id !== ct.id);
-    tab = 'home'; save(); render();
+    if (Array.isArray(D.s.navOrder)) D.s.navOrder = D.s.navOrder.filter(x => x !== ct.id);
+    ctSubTool = null; tab = 'home'; save(); render();
   };
   return h('div', {},
     h('div', { class: 'bar2' },
       h('b', { style: 'font-size:15px;display:inline-flex;align-items:center;gap:8px;margin-inline-end:6px' }, uiEl(ct.icon || 'folderSm'), ct.name),
       h('button', { class: 'pr', onclick: addApp }, '＋ ' + t('add')),
       h('button', { onclick: addFolder }, uiEl('folderSm'), ' ' + t('mp_folder')),
-      h('button', { onclick: rename }, t('ct_rename')),
+      h('button', { onclick: () => createCustomTabModal(ct) }, uiEl('tools'), ' ' + t('ct_edit')),
       h('span', { class: 'sp' }),
       h('button', { class: 'danger-btn', onclick: del }, uiEl('trash'), ' ' + t('ct_del'))
     ),
+    tools.length ? h('div', { class: 'card', style: 'margin-bottom:12px' },
+      h('h3', { style: 'margin:0 0 10px' }, t('ct_tools')),
+      h('div', { class: 'tools-grid' },
+        tools.map(([tk, ic], idx) => h('div', { class: 'ct-card-wrap' },
+          h('button', { class: 'tool-card', style: 'width:100%', onclick: () => { ctSubTool = { ctId: ct.id, tool: tk }; render(); } },
+            h('span', { class: 'tic' }, uiEl(ic)), h('b', {}, t(tk))
+          ),
+          h('div', { class: 'ct-mv-bar' },
+            idx > 0 ? h('button', { onclick: e => { e.stopPropagation(); moveArr(ct.toolKeys, idx, -1); } }, '◀') : null,
+            idx < tools.length - 1 ? h('button', { onclick: e => { e.stopPropagation(); moveArr(ct.toolKeys, idx, 1); } }, '▶') : null,
+            h('button', { onclick: e => { e.stopPropagation(); ct.toolKeys = ct.toolKeys.filter(x => x !== tk); save(); render(); } }, '✕')
+          )
+        ))
+      )
+    ) : null,
     items.length
       ? h('div', { class: 'card' },
           h('div', { class: 'grid', style: '--z:56px' },
-            items.map(it =>
-              h('div', { class: 'tile', 'data-iid': it.id, title: it.path,
-                oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); popMenu(e, [[t('launch'), () => launch(it)], [t('ct_del'), () => { ct.itemIds = ct.itemIds.filter(x => x !== it.id); save(); render(); }]]); }
-              }, icon(it, 52), h('span', { class: 'nm' }, dn(it)))
+            items.map((it, idx) =>
+              h('div', { class: 'ct-card-wrap' },
+                h('div', { class: 'tile', 'data-iid': it.id, title: it.path,
+                  oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); popMenu(e, [[t('launch'), () => launch(it)], [t('ct_del'), () => { ct.itemIds = ct.itemIds.filter(x => x !== it.id); save(); render(); }]]); }
+                }, icon(it, 52), h('span', { class: 'nm' }, dn(it))),
+                h('div', { class: 'ct-mv-bar' },
+                  idx > 0 ? h('button', { onclick: e => { e.stopPropagation(); moveArr(ct.itemIds, idx, -1); } }, '◀') : null,
+                  idx < items.length - 1 ? h('button', { onclick: e => { e.stopPropagation(); moveArr(ct.itemIds, idx, 1); } }, '▶') : null
+                )
+              )
             )
           )
         )
-      : h('div', { class: 'card empty' }, t('ct_empty'))
+      : (!tools.length ? h('div', { class: 'card empty' }, t('ct_empty')) : null)
   );
 }
 
@@ -1707,24 +1851,30 @@ function renderPlTree(k) {
   S._dirKeys = allDirKeys;
   if (!root.count) return [h('div', { class: 'empty' }, t('mp_no_match'))];
   const out = [];
-  const emitNode = (node, depth) => {
+  const emitNode = (node, depth, parentCol) => {
     for (const d of node.dirs.values()) {
+      const col = FOLDER_PALETTE[depth % FOLDER_PALETTE.length];
       const closed = S.col.has(d.key) && !(S.q && S.q.trim());
       const tg = () => { if (S.col.has(d.key)) S.col.delete(d.key); else S.col.add(d.key); refreshPl(k); };
-      out.push(h('div', { class: 'pg', style: `padding-inline-start:${8 + Math.min(depth, 6) * 14}px` },
+      out.push(h('div', {
+        class: 'pg fd-colored',
+        style: `--fd-c:${col};padding-inline-start:${8 + Math.min(depth, 14) * 10}px`
+      },
         h('span', { class: 'ar', onclick: tg }, closed ? '▸' : '▾'),
         h('span', { class: 'nm', onclick: tg, title: d.key }, uiEl('folderSm'), ' ', d.name),
+        h('span', { class: 'fd-lvl', title: 'Level ' + (depth + 1) }, 'L' + locDigits(depth + 1)),
         h('small', {}, locDigits(d.count)),
         h('button', { title: '▶', onclick: () => { const fi = firstIdxInNode(d); if (fi >= 0) playIdx(k, fi); } }, '▶'),
         h('button', { title: '✕', onclick: () => removeGroup(k, d.key) }, '✕')
       ));
-      if (!closed) emitNode(d, depth + 1);
+      if (!closed) emitNode(d, depth + 1, col);
     }
     for (const f of node.files) {
       const on = f.i === M.i;
+      const fc = parentCol || FOLDER_PALETTE[0];
       out.push(h('div', {
-        class: 'pi sub' + (on ? ' on' : ''),
-        style: `padding-inline-start:${10 + Math.min(depth, 6) * 14}px`,
+        class: 'pi sub fd-sub' + (on ? ' on' : ''),
+        style: `--fd-c:${fc};padding-inline-start:${10 + Math.min(depth, 14) * 10}px`,
         onclick: () => playIdx(k, f.i)
       },
         h('span', { class: 'nm', title: f.p }, (on ? '▶ ' : '') + f.name),
@@ -1732,7 +1882,7 @@ function renderPlTree(k) {
       ));
     }
   };
-  emitNode(root, 0);
+  emitNode(root, 0, null);
   return out;
 }
 function refreshPl(k) {
@@ -1963,7 +2113,9 @@ function initBr() {
   if (!BR.tabs.length) newTab({}); if (D.b.cols === 2 && !BR.tabs.some(x => x.pane === 1)) newTab({ pane: 1, bg: true });
 }
 function placeBrowser() {
-  const on = tab === 'browser'; bhost.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
+  const activeCt = (D.customTabs || []).find(x => x.id === tab);
+  const on = tab === 'browser' || !!(activeCt && ctSubTool && ctSubTool.ctId === activeCt.id && ctSubTool.tool === 'browser');
+  bhost.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
   BR.tabs.forEach((x, i) => {
     if (!x.wv) return; const pe = $('#bp' + x.pane), vis = x.kind === 'web' && x.url && BR.cur[x.pane] === i && pe;
     if (!vis) { x.wv.style.display = 'none'; return; }
@@ -2067,10 +2219,41 @@ function tabMenu(e, i) {
     ...(D.b.cols === 2 ? [[t('b_pane'), () => movePane(i)]] : []),
     [t('b_closeo'), () => { for (let k = BR.tabs.length - 1; k >= 0; k--) if (k !== i && !BR.tabs[k].pin) closeTab(k); }], [t('b_rem'), () => closeTab(BR.tabs.indexOf(x))]]);
 }
+function hibernateIdleTabs() {
+  let n = 0;
+  BR.tabs.forEach((x, i) => {
+    if (x.wv && i !== BR.cur[0] && i !== BR.cur[1] && !x.loading && !x.audible) {
+      x.wv.remove(); x.wv = null; x.ready = false; n++;
+    }
+  });
+  toast('💤 ' + n + ' tabs');
+  paintBr();
+}
+function brTabSwitcher() {
+  const q = h('input', { placeholder: t('br_switcher'), autofocus: true });
+  const list = h('div', { class: 'ut-list', style: 'margin-top:8px' });
+  let closeFn = () => {};
+  const fill = () => {
+    const f = q.value.trim().toLowerCase();
+    const hits = BR.tabs.map((x, i) => ({ x, i })).filter(({ x }) => !f || (x.title + ' ' + x.url).toLowerCase().includes(f));
+    list.replaceChildren(...hits.map(({ x, i }) => h('div', { class: 'ut-hi', onclick: () => { selectTab(i); closeFn(null); } },
+      h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, (x.wv ? '🟢 ' : '💤 ') + (x.title || hostOf(x.url) || t('b_new'))),
+      h('small', { class: 'mu ltr-in' }, hostOf(x.url))
+    )));
+  };
+  q.oninput = fill;
+  modal(t('br_switcher'), close => { closeFn = close; fill(); return h('div', { class: 'frm' }, q, list); }, [[t('cancel'), null]]);
+  setTimeout(() => q.focus(), 20);
+}
 function brMenu(e) {
-  const B2 = D.b, c = bcur(), web = c && c.kind === 'web';
+  const B2 = D.b, c = bcur(), web = c && c.kind === 'web', curHost = web && c.url ? hostOf(c.url) : '';
   popMenu(e, [[t('b_priv'), () => newTab({ priv: true })], [t('b_explorer'), () => newTab({ kind: 'fs' })], ...(BR.closed.length ? [[t('b_reopen'), reopenTab]] : []),
+    [t('br_switcher') + ' (Ctrl+Shift+A)', brTabSwitcher],
+    [t('br_hibernate'), hibernateIdleTabs],
     [t('b_find'), () => { BR.find = true; render(); setTimeout(() => { const f = $('#brfind'); if (f) f.focus(); }, 30); }],
+    ...(web && c.url ? [['⬇ ' + t('dm_add'), () => dmAddUrl(c.url, c.url)]] : []),
+    ...(curHost ? [[t('br_allow_site') + ': ' + curHost, async () => { await api.brAllow(curHost, true); toast('✓ ' + curHost); wvDo(w => w.reload()); }]] : []),
+    [t('br_clear_site'), async () => { const r = await api.brClearSite(partOf(c || {})); toast(r && r.ok ? '✓ Cache cleared' : 'Error'); }],
     [t('b_print'), () => wvDo(w => w.print())], [t('b_shot'), () => wvDo(async w => { const img = await w.capturePage(); const f = await api.shot(img.toDataURL()); toast('📷 ' + f); })],
     [t('b_tr'), () => { if (web && c.url) navTo('https://translate.google.com/translate?sl=auto&tl=' + D.s.lang + '&u=' + encodeURIComponent(c.url)); }],
     [t('b_aloud'), () => wvDo(w => w.executeJavaScript(ALOUD))], [t('b_read'), () => wvDo(w => w.executeJavaScript(READER))], [t('b_pip'), () => wvDo(w => w.executeJavaScript(PIPJS, true))],
@@ -2088,7 +2271,7 @@ function brPanel() {
   let body;
   if (B2.panel === 'bm') body = B2.bm.length ? B2.bm.map((b, i) => row(b.title, b.url, () => navTo(b.url), () => { B2.bm.splice(i, 1); save(); render(); })) : [h('div', { class: 'empty' }, t('b_empty'))];
   else if (B2.panel === 'hist') {
-    const q = h('input', { placeholder: t('search'), value: BR.hq }), box = h('div', {}), fill = () => { const f = q.value.toLowerCase(); BR.hq = q.value; box.replaceChildren(...(B2.hist.filter(x => !f || (x.title + x.url).toLowerCase().includes(f)).slice(0, 200).map(x => row(x.title, x.url, () => navTo(x.url))))); };
+    const q = h('input', { placeholder: t('search'), value: BR.hq }), box = h('div', {}), fill = () => { const f = q.value.toLowerCase(); BR.hq = q.value; box.replaceChildren(...(B2.hist.filter(x => !f || (x.title + x.url).toLowerCase().includes(f)).slice(0, 200).map(x => row(x.title, x.url, () => navTo(x.url), () => { const idx = B2.hist.indexOf(x); if (idx >= 0) { B2.hist.splice(idx, 1); save(); fill(); } })))); };
     q.oninput = fill; fill(); body = [h('div', { class: 'row' }, q, h('button', { onclick: () => { B2.hist = []; save(); render(); } }, t('b_clr'))), box];
   } else if (B2.panel === 'apps') body = D.items.filter(i => i.type === 'web' && !i.hidden).map(i => h('div', { class: 'tile row1', onclick: () => newTab({ url: i.path }) }, icon(i, 24), h('span', { class: 'nm' }, dn(i))));
   else body = [h('button', { class: 'pr', onclick: () => { tab = 'downloads'; render(); } }, '⬇ ' + t('downloads')), ...(DMS.jobs.slice(0, 8).map(j => row((j.status === 'completed' ? '✓ ' : '… ') + j.name, j.url, () => {})))];
@@ -2119,7 +2302,7 @@ setInterval(() => { BR.tabs.forEach((x, i) => { if (x.wv && i !== BR.cur[0] && i
 api.onBlocked(n => { BR.blk = n; const e = $('#brblk'); if (e) e.textContent = String(n); });
 document.addEventListener('keydown', e => {
   if (tab !== 'browser' || !e.ctrlKey || document.querySelector('.ov')) return; const k = e.key.toLowerCase();
-  if (k === 't' && e.shiftKey) { e.preventDefault(); reopenTab(); } else if (k === 't') { e.preventDefault(); newTab({}); } else if (k === 'w') { e.preventDefault(); closeTab(BR.cur[BR.ap]); } else if (k === 'l') { e.preventDefault(); const u = $('#brurl'); if (u) u.focus(); }
+  if (k === 'a' && e.shiftKey) { e.preventDefault(); brTabSwitcher(); } else if (k === 't' && e.shiftKey) { e.preventDefault(); reopenTab(); } else if (k === 't') { e.preventDefault(); newTab({}); } else if (k === 'w') { e.preventDefault(); closeTab(BR.cur[BR.ap]); } else if (k === 'l') { e.preventDefault(); const u = $('#brurl'); if (u) u.focus(); }
   else if (k === 'f') { e.preventDefault(); BR.find = true; render(); setTimeout(() => { const f = $('#brfind'); if (f) f.focus(); }, 30); } else if (k === 'r') { e.preventDefault(); wvDo(w => w.reload()); }
   else if (k === 'd') { e.preventDefault(); toggleBm(); } else if (k === 'p') { e.preventDefault(); wvDo(w => w.print()); }
   else if (k === 'tab') { e.preventDefault(); const l = BR.tabs.map((_, i) => i).filter(i => BR.tabs[i].pane === BR.ap), j = l.indexOf(BR.cur[BR.ap]); selectTab(l[(j + (e.shiftKey ? l.length - 1 : 1)) % l.length]); }
@@ -2243,8 +2426,17 @@ function lookView() {
 // ---------- download manager (UI) ----------
 const DMS = { jobs: [], cfg: null, f: 'all' };
 const DCAT = { Video: '🎬', Music: '🎵', Documents: '📄', Programs: '⚙️', Compressed: '🗜️', Images: '🖼️', Other: '📦' };
-api.dmList().then(r => { DMS.jobs = r.jobs; DMS.cfg = r.cfg; if (tab === 'downloads') paintDm(); });
-api.onDm((ty, d) => { if (ty === 'all') DMS.jobs = d; else d.forEach(u => { const j = DMS.jobs.find(x => x.id === u.id); if (j) Object.assign(j, u); }); if (tab === 'downloads') paintDm(); });
+api.dmList().then(r => { DMS.jobs = r.jobs; DMS.cfg = r.cfg; DMS.speedHist = r.speedHist || []; if (tab === 'downloads') paintDm(); });
+api.onDm((ty, d) => {
+  if (ty === 'all') DMS.jobs = d;
+  else {
+    d.forEach(u => { const j = DMS.jobs.find(x => x.id === u.id); if (j) Object.assign(j, u); });
+    const sp = DMS.jobs.reduce((a, j) => a + (j.status === 'downloading' ? j.speed || 0 : 0), 0);
+    DMS.speedHist = Array.isArray(DMS.speedHist) ? DMS.speedHist : [];
+    DMS.speedHist.push(sp); if (DMS.speedHist.length > 40) DMS.speedHist.shift();
+  }
+  if (tab === 'downloads') paintDm();
+});
 api.onDmClip(async u => { if (document.querySelector('.ov')) return; const r = await modal(t('dm_clipq'), h('div', { class: 'pth2' }, u), [[t('cancel'), null], [t('dm_add'), true, 'pr']]); if (r) dmAddUrl(u); });
 api.onDmDone(d => toast('✓ ' + d.name)); api.onDmCap(() => toast('⬇ ' + t('dm_added')));
 const dmCall = (a, id) => api.dmAct(a, id);
@@ -2259,39 +2451,90 @@ async function dmAddDlg() {
 async function dmSettings() {
   const c = DMS.cfg; if (!c) return; const sv = p => api.dmCfg(p).then(x => { DMS.cfg = x; });
   const r2 = (l, ctl) => h('div', { class: 'srow' }, h('label', {}, l), ctl);
-  await modal(t('dm_set'), h('div', {}, r2(t('dm_max'), sel([1, 2, 3, 4, 5, 6, 8].map(n => [String(n), String(n)]), String(c.max), v => sv({ max: +v }))), r2(t('dm_conn'), sel([1, 2, 4, 8, 16, 32].map(n => [String(n), String(n)]), String(c.conn), v => sv({ conn: +v }))),
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const curDays = new Set(Array.isArray(c.sched.days) && c.sched.days.length ? c.sched.days : [0, 1, 2, 3, 4, 5, 6]);
+  const dayBar = h('div', { class: 'dm-days' }, DAYS.map((lbl, idx) => {
+    const b = h('button', { type: 'button', class: curDays.has(idx) ? 'on' : '', onclick: () => {
+      if (curDays.has(idx) && curDays.size > 1) { curDays.delete(idx); b.classList.remove('on'); }
+      else { curDays.add(idx); b.classList.add('on'); }
+      sv({ sched: { days: [...curDays].sort() } });
+    } }, lbl);
+    return b;
+  }));
+  await modal(t('dm_set'), h('div', {},
+    r2(t('dm_max'), sel([1, 2, 3, 4, 5, 6, 8].map(n => [String(n), String(n)]), String(c.max), v => sv({ max: +v }))),
+    r2(t('dm_conn'), sel([1, 2, 4, 8, 16, 32].map(n => [String(n), String(n)]), String(c.conn), v => sv({ conn: +v }))),
     r2(t('dm_limit'), h('input', { type: 'number', min: 0, value: c.limit, style: 'width:90px', onchange: e => sv({ limit: Math.max(0, +e.target.value || 0) }) })),
     r2(t('dm_dir'), h('button', { onclick: async () => { const f = await api.pick('folder'); if (f && f[0]) { await sv({ dir: f[0] }); toast(f[0]); } } }, '…' + String(c.dir).slice(-26))),
     r2(t('dm_clip'), chk(c.clip, v => sv({ clip: v }))), r2(t('dm_capture'), chk(c.capture, v => sv({ capture: v }))), r2(t('dm_sniff'), chk(c.sniff, v => sv({ sniff: v }))),
-    r2(t('dm_sched'), h('span', {}, chk(c.sched.on, v => sv({ sched: { on: v } })), ' ', h('input', { type: 'time', value: c.sched.time, onchange: e => sv({ sched: { time: e.target.value } }) })))), [[t('done'), true, 'pr']]);
+    r2(t('dm_sched'), h('span', {}, chk(c.sched.on, v => sv({ sched: { on: v } })), ' ',
+      h('input', { type: 'time', value: c.sched.start || c.sched.time || '02:00', onchange: e => sv({ sched: { start: e.target.value, time: e.target.value } }) }),
+      ' → ',
+      h('input', { type: 'time', value: c.sched.end || '07:00', onchange: e => sv({ sched: { end: e.target.value } }) }))),
+    r2(t('dm_days'), dayBar),
+    r2(t('dm_autopause'), chk(c.sched.autoPause !== false, v => sv({ sched: { autoPause: v } }))),
+    r2(t('dm_onfinish'), sel([['notify', 'Notify'], ['none', 'None'], ['sleep', 'Sleep PC']], c.sched.onFinish || 'notify', v => sv({ sched: { onFinish: v } })))
+  ), [[t('done'), true, 'pr']]);
 }
 let dmSig = '';
-const dmFiltered = () => { const f = DMS.f; return DMS.jobs.filter(j => f === 'all' || (f === 'active' && j.status === 'downloading') || (f === 'queued' && (j.status === 'queued' || j.status === 'paused')) || (f === 'done' && j.status === 'completed') || (f === 'fail' && j.status === 'error')); };
+const dmFiltered = () => {
+  const f = DMS.f, q2 = (DMS.q || '').trim().toLowerCase();
+  return DMS.jobs.filter(j =>
+    (f === 'all' || (f === 'active' && j.status === 'downloading') || (f === 'queued' && (j.status === 'queued' || j.status === 'paused')) || (f === 'done' && j.status === 'completed') || (f === 'fail' && j.status === 'error')) &&
+    (!q2 || (String(j.name || '') + String(j.url || '') + String(j.cat || '')).toLowerCase().includes(q2))
+  );
+};
 function dmText(j) {
   const pct = j.size ? Math.min(100, j.got / j.size * 100) : (j.status === 'completed' ? 100 : 0), eta = j.speed && j.size ? (j.size - j.got) / j.speed : 0;
   const st = j.status === 'completed' ? '✓' : j.status === 'error' ? '⚠ ' + (j.error || '') : j.status === 'downloading' ? `${B(j.speed)}/s${eta ? ' · ' + t('dm_eta') + ' ' + fmtT(eta) : ''}` : t('dm_' + j.status);
-  return [pct, `${B(j.got)} / ${j.size ? B(j.size) : '?'} · ${Math.round(pct)}% · ${st}`];
+  return [pct, `${B(j.got)} / ${j.size ? B(j.size) : '?'} · ${Math.round(pct)}% · ${st}` + (j.hash ? ' · SHA256 ✓' : '')];
 }
 function dmRow(j) {
   const [pct, txt] = dmText(j), lbl = (ic, tx, fn, cls) => h('button', { class: 'pillb ' + (cls || ''), onclick: fn }, ic + ' ' + tx), bt = (ic, ttl, fn) => h('button', { class: 'rb sm', title: ttl, onclick: fn }, ic);
   const main = j.status === 'downloading' || j.status === 'queued' ? lbl('⏸', t('dm_pause'), () => dmCall('pause', j.id)) : j.status === 'completed' ? lbl('📂', t('dm_open'), () => dmCall('open', j.id), 'pr') : lbl('▶', t('dm_resume'), () => dmCall(j.status === 'error' ? 'retry' : 'resume', j.id), 'pr');
   return h('div', { class: 'dmr', 'data-id': j.id }, h('span', { class: 'dmi' }, DCAT[j.cat] || '📦'),
-    h('div', { class: 'dmb' }, h('div', { class: 'nm', title: j.url }, j.name || j.url), h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })), h('small', { class: 'dmt' }, txt)),
-    h('div', { class: 'dma' }, main, bt('🗁', t('dm_folder'), () => dmCall('folder', j.id)), bt('🔗', t('dm_copy'), () => { navigator.clipboard.writeText(j.url).catch(() => {}); toast('✓'); }),
+    h('div', { class: 'dmb' },
+      h('div', { class: 'nm', title: j.url }, j.name || j.url, j.prio > 0 ? h('span', { class: 'dm-prio-tag' }, 'P+' + j.prio) : null),
+      h('div', { class: 'bar' }, h('i', { style: `width:${pct}%` })),
+      h('small', { class: 'dmt' }, txt)),
+    h('div', { class: 'dma' }, main,
+      j.status === 'completed' ? bt('#', t('dm_hash'), async () => { toast('…'); const r = await api.dmHash(j.id); if (r && r.ok) { navigator.clipboard.writeText(r.sha256).catch(() => {}); toast('SHA-256: ' + r.sha256.slice(0, 16) + '… (copied)'); } else toast('✕ ' + (r?.error || 'err')); }) : bt('↑', t('dm_prio'), () => dmCall('prio_up', j.id)),
+      bt('🗁', t('dm_folder'), () => dmCall('folder', j.id)),
+      bt('🔗', t('dm_copy'), () => { navigator.clipboard.writeText(j.url).catch(() => {}); toast('✓'); }),
       bt('🗑', t('dm_rm'), e => popMenu(e, [[t('dm_rm'), () => dmCall('remove', j.id)], [t('dm_rmf'), async () => { if (await yes(t('dm_rmf') + '?')) dmCall('removefile', j.id); }]]))));
 }
+function paintDmSpark() {
+  const cv = $('#dmspark'); if (!cv) return;
+  const arr = DMS.speedHist || [], w = cv.width, hh = cv.height, ctx2 = cv.getContext('2d');
+  ctx2.clearRect(0, 0, w, hh);
+  if (arr.length < 2) return;
+  const mx = Math.max(1024, ...arr);
+  ctx2.beginPath();
+  arr.forEach((v, i) => { const x = i / (arr.length - 1) * w, y = hh - 4 - (v / mx) * (hh - 8); if (i === 0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y); });
+  ctx2.strokeStyle = '#38bdf8'; ctx2.lineWidth = 2; ctx2.stroke();
+}
 function paintDm() {
-  const c = $('#dml'); if (!c) return; const list = dmFiltered(), sig = DMS.f + '|' + list.map(j => j.id + j.status + (j.error || '')).join(',');
+  const c = $('#dml'); if (!c) return; const list = dmFiltered(), sig = DMS.f + '|' + (DMS.q || '') + '|' + list.map(j => j.id + j.status + (j.prio || 0) + (j.hash ? 'h' : '') + (j.error || '')).join(',');
   if (sig !== dmSig) { dmSig = sig; c.replaceChildren(...(list.length ? list.map(dmRow) : [h('div', { class: 'empty' }, t('empty'))])); }
   else list.forEach(j => { const r = c.querySelector(`[data-id="${j.id}"]`); if (r) { const [pct, txt] = dmText(j); r.querySelector('.bar i').style.width = pct + '%'; r.querySelector('.dmt').textContent = txt; } });
   const s = $('#dmsum'); if (s) { const sp = DMS.jobs.reduce((a, j) => a + (j.status === 'downloading' ? j.speed || 0 : 0), 0); s.textContent = sp ? '⚡ ' + B(sp) + '/s' : ''; }
+  paintDmSpark();
 }
 function dmView() {
-  const bar = h('div', { class: 'bar2' }, h('button', { class: 'pr', onclick: dmAddDlg }, '＋ ' + t('dm_add')), h('button', { onclick: () => dmCall('resumeall') }, '▶ ' + t('dm_resumeall')), h('button', { onclick: () => dmCall('pauseall') }, '⏸ ' + t('dm_pauseall')),
-    h('button', { onclick: () => dmCall('clear') }, '🧹 ' + t('dm_clear')), h('button', { onclick: dmSettings }, '⚙'), h('span', { id: 'dmsum', class: 'pill' }));
+  const srch = h('input', { type: 'search', placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:220px', oninput: e => { DMS.q = e.target.value; paintDm(); } });
+  const bar = h('div', { class: 'bar2' },
+    h('button', { class: 'pr', onclick: dmAddDlg }, '＋ ' + t('dm_add')),
+    h('button', { onclick: () => dmCall('resumeall') }, '▶ ' + t('dm_resumeall')),
+    h('button', { onclick: () => dmCall('pauseall') }, '⏸ ' + t('dm_pauseall')),
+    h('button', { onclick: () => dmCall('clear') }, '🧹 ' + t('dm_clear')),
+    h('button', { onclick: async () => { const json = await api.dmExport(); if (api.saveTextFile) api.saveTextFile('downloads-queue.json', json); } }, '⤓ ' + t('dm_export')),
+    h('button', { onclick: dmSettings }, '⚙'),
+    srch,
+    h('span', { id: 'dmsum', class: 'pill' }));
   const chips = [['all', 'f_all'], ['active', 'dm_downloading'], ['queued', 'dm_queued'], ['done', 'dm_completed'], ['fail', 'dm_error']].map(([k, l]) => h('button', { class: 'chip' + (DMS.f === k ? ' on' : ''), onclick: () => { DMS.f = k; render(); } }, t(l)));
+  const schedInfo = DMS.cfg && DMS.cfg.sched && DMS.cfg.sched.on ? h('span', { class: 'pill' }, `🕒 ${DMS.cfg.sched.start || DMS.cfg.sched.time} → ${DMS.cfg.sched.end || '07:00'}`) : null;
   dmSig = ''; setTimeout(paintDm, 0);
-  return h('div', {}, bar, h('div', { class: 'bar2' }, chips), h('div', { class: 'card', id: 'dml' }));
+  return h('div', {}, bar, h('div', { class: 'bar2' }, chips, schedInfo), h('canvas', { id: 'dmspark', class: 'dm-spark', width: 640, height: 42 }), h('div', { class: 'card', id: 'dml' }));
 }
 
 // ---------- Google sync (Drive appDataFolder) ----------
@@ -2368,6 +2611,50 @@ function freeProCompare() {
     )
   );
 }
+function getOrderedNavIds() {
+  const builtinIds = TABS.map(x => x[0]);
+  const customIds = isLicensed() ? (D.customTabs || []).map(x => x.id) : [];
+  const all = [...builtinIds, ...customIds];
+  const saved = Array.isArray(D.s.navOrder) ? D.s.navOrder : [];
+  const ordered = saved.filter(id => all.includes(id));
+  for (const id of all) if (!ordered.includes(id)) ordered.push(id);
+  return ordered;
+}
+function moveNavTab(id, delta) {
+  const list = getOrderedNavIds();
+  const i = list.indexOf(id), j = i + delta;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+  D.s.navOrder = list; save(); render();
+}
+function reorderNavTab(srcId, dstId) {
+  if (!srcId || !dstId || srcId === dstId) return;
+  const list = getOrderedNavIds();
+  const si = list.indexOf(srcId), di = list.indexOf(dstId);
+  if (si < 0 || di < 0) return;
+  list.splice(si, 1);
+  list.splice(di, 0, srcId);
+  D.s.navOrder = list; save(); render();
+}
+function renderToolsGridCards() {
+  const locked = !isLicensed();
+  const qLo = (toolQ || '').trim().toLowerCase();
+  const filtered = TOOLS_ITEMS.filter(([k, , cat]) =>
+    (toolCat === 'all' || cat === toolCat) &&
+    (!qLo || t(k).toLowerCase().includes(qLo) || k.toLowerCase().includes(qLo))
+  );
+  return filtered.length ? filtered.map(([k, ic]) =>
+    h('button', {
+      class: 'tool-card' + (locked ? ' locked' : ''),
+      'aria-disabled': locked ? 'true' : null,
+      onclick: () => openTool(k)
+    },
+      locked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro') : null,
+      h('span', { class: 'tic' }, uiEl(ic)),
+      h('b', {}, t(k))
+    )
+  ) : [h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('b_empty'))];
+}
 function toolsView() {
   const locked = !isLicensed();
   return h('div', { class: 'tools-wrap' },
@@ -2375,38 +2662,47 @@ function toolsView() {
       h('div', { class: 'tools-hero-text' },
         h('div', { class: 'tools-lock-ic' }, uiEl(locked ? 'lock' : 'tools')),
         h('div', {},
-          h('h2', {}, locked ? t('tools_locked_title') : t('tools')),
+          h('h2', {}, locked ? t('tools_locked_title') : `${t('tools')} (${locDigits(TOOLS_ITEMS.length)})`),
           h('p', {}, locked ? t('tools_locked_desc') : t('tools_hub_desc'))
         )
       ),
       locked ? h('button', { class: 'pr', onclick: () => showLicenseModal(t('tools_locked_desc')) }, uiEl('key'), ' ' + t('lic_activate')) : null
     ),
-    h('div', { class: 'tools-grid' },
-      TOOLS_ITEMS.map(([k, ic]) =>
-        h('button', {
-          class: 'tool-card' + (locked ? ' locked' : ''),
-          'aria-disabled': locked ? 'true' : null,
-          onclick: () => openTool(k)
-        },
-          locked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro') : null,
-          h('span', { class: 'tic' }, uiEl(ic)),
-          h('b', {}, t(k))
-        )
+    h('div', { class: 'tools-bar' },
+      h('input', {
+        class: 'tools-search',
+        type: 'search',
+        placeholder: t('search'),
+        value: toolQ,
+        oninput: e => {
+          toolQ = e.target.value;
+          const g = document.getElementById('tools-grid-box');
+          if (g) { g.replaceChildren(...renderToolsGridCards()); localizeTree(g); }
+        }
+      }),
+      h('div', { class: 'tools-cats' },
+        TOOL_CATS.map(c => h('button', {
+          class: 'chip' + (toolCat === c ? ' on' : ''),
+          onclick: () => { toolCat = c; render(); }
+        }, t('tcat_' + c)))
       )
     ),
+    h('div', { class: 'tools-grid', id: 'tools-grid-box' }, renderToolsGridCards()),
     locked ? freeProCompare() : null
   );
 }
+let _navDragId = null;
 function render() {
   const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
   if ((TOOL_KEYS.has(tab) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
   if (tab !== 'music' && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
+  if (!EXTRA_TOOL_KEYS.has(tab) && !(activeCustomTab && ctSubTool && EXTRA_TOOL_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => { tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
+    h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
     h('b', {}, t(tab))
   ) : null;
   const content = tab === 'home' ? home()
@@ -2418,17 +2714,44 @@ function render() {
     : tab === 'downloads' ? dmView()
     : tab === 'weather' ? weatherView()
     : tab === 'look' ? lookView()
+    : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tab)) ? window.ESMAIRO_TOOLS.renderTool(tab, { h, toast, lang: D.s.lang })
     : activeCustomTab ? customTabView(activeCustomTab)
     : home();
-  const main = h('main', { class: tab === 'browser' ? 'br' : '' }, backBar, content);
   const activeNav = inSubTool ? 'tools' : tab;
-  const ctButtons = isLicensed()
-    ? (D.customTabs || []).map(ct => h('button', {
-        class: activeNav === ct.id ? 'on' : '',
-        title: ct.name,
-        onclick: () => { tab = ct.id; q = ''; render(); }
-      }, uiEl(ct.icon || 'folderSm', 'nav-ic'), h('span', { class: 'l' }, ct.name)))
-    : [];
+  const activeIsBr = tab === 'browser' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'browser');
+  const activeIsWx = tab === 'weather' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'weather');
+  const main = h('main', { class: activeIsBr ? 'br' : '' }, backBar, content);
+  const orderedIds = getOrderedNavIds();
+  const navBtn = (id, ic, label, lockedFlag, extraMenu) => h('button', {
+    class: activeNav === id ? 'on' : '',
+    title: label,
+    draggable: true,
+    ondragstart: e => { _navDragId = id; try { e.dataTransfer.setData('text/plain', id); } catch {} },
+    ondragover: e => { if (_navDragId && _navDragId !== id) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); } },
+    ondragleave: e => e.currentTarget.classList.remove('drag-over'),
+    ondrop: e => { e.preventDefault(); e.currentTarget.classList.remove('drag-over'); reorderNavTab(_navDragId, id); _navDragId = null; },
+    ondragend: () => { _navDragId = null; },
+    oncontextmenu: e => {
+      e.preventDefault();
+      const idx = orderedIds.indexOf(id);
+      const items = [];
+      if (idx > 0) items.push(['↑ ' + t('ct_move_up'), () => moveNavTab(id, -1)]);
+      if (idx < orderedIds.length - 1) items.push(['↓ ' + t('ct_move_down'), () => moveNavTab(id, 1)]);
+      if (extraMenu) items.push(...extraMenu);
+      if (items.length) popMenu(e, items);
+    },
+    onclick: () => { ctSubTool = null; tab = id; q = ''; render(); }
+  }, uiEl(ic, 'nav-ic'), h('span', { class: 'l' }, label), lockedFlag ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null);
+  const navEls = orderedIds.map(id => {
+    const bi = TABS.find(x => x[0] === id);
+    if (bi) return navBtn(bi[0], bi[1], t(bi[0]), bi[0] === 'tools' && !isLicensed(), null);
+    const ct = (D.customTabs || []).find(x => x.id === id);
+    if (ct) return navBtn(ct.id, ct.icon || 'folderSm', ct.name, false, [
+      [t('ct_edit'), () => createCustomTabModal(ct)],
+      [t('ct_del'), async () => { if (await yes(t('ct_del_q'))) { D.customTabs = D.customTabs.filter(x => x.id !== ct.id); if (Array.isArray(D.s.navOrder)) D.s.navOrder = D.s.navOrder.filter(x => x !== ct.id); if (tab === ct.id) tab = 'home'; save(); render(); } }]
+    ]);
+    return null;
+  }).filter(Boolean);
   const addTabBtn = h('button', {
     class: 'nav-add-tab' + (!isLicensed() ? ' locked' : ''),
     title: isLicensed() ? t('ct_add') : t('ct_pro_only'),
@@ -2442,15 +2765,14 @@ function render() {
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('nav', { class: D.s.sb ? '' : 'mini' }, h('button', { class: 'nav-tgl', onclick: () => { D.s.sb = !D.s.sb; save(); render(); } }, uiEl('menu')),
-      TABS.map(([k, ic]) => h('button', { class: activeNav === k ? 'on' : '', onclick: () => { tab = k; q = ''; render(); } }, uiEl(ic, 'nav-ic'), h('span', { class: 'l' }, t(k)), (k === 'tools' && !isLicensed()) ? h('span', { class: 'nav-lock' }, uiEl('lock')) : null)),
-      ctButtons.length ? h('div', { class: 'nav-sep' }) : null,
-      ctButtons,
+      navEls,
+      h('div', { class: 'nav-sep' }),
       addTabBtn), main);
   if (vs) { if (tab !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); if (isLicensed()) paintMon();
   localizeTree($('#app'));
-  if (tab === 'browser') { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
-  if (tab === 'weather') wxEnter();
+  if (activeIsBr) { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
+  if (activeIsWx) wxEnter();
 }
 
 // ---------- start ----------

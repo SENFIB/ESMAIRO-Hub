@@ -251,6 +251,7 @@ export const unsuspendKey = key => rawFetch(`/admin/keys/${encodeURIComponent(ke
 export const unlimitedKey = key => rawFetch(`/admin/keys/${encodeURIComponent(key)}/unlimited`, { method: 'POST', csrf: true, body: {} });
 export const limitKey = (key, body) => rawFetch(`/admin/keys/${encodeURIComponent(key)}/limit`, { method: 'POST', csrf: true, body });
 export const verifyKeyAdmin = key => rawFetch(`/admin/keys/${encodeURIComponent(key)}/verify`, { method: 'POST', csrf: true, body: {} });
+export const resetDevicesKey = (key, slot = 'all') => rawFetch(`/admin/keys/${encodeURIComponent(key)}/reset-devices`, { method: 'POST', csrf: true, body: { slot } });
 export const deleteKey = key => rawFetch(`/admin/keys/${encodeURIComponent(key)}`, { method: 'DELETE', csrf: true });
 
 // Audit log

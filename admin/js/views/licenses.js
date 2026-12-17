@@ -9,6 +9,7 @@ import {
   getSettings,
   limitKey,
   listKeys,
+  resetDevicesKey,
   suspendKey,
   unlimitedKey,
   unsuspendKey,
@@ -768,6 +769,37 @@ export function createLicensesView({ onUpdated }) {
         h('h3', {}, icon('infinity', 'icon-xs'), t('sectionLimitMode')),
         unlimBtn ? h('div', {}, unlimBtn) : null,
         h('div', { class: 'inline-row' }, limMonths, limDays, limBtn)
+      ));
+
+      // Connected Devices (1 PC + 1 Phone)
+      const devs = lic.devices || {};
+      const slotLine = (lbl, dev) => h('div', { class: 'inline-row', style: 'justify-content:space-between' },
+        h('span', {}, lbl),
+        dev ? h('span', { class: 'badge badge-ok' }, ltr(String(dev.id).slice(0, 14) + '…')) : h('span', { class: 'badge' }, t('deviceEmpty'))
+      );
+      const resetDevBtn = (devs.desktop || devs.mobile) ? h('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-sm',
+        onclick: async () => {
+          const ok = await confirmDialog({
+            title: t('resetDevicesConfirmTitle'),
+            message: t('resetDevicesConfirmMsg', { key: lic.key }),
+            confirmLabel: t('resetDevicesBtn'),
+          });
+          if (!ok) return;
+          resetDevBtn.disabled = true;
+          const r = await resetDevicesKey(lic.key, 'all');
+          resetDevBtn.disabled = false;
+          if (!r.ok) { toast(r.error, 'bad'); return; }
+          toast(t('resetDevicesSuccess'), 'ok');
+          await Promise.all([refreshDrawer(), load()]);
+        },
+      }, t('resetDevicesBtn')) : null;
+      bodyWrap.appendChild(h('div', { class: 'action-section' },
+        h('h3', {}, icon('shield', 'icon-xs'), t('sectionDevices')),
+        slotLine(t('deviceDesktop'), devs.desktop),
+        slotLine(t('deviceMobile'), devs.mobile),
+        resetDevBtn ? h('div', {}, resetDevBtn) : null
       ));
 
       // Danger Zone: Delete

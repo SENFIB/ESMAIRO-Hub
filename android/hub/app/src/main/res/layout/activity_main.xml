@@ -230,6 +230,31 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <!-- Download Manager & Scheduler (Night window, Wi-Fi / SIM preference) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Download Manager &amp; Night Scheduler"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnOpenDownloads"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Open Downloads &amp; Scheduler" />
+                    </LinearLayout>
+
                     <!-- Weather -->
                     <LinearLayout
                         android:layout_width="match_parent"

@@ -636,4 +636,63 @@ describe('ESMAIRO Hub License Worker v2', () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it('enforces simultaneous 1 Windows PC + 1 Android phone seat per license key and allows admin reset', async () => {
+    const sess = await loginAsAdmin(env);
+    const created = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { plan: 'pro', months: 1, holderName: 'Dual User' },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.license.key;
+
+    // 1st Windows PC activates
+    const pc1 = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-pc-alpha-001&platform=windows`);
+    assert.equal(pc1.status, 200);
+    assert.equal(pc1.json.ok, true);
+    assert.equal(pc1.json.slots.desktopUsed, 1);
+    assert.equal(pc1.json.slots.mobileUsed, 0);
+
+    // 1st Android phone activates the SAME license simultaneously!
+    const ph1 = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=and-phone-beta-001&platform=android`);
+    assert.equal(ph1.status, 200);
+    assert.equal(ph1.json.ok, true);
+    assert.equal(ph1.json.slots.desktopUsed, 1);
+    assert.equal(ph1.json.slots.mobileUsed, 1);
+
+    // Same Windows PC & same Android phone re-verify cleanly
+    const pc1Again = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-pc-alpha-001&platform=windows`);
+    const ph1Again = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=and-phone-beta-001&platform=android`);
+    assert.equal(pc1Again.status, 200);
+    assert.equal(ph1Again.status, 200);
+
+    // 2nd Windows PC rejected
+    const pc2 = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-pc-gamma-002&platform=windows`);
+    assert.equal(pc2.status, 403);
+    assert.equal(pc2.json.code, 'DEVICE_SLOT_TAKEN');
+    assert.equal(pc2.json.slot, 'desktop');
+
+    // 2nd Android phone rejected
+    const ph2 = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=and-phone-delta-002&platform=android`);
+    assert.equal(ph2.status, 403);
+    assert.equal(ph2.json.code, 'DEVICE_SLOT_TAKEN');
+    assert.equal(ph2.json.slot, 'mobile');
+
+    // Admin resets device slots -> 2nd PC can now activate
+    const rst = await call(env, `/admin/keys/${encodeURIComponent(key)}/reset-devices`, {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { slot: 'desktop' },
+    });
+    assert.equal(rst.status, 200);
+    assert.equal(rst.json.license.devices.desktop, null);
+    assert.ok(rst.json.license.devices.mobile);
+
+    const pc2After = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-pc-gamma-002&platform=windows`);
+    assert.equal(pc2After.status, 200);
+    assert.equal(pc2After.json.ok, true);
+  });
 });

@@ -655,8 +655,23 @@ ipcMain.handle('net:json', async (_, url) => {
 
 // ---------- built-in browser: webview hardening, ad/tracker blocking, downloads ----------
 let adblock = true, blocked = 0, bsent = 0;
-const AD = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com', 'googletagmanager.com', 'googletagservices.com', 'adservice.google.com', 'adnxs.com', 'adsrvr.org', 'taboola.com', 'outbrain.com', 'criteo.com', 'criteo.net', 'scorecardresearch.com', 'quantserve.com', 'hotjar.com', 'mixpanel.com', 'segment.io', 'amplitude.com', 'moatads.com', 'pubmatic.com', 'rubiconproject.com', 'openx.net', 'casalemedia.com', '2mdn.net', 'adform.net', 'advertising.com', 'yieldmo.com', 'smartadserver.com', 'zedo.com', 'adcolony.com', 'applovin.com', 'popads.net', 'propellerads.com', 'exoclick.com', 'mgid.com', 'revcontent.com', 'amazon-adsystem.com', 'ads-twitter.com', 'analytics.yahoo.com', 'bat.bing.com', 'clarity.ms'];
-const isAd = u => { try { const h = new URL(u).hostname; return AD.some(d => h === d || h.endsWith('.' + d)); } catch { return false; } };
+const AD = [
+  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com',
+  'googletagmanager.com', 'googletagservices.com', 'adservice.google.com', 'adnxs.com',
+  'adsrvr.org', 'taboola.com', 'outbrain.com', 'criteo.com', 'criteo.net',
+  'scorecardresearch.com', 'quantserve.com', 'hotjar.com', 'mixpanel.com', 'segment.io',
+  'amplitude.com', 'moatads.com', 'pubmatic.com', 'rubiconproject.com', 'openx.net',
+  'casalemedia.com', '2mdn.net', 'adform.net', 'advertising.com', 'yieldmo.com',
+  'smartadserver.com', 'zedo.com', 'adcolony.com', 'applovin.com', 'popads.net',
+  'propellerads.net', 'propellerads.com', 'exoclick.com', 'mgid.com', 'revcontent.com',
+  'amazon-adsystem.com', 'ads-twitter.com', 'analytics.yahoo.com', 'bat.bing.com',
+  'clarity.ms', 'media.net', 'clicktale.net', 'fullstory.com', 'mouseflow.com',
+  'crazyegg.com', 'adroll.com', 'bidswitch.net', 'sharethrough.com', 'triplelift.com',
+  'teads.tv', 'adsystem.com', 'popcash.net', 'hilltopads.net', 'adsterra.com',
+  'sentry.io', 'bugsnag.com', 'branch.io', 'appsflyer.com', 'adjust.com'
+];
+const adAllow = new Set();
+const isAd = u => { try { const h = new URL(u).hostname.toLowerCase(); if (adAllow.has(h)) return false; return AD.some(d => h === d || h.endsWith('.' + d)); } catch { return false; } };
 function hook(s) {
   try {
     s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => { if (adblock && isAd(d.url)) { blocked++; return cb({ cancel: true }); } cb({}); });
@@ -694,6 +709,102 @@ ipcMain.handle('fs:list', (_, p) => {
 ipcMain.handle('fs:drives', () => { const o = []; for (let c = 65; c <= 90; c++) { const p = String.fromCharCode(c) + ':\\'; try { if (fs.existsSync(p)) { let t = 0, f = 0; try { const s = fs.statfsSync(p); t = s.blocks * s.bsize; f = s.bavail * s.bsize; } catch {} o.push({ p, t, f }); } } catch {} } return o; });
 ipcMain.handle('fs:known', () => ['desktop', 'documents', 'downloads', 'pictures', 'music', 'videos'].map(k => { try { return [k, app.getPath(k)]; } catch { return null; } }).filter(Boolean));
 ipcMain.handle('br:adblock', (_, on) => { adblock = !!on; return true; });
+ipcMain.handle('br:allow', (_, host, allow) => {
+  const h = String(host || '').trim().toLowerCase();
+  if (!h) return false;
+  if (allow) adAllow.add(h); else adAllow.delete(h);
+  return true;
+});
+ipcMain.handle('br:clear-site', async (_, partName) => {
+  try {
+    const s = session.fromPartition(partName || 'persist:sen-web');
+    await s.clearCache();
+    await s.clearStorageData({ storages: ['cookies', 'localstorage', 'cachestorage', 'serviceworkers'] });
+    return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('sys:clip-read', () => { try { return require('electron').clipboard.readText(); } catch { return ''; } });
+ipcMain.handle('sys:clip-write', (_, text) => { try { require('electron').clipboard.writeText(String(text || '')); return true; } catch { return false; } });
+ipcMain.handle('net:ifaces', () => {
+  const os = require('os'), ifs = os.networkInterfaces(), out = [];
+  for (const [name, list] of Object.entries(ifs || {})) {
+    for (const a of list || []) {
+      if (!a.internal) out.push({ name, family: a.family, address: a.address, mac: a.mac, netmask: a.netmask });
+    }
+  }
+  return out;
+});
+ipcMain.handle('net:ping', async (_, targetUrl) => {
+  const t = String(targetUrl || '').trim();
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t); } catch { return { ok: false, error: 'Invalid URL / host' }; }
+  const t0 = Date.now(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(u.toString(), { method: 'HEAD', signal: ctl.signal, redirect: 'follow' });
+    return { ok: true, status: r.status, ms: Date.now() - t0, url: r.url };
+  } catch (e) {
+    return { ok: false, ms: Date.now() - t0, error: e.name === 'AbortError' ? 'Timeout (8s)' : e.message };
+  } finally { clearTimeout(tm); }
+});
+ipcMain.handle('shell:reveal', (_, p) => { try { if (p) shell.showItemInFolder(p); return true; } catch { return false; } });
+ipcMain.handle('file:save-text', async (_, defaultName, content, extFilter) => {
+  const r = await dialog.showSaveDialog(win, {
+    defaultPath: defaultName || 'note.txt',
+    filters: extFilter ? [extFilter, { name: 'All Files', extensions: ['*'] }] : [{ name: 'Text / Markdown', extensions: ['txt', 'md', 'html', 'json', 'csv'] }, { name: 'All Files', extensions: ['*'] }]
+  });
+  if (r.canceled || !r.filePath) return { ok: false };
+  try { fs.writeFileSync(r.filePath, String(content || ''), 'utf8'); return { ok: true, path: r.filePath }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('disk:scan-large', async (_, rootDir, maxFiles = 15000) => {
+  if (!rootDir || !fs.existsSync(rootDir)) return { ok: false, error: 'Folder not found' };
+  const files = [], bySize = new Map();
+  let scanned = 0, totalSize = 0;
+  const stack = [rootDir];
+  while (stack.length && scanned < maxFiles) {
+    const cur = stack.pop();
+    let ents;
+    try { ents = fs.readdirSync(cur, { withFileTypes: true }); } catch { continue; }
+    for (const e of ents) {
+      if (scanned >= maxFiles) break;
+      const fp = path.join(cur, e.name);
+      if (e.isDirectory()) { stack.push(fp); continue; }
+      if (!e.isFile()) continue;
+      try {
+        const st = fs.statSync(fp);
+        scanned++; totalSize += st.size;
+        files.push({ path: fp, name: e.name, size: st.size, mtime: st.mtimeMs });
+        if (st.size > 0) {
+          let arr = bySize.get(st.size);
+          if (!arr) { arr = []; bySize.set(st.size, arr); }
+          arr.push(fp);
+        }
+      } catch {}
+    }
+    if (scanned % 250 === 0) await new Promise(r => setImmediate(r));
+  }
+  const largest = files.sort((a, b) => b.size - a.size).slice(0, 60);
+  const hashOf = fp => new Promise(res => {
+    const h = crypto.createHash('sha256'), s = fs.createReadStream(fp);
+    s.on('data', c => h.update(c));
+    s.on('end', () => res(h.digest('hex')));
+    s.on('error', () => res(null));
+  });
+  const dupGroups = [];
+  for (const [sz, list] of bySize) {
+    if (list.length < 2 || sz < 1024 || dupGroups.length >= 40) continue;
+    const byHash = new Map();
+    for (const fp of list.slice(0, 25)) {
+      const h = await hashOf(fp);
+      if (!h) continue;
+      let a = byHash.get(h); if (!a) { a = []; byHash.set(h, a); } a.push(fp);
+    }
+    for (const [hash, g] of byHash) {
+      if (g.length > 1) dupGroups.push({ size: sz, hash: hash.slice(0, 12), paths: g });
+    }
+  }
+  return { ok: true, scanned, totalSize, truncated: scanned >= maxFiles, largest, dupGroups };
+});
 setInterval(() => { if (win && blocked !== bsent) { bsent = blocked; win.webContents.send('br:blocked', blocked); } }, 2000);
 app.on('web-contents-created', (_, wc) => {
   wc.on('will-attach-webview', (e, wp) => { delete wp.preload; delete wp.preloadURL; wp.nodeIntegration = false; wp.contextIsolation = true; wp.sandbox = true; });
@@ -839,7 +950,7 @@ let licState = { licensed: false, plan: null, expires: null, keyMasked: '', chec
 
 const broadcastLicense = () => {
   try {
-    if (win && !win.isDestroyed()) win.webContents.send('license:changed', { ...licState, maxFreeApps: FREE_MAX_APPS });
+    if (win && !win.isDestroyed()) win.webContents.send('license:changed', { ...licState, maxFreeApps: FREE_MAX_APPS, maxFreeGroups: FREE_MAX_GROUPS });
   } catch {}
 };
 
@@ -847,10 +958,22 @@ const loadLicense = () => { try { return JSON.parse(fs.readFileSync(LICENSE_FILE
 const saveLicense = d => { try { fs.writeFileSync(LICENSE_FILE, JSON.stringify(d)); } catch (e) { log('saveLicense ' + e.message); } };
 const clearLicenseFile = () => { try { if (fs.existsSync(LICENSE_FILE)) fs.unlinkSync(LICENSE_FILE); } catch {} };
 
+const DEVICE_FILE = path.join(U(), 'esmiro-device.json');
+function getDeviceId() {
+  try {
+    const d = JSON.parse(fs.readFileSync(DEVICE_FILE, 'utf8'));
+    if (d && typeof d.id === 'string' && /^win-[a-zA-Z0-9-]{8,64}$/.test(d.id)) return d.id;
+  } catch {}
+  const id = 'win-' + (crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'));
+  try { fs.writeFileSync(DEVICE_FILE, JSON.stringify({ id })); } catch {}
+  return id;
+}
+
 async function checkKey(key) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
   try {
-    const r = await fetch(LICENSE_URL + '/check?key=' + encodeURIComponent(key), { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
+    const q = 'key=' + encodeURIComponent(key) + '&deviceId=' + encodeURIComponent(getDeviceId()) + '&platform=windows';
+    const r = await fetch(LICENSE_URL + '/check?' + q, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
     return await r.json().catch(() => ({ ok: false, error: 'bad response' }));
   } finally { clearTimeout(tm); }
 }

@@ -83,6 +83,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, tr("removed"), Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.setResetAllBtn).setOnClickListener { showFactoryResetDialog() }
+        findViewById<Button>(R.id.btnOpenDownloads).setOnClickListener {
+            startActivity(Intent(this, DownloadManagerActivity::class.java))
+        }
 
         findViewById<Button>(R.id.langEnBtn).setOnClickListener { setLanguage("en") }
         findViewById<Button>(R.id.langFaBtn).setOnClickListener { setLanguage("fa") }
@@ -159,7 +162,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         Thread {
-            val res = WorkerApi.checkKey(key)
+            val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this))
             runOnUiThread {
                 if (!res.networkError) {
                     if (res.ok) {
@@ -210,10 +213,11 @@ class MainActivity : AppCompatActivity() {
                 "بدون ترخيص صالح، قسم الأدوات مغلق بالكامل والرئيسية محدودة بـ 5 تطبيقات فقط."
             ),
             "tools_locked_items" to arrayOf(
-                "🔒 Weather   •   🔒 Popular Apps   •   🔒 System Shortcuts\n🔒 Device Info   •   🔒 All Apps",
-                "🔒 آب‌وهوا   •   🔒 بازار زنده   •   🔒 برنامه‌های محبوب\n🔒 میانبرهای سیستم   •   🔒 مشخصات دستگاه   •   🔒 همه برنامه‌ها",
-                "🔒 الطقس   •   🔒 السوق المباشر   •   🔒 التطبيقات الشائعة\n🔒 اختصارات النظام   •   🔒 معلومات الجهاز   •   🔒 جميع التطبيقات"
+                "🔒 Downloads & Scheduler   •   🔒 Weather   •   🔒 Popular Apps\n🔒 System Shortcuts   •   🔒 Device Info   •   🔒 All Apps",
+                "🔒 دانلود منیجر و زمان‌بندی   •   🔒 آب‌وهوا   •   🔒 برنامه‌های محبوب\n🔒 میانبرهای سیستم   •   🔒 مشخصات دستگاه   •   🔒 همه برنامه‌ها",
+                "🔒 التنزيلات والجدولة   •   🔒 الطقس   •   🔒 التطبيقات الشائعة\n🔒 اختصارات النظام   •   🔒 معلومات الجهاز   •   🔒 جميع التطبيقات"
             ),
+            "open_downloads" to arrayOf("Open Downloads & Scheduler", "باز کردن دانلود منیجر و زمان‌بندی", "فتح التنزيلات والجدولة"),
             "limit_title" to arrayOf("Limit reached (5 / 5)", "محدودیت پر شد (۵ از ۵)", "تم بلوغ الحد (5 / 5)"),
             "limit_msg" to arrayOf(
                 "Free mode allows adding up to 5 apps. Activate a valid license key to unlock unlimited apps and Tools.",
@@ -264,6 +268,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.setLicHeading).text = tr("lic_heading")
         findViewById<Button>(R.id.setRefreshBtn).text = tr("refresh")
         findViewById<Button>(R.id.setRemoveBtn).text = tr("remove_lic")
+        findViewById<Button>(R.id.btnOpenDownloads).text = tr("open_downloads")
         findViewById<TextView>(R.id.setLangHeading).text = tr("lang_heading")
         findViewById<TextView>(R.id.setResetTitle).text = tr("fr_title")
         findViewById<TextView>(R.id.setResetDesc).text = tr("fr_desc")

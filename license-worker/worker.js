@@ -39,7 +39,7 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.3.0";
+const SERVICE_VERSION = "2.4.0";
 
 const LICENSE_PREFIX = "license:";
 const SESSION_PREFIX = "session:";
@@ -463,6 +463,30 @@ function getActiveSuspension(lic, now = Date.now()) {
   };
 }
 
+function normalizeDeviceId(raw) {
+  if (typeof raw !== "string") return "";
+  const s = raw.trim();
+  return /^[a-zA-Z0-9][a-zA-Z0-9._:-]{5,79}$/.test(s) ? s : "";
+}
+
+function resolveDeviceSlot(rawPlatform, deviceId, userAgent) {
+  const p = String(rawPlatform || "").trim().toLowerCase();
+  if (["android", "ios", "mobile", "phone"].includes(p)) return "mobile";
+  if (["windows", "win", "win32", "macos", "mac", "linux", "desktop", "pc"].includes(p)) return "desktop";
+  const idLo = String(deviceId || "").toLowerCase();
+  if (idLo.startsWith("and-") || idLo.startsWith("android-") || idLo.startsWith("mob-") || idLo.startsWith("ios-")) return "mobile";
+  const uaLo = String(userAgent || "").toLowerCase();
+  if (uaLo.includes("android") || uaLo.includes("iphone") || uaLo.includes("mobile")) return "mobile";
+  return "desktop";
+}
+
+function getDeviceSlots(lic) {
+  const d = lic && lic.devices && typeof lic.devices === "object" ? lic.devices : {};
+  const desktop = d.desktop && typeof d.desktop === "object" && d.desktop.id ? d.desktop : null;
+  const mobile = d.mobile && typeof d.mobile === "object" && d.mobile.id ? d.mobile : null;
+  return { desktop, mobile };
+}
+
 function licenseView(lic, settings, { includeSensitive = false } = {}) {
   const now = Date.now();
   const activeSusp = getActiveSuspension(lic, now);
@@ -489,6 +513,7 @@ function licenseView(lic, settings, { includeSensitive = false } = {}) {
     remainingDays <= (settings ? settings.expiringSoonDays : DEFAULT_SETTINGS.expiringSoonDays);
 
   const contactRaw = cleanText(lic.contact, 120);
+  const slots = getDeviceSlots(lic);
 
   return {
     key: lic.key,
@@ -506,6 +531,10 @@ function licenseView(lic, settings, { includeSensitive = false } = {}) {
     status,
     expiringSoon,
     remainingDays,
+    devices: {
+      desktop: slots.desktop ? { id: includeSensitive ? slots.desktop.id : String(slots.desktop.id).slice(0, 8) + "…", platform: slots.desktop.platform || "windows", firstSeen: slots.desktop.firstSeen || null, lastSeen: slots.desktop.lastSeen || null } : null,
+      mobile: slots.mobile ? { id: includeSensitive ? slots.mobile.id : String(slots.mobile.id).slice(0, 8) + "…", platform: slots.mobile.platform || "android", firstSeen: slots.mobile.firstSeen || null, lastSeen: slots.mobile.lastSeen || null } : null,
+    },
     checkCount: typeof lic.checkCount === "number" ? lic.checkCount : 0,
     lastCheckedAt: typeof lic.lastCheckedAt === "number" ? lic.lastCheckedAt : null,
   };
@@ -1395,6 +1424,37 @@ async function handleVerifyKeyAdmin(request, env, cors, rawKey) {
   return json({ ok: true, key, httpStatus: res.status, clientResponse: res.body }, 200, cors);
 }
 
+async function handleResetDevicesKey(request, env, cors, rawKey) {
+  const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
+  if (!auth.ok) return auth.response;
+
+  const key = normalizeKey(rawKey);
+  if (!key) return errJson("Invalid license key format.", "BAD_REQUEST", 400, cors);
+
+  const lic = await readLicense(env, key);
+  if (!lic) return errJson("License not found.", "NOT_FOUND", 404, cors);
+
+  const body = (await parseJsonBody(request)) || {};
+  const slot = String(body.slot || "all").toLowerCase();
+  const prev = getDeviceSlots(lic);
+  if (slot === "desktop") lic.devices = { desktop: null, mobile: prev.mobile };
+  else if (slot === "mobile") lic.devices = { desktop: prev.desktop, mobile: null };
+  else lic.devices = { desktop: null, mobile: null };
+  lic.updatedAt = Date.now();
+  await writeLicense(env, lic);
+
+  const settings = await readSettings(env);
+  await writeAudit(env, {
+    action: "license.reset_devices",
+    targetKey: key,
+    details: `Reset device slots (slot=${slot})`,
+    ok: true,
+    ipHash: auth.ipHash,
+  });
+
+  return json({ ok: true, license: licenseView(lic, settings, { includeSensitive: true }) }, 200, cors);
+}
+
 async function handleDeleteKey(request, env, cors, rawKey) {
   const auth = await requireAdminSession(request, env, cors, { requireCsrf: true });
   if (!auth.ok) return auth.response;
@@ -1742,10 +1802,59 @@ async function handlePublicCheck(request, env, url, cors) {
   const now = Date.now();
   const res = evaluatePublicCheck(lic, settings, now);
 
+  // Enforce simultaneous 1 desktop (Windows/PC) + 1 mobile (Android/phone) seat policy
+  const rawDeviceId = url.searchParams.get("deviceId") || url.searchParams.get("device") || request.headers.get("x-device-id") || "";
+  const rawPlatform = url.searchParams.get("platform") || request.headers.get("x-device-platform") || "";
+  const deviceId = normalizeDeviceId(rawDeviceId);
+  const slots = getDeviceSlots(lic);
+  let dirty = false;
+
+  if (res.status === 200 && res.body && res.body.ok) {
+    if (deviceId) {
+      const slot = resolveDeviceSlot(rawPlatform, deviceId, request.headers.get("user-agent") || "");
+      const current = slots[slot];
+      if (!current) {
+        const nextDevices = { desktop: slots.desktop, mobile: slots.mobile };
+        nextDevices[slot] = {
+          id: deviceId,
+          platform: cleanText(rawPlatform || (slot === "mobile" ? "android" : "windows"), 24).toLowerCase(),
+          firstSeen: now,
+          lastSeen: now,
+        };
+        lic.devices = nextDevices;
+        slots[slot] = nextDevices[slot];
+        dirty = true;
+      } else if (current.id !== deviceId) {
+        const slotMsg = slot === "mobile"
+          ? "This license is already active on another mobile phone. Each license allows 1 Windows PC + 1 Android phone simultaneously."
+          : "This license is already active on another desktop/PC. Each license allows 1 Windows PC + 1 Android phone simultaneously.";
+        return json({
+          ok: false,
+          code: "DEVICE_SLOT_TAKEN",
+          slot,
+          error: slotMsg,
+        }, 403, cors);
+      } else if (!current.lastSeen || now - current.lastSeen > CHECK_STAT_THROTTLE_MS) {
+        current.lastSeen = now;
+        lic.devices = { desktop: slots.desktop, mobile: slots.mobile };
+        dirty = true;
+      }
+    }
+    res.body.slots = {
+      desktopUsed: slots.desktop ? 1 : 0,
+      maxDesktop: 1,
+      mobileUsed: slots.mobile ? 1 : 0,
+      maxMobile: 1,
+    };
+  }
+
   // Throttled check counter update (reduces KV writes while keeping real usage metrics)
   if (!lic.lastCheckedAt || now - lic.lastCheckedAt > CHECK_STAT_THROTTLE_MS) {
     lic.checkCount = (Number(lic.checkCount) || 0) + 1;
     lic.lastCheckedAt = now;
+    dirty = true;
+  }
+  if (dirty) {
     try {
       await writeLicense(env, lic);
     } catch {
@@ -2141,6 +2250,7 @@ export default {
         if (action === "unlimited" && request.method === "POST") return await handleUnlimitedKey(request, env, cors, rawKey);
         if (action === "limit" && request.method === "POST") return await handleLimitKey(request, env, cors, rawKey);
         if (action === "verify" && request.method === "POST") return await handleVerifyKeyAdmin(request, env, cors, rawKey);
+        if (action === "reset-devices" && request.method === "POST") return await handleResetDevicesKey(request, env, cors, rawKey);
 
         return errJson("Unknown admin endpoint.", "NOT_FOUND", 404, cors);
       }
