@@ -317,38 +317,43 @@
     const frame = now => {
       raf = 0;
       if (!alive || !canvas.isConnected) { alive = false; return; }
-      if (run) raf = requestAnimationFrame(frame);
       const pl = typeof playing === 'function' ? playing() : !!playing;
-      if (document.hidden || (last && now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 1200))) return;
-      if (last && run && pl) st.t += Math.min(0.06, (now - last) / 1000);
+      if (!pl || document.hidden) {
+        if (!st.drawn) { paint(); st.drawn = 1; }
+        if (run && alive) raf = setTimeout(() => { raf = 0; if (alive && run) raf = requestAnimationFrame(frame); }, 260);
+        return;
+      }
+      if (run) raf = requestAnimationFrame(frame);
+      if (last && now - last < (window.SEN_ECO ? 110 : 50)) return;
+      if (last && run) st.t += Math.min(0.06, (now - last) / 1000);
       last = now;
-      paint();
+      paint(); st.drawn = 1;
     };
     const go = () => { if (alive && run && !raf) { last = 0; raf = requestAnimationFrame(frame); } };
     const set = val => {
       run = !!val;
       if (run) go();
-      else { if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; paint(); }
+      else { if (raf) { try { clearTimeout(raf); } catch {} cancelAnimationFrame(raf); } raf = 0; last = 0; paint(); }
     };
     paint();
     if (run) go();
-    const destroy = () => { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; };
+    const destroy = () => { alive = false; if (raf) { try { clearTimeout(raf); } catch {} cancelAnimationFrame(raf); } raf = 0; };
     return Object.assign(destroy, {
       play: () => set(true), pause: () => set(false), stop: () => set(false), setPlaying: set, destroy
     });
   };
 
+  const N3U = FAMS.length;
+  const FAMS_FA = ['تونل فضا-زمان سه‌بعدی', 'سرزمین سه‌بعدی', 'کره درخشان سه‌بعدی', 'حلقه‌های چنبره‌ای', 'مارپیچ DNA سه‌بعدی', 'شبکه مکعب‌های سه‌بعدی', 'مدار سیارات سه‌بعدی', 'اکولایزر سه‌بعدی'];
+  const FAMS_AR = ['نفق الفضاء ثلاثي الأبعاد', 'تضاريس ثلاثية الأبعاد', 'كرة متوهجة ثلاثية الأبعاد', 'حلقات الطارة ثلاثية الأبعاد', 'حلزون DNA ثلاثي الأبعاد', 'شبكة المكعبات ثلاثية الأبعاد', 'مدار الكواكب ثلاثي الأبعاد', 'معادل صوتي ثلاثي الأبعاد'];
   /* ---------- اتصال به سیستم صحنه‌ها ---------- */
-  const META3 = Array.from({ length: N3 }, (_, g) => {
-    const f = Math.floor(g / PV), rem = g % PV;
-    return { k: 'x3d' + g, name: `${FAMS[f]} ${Math.floor(rem / SPEED.length) + 1}.${rem % SPEED.length + 1}` };
-  });
+  const META3 = FAMS.map((nm, f) => ({ k: 'x3d' + f, name: nm, fa: FAMS_FA[f] || nm, ar: FAMS_AR[f] || nm }));
 
   window.SENFX = {
-    count: BASEN + N3,
+    count: BASEN + N3U,
     meta: [...BASE.meta, ...META3],
     create(canvas, spec, playing) {
-      if (typeof spec === 'number' && spec >= BASEN && spec < BASEN + N3) return make(spec - BASEN, canvas, playing);
+      if (typeof spec === 'number' && spec >= BASEN && spec < BASEN + N3U) return make((spec - BASEN) * PV, canvas, playing);
       return BASE.create(canvas, spec, playing);
     }
   };

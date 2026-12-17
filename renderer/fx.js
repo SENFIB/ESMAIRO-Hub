@@ -235,19 +235,21 @@ function createRoad(canvas, spec, playing) {
   };
   function frame(now) {
     if (!canvas.isConnected) return;
-    if (document.hidden || now - last < (playing() ? (window.SEN_ECO ? 110 : 50) : 1200)) { raf = requestAnimationFrame(frame); return; }
+    const pl = playing();
+    if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, 260); return; }
+    if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) { raf = requestAnimationFrame(frame); return; }
     const rw = (canvas.clientWidth || 600) * (window.SEN_ECO ? .5 : .68);
     const rh = (canvas.clientHeight || 300) * (window.SEN_ECO ? .5 : .68);
     const scF = Math.min(1, 760 / Math.max(1, rw));
     const cw = Math.max(240, Math.round(rw * scF)), ch = Math.max(120, Math.round(rh * scF));
     if (canvas.width !== cw || canvas.height !== ch || !st.rain) { canvas.width = cw; canvas.height = ch; init(cw, ch); }
-    const dt = Math.min(.06, (now - last) / 1000); last = now; const d = dt * (playing() ? 1 : .12);
-    st.time += d; st.X += d * 320; st.A += d * .5;
-    try { draw(canvas.getContext('2d'), canvas.width, canvas.height, sc, st, d); } catch (e) { /* ignore frame errors */ }
+    const dt = pl ? Math.min(.06, (now - last) / 1000) : 0; last = now;
+    if (pl) { st.time += dt; st.X += dt * 320; st.A += dt * .5; }
+    try { draw(canvas.getContext('2d'), canvas.width, canvas.height, sc, st, dt); st.drawn = 1; } catch (e) { /* ignore frame errors */ }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
-  return () => cancelAnimationFrame(raf);
+  return () => { try { clearTimeout(raf); } catch {} cancelAnimationFrame(raf); };
 }
 // ---------- extra scenes (2D procedural) ----------
 const lg = (g, x0, y0, x1, y1, st) => { const q = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => q.addColorStop(o, c)); return q; };
@@ -546,18 +548,19 @@ function createNew(canvas, sc, playing) {
   function frame(now) {
     if (!canvas.isConnected) return;
     const pl = playing();
-    if (document.hidden || now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 1200)) { raf = requestAnimationFrame(frame); return; }
+    if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, 260); return; }
+    if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) { raf = requestAnimationFrame(frame); return; }
     const rw = (canvas.clientWidth || 600) * (window.SEN_ECO ? .5 : .65);
     const rh = (canvas.clientHeight || 300) * (window.SEN_ECO ? .5 : .65);
     const scF = Math.min(1, 760 / Math.max(1, rw));
     const cw = Math.max(240, Math.round(rw * scF)), ch = Math.max(120, Math.round(rh * scF));
     if (canvas.width !== cw || canvas.height !== ch || !st.ready) { canvas.width = cw; canvas.height = ch; st.ready = 1; sc.init(cw, ch, st); }
-    const dt = Math.min(.08, (now - last) / 1000); last = now;
-    st.time += dt * (pl ? 1 : .25); st.e += ((pl ? .55 + .45 * Math.sin(st.time * 2.3) * Math.sin(st.time * .7 + 1) : .12) - st.e) * Math.min(1, dt * 4);
-    try { sc.draw(canvas.getContext('2d'), canvas.width, canvas.height, st, dt * (pl ? 1 : .25)); } catch (e) { /* ignore */ }
+    const dt = pl ? Math.min(.08, (now - last) / 1000) : 0; last = now;
+    if (pl) { st.time += dt; st.e += ((.55 + .45 * Math.sin(st.time * 2.3) * Math.sin(st.time * .7 + 1)) - st.e) * Math.min(1, dt * 4); }
+    try { sc.draw(canvas.getContext('2d'), canvas.width, canvas.height, st, dt); st.drawn = 1; } catch (e) { /* ignore */ }
     raf = requestAnimationFrame(frame);
   }
-  raf = requestAnimationFrame(frame); return () => cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(frame); return () => { try { clearTimeout(raf); } catch {} cancelAnimationFrame(raf); };
 }
 function create(canvas, spec, playing) {
   if (typeof spec === 'number') { if (spec < NEW.length) return createNew(canvas, NEW[spec], playing); spec = SC[0]; }
