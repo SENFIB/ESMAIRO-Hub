@@ -301,7 +301,7 @@
       const r = canvas.getBoundingClientRect();
       const W = Math.max(2, Math.round(r.width)), H = Math.max(2, Math.round(r.height));
       if (W === w && H === h) return;
-      const scF = Math.min(1, 760 / Math.max(1, W));
+      const scF = Math.min(1, 640 / Math.max(1, W));
       canvas.width = Math.max(2, Math.round(W * scF)); canvas.height = Math.max(2, Math.round(H * scF));
       ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
       w = W; h = H; R.init(w, h);
@@ -318,8 +318,9 @@
       raf = 0;
       if (!alive || !canvas.isConnected) { alive = false; return; }
       if (run) raf = requestAnimationFrame(frame);
-      if (document.hidden || (last && now - last < (window.SEN_ECO ? 90 : 40))) return;
-      if (last && run) st.t += Math.min(0.06, (now - last) / 1000);
+      const pl = typeof playing === 'function' ? playing() : !!playing;
+      if (document.hidden || (last && now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 1200))) return;
+      if (last && run && pl) st.t += Math.min(0.06, (now - last) / 1000);
       last = now;
       paint();
     };
@@ -331,10 +332,10 @@
     };
     paint();
     if (run) go();
-    return {
-      play: () => set(true), pause: () => set(false), stop: () => set(false), setPlaying: set,
-      destroy() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
-    };
+    const destroy = () => { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; };
+    return Object.assign(destroy, {
+      play: () => set(true), pause: () => set(false), stop: () => set(false), setPlaying: set, destroy
+    });
   };
 
   /* ---------- اتصال به سیستم صحنه‌ها ---------- */

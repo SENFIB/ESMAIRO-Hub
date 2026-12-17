@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('api', {
   brandingRefresh: i('branding:refresh'),
   onBrandingChanged: f => r.on('branding:changed', (_, d) => f(d)),
   onLicenseChanged: f => r.on('license:changed', (_, d) => f(d)),
+  notifyShow: (t, b) => r.invoke('notify:show', t, b),
   onLicenseInit: f => r.on('license:init', (_, d) => f(d)),
   pathOf: f => webUtils.getPathForFile(f)
 });

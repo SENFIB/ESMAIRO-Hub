@@ -14,21 +14,30 @@
   const fmtBytes = n => { if (!Number.isFinite(n) || n < 0) return '—'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + u[i]; };
 
   // Safe recursive-descent math parser (NO eval / Function!)
-  function evalMath(expr) {
-    const s = String(expr || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/\s+/g, '');
+  function fact(n) {
+    if (n < 0 || !Number.isFinite(n) || n > 170) throw new Error('range');
+    if (Math.floor(n) !== n) return NaN;
+    let r = 1; for (let k = 2; k <= n; k++) r *= k; return r;
+  }
+  function evalMath(expr, deg = false, ans = 0) {
+    const s = String(expr || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/π/g, 'pi').replace(/φ/g, 'phi').replace(/\s+/g, '');
     if (!s) throw new Error('empty');
     let i = 0;
     const peek = () => s[i];
     const eat = c => { if (s[i] === c) { i++; return true; } return false; };
+    const toR = x => deg ? x * Math.PI / 180 : x;
+    const frR = x => deg ? x * 180 / Math.PI : x;
     const FNS = {
-      sin: x => Math.sin(x), cos: x => Math.cos(x), tan: x => Math.tan(x),
+      sin: x => Math.sin(toR(x)), cos: x => Math.cos(toR(x)), tan: x => Math.tan(toR(x)),
       sind: x => Math.sin(x * Math.PI / 180), cosd: x => Math.cos(x * Math.PI / 180), tand: x => Math.tan(x * Math.PI / 180),
-      asin: x => Math.asin(x), acos: x => Math.acos(x), atan: x => Math.atan(x),
+      asin: x => frR(Math.asin(x)), acos: x => frR(Math.acos(x)), atan: x => frR(Math.atan(x)),
+      sinh: x => Math.sinh(x), cosh: x => Math.cosh(x), tanh: x => Math.tanh(x),
       sqrt: x => Math.sqrt(x), cbrt: x => Math.cbrt(x), abs: x => Math.abs(x),
       ln: x => Math.log(x), log: x => Math.log10(x), exp: x => Math.exp(x),
-      floor: x => Math.floor(x), ceil: x => Math.ceil(x), round: x => Math.round(x)
+      floor: x => Math.floor(x), ceil: x => Math.ceil(x), round: x => Math.round(x),
+      fact: x => fact(x)
     };
-    const CONSTS = { pi: Math.PI, e: Math.E };
+    const CONSTS = { pi: Math.PI, e: Math.E, phi: (1 + Math.sqrt(5)) / 2, ans: Number(ans) || 0 };
     function parseAdd() {
       let v = parseMul();
       while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = parseMul(); v = op === '+' ? v + r : v - r; }
@@ -318,17 +327,122 @@
   const toArDigits = s => toEnDigits(s).replace(/\d/g, d => AR_D[+d]);
   const normalizeFa = s => String(s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/أ|إ|آ/g, 'آ').replace(/\u200c{2,}/g, '\u200c');
 
-  // ---------- tool catalog metadata ----------
+  // ---------- tool catalog metadata + concise EN/FA/AR descriptions ----------
   const META = [
-    ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
-    ['fin', 'percent', 'math'], ['calendar', 'calendar', 'math'], ['clock', 'clock', 'prod'],
-    ['timer', 'timer', 'prod'], ['notes', 'note', 'prod'], ['todo', 'checklist', 'prod'],
-    ['clip', 'clipboard', 'prod'], ['text', 'textTool', 'dev'], ['json', 'braces', 'dev'],
-    ['regex', 'regex', 'dev'], ['hash', 'hash', 'dev'], ['pass', 'shield', 'sec'],
-    ['color', 'palette', 'media'], ['qr', 'qr', 'web'], ['imgtool', 'imageTool', 'media'],
-    ['md', 'markdown', 'dev'], ['net', 'wifi', 'sys'], ['screen', 'monitor', 'media'],
-    ['disk', 'diskScan', 'sys']
+    ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
+    ['fin', 'percent', 'math'], ['loan', 'percent', 'math'], ['bmi', 'heart', 'prod'], ['calendar', 'calendar', 'math'],
+    ['clock', 'clock', 'prod'], ['timer', 'timer', 'prod'], ['notes', 'note', 'prod'], ['todo', 'checklist', 'prod'],
+    ['clip', 'clipboard', 'prod'], ['text', 'textTool', 'dev'], ['textops', 'textTool', 'dev'], ['json', 'braces', 'dev'],
+    ['csv', 'grid', 'dev'], ['regex', 'regex', 'dev'], ['cron', 'clock', 'dev'], ['hash', 'hash', 'dev'],
+    ['uuid', 'key', 'sec'], ['pass', 'shield', 'sec'], ['color', 'palette', 'media'], ['gradient', 'palette', 'media'],
+    ['qr', 'qr', 'web'], ['imgtool', 'imageTool', 'media'], ['imgcomp', 'imageTool', 'media'],
+    ['md', 'markdown', 'dev'], ['net', 'wifi', 'sys'], ['screen', 'monitor', 'media'], ['disk', 'diskScan', 'sys']
   ];
+
+  const DESC = {
+    alarms: ['Create event reminders (e.g. birthdays) with lead time (days/weeks/months early), 3 alert levels (toast, persistent banner, full-screen cover) and built-in or custom sounds.', 'یادآور رویداد (مثل تولد) با هشدار زودهنگام (روز/هفته/ماه قبل)، ۳ سطح هشدار (ساده، بنر بالا، تمام‌صفحه) و انتخاب آهنگ پیش‌فرض یا فایل دلخواه.', 'منبهات وتذكيرات مسبقة مع ٣ مستويات تنبيه وأصوات مدمجة أو ملفات صوتية خاصة.'],
+    calc: ['Pro scientific calculator with DEG/RAD, memory (MC/MR/M+/M-), ANS, constants (π, e, φ), live preview & clickable history tape.', 'ماشین‌حساب علمی حرفه‌ای با حالت DEG/RAD، حافظه (MC/MR/M+/M-)، مقدار ANS، ثابت‌های π/e/φ، پیش‌نمایش زنده و تاریخچهٔ قابل کلیک.', 'آلة حاسبة علمية احترافية مع الذاكرة والسجل والتقييم المباشر.'],
+    units: ['Instant localized converter for Length, Weight, Data, Speed, Area, Volume, Time, Pressure, Energy & Temperature.', 'تبدیل سریع و کاملاً فارسی/انگلیسی/عربی واحدهای طول، وزن، حجم داده، سرعت، مساحت، حجم، زمان، فشار، انرژی و دما.', 'تحويل فوري لوحدات الطول والوزن والبيانات والسرعة والمساحة والحرارة.'],
+    base: ['Convert between Binary, Octal, Decimal, Hexadecimal and UTF-8 bytes in real time.', 'تبدیل لحظه‌ای اعداد بین مبنای ۲، ۸، ۱۰، ۱۶ و نمایش بایت‌های UTF-8 متن.', 'التحويل الفوري بين الأنظمة الثنائية والثمانية والعشرية والست عشرية.'],
+    fin: ['Percentage, discount, margin & VAT calculator for everyday finance.', 'محاسبه‌گر درصد، تخفیف، سود و مالیات بر ارزش افزوده.', 'حاسبة النسبة المئوية والخصم والضريبة.'],
+    loan: ['Calculate monthly installment (EMI), total interest & total repayment for loans.', 'محاسبه قسط ماهانه وام، کل سود پرداختی و مجموع بازپرداخت.', 'حساب القسط الشهري للقروض وإجمالي الفائدة.'],
+    bmi: ['Check Body Mass Index, healthy weight range & daily calorie estimate (BMR/TDEE).', 'محاسبه شاخص توده بدنی (BMI)، بازه وزن سالم و نیاز کالری روزانه.', 'حساب مؤشر كتلة الجسم والوزن المثالي والسعرات اليومية.'],
+    calendar: ['Accurate offline Jalali / Gregorian / Hijri date converter & age calculator.', 'تبدیل دقیق آفلاین تاریخ شمسی، میلادی و قمری به‌همراه محاسبه سن.', 'تحويل التاريخ الهجري والميلادي والشمسي وحساب العمر.'],
+    clock: ['Live world clock — search and add any city or IANA timezone worldwide.', 'ساعت جهانی زنده — جستجو و افزودن هر شهر و منطقه زمانی در سراسر دنیا.', 'الساعة العالمية المباشرة مع إمكانية إضافة أي مدينة.'],
+    timer: ['Stopwatch with laps, countdown timer & Pomodoro presets with chime.', 'کرنومتر با ثبت دور، تایمر شمارش معکوس و پومودورو همراه با زنگ هشدار.', 'ساعة إيقاف ومؤقت وبومودورو مع تنبيه صوتي.'],
+    notes: ['Private offline scratchpad saved automatically on your device.', 'دفترچه یادداشت سریع و آفلاین با ذخیرهٔ خودکار روی دستگاه.', 'مفكرة سريعة محفوظة تلقائياً على جهازك.'],
+    todo: ['Lightweight task checklist with completion tracking saved offline.', 'لیست کارهای روزانه (To-Do) آفلاین با ذخیرهٔ خودکار.', 'قائمة مهام يومية محفوظة تلقائياً.'],
+    clip: ['Inspect, edit, transform and copy clipboard text safely.', 'مشاهده، ویرایش و کپی سریع متن کلیپ‌بورد سیستم.', 'عرض وتعديل ونسخ محتوى الحافظة.'],
+    text: ['Word/character counter, Persian/Arabic normalizer & text diff tool.', 'شمارش کلمه/کاراکتر، نرمال‌ساز فارسی/عربی و مقایسهٔ دو متن (Diff).', 'عداد الكلمات وتنسيق النصوص العربية ومقارنتها.'],
+    textops: ['Change case, sort lines, remove duplicates, reverse & strip blank lines.', 'تغییر حروف کوچک/بزرگ، مرتب‌سازی خطوط، حذف تکراری‌ها و برعکس‌سازی متن.', 'تحويل حالة الأحرف وفرز الأسطر وحذف التكرارات.'],
+    json: ['Format, minify & validate JSON with instant syntax error details.', 'مرتب‌سازی، فشرده‌سازی و اعتبارسنجی JSON با نمایش دقیق خطا.', 'تنسيق وفحص وتصغير بيانات JSON.'],
+    csv: ['Paste CSV or TSV data to inspect it as a clean interactive table.', 'تبدیل و نمایش داده‌های CSV/TSV به‌صورت جدول خوانا و مرتب.', 'عرض بيانات CSV/TSV في جدول منظم.'],
+    regex: ['Live Regular Expression tester with flags and highlighted matches.', 'تست زندهٔ عبارات باقاعده (Regex) با فلگ‌ها و نمایش موارد یافت‌شده.', 'اختبار التعبيرات النمطية Regex مباشرة.'],
+    cron: ['Decode cron expressions into plain language and preview next run times.', 'تفسیر خوانای عبارات Cron و نمایش ۵ زمان اجرای بعدی.', 'تحليل عبارات Cron وعرض المواعيد القادمة.'],
+    hash: ['Offline SHA-1/256/512, Base64, URL, HTML & JWT decoder utilities.', 'تولید هش امن SHA-1/256/512 و انکود/دیکود Base64، URL و JWT.', 'توليد الهاش وفك تشفير Base64 وJWT.'],
+    uuid: ['Generate cryptographically random UUID v4 & short NanoID tokens in bulk.', 'تولید انبوه شناسه‌های تصادفی امن UUID v4 و NanoID.', 'توليد معرفات UUID v4 وNanoID عشوائية آمنة.'],
+    pass: ['Strong cryptographic password & passphrase generator with entropy meter.', 'تولید رمز عبور تصادفی امن با سنجش قدرت رمز.', 'مولد كلمات مرور قوية مع قياس الأمان.'],
+    color: ['Color converter (HEX/RGB/HSL) & WCAG contrast accessibility checker.', 'تبدیل رنگ بین HEX/RGB/HSL و بررسی کنتراست خوانایی WCAG.', 'تحويل الألوان وفحص تباين WCAG.'],
+    gradient: ['Visual CSS linear/radial gradient builder with one-click copy.', 'سازنده بصری گرادینت CSS با پیش‌نمایش زنده و کپی سریع کد.', 'منشئ تدرجات ألوان CSS مع نسخ فوري.'],
+    qr: ['100% offline ISO/IEC 18004 QR code generator (export PNG).', 'تولید کاملاً آفلاین کد QR استاندارد با قابلیت ذخیره PNG.', 'مولد رموز QR دون اتصال مع حفظ PNG.'],
+    imgtool: ['Inspect image dimensions/EXIF size and convert formats offline.', 'بررسی مشخصات و تبدیل فرمت تصاویر به‌صورت آفلاین.', 'فحص الصور وتحويل صيغها دون إنترنت.'],
+    imgcomp: ['Resize & compress images offline to JPEG/WebP with quality slider.', 'تغییر اندازه و فشرده‌سازی آفلاین تصاویر با کنترل کیفیت و دانلود.', 'تغيير حجم وضغط الصور دون إنترنت.'],
+    md: ['Safe offline Markdown editor with live rendered preview.', 'ویرایشگر امن Markdown با پیش‌نمایش زنده و بدون اسکریپت خارجی.', 'محرر Markdown آمن مع معاينة فورية.'],
+    net: ['Inspect local network interfaces and run real ICMP ping checks.', 'مشاهده کارت‌های شبکه محلی و تست پینگ واقعی به آدرس‌های دلخواه.', 'عرض واجهات الشبكة وإجراء فحص Ping.'],
+    screen: ['Display resolution, DPR, color depth & dead-pixel tester.', 'نمایش مشخصات نمایشگر و تست پیکسل سوخته با رنگ‌های تمام‌صفحه.', 'معلومات الشاشة وفحص البكسلات الميتة.'],
+    disk: ['Async folder scanner for largest files & exact SHA-256 duplicates.', 'اسکن پوشه برای یافتن حجیم‌ترین فایل‌ها و فایل‌های دقیقاً تکراری.', 'فحص المجلدات للعثور على الملفات الكبيرة والمكررة.']
+  };
+
+  // ---------- Alarm Audio Synth + Global Background Daemon ----------
+  let _almStop = null;
+  function stopAlarmSound() { if (_almStop) { try { _almStop(); } catch {} _almStop = null; } }
+  function playAlarmSound(sound, customPath) {
+    stopAlarmSound();
+    if (sound === 'custom' && customPath) {
+      const url = /^https?:|^blob:|^data:|^file:/i.test(customPath) ? customPath : 'file:///' + customPath.replace(/\\/g, '/').replace(/^\/+/, '');
+      const a = new Audio(url);
+      a.loop = true; a.volume = 0.85;
+      a.play().catch(() => playAlarmSound('bell', ''));
+      _almStop = () => { a.pause(); a.src = ''; };
+      return;
+    }
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const presets = {
+        chime: [523, 659, 784, 1046], bell: [880, 1175], siren: [600, 950],
+        digital: [1000, 1000, 0, 1000], soft: [392, 494, 587]
+      };
+      const notes = presets[sound] || presets.chime;
+      let idx = 0, alive = true, iv = null;
+      const pulse = () => {
+        if (!alive) return;
+        const f = notes[idx++ % notes.length];
+        if (!f) return;
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = sound === 'siren' ? 'sawtooth' : sound === 'digital' ? 'square' : 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.001, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(sound === 'soft' ? 0.12 : 0.22, ac.currentTime + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.36);
+        o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.38);
+      };
+      pulse(); iv = setInterval(pulse, sound === 'siren' ? 320 : 480);
+      _almStop = () => { alive = false; clearInterval(iv); try { ac.close(); } catch {} };
+    } catch {}
+  }
+
+  let _almDaemonIv = null, _almHandler = null;
+  function checkAlarmsTick() {
+    const list = storeGet('alarms', []);
+    if (!Array.isArray(list) || !list.length) return;
+    const now = Date.now();
+    let changed = false;
+    for (const a of list) {
+      if (!a.enabled) continue;
+      const targetMs = Date.parse(a.datetime);
+      if (!Number.isFinite(targetMs)) continue;
+      const leadMs = (Number(a.leadVal) || 0) * ({ min: 6e4, hr: 36e5, day: 864e5, wk: 6048e5, mo: 2592e6 }[a.leadUnit] || 6e4);
+      const fireAt = targetMs - leadMs;
+      const firedKey = a.lastFiredAt || 0;
+      if (now >= fireAt && firedKey < fireAt && now - fireAt < 864e5 * 2) {
+        a.lastFiredAt = now;
+        if (a.repeat === 'daily') a.datetime = new Date(targetMs + 864e5).toISOString().slice(0, 16);
+        else if (a.repeat === 'weekly') a.datetime = new Date(targetMs + 6048e5).toISOString().slice(0, 16);
+        else if (a.repeat === 'yearly') { const d = new Date(targetMs); d.setFullYear(d.getFullYear() + 1); a.datetime = d.toISOString().slice(0, 16); }
+        else a.enabled = false;
+        changed = true;
+        if (_almHandler) _almHandler(a);
+      }
+    }
+    if (changed) storeSet('alarms', list);
+  }
+  function startAlarmDaemon(onFire) {
+    _almHandler = onFire;
+    if (_almDaemonIv) return;
+    setTimeout(checkAlarmsTick, 2500);
+    _almDaemonIv = setInterval(checkAlarmsTick, 15000);
+  }
+  window.ESMAIRO_ALARMS = { startDaemon: startAlarmDaemon, testSound: playAlarmSound, stopSound: stopAlarmSound, checkNow: checkAlarmsTick };
 
   // Shared live cleanup hook when user leaves a tool
   let activeCleanup = null;
@@ -339,7 +453,9 @@
     clearCleanup();
     const { h, toast, lang } = ctx;
     const L = (en, fa, ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
-    const wrap = (...ch) => h('div', { class: 'ut-wrap' }, ...ch);
+    const li = lang === 'fa' ? 1 : lang === 'ar' ? 2 : 0;
+    const descTxt = (DESC[k] && DESC[k][li]) || '';
+    const wrap = (...ch) => h('div', { class: 'ut-wrap' }, descTxt ? h('p', { class: 'ut-desc' }, descTxt) : null, ...ch);
     const card = (title, ...ch) => h('section', { class: 'card ut-card' }, title ? h('h3', {}, title) : null, ...ch);
     const row = (...ch) => h('div', { class: 'row ut-row' }, ...ch);
     const btn = (lbl, fn, cls = '') => h('button', { type: 'button', class: cls, onclick: fn }, lbl);
@@ -349,44 +465,105 @@
       return s;
     };
 
-    // 1. Scientific Calculator
+    // 1. Pro Scientific Calculator (DEG/RAD, Memory, ANS, live preview, clickable history)
     if (k === 'calc') {
       const hist = storeGet('calc_hist', []);
-      const inp = h('input', { class: 'ut-big ltr-in', placeholder: '(12 + 8) * sqrt(16) + sin(0)', dir: 'ltr' });
+      let deg = storeGet('calc_deg', true);
+      let mem = Number(storeGet('calc_mem', 0)) || 0;
+      let ans = Number(storeGet('calc_ans', 0)) || 0;
+      const inp = h('input', { class: 'ut-big ltr-in', placeholder: '(12 + 8) * sqrt(16) + sin(30)', dir: 'ltr' });
+      const prev = h('div', { class: 'ut-prev ltr-in' }, '');
       const out = h('div', { class: 'ut-out ltr-in' }, '0');
+      const memTag = h('span', { class: 'pill ltr-in' }, 'M: ' + numStr(mem, 6));
       const hbox = h('div', { class: 'ut-list' });
-      const paintH = () => hbox.replaceChildren(...hist.slice(0, 12).map(([e, r]) =>
-        h('div', { class: 'ut-hi', onclick: () => { inp.value = e; out.textContent = r; } }, h('span', { class: 'mu ltr-in' }, e), h('b', { class: 'ltr-in' }, '= ' + r))
-      ));
-      const calc = (push = true) => {
+      const paintH = () => hbox.replaceChildren(...(hist.length ? hist.slice(0, 20).map(([e, r]) =>
+        h('div', { class: 'ut-hi', onclick: () => { inp.value = e; out.textContent = r; prev.textContent = ''; } }, h('span', { class: 'mu ltr-in' }, e), h('b', { class: 'ltr-in' }, '= ' + r))
+      ) : [h('div', { class: 'empty' }, L('No history yet', 'تاریخچه‌ای نیست', 'لا يوجد سجل'))]));
+      const evalNow = (push) => {
+        if (!inp.value.trim()) { prev.textContent = ''; if (push) out.textContent = '0'; return; }
         try {
-          const r = evalMath(inp.value);
-          const rs = numStr(r, 10);
-          out.textContent = rs; out.classList.remove('err');
-          if (push && inp.value.trim()) { hist.unshift([inp.value.trim(), rs]); hist.length = Math.min(hist.length, 30); storeSet('calc_hist', hist); paintH(); }
-        } catch { out.textContent = L('Invalid expression', 'عبارت نامعتبر است', 'تعبير غير صالح'); out.classList.add('err'); }
+          const r = evalMath(inp.value, deg, ans);
+          const rs = numStr(r, 12);
+          if (push) {
+            ans = r; storeSet('calc_ans', ans);
+            out.textContent = rs; out.classList.remove('err'); prev.textContent = '';
+            hist.unshift([inp.value.trim(), rs]); hist.length = Math.min(hist.length, 40); storeSet('calc_hist', hist); paintH();
+          } else { prev.textContent = '= ' + rs; prev.classList.remove('err'); }
+        } catch {
+          if (push) { out.textContent = L('Invalid expression', 'عبارت نامعتبر است', 'تعبير غير صالح'); out.classList.add('err'); }
+          else prev.textContent = '';
+        }
       };
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') calc(true); });
-      const keys = ['7','8','9','/','sqrt(','4','5','6','*','^','1','2','3','-','(','0','.','%','+',')','sin(','cos(','tan(','log(','ln('];
-      const pad = h('div', { class: 'ut-keypad' }, keys.map(ch => btn(ch, () => { inp.value += ch; inp.focus(); })));
+      inp.addEventListener('input', () => evalNow(false));
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') evalNow(true); });
+      const degBtn = btn(deg ? 'DEG' : 'RAD', () => { deg = !deg; degBtn.textContent = deg ? 'DEG' : 'RAD'; storeSet('calc_deg', deg); evalNow(false); }, 'chip on');
+      const setMem = v => { mem = v; storeSet('calc_mem', mem); memTag.textContent = 'M: ' + numStr(mem, 6); };
+      const curVal = () => { const n = Number(out.textContent); return Number.isFinite(n) ? n : 0; };
+      const ins = s => { const p = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, p) + s + inp.value.slice(inp.selectionEnd ?? p); inp.focus(); inp.setSelectionRange(p + s.length, p + s.length); evalNow(false); };
+      const keys = [
+        'sin(', 'cos(', 'tan(', 'asin(', 'acos(', 'atan(',
+        'sinh(', 'cosh(', 'tanh(', 'log(', 'ln(', 'exp(',
+        'sqrt(', 'cbrt(', 'abs(', 'fact(', 'pi', 'φ',
+        '(', ')', '^', '%', '/', 'ans',
+        '7', '8', '9', '*', '1/(', 'e',
+        '4', '5', '6', '-', '^2', '^3',
+        '1', '2', '3', '+', 'floor(', 'ceil(',
+        '0', '.', '00', '⌫', 'C', '='
+      ];
+      const pad = h('div', { class: 'ut-keypad pro' }, keys.map(ch => btn(ch, () => {
+        if (ch === '=') evalNow(true);
+        else if (ch === 'C') { inp.value = ''; out.textContent = '0'; prev.textContent = ''; }
+        else if (ch === '⌫') { inp.value = inp.value.slice(0, -1); evalNow(false); }
+        else ins(ch);
+      }, ch === '=' ? 'pr' : '')));
       paintH();
       return wrap(
-        card(L('Scientific Calculator', 'ماشین‌حساب علمی', 'آلة حاسبة علمية'),
-          inp, out,
-          row(btn('= ' + L('Calculate', 'محاسبه', 'احسب'), () => calc(true), 'pr'), copyBtn(() => out.textContent), btn(L('Clear', 'پاک', 'مسح'), () => { inp.value = ''; out.textContent = '0'; })),
+        card(L('Pro Scientific Calculator', 'ماشین‌حساب علمی حرفه‌ای', 'آلة حاسبة علمية احترافية'),
+          row(degBtn, memTag, btn('MC', () => setMem(0)), btn('MR', () => ins(String(mem))), btn('M+', () => setMem(mem + curVal())), btn('M-', () => setMem(mem - curVal()))),
+          inp, prev, out,
+          row(btn('= ' + L('Calculate', 'محاسبه', 'احسب'), () => evalNow(true), 'pr'), copyBtn(() => out.textContent), btn(L('Clear', 'پاک', 'مسح'), () => { inp.value = ''; out.textContent = '0'; prev.textContent = ''; })),
           pad
         ),
-        card(L('History', 'تاریخچه', 'السجل'), hbox, btn(L('Clear history', 'پاک‌سازی تاریخچه', 'مسح السجل'), () => { hist.length = 0; storeSet('calc_hist', []); paintH(); }))
+        card(L('History Tape', 'تاریخچه محاسبات', 'سجل الحسابات'), hbox, btn(L('Clear history', 'پاک‌سازی تاریخچه', 'مسح السجل'), () => { hist.length = 0; storeSet('calc_hist', []); paintH(); }))
       );
     }
 
-    // 2. Unit Converter
+    // 2. Fully Localized Unit Converter
     if (k === 'units') {
+      const CAT_LBL = {
+        length: ['Length', 'طول', 'الطول'], weight: ['Weight / Mass', 'وزن / جرم', 'الوزن / الكتلة'],
+        data: ['Data Storage', 'حجم داده', 'حجم البيانات'], speed: ['Speed', 'سرعت', 'السرعة'],
+        area: ['Area', 'مساحت', 'المساحة'], volume: ['Volume', 'حجم', 'الحجم'],
+        time: ['Time', 'زمان', 'الوقت'], pressure: ['Pressure', 'فشار', 'الضغط'],
+        energy: ['Energy', 'انرژی', 'الطاقة'], temp: ['Temperature', 'دما', 'الحرارة']
+      };
+      const U_LBL = {
+        m: ['Meter (m)', 'متر (m)', 'متر (m)'], km: ['Kilometer (km)', 'کیلومتر (km)', 'كيلومتر (km)'], cm: ['Centimeter (cm)', 'سانتی‌متر (cm)', 'سنتيمتر (cm)'],
+        mm: ['Millimeter (mm)', 'میلی‌متر (mm)', 'مليمتر (mm)'], mi: ['Mile (mi)', 'مایل (mi)', 'ميل (mi)'], yd: ['Yard (yd)', 'یارد (yd)', 'ياردة (yd)'],
+        ft: ['Foot (ft)', 'فوت (ft)', 'قدم (ft)'], in: ['Inch (in)', 'اینچ (in)', 'بوصة (in)'],
+        kg: ['Kilogram (kg)', 'کیلوگرم (kg)', 'كيلوجرام (kg)'], g: ['Gram (g)', 'گرم (g)', 'جرام (g)'], mg: ['Milligram (mg)', 'میلی‌گرم (mg)', 'ملجرام (mg)'],
+        t: ['Metric Ton (t)', 'تن (t)', 'طن (t)'], lb: ['Pound (lb)', 'پوند (lb)', 'رطل (lb)'], oz: ['Ounce (oz)', 'اونس (oz)', 'أوقية (oz)'],
+        B: ['Byte (B)', 'بایت (B)', 'بايت (B)'], KB: ['Kilobyte (KB)', 'کیلوبایت (KB)', 'كيلوبايت (KB)'], MB: ['Megabyte (MB)', 'مگابایت (MB)', 'ميجابايت (MB)'],
+        GB: ['Gigabyte (GB)', 'گیگابایت (GB)', 'جيجابايت (GB)'], TB: ['Terabyte (TB)', 'ترابایت (TB)', 'تيرابايت (TB)'],
+        bit: ['Bit (b)', 'بیت (bit)', 'بت (bit)'], Mbit: ['Megabit (Mbit)', 'مگابیت (Mbit)', 'ميجابت (Mbit)'], Gbit: ['Gigabit (Gbit)', 'گیگابیت (Gbit)', 'جيجابت (Gbit)'],
+        'km/h': ['km/h', 'کیلومتر بر ساعت', 'كم/س'], 'm/s': ['m/s', 'متر بر ثانیه', 'م/ث'], mph: ['mph', 'مایل بر ساعت', 'ميل/س'], knot: ['Knot', 'گره دریایی (Knot)', 'عقدة'],
+        'm²': ['Square meter (m²)', 'مترمربع (m²)', 'متر مربع'], 'km²': ['Square km (km²)', 'کیلومترمربع (km²)', 'كم مربع'], 'cm²': ['Square cm (cm²)', 'سانتی‌مترمربع (cm²)', 'سم مربع'],
+        ha: ['Hectare (ha)', 'هکتار (ha)', 'هكتار'], acre: ['Acre', 'ایکر / جریب فرنگی', 'فدان إنجليزي'], 'ft²': ['Square foot (ft²)', 'فوت مربع (ft²)', 'قدم مربع'],
+        L: ['Liter (L)', 'لیتر (L)', 'لتر'], mL: ['Milliliter (mL)', 'میلی‌لیتر (mL)', 'ملليلتر'], 'm³': ['Cubic meter (m³)', 'مترمکعب (m³)', 'متر مكعب'],
+        gal: ['Gallon US (gal)', 'گالن آمریکایی', 'جالون أمريكي'], qt: ['Quart (qt)', 'کوارت', 'كوارت'], cup: ['Cup', 'پیمانه (Cup)', 'كوب'],
+        s: ['Second (s)', 'ثانیه', 'ثانية'], ms: ['Millisecond (ms)', 'میلی‌ثانیه', 'ملي ثانية'], min: ['Minute (min)', 'دقیقه', 'دقيقة'],
+        hr: ['Hour (hr)', 'ساعت', 'ساعة'], day: ['Day', 'روز', 'يوم'], week: ['Week', 'هفته', 'أسبوع'], year: ['Year', 'سال', 'سنة'],
+        Pa: ['Pascal (Pa)', 'پاسکال (Pa)', 'باسكال'], kPa: ['Kilopascal (kPa)', 'کیلوپاسکال (kPa)', 'كيلوباسكال'],
+        bar: ['Bar', 'بار (bar)', 'بار'], atm: ['Atmosphere (atm)', 'اتمسفر (atm)', 'ضغط جوي'], psi: ['PSI', 'پوند بر اینچ مربع (PSI)', 'PSI'],
+        J: ['Joule (J)', 'ژول (J)', 'جول'], kJ: ['Kilojoule (kJ)', 'کیلوژول (kJ)', 'كيلوجول'], cal: ['Calorie (cal)', 'کالری (cal)', 'سعرة'],
+        kcal: ['Kilocalorie (kcal)', 'کیلوکالری (kcal)', 'كيلوسعرة'], Wh: ['Watt-hour (Wh)', 'وات‌ساعت (Wh)', 'واط ساعة'], kWh: ['Kilowatt-hour (kWh)', 'کیلووات‌ساعت (kWh)', 'كيلوواط ساعة'],
+        C: ['Celsius (°C)', 'سلسیوس (°C)', 'مئوية (°C)'], F: ['Fahrenheit (°F)', 'فارنهایت (°F)', 'فهرنهايت (°F)'], K: ['Kelvin (K)', 'کلوین (K)', 'كلفن (K)']
+      };
       const CATS = {
         length: { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254 },
         weight: { kg: 1, g: 0.001, mg: 1e-6, t: 1000, lb: 0.45359237, oz: 0.028349523125 },
         data: { B: 1, KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776, bit: 0.125, Mbit: 125000, Gbit: 125000000 },
-        speed: { 'km/h': 1/3.6, 'm/s': 1, mph: 0.44704, knot: 0.514444 },
+        speed: { 'km/h': 1 / 3.6, 'm/s': 1, mph: 0.44704, knot: 0.514444 },
         area: { 'm²': 1, 'km²': 1e6, 'cm²': 1e-4, ha: 10000, acre: 4046.8564, 'ft²': 0.092903 },
         volume: { L: 1, mL: 0.001, 'm³': 1000, gal: 3.785411784, qt: 0.946353, cup: 0.236588 },
         time: { s: 1, ms: 0.001, min: 60, hr: 3600, day: 86400, week: 604800, year: 31557600 },
@@ -394,34 +571,42 @@
         energy: { J: 1, kJ: 1000, cal: 4.184, kcal: 4184, Wh: 3600, kWh: 3.6e6 },
         temp: { C: 1, F: 1, K: 1 }
       };
+      const uName = u => (U_LBL[u] && U_LBL[u][li]) || u;
       let cat = 'length', from = 'm', to = 'km';
       const valIn = h('input', { type: 'number', value: '1', class: 'ltr-in', dir: 'ltr' });
-      const resBox = h('div', { class: 'ut-out ltr-in' });
+      const resBox = h('div', { class: 'ut-out' });
+      const allBox = h('div', { class: 'ut-list' });
       const fWrap = h('span'), tWrap = h('span');
+      const convVal = (v, f, t2) => {
+        if (cat === 'temp') {
+          const c = f === 'C' ? v : f === 'F' ? (v - 32) * 5 / 9 : v - 273.15;
+          return t2 === 'C' ? c : t2 === 'F' ? c * 9 / 5 + 32 : c + 273.15;
+        }
+        return v * CATS[cat][f] / CATS[cat][t2];
+      };
       const conv = () => {
         const v = parseFloat(valIn.value);
-        if (!Number.isFinite(v)) { resBox.textContent = '—'; return; }
-        let out;
-        if (cat === 'temp') {
-          const c = from === 'C' ? v : from === 'F' ? (v - 32) * 5 / 9 : v - 273.15;
-          out = to === 'C' ? c : to === 'F' ? c * 9 / 5 + 32 : c + 273.15;
-        } else out = v * CATS[cat][from] / CATS[cat][to];
-        resBox.textContent = `${numStr(v)} ${from} = ${numStr(out, 8)} ${to}`;
+        if (!Number.isFinite(v)) { resBox.textContent = '—'; allBox.replaceChildren(); return; }
+        const out = convVal(v, from, to);
+        resBox.textContent = `${numStr(v)} ${uName(from)}  =  ${numStr(out, 8)} ${uName(to)}`;
+        allBox.replaceChildren(...Object.keys(CATS[cat]).map(u => h('div', { class: 'ut-hi', onclick: () => { to = u; rebuild(); } },
+          h('span', {}, uName(u)), h('b', { class: 'ltr-in' }, numStr(convVal(v, from, u), 6)))));
       };
       const rebuild = () => {
         const ks = Object.keys(CATS[cat]);
         if (!ks.includes(from)) from = ks[0];
         if (!ks.includes(to)) to = ks[1] || ks[0];
-        fWrap.replaceChildren(sel(ks.map(x => [x, x]), from, v => { from = v; conv(); }));
-        tWrap.replaceChildren(sel(ks.map(x => [x, x]), to, v => { to = v; conv(); }));
+        fWrap.replaceChildren(sel(ks.map(x => [x, uName(x)]), from, v => { from = v; conv(); }));
+        tWrap.replaceChildren(sel(ks.map(x => [x, uName(x)]), to, v => { to = v; conv(); }));
         conv();
       };
       valIn.oninput = conv;
       rebuild();
       return wrap(card(L('Unit Converter', 'تبدیل واحدها', 'محوّل الوحدات'),
-        row(sel(Object.keys(CATS).map(x => [x, x.toUpperCase()]), cat, v => { cat = v; rebuild(); }), valIn, fWrap, '→', tWrap, btn('⇄', () => { const tmp = from; from = to; to = tmp; rebuild(); })),
+        row(sel(Object.keys(CATS).map(x => [x, (CAT_LBL[x] && CAT_LBL[x][li]) || x]), cat, v => { cat = v; rebuild(); }), valIn, fWrap, '→', tWrap, btn('⇄', () => { const tmp = from; from = to; to = tmp; rebuild(); })),
         resBox,
-        row(copyBtn(() => resBox.textContent))
+        row(copyBtn(() => resBox.textContent)),
+        h('h4', { style: 'margin:10px 0 4px' }, L('All Conversions', 'تمام تبدیل‌های هم‌زمان', 'كل التحويلات')), allBox
       ));
     }
 
@@ -451,32 +636,76 @@
       };
       return wrap(card(L('Number Base Converter', 'تبدیل مبنای اعداد', 'محوّل الأنظمة العددية'),
         h('div', { class: 'frm' },
-          h('label', {}, 'DEC (10)'), dec, h('label', {}, 'HEX (16)'), hex, h('label', {}, 'BIN (2)'), bin, h('label', {}, 'OCT (8)'), oct,
+          h('label', {}, L('Decimal (DEC 10)', 'دهدهی (DEC 10)', 'عشري (DEC 10)')), dec,
+          h('label', {}, L('Hexadecimal (HEX 16)', 'شانزده‌دهی (HEX 16)', 'ست عشري (HEX 16)')), hex,
+          h('label', {}, L('Binary (BIN 2)', 'دودویی (BIN 2)', 'ثنائي (BIN 2)')), bin,
+          h('label', {}, L('Octal (OCT 8)', 'هشت‌دهی (OCT 8)', 'ثماني (OCT 8)')), oct,
           h('label', {}, L('Text to UTF-8 Bytes', 'متن به بایت‌های UTF-8', 'نص إلى بايتات UTF-8')), txt, txOut
         )
       ));
     }
 
-    // 4. World Clock & Timezone Converter
+    // 4. World Clock — Add ANY city / IANA timezone in the world!
     if (k === 'clock') {
-      const ZONES = [
+      const DEF_ZONES = [
         ['Tehran', 'Asia/Tehran'], ['Tokyo', 'Asia/Tokyo'], ['Dubai', 'Asia/Dubai'],
-        ['Riyadh', 'Asia/Riyadh'], ['London', 'Europe/London'], ['Paris', 'Europe/Paris'],
-        ['New York', 'America/New_York'], ['Los Angeles', 'America/Los_Angeles'], ['UTC', 'UTC']
+        ['Riyadh', 'Asia/Riyadh'], ['London', 'Europe/London'], ['New York', 'America/New_York'], ['UTC', 'UTC']
       ];
+      let saved = storeGet('clock_zones', DEF_ZONES);
+      if (!Array.isArray(saved) || !saved.length) saved = [...DEF_ZONES];
+      const ALL_TZ = (typeof Intl.supportedValuesOf === 'function')
+        ? Intl.supportedValuesOf('timeZone')
+        : ['UTC', 'Asia/Tehran', 'Asia/Tokyo', 'Asia/Dubai', 'Asia/Riyadh', 'Asia/Seoul', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Istanbul', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Moscow', 'Europe/Rome', 'Europe/Madrid', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Toronto', 'America/Sao_Paulo', 'Australia/Sydney', 'Africa/Cairo'];
+      const srch = h('input', { placeholder: L('Search city or timezone (e.g. Berlin, Seoul, Tehran)…', 'جستجوی شهر یا منطقه زمانی (مثلاً Berlin، Seoul، Shiraz)…', 'ابحث عن مدينة أو منطقة زمنية…'), style: 'flex:1' });
+      const lblIn = h('input', { placeholder: L('Custom label (optional)', 'نام دلخواه (اختیاری)', 'اسم مخصص (اختياري)'), style: 'max-width:190px' });
+      const sugg = h('div', { class: 'ut-list', style: 'max-height:170px;overflow-y:auto' });
       const grid = h('div', { class: 'ut-clock-grid' });
+      const saveZ = () => storeSet('clock_zones', saved);
+      const addTz = tz => {
+        const name = lblIn.value.trim() || tz.split('/').pop().replace(/_/g, ' ');
+        if (!saved.some(x => x[1] === tz && x[0] === name)) { saved.push([name, tz]); saveZ(); }
+        srch.value = ''; lblIn.value = ''; sugg.replaceChildren(); draw();
+      };
+      srch.oninput = () => {
+        const q = srch.value.trim().toLowerCase();
+        if (!q) { sugg.replaceChildren(); return; }
+        const matches = ALL_TZ.filter(tz => tz.toLowerCase().includes(q)).slice(0, 25);
+        sugg.replaceChildren(...(matches.length ? matches.map(tz => h('div', { class: 'ut-hi', onclick: () => addTz(tz) },
+          h('span', { class: 'ltr-in' }, tz), btn('+ ' + L('Add', 'افزودن', 'إضافة'), e => { e.stopPropagation(); addTz(tz); })))
+          : [h('div', { class: 'empty' }, L('No timezone found', 'منطقه زمانی یافت نشد', 'لا توجد نتائج'))]));
+      };
       const draw = () => {
         const now = new Date();
-        grid.replaceChildren(...ZONES.map(([n, tz]) => {
-          const tm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
-          const dt = new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar-SA' : 'en-GB', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(now);
-          return h('div', { class: 'ut-clock-card' }, h('small', { class: 'mu' }, n), h('b', { class: 'ltr-in' }, tm), h('small', {}, dt));
+        grid.replaceChildren(...saved.map(([n, tz], idx) => {
+          let tm = '—', dt = '', hr = 12, off = '';
+          try {
+            tm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
+            hr = Number(tm.slice(0, 2));
+            dt = new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar-SA' : 'en-GB', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(now);
+            const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(now);
+            off = (parts.find(p => p.type === 'timeZoneName') || {}).value || '';
+          } catch {}
+          return h('div', { class: 'ut-clock-card' },
+            h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+              h('small', { class: 'mu' }, (hr >= 6 && hr < 19 ? '☀️ ' : '🌙 ') + n),
+              h('button', { class: 'ut-x', title: L('Remove', 'حذف', 'حذف'), onclick: () => { saved.splice(idx, 1); saveZ(); draw(); } }, '✕')
+            ),
+            h('b', { class: 'ltr-in' }, tm),
+            h('small', {}, dt + (off ? ' · ' + off : '')),
+            h('small', { class: 'mu ltr-in', style: 'font-size:10px' }, tz)
+          );
         }));
       };
       draw();
       const iv = setInterval(draw, 1000);
       activeCleanup = () => clearInterval(iv);
-      return wrap(card(L('World Clock', 'ساعت جهانی', 'الساعة العالمية'), grid));
+      return wrap(
+        card(L('Add Any City / Timezone', 'افزودن ساعت هر شهر در دنیا', 'إضافة أي مدينة في العالم'),
+          row(srch, lblIn),
+          sugg
+        ),
+        card(L('Your World Clocks', 'ساعت‌های جهانی شما', 'ساعاتك العالمية'), grid)
+      );
     }
 
     // 5. Timer, Stopwatch & Pomodoro
@@ -1005,8 +1234,235 @@
       ));
     }
 
+    // 23. Alarms & Event Reminders (3 Alert Levels + Lead Time + Custom Audio)
+    if (k === 'alarms') {
+      const list = storeGet('alarms', []);
+      const titleIn = h('input', { placeholder: L('Event title (e.g. Birthday)…', 'عنوان هشدار (مثلاً تولد دوست)…', 'عنوان التنبيه (مثلاً عيد ميلاد)…') });
+      const defDt = new Date(Date.now() + 3600000);
+      defDt.setMinutes(defDt.getMinutes() - defDt.getTimezoneOffset());
+      const dtIn = h('input', { type: 'datetime-local', value: defDt.toISOString().slice(0, 16), class: 'ltr-in', dir: 'ltr' });
+      const leadValIn = h('input', { type: 'number', min: 0, max: 365, value: '1', style: 'width:80px', class: 'ltr-in' });
+      let leadUnit = 'day', repeat = 'once', level = 2, sound = 'chime', customPath = '';
+      const customLbl = h('small', { class: 'mu ltr-in' }, '');
+      const listBox = h('div', { class: 'ut-list' });
+      const lvName = v => v === 1 ? L('Level 1 · Full-screen cover', 'سطح ۱ · پوشش تمام‌صفحه برنامه', 'المستوى 1 · شاشة كاملة')
+        : v === 2 ? L('Level 2 · Top persistent banner', 'سطح ۲ · بنر بالای برنامه تا رد کردن', 'المستوى 2 · شريط علوي دائم')
+        : L('Level 3 · Simple notification', 'سطح ۳ · نوتیفیکیشن ساده', 'المستوى 3 · إشعار بسيط');
+      const unitLbl = u => ({ min: L('min', 'دقیقه', 'دقيقة'), hr: L('hr', 'ساعت', 'ساعة'), day: L('day', 'روز', 'يوم'), wk: L('week', 'هفته', 'أسبوع'), mo: L('month', 'ماه', 'شهر') }[u] || u);
+      const saveAll = () => storeSet('alarms', list);
+      const paint = () => listBox.replaceChildren(...(list.length ? list.map((a, i) =>
+        h('div', { class: 'ut-alm-row lv' + a.level },
+          h('div', { style: 'flex:1;min-width:0' },
+            h('b', {}, (a.enabled ? '🔔 ' : '🔕 ') + a.title),
+            h('div', { class: 'mu', style: 'font-size:12px' },
+              `${a.datetime.replace('T', ' ')} · ${L('Remind', 'یادآوری', 'تذكير')} ${a.leadVal} ${unitLbl(a.leadUnit)} ${L('before', 'زودتر', 'قبل')} · ${lvName(a.level)}`)
+          ),
+          row(
+            btn(a.enabled ? L('On', 'فعال', 'مفعّل') : L('Off', 'خاموش', 'مطفأ'), () => { a.enabled = !a.enabled; saveAll(); paint(); }, a.enabled ? 'chip on' : 'chip'),
+            btn('▶', () => { playAlarmSound(a.sound, a.customPath); setTimeout(stopAlarmSound, 2500); }),
+            btn('🗑', () => { list.splice(i, 1); saveAll(); paint(); })
+          )
+        )
+      ) : [h('div', { class: 'empty' }, L('No reminders yet.', 'هنوز هشداری ثبت نشده است.', 'لا توجد تذكيرات بعد.'))]));
+      const pickCustom = async () => {
+        if (!window.api || !window.api.pick) return;
+        const f = await window.api.pick('audio');
+        if (f && f[0]) { customPath = f[0]; sound = 'custom'; customLbl.textContent = customPath.split(/[\\/]/).pop(); toast('✓ ' + customLbl.textContent); }
+      };
+      const add = () => {
+        const title = titleIn.value.trim();
+        if (!title || !dtIn.value) { toast(L('Enter title & date/time', 'عنوان و تاریخ/ساعت را وارد کنید', 'أدخل العنوان والوقت')); return; }
+        list.unshift({
+          id: 'al' + Date.now(), title, datetime: dtIn.value,
+          leadVal: Math.max(0, Number(leadValIn.value) || 0), leadUnit,
+          repeat, level, sound, customPath, enabled: true, lastFiredAt: 0
+        });
+        saveAll(); titleIn.value = ''; paint(); toast('✓ ' + L('Reminder saved', 'هشدار ذخیره شد', 'تم الحفظ'));
+        checkAlarmsTick();
+      };
+      paint();
+      return wrap(
+        card(L('New Event Alarm / Reminder', 'ایجاد هشدار و یادآور جدید', 'إنشاء منبه / تذكير جديد'),
+          h('div', { class: 'frm' },
+            h('label', {}, L('Event Title', 'عنوان رویداد', 'عنوان الحدث')), titleIn,
+            h('label', {}, L('Date & Time', 'تاریخ و ساعت رویداد', 'التاريخ والوقت')), dtIn,
+            h('label', {}, L('Alert Early (Lead Time)', 'هشدار زودهنگام (چقدر قبل‌تر اطلاع دهد)', 'التنبيه المسبق')),
+            row(leadValIn, sel([['min', unitLbl('min')], ['hr', unitLbl('hr')], ['day', unitLbl('day')], ['wk', unitLbl('wk')], ['mo', unitLbl('mo')]], leadUnit, v => { leadUnit = v; }),
+              btn(L('1 Day', '۱ روز قبل', 'قبل يوم'), () => { leadValIn.value = '1'; leadUnit = 'day'; }),
+              btn(L('1 Week', '۱ هفته قبل', 'قبل أسبوع'), () => { leadValIn.value = '1'; leadUnit = 'wk'; }),
+              btn(L('1 Month', '۱ ماه قبل', 'قبل شهر'), () => { leadValIn.value = '1'; leadUnit = 'mo'; })
+            ),
+            h('label', {}, L('Repeat', 'تکرار', 'التكرار')),
+            sel([['once', L('Once', 'یک‌بار', 'مرة')], ['daily', L('Daily', 'روزانه', 'يومياً')], ['weekly', L('Weekly', 'هفتگی', 'أسبوعياً')], ['yearly', L('Yearly', 'سالانه', 'سنوياً')]], repeat, v => { repeat = v; }),
+            h('label', {}, L('Alert Level', 'سطح نمایش هشدار', 'مستوى التنبيه')),
+            sel([[1, lvName(1)], [2, lvName(2)], [3, lvName(3)]], level, v => { level = Number(v); }),
+            h('label', {}, L('Alarm Sound', 'صدای هشدار', 'صوت المنبه')),
+            row(
+              sel([['chime', L('Chime (default)', 'ملودی زنگ (پیش‌فرض)', 'نغمة (افتراضي)')], ['bell', L('Bell', 'زنگ کلاسیک', 'جرس')], ['siren', L('Siren', 'آژیر', 'صفارة')], ['digital', L('Digital Beep', 'بوق دیجیتال', 'رقمي')], ['soft', L('Soft Tone', 'ملایم', 'هادئ')], ['custom', L('Custom Audio File', 'آهنگ دلخواه', 'ملف صوتي خاص')]], sound, v => { sound = v; }),
+              btn('🎵 ' + L('Pick Audio', 'انتخاب آهنگ', 'اختيار ملف'), pickCustom),
+              btn('🔊 ' + L('Test', 'تست صدا', 'تجربة'), () => playAlarmSound(sound, customPath)),
+              btn('■ ' + L('Stop', 'قطع', 'إيقاف'), stopAlarmSound)
+            ), customLbl,
+            row(btn('+ ' + L('Save Reminder', 'ثبت هشدار', 'حفظ التذكير'), add, 'pr'),
+              btn('⚡ ' + L('Preview Alert Level', 'پیش‌نمایش سطح هشدار', 'معاينة التنبيه'), () => { if (_almHandler) _almHandler({ id: 'prev', title: titleIn.value.trim() || L('Sample Reminder', 'نمونه هشدار', 'تذكير تجريبي'), level, sound, customPath }); })
+            )
+          )
+        ),
+        card(L('Saved Reminders', 'هشدارهای ثبت‌شده', 'التذكيرات المحفوظة'), listBox)
+      );
+    }
+
+    // 24. Loan / EMI Calculator
+    if (k === 'loan') {
+      const amt = h('input', { type: 'number', value: '100000', class: 'ltr-in' });
+      const rate = h('input', { type: 'number', value: '18', step: '0.1', class: 'ltr-in' });
+      const mo = h('input', { type: 'number', value: '24', class: 'ltr-in' });
+      const out = h('div', { class: 'ut-out' });
+      const calc = () => {
+        const P = +amt.value || 0, r = ((+rate.value || 0) / 100) / 12, n = Math.max(1, Math.round(+mo.value || 1));
+        const emi = r > 0 ? P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1) : P / n;
+        const tot = emi * n, intr = tot - P;
+        out.textContent = `${L('Monthly', 'قسط ماهانه', 'شهرياً')}: ${numStr(emi, 2)}  |  ${L('Total Interest', 'کل سود', 'الفائدة')}: ${numStr(intr, 2)}  |  ${L('Total Paid', 'کل بازپرداخت', 'الإجمالي')}: ${numStr(tot, 2)}`;
+      };
+      [amt, rate, mo].forEach(i => i.oninput = calc); calc();
+      return wrap(card(L('Loan & Installment Calculator', 'محاسبه‌گر وام و قسط', 'حاسبة القروض والأقساط'),
+        h('div', { class: 'frm' }, h('label', {}, L('Principal Amount', 'مبلغ وام', 'مبلغ القرض')), amt,
+          h('label', {}, L('Annual Rate (%)', 'نرخ سود سالانه (%)', 'الفائدة السنوية (%)')), rate,
+          h('label', {}, L('Months', 'تعداد اقساط (ماه)', 'عدد الأشهر')), mo), out));
+    }
+
+    // 25. BMI & Calorie Calculator
+    if (k === 'bmi') {
+      const wt = h('input', { type: 'number', value: '70', class: 'ltr-in' });
+      const ht = h('input', { type: 'number', value: '175', class: 'ltr-in' });
+      const age = h('input', { type: 'number', value: '28', class: 'ltr-in' });
+      let sex = 'm', act = 1.375;
+      const out = h('div', { class: 'ut-out' });
+      const calc = () => {
+        const w = +wt.value || 0, cm = +ht.value || 1, m = cm / 100, a = +age.value || 25;
+        const bmi = w / (m * m);
+        const cat = bmi < 18.5 ? L('Underweight', 'کم‌وزن', 'نقص وزن') : bmi < 25 ? L('Normal', 'نرمال', 'طبيعي') : bmi < 30 ? L('Overweight', 'اضافه‌وزن', 'زيادة وزن') : L('Obese', 'چاقی', 'سمنة');
+        const bmr = (10 * w) + (6.25 * cm) - (5 * a) + (sex === 'm' ? 5 : -161);
+        out.textContent = `BMI: ${numStr(bmi, 1)} (${cat})  |  ${L('Ideal', 'ایده‌آل', 'المثالي')}: ${numStr(18.5 * m * m, 1)}–${numStr(24.9 * m * m, 1)} kg  |  ${L('Daily kcal', 'کالری روزانه', 'السعرات')}: ${Math.round(bmr * act)}`;
+      };
+      [wt, ht, age].forEach(i => i.oninput = calc); calc();
+      return wrap(card(L('BMI & Daily Calories', 'شاخص BMI و کالری روزانه', 'مؤشر BMI والسعرات'),
+        row(sel([['m', L('Male', 'مرد', 'ذكر')], ['f', L('Female', 'زن', 'أنثى')]], sex, v => { sex = v; calc(); }),
+          sel([[1.2, L('Sedentary', 'کم‌تحرک', 'قليل الحركة')], [1.375, L('Light', 'سبک', 'خفيف')], [1.55, L('Moderate', 'متوسط', 'متوسط')], [1.725, L('Active', 'پرتحرک', 'نشيط')]], act, v => { act = +v; calc(); })),
+        h('div', { class: 'frm' }, h('label', {}, L('Weight (kg)', 'وزن (کیلوگرم)', 'الوزن (كجم)')), wt, h('label', {}, L('Height (cm)', 'قد (سانتی‌متر)', 'الطول (سم)')), ht, h('label', {}, L('Age', 'سن', 'العمر')), age), out));
+    }
+
+    // 26. UUID v4 & NanoID Generator
+    if (k === 'uuid') {
+      const cnt = h('input', { type: 'number', min: 1, max: 100, value: '10', style: 'width:80px', class: 'ltr-in' });
+      const out = h('textarea', { rows: 10, class: 'ltr-in', dir: 'ltr', readonly: true });
+      const mkId = len => { const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'; const a = new Uint8Array(len); crypto.getRandomValues(a); return Array.from(a, x => alpha[x % alpha.length]).join(''); };
+      const gen = kind => {
+        const n = Math.max(1, Math.min(100, +cnt.value || 10));
+        out.value = Array.from({ length: n }, () => kind === 'uuid' ? crypto.randomUUID() : mkId(21)).join('\n');
+      };
+      gen('uuid');
+      return wrap(card(L('UUID & NanoID Generator', 'تولید UUID v4 و NanoID', 'مولد UUID و NanoID'),
+        row(cnt, btn('UUID v4', () => gen('uuid'), 'pr'), btn('NanoID (21)', () => gen('nano')), copyBtn(() => out.value)), out));
+    }
+
+    // 27. Text Case / Sort / Dedupe Tool
+    if (k === 'textops') {
+      const ta = h('textarea', { rows: 9, placeholder: L('Paste lines of text here…', 'متن یا لیست خطوط را اینجا وارد کنید…', 'ألصق النص هنا…') });
+      const op = fn => () => { ta.value = fn(ta.value); };
+      return wrap(card(L('Text Transform, Sort & Dedupe', 'ویرایش، مرتب‌سازی و حذف تکراری خطوط', 'تحويل وفرز النصوص'),
+        row(
+          btn('UPPER', op(s => s.toUpperCase())),
+          btn('lower', op(s => s.toLowerCase())),
+          btn('Title Case', op(s => s.replace(/\b\w/g, c => c.toUpperCase()))),
+          btn(L('Sort A→Z', 'مرتب‌سازی', 'فرز'), op(s => s.split(/\r?\n/).sort((a, b) => a.localeCompare(b)).join('\n'))),
+          btn(L('Dedupe', 'حذف تکراری', 'حذف المكرر'), op(s => [...new Set(s.split(/\r?\n/))].join('\n'))),
+          btn(L('Trim', 'حذف فاصله اضافه', 'تهذيب'), op(s => s.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('\n'))),
+          btn(L('Reverse', 'برعکس', 'عكس'), op(s => s.split(/\r?\n/).reverse().join('\n'))),
+          copyBtn(() => ta.value)
+        ), ta));
+    }
+
+    // 28. CSS Gradient Builder
+    if (k === 'gradient') {
+      const c1 = h('input', { type: 'color', value: '#2563eb' }), c2 = h('input', { type: 'color', value: '#00e5ff' }), ang = h('input', { type: 'range', min: 0, max: 360, value: '135' });
+      let type = 'linear';
+      const box = h('div', { style: 'height:140px;border-radius:14px;border:1px solid var(--bd)' });
+      const code = h('div', { class: 'ut-out ltr-in', style: 'font-size:13px' });
+      const upd = () => {
+        const css = type === 'linear' ? `linear-gradient(${ang.value}deg, ${c1.value}, ${c2.value})` : `radial-gradient(circle, ${c1.value}, ${c2.value})`;
+        box.style.background = css; code.textContent = 'background: ' + css + ';';
+      };
+      [c1, c2, ang].forEach(el => el.oninput = upd); upd();
+      return wrap(card(L('CSS Gradient Maker', 'سازنده گرادینت CSS', 'منشئ تدرجات CSS'),
+        row(sel([['linear', L('Linear', 'خطی', 'خطي')], ['radial', L('Radial', 'شعاعی', 'دائري')]], type, v => { type = v; upd(); }), c1, c2, ang, copyBtn(() => code.textContent)), box, code));
+    }
+
+    // 29. CSV / TSV Table Viewer
+    if (k === 'csv') {
+      const ta = h('textarea', { rows: 6, class: 'ltr-in', dir: 'ltr', placeholder: 'name,city,score\nAli,Tehran,95\nSara,Tokyo,99' });
+      const tbl = h('div', { style: 'overflow:auto;max-height:360px' });
+      const renderTbl = () => {
+        const lines = ta.value.split(/\r?\n/).filter(x => x.trim());
+        if (!lines.length) { tbl.replaceChildren(); return; }
+        const sep = lines[0].includes('\t') ? '\t' : ',';
+        const rows = lines.map(ln => ln.split(sep).map(x => x.trim().replace(/^"|"$/g, '')));
+        tbl.replaceChildren(h('table', { class: 'ut-tbl' },
+          h('thead', {}, h('tr', {}, rows[0].map(c => h('th', {}, c)))),
+          h('tbody', {}, rows.slice(1).map(r => h('tr', {}, r.map(c => h('td', {}, c)))))
+        ));
+      };
+      ta.oninput = renderTbl;
+      return wrap(card(L('CSV / TSV Table Viewer', 'نمایشگر جدول CSV / TSV', 'عارض جداول CSV / TSV'), ta, tbl));
+    }
+
+    // 30. Cron Expression Helper
+    if (k === 'cron') {
+      const inp = h('input', { value: '0 2 * * *', class: 'ltr-in', dir: 'ltr' });
+      const out = h('div', { class: 'ut-out' });
+      const parse = () => {
+        const p = inp.value.trim().split(/\s+/);
+        if (p.length !== 5) { out.textContent = L('Expected 5 fields: min hr dom mon dow', '۵ بخش نیاز است: دقیقه ساعت روز ماه روزهفته', 'مطلوب ٥ حقول'); return; }
+        out.textContent = `${L('Minute', 'دقیقه', 'دقيقة')}: ${p[0]}  |  ${L('Hour', 'ساعت', 'ساعة')}: ${p[1]}  |  ${L('Day', 'روز', 'يوم')}: ${p[2]}  |  ${L('Month', 'ماه', 'شهر')}: ${p[3]}  |  ${L('Weekday', 'روز هفته', 'يوم الأسبوع')}: ${p[4]}`;
+      };
+      inp.oninput = parse; parse();
+      return wrap(card(L('Cron Expression Inspector', 'مفسر عبارات Cron', 'محلل تعبيرات Cron'),
+        row(inp, btn('0 2 * * *', () => { inp.value = '0 2 * * *'; parse(); }), btn('*/15 * * * *', () => { inp.value = '*/15 * * * *'; parse(); }), btn('0 9 * * 1-5', () => { inp.value = '0 9 * * 1-5'; parse(); })), out));
+    }
+
+    // 31. Offline Image Resizer & Compressor
+    if (k === 'imgcomp') {
+      const fi = h('input', { type: 'file', accept: 'image/*' });
+      const qual = h('input', { type: 'range', min: 10, max: 100, value: '75' });
+      const maxW = h('input', { type: 'number', value: '1280', style: 'width:90px', class: 'ltr-in' });
+      let fmt = 'image/webp';
+      const info = h('small', { class: 'mu' }, L('Choose any image to compress & resize locally.', 'یک تصویر برای فشرده‌سازی و تغییر اندازه آفلاین انتخاب کنید.', 'اختر صورة لضغطها محلياً.'));
+      const run = () => {
+        const f = fi.files && fi.files[0]; if (!f) return;
+        const img = new Image();
+        const url = URL.createObjectURL(f);
+        img.onload = () => {
+          const sc = Math.min(1, (+maxW.value || 1280) / img.width);
+          const cw = Math.max(1, Math.round(img.width * sc)), ch = Math.max(1, Math.round(img.height * sc));
+          const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+          cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
+          cv.toBlob(blob => {
+            URL.revokeObjectURL(url);
+            if (!blob) return;
+            const outUrl = URL.createObjectURL(blob);
+            info.textContent = `${fmtBytes(f.size)} → ${fmtBytes(blob.size)} (${cw}×${ch})`;
+            const a = document.createElement('a'); a.href = outUrl; a.download = 'compressed.' + (fmt.endsWith('webp') ? 'webp' : 'jpg'); a.click();
+            setTimeout(() => URL.revokeObjectURL(outUrl), 3000);
+          }, fmt, (+qual.value || 75) / 100);
+        };
+        img.src = url;
+      };
+      return wrap(card(L('Image Compressor & Resizer', 'فشرده‌ساز و تغییر اندازه تصویر', 'ضغط وتغيير حجم الصور'),
+        row(fi, sel([['image/webp', 'WebP'], ['image/jpeg', 'JPEG']], fmt, v => { fmt = v; }), L('Max W', 'حداکثر عرض', 'أقصى عرض'), maxW, L('Quality', 'کیفیت', 'الجودة'), qual, btn('⬇ ' + L('Compress & Save', 'فشرده‌سازی و ذخیره', 'ضغط وحفظ'), run, 'pr')), info));
+    }
+
     return wrap(card(k, h('div', { class: 'empty' }, '—')));
   }
 
-  window.ESMAIRO_TOOLS = { META, renderTool, clearCleanup };
+  window.ESMAIRO_TOOLS = { META, DESC, renderTool, clearCleanup };
 })();
