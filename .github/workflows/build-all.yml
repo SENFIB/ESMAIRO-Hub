@@ -78,11 +78,44 @@ jobs:
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
           echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
-      - run: cd android/hub && gradle assembleDebug --console=plain
+      - name: Cache persistent CI debug keystore (fallback when release secrets are absent)
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: esmairo-hub-android-debug-keystore-v1
+      - name: Build signed Hub APK (release secrets if configured, otherwise cached debug keystore)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p android/hub/app/build/outputs/esmairo
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "SIGN_MODE=release"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/esmairo-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+            (cd android/hub && gradle assembleRelease --console=plain)
+            cp android/hub/app/build/outputs/apk/release/app-release.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            rm -f "$ANDROID_KEYSTORE_FILE"
+          else
+            echo "SIGN_MODE=cached-debug"
+            mkdir -p "$HOME/.android"
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ESMAIRO Hub,O=ESMAIRO,C=IR"
+            fi
+            (cd android/hub && gradle assembleDebug --console=plain)
+            cp android/hub/app/build/outputs/apk/debug/app-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+          fi
+          keytool -printcert -jarfile android/hub/app/build/outputs/esmairo/esmairo-output.apk | grep -E "Owner:|SHA256:" || true
+      - name: Cleanup temp keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/esmairo-release.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Android-APK
-          path: android/hub/app/build/outputs/apk/debug/app-debug.apk
+          path: android/hub/app/build/outputs/esmairo/esmairo-output.apk
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:
@@ -108,11 +141,44 @@ jobs:
           curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
           echo "$HOME/gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
-      - run: cd android/admin && gradle assembleDebug --console=plain
+      - name: Cache persistent CI debug keystore (fallback when release secrets are absent)
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: esmairo-admin-android-debug-keystore-v1
+      - name: Build signed Admin APK (release secrets if configured, otherwise cached debug keystore)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p android/admin/app/build/outputs/esmairo
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "SIGN_MODE=release"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/esmairo-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+            (cd android/admin && gradle assembleRelease --console=plain)
+            cp android/admin/app/build/outputs/apk/release/app-release.apk android/admin/app/build/outputs/esmairo/esmairo-output.apk
+            rm -f "$ANDROID_KEYSTORE_FILE"
+          else
+            echo "SIGN_MODE=cached-debug"
+            mkdir -p "$HOME/.android"
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ESMAIRO Hub Admin,O=ESMAIRO,C=IR"
+            fi
+            (cd android/admin && gradle assembleDebug --console=plain)
+            cp android/admin/app/build/outputs/apk/debug/app-debug.apk android/admin/app/build/outputs/esmairo/esmairo-output.apk
+          fi
+          keytool -printcert -jarfile android/admin/app/build/outputs/esmairo/esmairo-output.apk | grep -E "Owner:|SHA256:" || true
+      - name: Cleanup temp keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/esmairo-release.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Admin-Android-APK
-          path: android/admin/app/build/outputs/apk/debug/app-debug.apk
+          path: android/admin/app/build/outputs/esmairo/esmairo-output.apk
 
   # ---------------- Publish direct download links (ALL Windows + Android builds) ----------------
   publish-release:
@@ -150,8 +216,8 @@ jobs:
           VER=$(node -p "require('./package.json').version")
           ADM_VER=$(node -p "require('./admin-desktop/package.json').version")
           TAG="v${VER}"
-          cp raw-apk/hub/app-debug.apk "release-assets/ESMAIRO-Hub-Android-${VER}.apk"
-          cp raw-apk/admin/app-debug.apk "release-assets/ESMAIRO-Hub-Admin-Android-${ADM_VER}.apk"
+          cp raw-apk/hub/esmairo-output.apk "release-assets/ESMAIRO-Hub-Android-${VER}.apk"
+          cp raw-apk/admin/esmairo-output.apk "release-assets/ESMAIRO-Hub-Admin-Android-${ADM_VER}.apk"
           ls -lh release-assets
           cat > release-notes.md <<EOF
           ## ESMAIRO Hub ${TAG} — Windows & Android Builds
