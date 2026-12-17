@@ -304,8 +304,8 @@ object DownloadScheduler {
                 val append = (code == 206 && existing > 0)
                 val totalLen = if (append) {
                     val cr = conn.getHeaderField("Content-Range") ?: ""
-                    cr.substringAfterLast('/').toLongOrNull() ?: (existing + conn.contentLengthLong.coerceAtLeast(0))
-                } else conn.contentLengthLong.coerceAtLeast(0)
+                    cr.substringAfterLast('/').toLongOrNull() ?: (existing + conn.contentLengthLong.coerceAtLeast(0L))
+                } else conn.contentLengthLong.coerceAtLeast(0L)
                 var got = if (append) existing else 0L
                 var lastTick = System.currentTimeMillis()
                 var lastGot = got
@@ -319,8 +319,8 @@ object DownloadScheduler {
                             out.write(buf, 0, n)
                             got += n
                             val now = System.currentTimeMillis()
-                            if (now - lastTick >= 700) {
-                                val sp = ((got - lastGot) * 1000L / (now - lastTick).coerceAtLeast(1))
+                            if (now - lastTick >= 700L) {
+                                val sp = ((got - lastGot) * 1000L / (now - lastTick).coerceAtLeast(1L))
                                 lastTick = now; lastGot = got
                                 val cur = loadJobs(ctx)
                                 cur.find { it.id == id }?.let {
