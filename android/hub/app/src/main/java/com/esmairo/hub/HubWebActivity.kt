@@ -3,6 +3,7 @@ package com.esmairo.hub
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.bluetooth.BluetoothManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -22,12 +23,15 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
+import android.os.SystemClock
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -56,15 +60,24 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -87,6 +100,7 @@ class HubWebActivity : AppCompatActivity() {
         private const val BASE_URL = "https://$APP_HOST/assets/hub/index.html"
         private const val MEDIA_PROXY_PATH = "/__esmairo_uri"
         private const val DEFAULT_DARK_BG = "#070d19"
+        private const val LINK_DEFAULT_PORT = 48250
     }
 
     private var webView: WebView? = null
@@ -99,6 +113,21 @@ class HubWebActivity : AppCompatActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPickId: String? = null
     private var pendingPickKind: String = "files"
+    private var pendingFolderPickId: String? = null
+
+    // Offline ESMAIRO Link Android host server state
+    @Volatile private var linkRunning = false
+    @Volatile private var linkPort = LINK_DEFAULT_PORT
+    @Volatile private var linkPin = generateLinkPin()
+    private var linkServer: ServerSocket? = null
+    private val linkTokens = ConcurrentHashMap<String, Long>()
+    private val linkFailMap = ConcurrentHashMap<String, MutableList<Long>>()
+    private val linkRng = SecureRandom()
+
+    private fun generateLinkPin(): String {
+        val n = (SecureRandom().nextInt(900000) + 100000)
+        return n.toString()
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var monRunning = false
@@ -177,6 +206,403 @@ class HubWebActivity : AppCompatActivity() {
             JSONArray(proxyUrls).toString()
         }
         resolvePick(pid, jsonResult)
+    }
+
+    private val folderPickLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pid = pendingFolderPickId
+        pendingFolderPickId = null
+        if (pid == null) return@registerForActivityResult
+        val treeUri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        if (treeUri == null) {
+            resolvePick(pid, "null")
+            return@registerForActivityResult
+        }
+        try {
+            contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Exception) { }
+        resolvePick(pid, JSONArray(listOf(treeUri.toString())).toString())
+    }
+
+    private fun resolveFolderName(treeUriStr: String): String {
+        return try {
+            val uri = Uri.parse(treeUriStr)
+            val docId = DocumentsContract.getTreeDocumentId(uri)
+            val last = docId.substringAfterLast(':').substringAfterLast('/')
+            if (last.isNotBlank()) last else "Folder"
+        } catch (_: Exception) {
+            "Folder"
+        }
+    }
+
+    private fun scanTreeDocuments(treeUriStr: String, kind: String): JSONArray {
+        val out = JSONArray()
+        val videoExts = setOf("mp4", "mkv", "avi", "mov", "webm", "m4v", "mpg", "mpeg", "wmv", "flv", "ts", "m2ts", "3gp", "ogv", "vob", "asf", "rmvb", "mts", "divx", "f4v")
+        val audioExts = setOf("mp3", "wav", "flac", "ogg", "m4a", "aac", "opus", "wma", "aiff", "aif", "ape", "wv", "mka", "amr", "mid", "midi", "ac3", "caf", "dsf", "dff", "alac")
+        val wantExts = when (kind) {
+            "video" -> videoExts
+            "music", "audio" -> audioExts
+            else -> videoExts + audioExts
+        }
+        try {
+            val treeUri = Uri.parse(treeUriStr)
+            val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val rootName = resolveFolderName(treeUriStr)
+            val maxFiles = 1500
+            val maxDepth = 8
+            fun walk(parentDocId: String, relDir: String, depth: Int) {
+                if (depth > maxDepth || out.length() >= maxFiles) return
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+                val proj = arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                )
+                contentResolver.query(childrenUri, proj, null, null, null)?.use { c ->
+                    while (c.moveToNext() && out.length() < maxFiles) {
+                        val docId = c.getString(0) ?: continue
+                        val name = c.getString(1) ?: "item"
+                        val mime = c.getString(2) ?: ""
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            val subRel = if (relDir.isEmpty()) name else "$relDir/$name"
+                            walk(docId, subRel, depth + 1)
+                        } else {
+                            val ext = name.substringAfterLast('.', "").lowercase()
+                            if (wantExts.contains(ext) ||
+                                (kind == "video" && mime.startsWith("video/")) ||
+                                ((kind == "music" || kind == "audio") && mime.startsWith("audio/"))
+                            ) {
+                                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                                val encU = URLEncoder.encode(docUri.toString(), "UTF-8")
+                                val encN = URLEncoder.encode(name, "UTF-8")
+                                val encD = URLEncoder.encode(relDir.ifEmpty { rootName }, "UTF-8")
+                                out.put("https://$APP_HOST$MEDIA_PROXY_PATH?u=$encU&name=$encN&dir=$encD")
+                            }
+                        }
+                    }
+                }
+            }
+            walk(rootDocId, rootName, 0)
+        } catch (e: Exception) {
+            Log.e(TAG, "scanTreeDocuments failed", e)
+        }
+        return out
+    }
+
+    private fun getLanIfacesJson(): JSONArray {
+        val arr = JSONArray()
+        try {
+            val ifaces = NetworkInterface.getNetworkInterfaces()
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                val ni = ifaces.nextElement()
+                if (!ni.isUp || ni.isLoopback) continue
+                val addrs = ni.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        val nm = ni.displayName ?: ni.name ?: "lan"
+                        val kind = when {
+                            nm.contains("ap", ignoreCase = true) || ip.startsWith("192.168.43.") || ip.startsWith("192.168.137.") -> "hotspot"
+                            nm.contains("bt", ignoreCase = true) || nm.contains("bnep", ignoreCase = true) -> "bluetooth"
+                            else -> "wifi"
+                        }
+                        arr.put(JSONObject().put("name", nm).put("ip", ip).put("kind", kind))
+                    }
+                }
+            }
+        } catch (_: Exception) { }
+        return arr
+    }
+
+    private fun linkStatusObj(): JSONObject {
+        val clients = JSONArray()
+        for ((_, at) in linkTokens) clients.put(JSONObject().put("at", at))
+        return JSONObject()
+            .put("running", linkRunning)
+            .put("port", linkPort)
+            .put("pin", linkPin)
+            .put("name", Build.MODEL ?: "Android Phone")
+            .put("platform", "android")
+            .put("ifaces", getLanIfacesJson())
+            .put("peers", linkTokens.size)
+            .put("clients", clients)
+    }
+
+    private fun startLinkServer(reqPort: Int): JSONObject {
+        stopLinkServer()
+        val p = if (reqPort in 1024..65535) reqPort else LINK_DEFAULT_PORT
+        return try {
+            val ss = ServerSocket()
+            ss.reuseAddress = true
+            ss.bind(java.net.InetSocketAddress("0.0.0.0", p))
+            linkServer = ss
+            linkPort = p
+            linkRunning = true
+            Thread {
+                while (linkRunning && !ss.isClosed) {
+                    try {
+                        val sock = ss.accept()
+                        Thread { handleLinkClient(sock) }.start()
+                    } catch (_: Exception) {
+                        if (!linkRunning) break
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+            linkStatusObj().put("ok", true)
+        } catch (e: Exception) {
+            linkRunning = false
+            JSONObject().put("ok", false).put("error", e.message ?: "bind_failed")
+        }
+    }
+
+    private fun stopLinkServer() {
+        linkRunning = false
+        try { linkServer?.close() } catch (_: Exception) { }
+        linkServer = null
+        linkTokens.clear()
+    }
+
+    private fun captureFrameJpeg(maxW: Int, quality: Int): ByteArray? {
+        val latch = CountDownLatch(1)
+        var bytes: ByteArray? = null
+        runOnUiThread {
+            try {
+                val v = rootFrame
+                val vw = v.width.coerceAtLeast(1)
+                val vh = v.height.coerceAtLeast(1)
+                val targetW = maxW.coerceIn(240, 1280).coerceAtMost(vw)
+                val scale = targetW.toFloat() / vw.toFloat()
+                val targetH = (vh * scale).toInt().coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.RGB_565)
+                val canvas = Canvas(bmp)
+                canvas.scale(scale, scale)
+                v.draw(canvas)
+                val bos = ByteArrayOutputStream()
+                bmp.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(20, 88), bos)
+                bmp.recycle()
+                bytes = bos.toByteArray()
+            } catch (_: Exception) {
+                bytes = null
+            } finally {
+                latch.countDown()
+            }
+        }
+        try { latch.await(1200, TimeUnit.MILLISECONDS) } catch (_: Exception) { }
+        return bytes
+    }
+
+    private fun handleLinkClient(sock: Socket) {
+        try {
+            sock.soTimeout = 5000
+            val ins = BufferedInputStream(sock.getInputStream())
+            val out = sock.getOutputStream()
+            val headerBytes = ByteArrayOutputStream()
+            var prev = 0
+            while (headerBytes.size() < 32768) {
+                val b = ins.read()
+                if (b < 0) break
+                headerBytes.write(b)
+                if (b == '\n'.code && prev == '\r'.code) {
+                    val s = headerBytes.toString("ISO-8859-1")
+                    if (s.endsWith("\r\n\r\n")) break
+                }
+                prev = b
+            }
+            val headStr = headerBytes.toString("ISO-8859-1")
+            val lines = headStr.split("\r\n")
+            if (lines.isEmpty()) { sock.close(); return }
+            val parts = lines[0].split(" ")
+            if (parts.size < 2) { sock.close(); return }
+            val method = parts[0].uppercase()
+            val fullTarget = parts[1]
+            val qIdx = fullTarget.indexOf('?')
+            val path = if (qIdx >= 0) fullTarget.substring(0, qIdx) else fullTarget
+            val queryStr = if (qIdx >= 0) fullTarget.substring(qIdx + 1) else ""
+            val query = mutableMapOf<String, String>()
+            if (queryStr.isNotEmpty()) {
+                for (pair in queryStr.split("&")) {
+                    val eq = pair.indexOf('=')
+                    if (eq > 0) query[pair.substring(0, eq)] = URLDecoder.decode(pair.substring(eq + 1), "UTF-8")
+                }
+            }
+            val headers = mutableMapOf<String, String>()
+            for (i in 1 until lines.size) {
+                val ln = lines[i]
+                val col = ln.indexOf(':')
+                if (col > 0) headers[ln.substring(0, col).trim().lowercase()] = ln.substring(col + 1).trim()
+            }
+            val contentLen = headers["content-length"]?.toIntOrNull()?.coerceIn(0, 262144) ?: 0
+            val bodyBuf = ByteArray(contentLen)
+            var got = 0
+            while (got < contentLen) {
+                val n = ins.read(bodyBuf, got, contentLen - got)
+                if (n <= 0) break
+                got += n
+            }
+            val bodyStr = String(bodyBuf, 0, got, Charsets.UTF_8)
+
+            fun send(code: Int, status: String, mime: String, data: ByteArray) {
+                val hdr = "HTTP/1.1 $code $status\r\n" +
+                    "Content-Type: $mime\r\n" +
+                    "Content-Length: ${data.size}\r\n" +
+                    "Access-Control-Allow-Origin: *\r\n" +
+                    "Access-Control-Allow-Headers: Content-Type, Authorization\r\n" +
+                    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+                    "Cache-Control: no-store\r\n" +
+                    "Connection: close\r\n\r\n"
+                out.write(hdr.toByteArray(Charsets.ISO_8859_1))
+                out.write(data)
+                out.flush()
+            }
+            fun sendJson(code: Int, obj: JSONObject) =
+                send(code, if (code == 200) "OK" else "Error", "application/json; charset=utf-8", obj.toString().toByteArray(Charsets.UTF_8))
+
+            if (method == "OPTIONS") { send(204, "No Content", "text/plain", ByteArray(0)); sock.close(); return }
+
+            if (path == "/api/ping") {
+                sendJson(200, JSONObject()
+                    .put("ok", true)
+                    .put("app", "ESMAIRO-Link")
+                    .put("version", "2.9.0")
+                    .put("platform", "android")
+                    .put("name", Build.MODEL ?: "Android"))
+                sock.close(); return
+            }
+
+            if (path == "/api/pair" && method == "POST") {
+                val ip = sock.inetAddress?.hostAddress ?: "unknown"
+                val now = System.currentTimeMillis()
+                val fails = linkFailMap.getOrPut(ip) { mutableListOf() }
+                synchronized(fails) {
+                    fails.removeAll { now - it > 60000L }
+                    if (fails.size >= 5) {
+                        sendJson(429, JSONObject().put("ok", false).put("error", "rate_limited"))
+                        sock.close(); return
+                    }
+                }
+                val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+                val pinTry = j.optString("pin", "").trim()
+                if (pinTry != linkPin) {
+                    synchronized(fails) { fails.add(now) }
+                    sendJson(401, JSONObject().put("ok", false).put("error", "bad_pin"))
+                    sock.close(); return
+                }
+                val tokBytes = ByteArray(18)
+                linkRng.nextBytes(tokBytes)
+                val tok = Base64.encodeToString(tokBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+                linkTokens[tok] = now
+                sendJson(200, JSONObject()
+                    .put("ok", true)
+                    .put("token", tok)
+                    .put("name", Build.MODEL ?: "Android")
+                    .put("platform", "android")
+                    .put("w", rootFrame.width.coerceAtLeast(1))
+                    .put("h", rootFrame.height.coerceAtLeast(1)))
+                sock.close(); return
+            }
+
+            val authHdr = headers["authorization"] ?: ""
+            val tok = if (authHdr.startsWith("Bearer ", true)) authHdr.substring(7).trim() else (query["t"] ?: "")
+            if (tok.isEmpty() || !linkTokens.containsKey(tok)) {
+                sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                sock.close(); return
+            }
+
+            when (path) {
+                "/api/info" -> {
+                    sendJson(200, JSONObject()
+                        .put("ok", true)
+                        .put("name", Build.MODEL ?: "Android")
+                        .put("platform", "android")
+                        .put("w", rootFrame.width.coerceAtLeast(1))
+                        .put("h", rootFrame.height.coerceAtLeast(1)))
+                }
+                "/api/frame" -> {
+                    val maxW = query["w"]?.toIntOrNull() ?: 720
+                    val q = query["q"]?.toIntOrNull() ?: 60
+                    val jpg = captureFrameJpeg(maxW, q)
+                    if (jpg != null) send(200, "OK", "image/jpeg", jpg)
+                    else sendJson(503, JSONObject().put("ok", false).put("error", "frame_unavailable"))
+                }
+                "/api/clip" -> {
+                    if (method == "POST") {
+                        val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+                        val txt = j.optString("text", "")
+                        runOnUiThread {
+                            try {
+                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
+                            } catch (_: Exception) { }
+                        }
+                        sendJson(200, JSONObject().put("ok", true))
+                    } else {
+                        var clipTxt = ""
+                        val latch = CountDownLatch(1)
+                        runOnUiThread {
+                            try {
+                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipTxt = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
+                            } catch (_: Exception) { }
+                            latch.countDown()
+                        }
+                        try { latch.await(400, TimeUnit.MILLISECONDS) } catch (_: Exception) { }
+                        sendJson(200, JSONObject().put("ok", true).put("text", clipTxt))
+                    }
+                }
+                "/api/input" -> {
+                    val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+                    val t = j.optString("type", j.optString("t", ""))
+                    val nx = j.optDouble("x", 0.5).coerceIn(0.0, 1.0).toFloat()
+                    val ny = j.optDouble("y", 0.5).coerceIn(0.0, 1.0).toFloat()
+                    runOnUiThread {
+                        try {
+                            val px = nx * rootFrame.width.coerceAtLeast(1)
+                            val py = ny * rootFrame.height.coerceAtLeast(1)
+                            val ts = SystemClock.uptimeMillis()
+                            when (t) {
+                                "click" -> {
+                                    val d = MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, px, py, 0)
+                                    val u = MotionEvent.obtain(ts, ts + 25, MotionEvent.ACTION_UP, px, py, 0)
+                                    rootFrame.dispatchTouchEvent(d)
+                                    rootFrame.dispatchTouchEvent(u)
+                                    d.recycle(); u.recycle()
+                                }
+                                "down" -> {
+                                    val d = MotionEvent.obtain(ts, ts, MotionEvent.ACTION_DOWN, px, py, 0)
+                                    rootFrame.dispatchTouchEvent(d); d.recycle()
+                                }
+                                "move" -> {
+                                    val m = MotionEvent.obtain(ts, ts, MotionEvent.ACTION_MOVE, px, py, 0)
+                                    rootFrame.dispatchTouchEvent(m); m.recycle()
+                                }
+                                "up" -> {
+                                    val u = MotionEvent.obtain(ts, ts, MotionEvent.ACTION_UP, px, py, 0)
+                                    rootFrame.dispatchTouchEvent(u); u.recycle()
+                                }
+                                "text" -> {
+                                    val txt = j.optString("text", "")
+                                    if (txt.isNotEmpty()) {
+                                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
+                                        Toast.makeText(this@HubWebActivity, "Copied: $txt", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) { }
+                    }
+                    sendJson(200, JSONObject().put("ok", true))
+                }
+                else -> sendJson(404, JSONObject().put("ok", false).put("error", "not_found"))
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { sock.close() } catch (_: Exception) { }
+        }
     }
 
     private fun resolveDisplayName(uri: Uri): String {
@@ -735,8 +1161,18 @@ class HubWebActivity : AppCompatActivity() {
     const fn = pickWaiters[id];
     if (fn) { delete pickWaiters[id]; fn(res); }
   };
+  const scanWaiters = {};
+  window.__esmairoScanDone = (id, res) => {
+    const fn = scanWaiters[id];
+    if (fn) { delete scanWaiters[id]; fn(Array.isArray(res) ? res : []); }
+  };
   const infoFromPath = (p) => {
     const s = String(p || '');
+    if (s.includes('/tree/')) {
+      let name = 'Folder';
+      try { name = String(B.folderName(s) || 'Folder'); } catch {}
+      return { kind: 'folder', path: s, name };
+    }
     let name = s.split(/[\\/]/).pop() || s;
     if (s.includes('__esmairo_uri?')) {
       try { const nm = new URL(s).searchParams.get('name'); if (nm) name = nm; } catch {}
@@ -744,7 +1180,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '2.8.1', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '2.9.0', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -785,12 +1221,27 @@ class HubWebActivity : AppCompatActivity() {
     pricingRefresh: () => okP(null),
     pick: (kind) => new Promise(resolve => {
       const k = String(kind || 'files');
-      if (k === 'folder') { resolve(null); return; }
       const id = 'p' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       pickWaiters[id] = resolve;
-      try { B.startPick(id, k); } catch { delete pickWaiters[id]; resolve(null); }
+      try {
+        if (k === 'folder') B.startFolderPick(id);
+        else B.startPick(id, k);
+      } catch { delete pickWaiters[id]; resolve(null); }
     }),
-    scan: () => okP([]),
+    scan: (dir, kind) => new Promise(resolve => {
+      const d = String(dir || '');
+      if (!d || !d.includes('/tree/')) { resolve([]); return; }
+      const id = 's' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      scanWaiters[id] = resolve;
+      try { B.startScan(id, d, String(kind || '')); } catch { delete scanWaiters[id]; resolve([]); }
+    }),
+    linkStatus: () => okP(parse(B.linkStatus(), { running: false, port: 48250, pin: '000000', ifaces: [], peers: 0 })),
+    linkStart: (port) => okP(parse(B.linkStart(Number(port) || 48250), { ok: false })),
+    linkStop: () => okP(parse(B.linkStop(), { running: false })),
+    linkRegenPin: () => okP(parse(B.linkRegenPin(), { running: false })),
+    linkIfaces: () => okP(parse(B.linkIfaces(), [])),
+    linkBtDevices: () => okP(parse(B.linkBtDevices(), [])),
+    linkRequestScreen: () => okP(parse(B.linkRequestScreen(), { ok: true, mode: 'app' })),
     info: (p) => okP(infoFromPath(p)),
     mediaProbe: () => okP({ ffmpeg: false, duration: 0, audio: [], subs: [], sidecars: [], skipped: 0 }),
     lyricsGet: () => okP({ text: '', lines: [], synced: false, source: 'none' }),
@@ -911,6 +1362,83 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startFolderPick(id: String) {
+            runOnUiThread {
+                pendingFolderPickId = id
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    folderPickLauncher.launch(intent)
+                } catch (_: Exception) {
+                    pendingFolderPickId = null
+                    resolvePick(id, "null")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun folderName(treeUriStr: String): String = resolveFolderName(treeUriStr)
+
+        @JavascriptInterface
+        fun startScan(id: String, treeUriStr: String, kind: String) {
+            Thread {
+                val arr = scanTreeDocuments(treeUriStr, kind)
+                val safeId = JSONObject.quote(id)
+                val json = arr.toString()
+                webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoScanDone && window.__esmairoScanDone($safeId, $json);", null)
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun linkStatus(): String = linkStatusObj().toString()
+
+        @JavascriptInterface
+        fun linkStart(port: Int): String = startLinkServer(port).toString()
+
+        @JavascriptInterface
+        fun linkStop(): String {
+            stopLinkServer()
+            return linkStatusObj().toString()
+        }
+
+        @JavascriptInterface
+        fun linkRegenPin(): String {
+            linkPin = generateLinkPin()
+            return linkStatusObj().toString()
+        }
+
+        @JavascriptInterface
+        fun linkIfaces(): String = getLanIfacesJson().toString()
+
+        @JavascriptInterface
+        fun linkBtDevices(): String {
+            val out = JSONArray()
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                        return out.toString()
+                    }
+                }
+                val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                val adapter = bm?.adapter ?: return out.toString()
+                val bonded = adapter.bondedDevices ?: return out.toString()
+                for (dev in bonded) {
+                    out.put(JSONObject().put("name", dev.name ?: dev.address).put("address", dev.address))
+                }
+            } catch (_: Exception) { }
+            return out.toString()
+        }
+
+        @JavascriptInterface
+        fun linkRequestScreen(): String {
+            // In-app live frame capture works immediately without needing Android 14 MediaProjection foreground service.
+            return JSONObject().put("ok", true).put("mode", "app").toString()
+        }
+
+        @JavascriptInterface
         fun printHtml(title: String, html: String) {
             runOnUiThread {
                 try {
@@ -976,8 +1504,8 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.8.1"
-            } catch (_: Exception) { "2.8.1" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.9.0"
+            } catch (_: Exception) { "2.9.0" }
             return JSONObject()
                 .put("appVersion", ver)
                 .put("ua", "ESMAIROHubAndroid/2.8")
@@ -1095,6 +1623,7 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopLinkServer()
         monRunning = false
         mainHandler.removeCallbacks(monRunnable)
         printWebView?.destroy()

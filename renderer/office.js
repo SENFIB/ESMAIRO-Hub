@@ -743,7 +743,10 @@
     editor.innerHTML = safeHtmlClean(cur().html || '');
     const sheet = h('div', { class: 'doc-sheet' }, hdrIn, editor, ftrIn);
     const sheetWrap = h('div', { class: 'doc-sheet-wrap' }, sheet);
-    const desk = h('div', { class: 'doc-desk' }, sheetWrap);
+    const rulerTicks = h('div', { class: 'doc-ruler', dir: 'ltr' },
+      Array.from({ length: 16 }, (_, i) => h('span', { class: 'doc-rtick' }, String(i + 1)))
+    );
+    const desk = h('div', { class: 'doc-desk' }, rulerTicks, sheetWrap);
     const side = h('aside', { class: 'off-nav' });
     const findHost = h('div', {});
     const statusLeft = h('span', {});
@@ -1149,6 +1152,10 @@
     wb.sheets.forEach(ensureSheetProps);
 
     let selR = 0, selC = 0, endR = 0, endC = 0, showFx = false, filterText = '', chartType = null, showFnPanel = false, rTab = 'home';
+    let isDragSel = false;
+    const _endDrag = () => { isDragSel = false; };
+    window.addEventListener('pointerup', _endDrag);
+    onClean(() => window.removeEventListener('pointerup', _endDrag));
     let clipboard = null, undoStack = [], redoStack = [];
     const sh = () => wb.sheets[wb.active] || wb.sheets[0];
     const persist = () => LS.set('sheets', wb);
@@ -1378,6 +1385,201 @@
       tbl.appendChild(h('thead', {}, headRow));
 
       const { r1, r2, c1, c2 } = getRange();
+      let editingCell = null;
+      const shiftFormulaRows = (raw, dr) => {
+        if (!String(raw).startsWith('=')) return raw;
+        return String(raw).replace(/(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5})/g, (m, cAbs, col, rAbs, row) => {
+          if (rAbs === '$') return m;
+          const nr = Math.max(1, parseInt(row, 10) + dr);
+          return cAbs + col + nr;
+        });
+      };
+
+      const commitEdit = (rr, cc, val, moveDr = 0, moveDc = 0) => {
+        editingCell = null;
+        const k = rr + ',' + cc;
+        if ((s.cells[k] || '') !== val) {
+          snapshot();
+          if (val === '') delete s.cells[k]; else s.cells[k] = val;
+          persist();
+        }
+        selR = clamp(rr + moveDr, 0, s.rows - 1);
+        selC = clamp(cc + moveDc, 0, s.cols - 1);
+        endR = selR; endC = selC;
+        paintGrid();
+        setSel(selR, selC, false);
+        if (chartType) drawChart();
+        const wrapFocus = gridWrap.querySelector(`[data-rc="${selR},${selC}"]`);
+        if (wrapFocus && wrapFocus.focus) wrapFocus.focus();
+      };
+
+      const startEdit = (rr, cc, seedText = null) => {
+        const td = gridWrap.querySelector(`[data-rc="${rr},${cc}"]`);
+        if (!td) return;
+        const k = rr + ',' + cc;
+        const orig = s.cells[k] || '';
+        const inp = h('input', {
+          class: 'sh-cell-editor',
+          value: seedText != null ? seedText : orig,
+          dir: 'ltr'
+        });
+        editingCell = { r: rr, c: cc, orig, inp };
+        td.replaceChildren(inp);
+        inp.focus();
+        if (seedText == null) inp.select();
+        let done = false;
+        const finish = (val, dr, dc) => { if (done) return; done = true; commitEdit(rr, cc, val, dr, dc); };
+        inp.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); finish(inp.value, ev.shiftKey ? -1 : 1, 0); }
+          else if (ev.key === 'Tab') { ev.preventDefault(); ev.stopPropagation(); finish(inp.value, 0, ev.shiftKey ? -1 : 1); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(orig, 0, 0); }
+        });
+        inp.addEventListener('blur', () => finish(inp.value, 0, 0));
+      };
+
+      const handleGridKey = (e) => {
+        if (editingCell) return;
+        const s0 = sh();
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          e.preventDefault();
+          const dr = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
+          const dc = e.key === 'ArrowRight' ? 1 : (e.key === 'ArrowLeft' ? -1 : 0);
+          if (e.shiftKey) {
+            endR = clamp(endR + dr, 0, s0.rows - 1);
+            endC = clamp(endC + dc, 0, s0.cols - 1);
+            nameBox.textContent = rangeLabel();
+            const rg = getRange();
+            gridWrap.querySelectorAll('.sh-cell').forEach(el => {
+              const [rr, cc] = el.dataset.rc.split(',').map(Number);
+              el.classList.toggle('in-range', rr >= rg.r1 && rr <= rg.r2 && cc >= rg.c1 && cc <= rg.c2);
+            });
+            updStatus();
+          } else {
+            selR = clamp(selR + dr, 0, s0.rows - 1);
+            selC = clamp(selC + dc, 0, s0.cols - 1);
+            endR = selR; endC = selC;
+            paintSelectionFast();
+          }
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          selC = clamp(selC + (e.shiftKey ? -1 : 1), 0, s0.cols - 1);
+          endR = selR; endC = selC;
+          paintSelectionFast();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'F2') {
+          e.preventDefault();
+          startEdit(selR, selC, null);
+          return;
+        }
+        if (e.key === 'Home') { e.preventDefault(); selC = 0; endC = 0; endR = selR; paintSelectionFast(); return; }
+        if (e.key === 'End') { e.preventDefault(); selC = s0.cols - 1; endC = selC; endR = selR; paintSelectionFast(); return; }
+        if (e.key === 'PageDown') { e.preventDefault(); selR = Math.min(s0.rows - 1, selR + 10); endR = selR; endC = selC; paintSelectionFast(); return; }
+        if (e.key === 'PageUp') { e.preventDefault(); selR = Math.max(0, selR - 10); endR = selR; endC = selC; paintSelectionFast(); return; }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          snapshot();
+          const rg = getRange();
+          for (let r = rg.r1; r <= rg.r2; r++) for (let c = rg.c1; c <= rg.c2; c++) delete s0.cells[r + ',' + c];
+          persist(); paintGrid(); updStatus(); if (chartType) drawChart();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey)) {
+          const lk = e.key.toLowerCase();
+          if (lk === 'z') { e.preventDefault(); doUndo(); return; }
+          if (lk === 'y') { e.preventDefault(); doRedo(); return; }
+          if (lk === 'b') { e.preventDefault(); applyCellStyle({ b: 'toggle' }); return; }
+          if (lk === 'i') { e.preventDefault(); applyCellStyle({ i: 'toggle' }); return; }
+          if (lk === 'u') { e.preventDefault(); applyCellStyle({ u: 'toggle' }); return; }
+          if (lk === 'c') {
+            e.preventDefault();
+            const rg = getRange(); clipboard = [];
+            for (let r = rg.r1; r <= rg.r2; r++) {
+              const row = []; for (let c = rg.c1; c <= rg.c2; c++) row.push(s0.cells[r + ',' + c] || '');
+              clipboard.push(row);
+            }
+            toast('Copied ✓');
+            return;
+          }
+          if (lk === 'v' && clipboard) {
+            e.preventDefault(); snapshot();
+            clipboard.forEach((row, dr) => row.forEach((v, dc) => {
+              const rr = selR + dr, cc = selC + dc;
+              if (rr < s0.rows && cc < s0.cols) { if (v) s0.cells[rr + ',' + cc] = v; else delete s0.cells[rr + ',' + cc]; }
+            }));
+            persist(); paintGrid(); updStatus(); if (chartType) drawChart();
+            return;
+          }
+          return;
+        }
+        if (e.key && e.key.length === 1 && !e.altKey) {
+          e.preventDefault();
+          startEdit(selR, selC, e.key);
+        }
+      };
+
+      const paintSelectionFast = () => {
+        nameBox.textContent = rangeLabel();
+        fxIn.value = sh().cells[selR + ',' + selC] || '';
+        const rg = getRange();
+        gridWrap.querySelectorAll('.sh-fill-handle').forEach(x => x.remove());
+        gridWrap.querySelectorAll('.sh-cell').forEach(el => {
+          const [rr, cc] = el.dataset.rc.split(',').map(Number);
+          const isAct = rr === selR && cc === selC;
+          el.classList.toggle('sel', isAct);
+          el.classList.toggle('in-range', (rg.r1 !== rg.r2 || rg.c1 !== rg.c2) && rr >= rg.r1 && rr <= rg.r2 && cc >= rg.c1 && cc <= rg.c2);
+          if (isAct) {
+            const fh = h('span', { class: 'sh-fill-handle', title: 'Drag down to auto-fill' });
+            fh.addEventListener('pointerdown', ev => {
+              ev.stopPropagation(); ev.preventDefault();
+              let lastR = rr;
+              const mv = e2 => {
+                const over = document.elementFromPoint(e2.clientX, e2.clientY);
+                const td2 = over && over.closest && over.closest('.sh-cell');
+                if (td2 && td2.dataset.rc) {
+                  const [tr2] = td2.dataset.rc.split(',').map(Number);
+                  if (tr2 >= rr) {
+                    lastR = tr2;
+                    gridWrap.querySelectorAll('.sh-cell').forEach(c2 => {
+                      const [cr, cc2] = c2.dataset.rc.split(',').map(Number);
+                      c2.classList.toggle('in-range', cc2 === cc && cr >= rr && cr <= lastR);
+                    });
+                  }
+                }
+              };
+              const up = () => {
+                window.removeEventListener('pointermove', mv);
+                window.removeEventListener('pointerup', up);
+                if (lastR > rr) {
+                  snapshot();
+                  const baseRaw = sh().cells[rr + ',' + cc] || '';
+                  const prevRaw = rr > 0 ? sh().cells[(rr - 1) + ',' + cc] || '' : '';
+                  const bNum = toNum(baseRaw), pNum = toNum(prevRaw);
+                  const step = (isFinite(bNum) && isFinite(pNum) && baseRaw !== '' && prevRaw !== '' && !String(baseRaw).startsWith('=')) ? (bNum - pNum) : 0;
+                  for (let k = 1; k <= lastR - rr; k++) {
+                    const dstR = rr + k;
+                    if (String(baseRaw).startsWith('=')) sh().cells[dstR + ',' + cc] = shiftFormulaRows(baseRaw, k);
+                    else if (step !== 0 && isFinite(bNum)) sh().cells[dstR + ',' + cc] = String(bNum + step * k);
+                    else sh().cells[dstR + ',' + cc] = baseRaw;
+                  }
+                  endR = lastR; endC = cc;
+                  persist(); paintGrid(); if (chartType) drawChart();
+                }
+              };
+              window.addEventListener('pointermove', mv);
+              window.addEventListener('pointerup', up);
+            });
+            el.appendChild(fh);
+            if (el.focus) el.focus({ preventScroll: true });
+          }
+        });
+        tbl.querySelectorAll('thead th').forEach((thEl, i) => { if (i > 0) thEl.classList.toggle('act-hdr', i - 1 === selC); });
+        tbl.querySelectorAll('tbody th.sh-rh').forEach((thEl, i) => thEl.classList.toggle('act-hdr', i === selR));
+        updStatus();
+      };
+
       const tb = h('tbody', {});
       const filt = filterText.trim().toLowerCase();
       for (let r = 0; r < s.rows; r++) {
@@ -1386,7 +1588,7 @@
           for (let c = 0; c < s.cols; c++) if (String(evalWorkbookCell(wb.sheets, wb.active, r, c) ?? '').toLowerCase().includes(filt)) { match = true; break; }
           if (!match) continue;
         }
-        const trEl = h('tr', { class: (s.freezeRow && r === 0) ? 'frozen-row' : '' }, h('th', { class: 'sh-rh' + (r === selR ? ' act-hdr' : ''), onclick: () => { selR = r; selC = 0; endR = r; endC = s.cols - 1; setSel(r, 0, true); } }, String(r + 1)));
+        const trEl = h('tr', { class: (s.freezeRow && r === 0) ? 'frozen-row' : '' }, h('th', { class: 'sh-rh' + (r === selR ? ' act-hdr' : ''), onclick: () => { selR = r; selC = 0; endR = r; endC = s.cols - 1; paintSelectionFast(); } }, String(r + 1)));
         for (let c = 0; c < s.cols; c++) {
           const k = r + ',' + c;
           if (mSkip.has(k)) continue;
@@ -1395,9 +1597,10 @@
           const rawVal = s.cells[k] || '';
           const val = showFx ? rawVal : evalWorkbookCell(wb.sheets, wb.active, r, c);
           const isNumeric = !showFx && typeof val === 'number' && isFinite(val);
+          const isSel = r === selR && c === selC;
           const cls = [
             'sh-cell',
-            (r === selR && c === selC) ? 'sel' : '',
+            isSel ? 'sel' : '',
             ((r1 !== r2 || c1 !== c2) && r >= r1 && r <= r2 && c >= c1 && c <= c2) ? 'in-range' : '',
             st.b ? 'bold' : '', st.i ? 'italic' : '', st.u ? 'underline' : '', st.s ? 'strike' : '',
             st.wrap ? 'wrap' : '', st.bd ? 'bd-all' : '', isNumeric ? 'num' : '',
@@ -1405,30 +1608,36 @@
           ].filter(Boolean).join(' ');
           const tdStyle = [st.bg ? `background:${st.bg}` : '', st.fg ? `color:${st.fg}` : '', st.al ? `text-align:${st.al}` : ''].filter(Boolean).join(';');
           const td = h('td', {
-            class: cls, 'data-rc': k, contenteditable: 'true', style: tdStyle,
+            class: cls, 'data-rc': k, tabindex: '-1', style: tdStyle,
             colspan: mg ? String(mg.c2 - mg.c1 + 1) : null,
             rowspan: mg ? String(mg.r2 - mg.r1 + 1) : null,
-            onmousedown: e => { if (e.shiftKey) { e.preventDefault(); setSel(r, c, true); } },
-            onfocus: () => { setSel(r, c, false); td.textContent = s.cells[k] || ''; },
-            onblur: () => {
-              const nv = td.textContent;
-              if ((s.cells[k] || '') !== nv) {
-                snapshot();
-                if (nv === '') delete s.cells[k]; else s.cells[k] = nv;
-                persist();
-                paintGrid();
-                if (chartType) drawChart();
-                updStatus();
+            onmousedown: e => {
+              if (editingCell && (editingCell.r !== r || editingCell.c !== c)) {
+                e.preventDefault();
+                editingCell.finish(editingCell.inp.value, 0, 0, { r, c });
+                return;
+              }
+              if (e.target && e.target.classList && e.target.classList.contains('sh-fill-handle')) return;
+              if (e.shiftKey) {
+                e.preventDefault(); endR = r; endC = c; paintSelectionFast();
               } else {
-                td.textContent = showFx ? (s.cells[k] || '') : formatCellDisplay(evalWorkbookCell(wb.sheets, wb.active, r, c), st.fmt, locDigits);
+                isDragSel = true; selR = r; selC = c; endR = r; endC = c; paintSelectionFast();
               }
             },
-            onkeydown: e => {
-              if (e.key === 'Enter') { e.preventDefault(); td.blur(); setTimeout(() => { const nx = gridWrap.querySelector(`[data-rc="${Math.min(s.rows - 1, r + (e.shiftKey ? -1 : 1))},${c}"]`); if (nx) nx.focus(); }, 0); }
-              else if (e.key === 'Tab') { e.preventDefault(); td.blur(); setTimeout(() => { const nx = gridWrap.querySelector(`[data-rc="${r},${clamp(c + (e.shiftKey ? -1 : 1), 0, s.cols - 1)}"]`); if (nx) nx.focus(); }, 0); }
-              else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); }
-              else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); }
-            }
+            onmouseenter: () => {
+              if (isDragSel) {
+                endR = r; endC = c;
+                const rg = getRange();
+                nameBox.textContent = rangeLabel();
+                gridWrap.querySelectorAll('.sh-cell').forEach(el => {
+                  const [rr, cc] = el.dataset.rc.split(',').map(Number);
+                  el.classList.toggle('in-range', (rg.r1 !== rg.r2 || rg.c1 !== rg.c2) && rr >= rg.r1 && rr <= rg.r2 && cc >= rg.c1 && cc <= rg.c2);
+                });
+                updStatus();
+              }
+            },
+            ondblclick: () => startEdit(r, c, null),
+            onkeydown: handleGridKey
           }, showFx ? rawVal : formatCellDisplay(val, st.fmt, locDigits));
           trEl.appendChild(td);
         }
@@ -1436,6 +1645,7 @@
       }
       tbl.appendChild(tb);
       gridWrap.replaceChildren(tbl);
+      paintSelectionFast();
     };
 
     const doUndo = () => {
