@@ -393,7 +393,7 @@ nav .nav-tgl{display:inline-flex;align-items:center;justify-content:center}
 
 /* ===== Fast Media Player, Nested Tree, Expand/Collapse All, Lyrics & Audio Track ===== */
 .vwrap-col{display:flex;flex-direction:column;gap:8px;min-width:0}
-.vw video{transform:translateZ(0);will-change:transform}
+.vw video{position:relative;z-index:1;object-fit:contain;min-height:240px}
 .subbox{font-size:11.5px;color:var(--mu);padding:0 12px 4px;min-height:0}
 .subbox:empty{display:none}
 .pl{display:flex;flex-direction:column;gap:6px;max-height:74vh;overflow:hidden;padding:8px}
