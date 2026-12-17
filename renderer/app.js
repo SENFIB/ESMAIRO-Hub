@@ -1070,6 +1070,8 @@ const WPS = [
   ['frost', 'linear-gradient(135deg,#eef5ff,#cfe4ff 55%,#d1fae5)']
 ];
 let LAUNCHER_INFO = { mode: 'app', isDefault: false, platform: IS_ANDROID ? 'android' : 'win32' };
+const LAST_TEMPS = { overallT: null, cpuT: null, gpuT: null, battT: null };
+const stableTemp = (key, v) => { if (typeof v === 'number' && isFinite(v) && v > 5 && v < 120) { LAST_TEMPS[key] = v; return v; } return LAST_TEMPS[key]; };
 const tempCls = c => c == null ? '' : c >= 72 ? 'hot' : c >= 52 ? 'warm' : 'cool';
 function refreshLauncherInfo() {
   if (api && typeof api.launcherGetMode === 'function') {
@@ -1081,7 +1083,8 @@ function launcherHero() {
   const gr = hr < 12 ? t('lh_greet_m') : hr < 18 ? t('lh_greet_a') : t('lh_greet_e');
   const m = mon || {};
   const ramPct = m.ram && m.ram.total ? Math.round((m.ram.used / m.ram.total) * 100) : null;
-  const ovT = m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null)));
+  const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
+  const appMb = m.appRamBytes ? Math.round(m.appRamBytes / 1048576) : null;
   const wpNow = (D.look && D.look.wp) || 'aurora';
   const cycleWp = () => {
     const idx = Math.max(0, WPS.findIndex(x => x[0] === wpNow));
@@ -1099,7 +1102,8 @@ function launcherHero() {
       ovT != null ? h('span', { class: 'lv-pill ' + tempCls(ovT), onclick: () => { tab = 'monitor'; render(); } }, '🌡 ' + temp(ovT)) : null,
       m.cpu != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'CPU ' + pc(m.cpu)) : null,
       m.gpu && m.gpu.load != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'GPU ' + pc(m.gpu.load)) : null,
-      ramPct != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'RAM ' + ramPct + '%') : null,
+      appMb != null ? h('span', { class: 'lv-pill cool', title: 'ESMAIRO Hub RAM', onclick: () => { tab = 'monitor'; render(); } }, 'App ' + appMb + ' MB') : null,
+      ramPct != null ? h('span', { class: 'lv-pill', title: IS_ANDROID ? 'Total Phone RAM' : 'System RAM', onclick: () => { tab = 'monitor'; render(); } }, (IS_ANDROID ? 'Phone ' : 'RAM ') + ramPct + '%') : null,
       m.batt && m.batt.pct != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, (m.batt.charging ? '⚡ ' : '🔋 ') + m.batt.pct + '%') : null,
       h('button', { class: 'lv-pill', onclick: cycleWp }, '🎨 ' + t('lm_wp_cycle')),
       !IS_ANDROID && LAUNCHER_INFO.mode === 'shell' ? h('button', { class: 'lv-pill', onclick: () => api.openExplorer && api.openExplorer() }, '⊞ ' + t('lm_open_exp')) : null
@@ -1392,11 +1396,13 @@ const bar = v => h('div', { class: 'bar' }, h('i', { style: `width:${v == null ?
 const mcard = (ic, ti, main, sub, ...x) => h('div', { class: 'card mc' }, h('div', {}, ic + ' ' + ti), h('b', {}, main), h('small', {}, sub || ''), x);
 function cards() {
   const S = D.s.sensors, m = mon || {}, c = [];
-  const ovT = m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null)));
-  c.push(mcard('🌡', t('overall_temp'), temp(ovT), m.batt && m.batt.pct != null ? `${t('batt_lbl')}: ${m.batt.pct}%${m.batt.charging ? ' ⚡' : ''} · ${temp(m.batt.temp)}` : (IS_ANDROID ? 'Android Thermal' : 'Composite CPU/GPU'), ovT != null ? bar(Math.min(100, ovT)) : null));
+  const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
+  const btT = stableTemp('battT', m.batt ? m.batt.temp : null);
+  c.push(mcard('🌡', t('overall_temp'), temp(ovT), m.batt && m.batt.pct != null ? `${t('batt_lbl')}: ${m.batt.pct}%${m.batt.charging ? ' ⚡' : ''} · ${temp(btT)}` : (IS_ANDROID ? 'Android Thermal' : 'Composite CPU/GPU'), ovT != null ? bar(Math.min(100, ovT)) : null));
+  if (m.appRamBytes) c.push(mcard('⚡', 'ESMAIRO Hub RAM', Math.round(m.appRamBytes / 1048576) + ' MB', D.s.lang === 'fa' ? 'مصرف واقعی خود برنامه (نه کل گوشی!)' : 'Actual app memory footprint', api.trimAppMemory ? h('button', { onclick: async () => { await api.trimAppMemory(); toast('Cache trimmed ✓'); } }, D.s.lang === 'fa' ? '🧹 آزادسازی حافظه کش' : '🧹 Trim Cache') : null));
   if (S.cpu) c.push(mcard('💻', t('cpu'), pc(m.cpu), monInfo.cpu || t('na'), bar(m.cpu), h('div', {}, t('temp') + ': ' + temp(m.cpuT))));
   if (S.gpu) { const g = m.gpu || {}; c.push(mcard('🎮', t('gpu'), pc(g.load), monInfo.gpu || t('na'), bar(g.load), h('div', {}, t('temp') + ': ' + temp(g.temp)), h('div', {}, t('vram') + ': ' + (g.vu != null && g.vt ? `${Math.round(g.vu)} / ${Math.round(g.vt)} MB` : t('na'))))); }
-  if (S.ram) { const r = m.ram; const p = r ? r.used / r.total * 100 : null; c.push(mcard('🧠', t('ram'), pc(p), r ? `${B(r.used)} / ${B(r.total)} · ${B(r.avail)} ${t('free')}` : t('na'), bar(p))); }
+  if (S.ram) { const r = m.ram; const p = r ? r.used / r.total * 100 : null; c.push(mcard('🧠', IS_ANDROID ? (D.s.lang === 'fa' ? 'رم کل گوشی (OS + همه اپ‌ها)' : 'Total Device RAM') : t('ram'), pc(p), r ? `${B(r.used)} / ${B(r.total)} · ${B(r.avail)} ${t('free')}` : t('na'), bar(p))); }
   if (S.disk) { const ds = m.disk || []; c.push(mcard('💾', t('disk'), ds[0] ? pc(ds[0].used / ds[0].size * 100) : t('na'), `${t('readwrite')}: ${m.io ? B(m.io.r) + '/s · ' + B(m.io.w) + '/s' : t('na')}`, ds.map(d => h('div', {}, `${d.mount} — ${B(d.size - d.used)} ${t('free')} / ${B(d.size)}`, bar(d.used / d.size * 100))))); }
   if (S.net) c.push(mcard('🌐', t('net'), m.net ? '↓ ' + B(m.net.d) + '/s' : t('na'), m.net ? '↑ ' + B(m.net.u) + '/s' : ''));
   return c;
@@ -1404,8 +1410,8 @@ function cards() {
 function paintMon() {
   if (document.hidden) return;
   const S = D.s.sensors, m = mon || {}, ch = $('#chips');
-  const ovT = m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null)));
-  if (ch) { const a = []; if (ovT != null) a.push(`🌡 ${temp(ovT)}`); if (S.cpu && m.cpu != null) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu && m.gpu && m.gpu.load != null) a.push(`GPU ${pc(m.gpu.load)}`); if (S.ram && m.ram) a.push(`RAM ${pc(m.ram.used / m.ram.total * 100)}`); if (S.net && m.net) a.push(`↓${B(m.net.d)}/s`); if (!a.length) a.push('…'); ch.replaceChildren(...a.map(x => h('span', {}, x))); localizeTree(ch); }
+  const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
+  if (ch) { const a = []; if (ovT != null) a.push(`🌡 ${temp(ovT)}`); if (S.cpu && m.cpu != null) a.push(`CPU ${pc(m.cpu)}`); if (S.gpu && m.gpu && m.gpu.load != null) a.push(`GPU ${pc(m.gpu.load)}`); if (m.appRamBytes) a.push(`App ${Math.round(m.appRamBytes / 1048576)}MB`); else if (S.ram && m.ram) a.push(`RAM ${pc(m.ram.used / m.ram.total * 100)}`); if (S.net && m.net) a.push(`↓${B(m.net.d)}/s`); if (!a.length) a.push('…'); ch.replaceChildren(...a.map(x => h('span', {}, x))); localizeTree(ch); }
   const hv = $('#hero-vitals'); if (hv && tab === 'home') { const next = launcherHero().querySelector('#hero-vitals'); if (next) { hv.replaceChildren(...next.childNodes); localizeTree(hv); } }
   const p = $('#mpanel'); if (p) { p.replaceChildren(...cards()); localizeTree(p); }
   const g = $('#mtab'); if (g) { g.replaceChildren(...cards()); localizeTree(g); }
@@ -1702,7 +1708,8 @@ function attachMediaListeners(k, el) {
     const curFile = M.list[M.i];
     if (IS_ANDROID && k === 'video' && curFile && typeof api.openNativePlayer === 'function') {
       const fUrl = fileUrl(curFile);
-      api.openNativePlayer(fUrl, mediaTitleOf(curFile));
+      const plJson = JSON.stringify(M.list.map(x => ({ u: fileUrl(x), t: mediaTitleOf(x) })));
+      api.openNativePlayer(fUrl, mediaTitleOf(curFile), plJson, Math.max(0, M.i));
       toast(t('playing_native'));
       return;
     }
@@ -1866,7 +1873,8 @@ function playIdx(k, i) {
   M.i = i; const p = M.list[i]; save();
   if (IS_ANDROID && k === 'video' && NATIVE_VIDEO_RE.test(String(p || '')) && typeof api.openNativePlayer === 'function') {
     const fUrl = fileUrl(p);
-    api.openNativePlayer(fUrl, mediaTitleOf(p));
+    const plJson = JSON.stringify(M.list.map(x => ({ u: fileUrl(x), t: mediaTitleOf(x) })));
+    api.openNativePlayer(fUrl, mediaTitleOf(p), plJson, i);
     toast(t('playing_native'));
     if (isShowing) render();
     return;
@@ -3815,6 +3823,13 @@ try {
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
 api.monStatic().then(i => { monInfo = i || {}; paintMon(); });
 api.onMon(m => { mon = m; paintMon(); });
+if (IS_ANDROID && typeof api.setFullscreenMode === 'function') {
+  document.addEventListener('fullscreenchange', () => {
+    const fsOn = !!document.fullscreenElement;
+    const isVid = activeToolKey() === 'video' || !!(document.fullscreenElement && document.fullscreenElement.querySelector && document.fullscreenElement.querySelector('video'));
+    api.setFullscreenMode(fsOn, isVid);
+  });
+}
 if (IS_ANDROID && typeof api.monLive === 'function') {
   const pollAndroidMon = async () => {
     if (document.hidden) return;
