@@ -4,7 +4,7 @@ const h = (tag, a = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(a)) {
     if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k.startsWith('on')) { if (typeof v === 'function') e.addEventListener(k.slice(2), v); }
     else if (k === 'html') e.innerHTML = v;
     else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
@@ -3291,8 +3291,15 @@ function render() {
   if (!EXTRA_TOOL_KEYS.has(tab) && !(activeCustomTab && ctSubTool && EXTRA_TOOL_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
   if (!OFFICE_KEYS.has(tab) && !(activeCustomTab && ctSubTool && OFFICE_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
-  closeMenu(); const rtl = D.s.lang !== 'en', root = document.documentElement;
-  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme; applyLook(); applyEco();
+  closeMenu(); document.body.classList.remove('mob-nav-open'); const rtl = D.s.lang !== 'en', root = document.documentElement;
+  const effTheme = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme;
+  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = effTheme; applyLook(); applyEco();
+  if (api && typeof api.syncTheme === 'function') {
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (effTheme === 'dark' ? '#070b14' : '#f1f5f9');
+      api.syncTheme(effTheme === 'dark', bg);
+    } catch {}
+  }
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
@@ -3384,14 +3391,18 @@ function render() {
     h('div', { class: 'nav-sep' }),
     addTabBtn
   );
+  const mobBackdrop = h('div', { class: 'mob-nav-backdrop', onclick: () => document.body.classList.remove('mob-nav-open') });
   $('#app').replaceChildren(
-    h('header', {}, h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
+    h('header', {},
+      h('button', { class: 'mob-menu-btn', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('mob-nav-open') }, uiEl('menu')),
+      h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
       h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? t('cmp_pro') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
       wxHeaderPill(),
       isLicensed() ? h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }) : null,
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
       (isLicensed() && monOpen) ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
+    mobBackdrop,
     navEl, main);
   if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   tickClock(); if (isLicensed()) paintMon();
