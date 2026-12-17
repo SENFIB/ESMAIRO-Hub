@@ -21,14 +21,56 @@ object LicenseStore {
     private const val POWERED_FA = "powered_fa"
     private const val POWERED_AR = "powered_ar"
     private const val DEVICE_ID = "device_id"
+    private const val LEGACY_DEVICE_ID = "legacy_device_id"
+    private const val HUB_STATE = "hub_web_state"
+
+    private fun sha256Hex(s: String): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return md.digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
 
     fun getDeviceId(context: Context): String {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cur = p.getString(DEVICE_ID, null)
-        if (!cur.isNullOrBlank() && cur.startsWith("and-")) return cur
+        val saved = p.getString(DEVICE_ID, null)
+        val androidId = try {
+            android.provider.Settings.Secure.getString(
+                context.contentResolver,
+                android.provider.Settings.Secure.ANDROID_ID
+            )
+        } catch (_: Exception) { null }
+        if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
+            val hwId = "and-" + sha256Hex("esmairo-and:$androidId").take(32)
+            if (!saved.isNullOrBlank() && saved != hwId) {
+                p.edit().putString(LEGACY_DEVICE_ID, saved).putString(DEVICE_ID, hwId).apply()
+            } else if (saved != hwId) {
+                p.edit().putString(DEVICE_ID, hwId).apply()
+            }
+            return hwId
+        }
+        if (!saved.isNullOrBlank() && saved.startsWith("and-")) return saved
         val id = "and-" + java.util.UUID.randomUUID().toString()
         p.edit().putString(DEVICE_ID, id).apply()
         return id
+    }
+
+    fun getLegacyDeviceId(context: Context): String {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return p.getString(LEGACY_DEVICE_ID, "") ?: ""
+    }
+
+    fun clearLegacyDeviceId(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(LEGACY_DEVICE_ID).apply()
+    }
+
+    fun loadHubJson(context: Context): String {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(HUB_STATE, "") ?: ""
+    }
+
+    fun saveHubJson(context: Context, json: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(HUB_STATE, json).apply()
     }
 
     fun normalizeKey(raw: String?): String {
@@ -154,6 +196,7 @@ object LicenseStore {
         ed.remove(POWERED_EN)
         ed.remove(POWERED_FA)
         ed.remove(POWERED_AR)
+        ed.remove(HUB_STATE)
         if (includeLicense) {
             ed.remove(KEY)
             ed.remove(VALID)

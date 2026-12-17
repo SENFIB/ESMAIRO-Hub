@@ -1014,22 +1014,67 @@ const saveLicense = d => { try { fs.writeFileSync(LICENSE_FILE, JSON.stringify(d
 const clearLicenseFile = () => { try { if (fs.existsSync(LICENSE_FILE)) fs.unlinkSync(LICENSE_FILE); } catch {} };
 
 const DEVICE_FILE = path.join(U(), 'esmiro-device.json');
-function getDeviceId() {
+let _cachedDeviceIds = null;
+function readMachineGuidWin() {
+  if (process.platform !== 'win32') return '';
   try {
-    const d = JSON.parse(fs.readFileSync(DEVICE_FILE, 'utf8'));
-    if (d && typeof d.id === 'string' && /^win-[a-zA-Z0-9-]{8,64}$/.test(d.id)) return d.id;
-  } catch {}
+    const out = cp.execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { encoding: 'utf8', timeout: 3000, windowsHide: true });
+    const m = out.match(/MachineGuid\s+REG_SZ\s+([a-fA-F0-9-]{16,64})/);
+    return m ? m[1].trim().toLowerCase() : '';
+  } catch { return ''; }
+}
+function getDeviceIds() {
+  if (_cachedDeviceIds) return _cachedDeviceIds;
+  let saved = null;
+  try { saved = JSON.parse(fs.readFileSync(DEVICE_FILE, 'utf8')); } catch {}
+  const savedId = saved && typeof saved.id === 'string' && /^win-[a-zA-Z0-9-]{8,64}$/.test(saved.id) ? saved.id : '';
+  const savedLegacy = saved && typeof saved.legacyId === 'string' && /^win-[a-zA-Z0-9-]{8,64}$/.test(saved.legacyId) ? saved.legacyId : '';
+  const guid = readMachineGuidWin();
+  if (guid) {
+    const hwId = 'win-' + crypto.createHash('sha256').update('esmairo-win:' + guid).digest('hex').slice(0, 32);
+    const legacyId = savedId && savedId !== hwId ? savedId : (savedLegacy && savedLegacy !== hwId ? savedLegacy : '');
+    try { fs.writeFileSync(DEVICE_FILE, JSON.stringify({ id: hwId, ...(legacyId ? { legacyId } : {}) })); } catch {}
+    _cachedDeviceIds = { id: hwId, legacyId };
+    return _cachedDeviceIds;
+  }
+  if (savedId) { _cachedDeviceIds = { id: savedId, legacyId: savedLegacy }; return _cachedDeviceIds; }
   const id = 'win-' + (crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex'));
   try { fs.writeFileSync(DEVICE_FILE, JSON.stringify({ id })); } catch {}
-  return id;
+  _cachedDeviceIds = { id, legacyId: '' };
+  return _cachedDeviceIds;
+}
+function getDeviceId() { return getDeviceIds().id; }
+function clearLegacyDeviceId() {
+  const cur = getDeviceIds();
+  if (!cur.legacyId) return;
+  _cachedDeviceIds = { id: cur.id, legacyId: '' };
+  try { fs.writeFileSync(DEVICE_FILE, JSON.stringify({ id: cur.id })); } catch {}
 }
 
 async function checkKey(key) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
   try {
-    const q = 'key=' + encodeURIComponent(key) + '&deviceId=' + encodeURIComponent(getDeviceId()) + '&platform=windows';
+    const ids = getDeviceIds();
+    let q = 'key=' + encodeURIComponent(key) + '&deviceId=' + encodeURIComponent(ids.id) + '&platform=windows';
+    if (ids.legacyId) q += '&prevDeviceId=' + encodeURIComponent(ids.legacyId);
     const r = await fetch(LICENSE_URL + '/check?' + q, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
-    return await r.json().catch(() => ({ ok: false, error: 'bad response' }));
+    const j = await r.json().catch(() => ({ ok: false, error: 'bad response' }));
+    if (j && j.ok) clearLegacyDeviceId();
+    return j;
+  } finally { clearTimeout(tm); }
+}
+
+async function deactivateKey(key) {
+  if (!key) return;
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const ids = getDeviceIds();
+    await fetch(LICENSE_URL + '/deactivate', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'ESMAIRO Hub' },
+      body: JSON.stringify({ key, deviceId: ids.id, prevDeviceId: ids.legacyId || undefined, platform: 'windows' }),
+    }).catch(() => {});
   } finally { clearTimeout(tm); }
 }
 

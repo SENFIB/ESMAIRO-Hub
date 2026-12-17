@@ -3294,6 +3294,11 @@ api.onMediaKey(act => {
 });
 const saved = await api.load(); applyLoaded(saved || {});
 if (!saved) save();
+try {
+  const qp = new URLSearchParams(location.search);
+  const startTab = qp.get('tab') || (location.hash.match(/tab=([a-z0-9_:-]+)/i) || [])[1] || '';
+  if (startTab && (['home', 'tools', 'settings', 'monitor', 'look'].includes(startTab) || TOOL_KEYS.has(startTab))) tab = startTab;
+} catch {}
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
 api.monStatic().then(i => { monInfo = i || {}; if (isLicensed()) paintMon(); });
 api.onMon(m => { mon = m; if (isLicensed()) paintMon(); });

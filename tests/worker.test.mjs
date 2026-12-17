@@ -695,4 +695,56 @@ describe('ESMAIRO Hub License Worker v2', () => {
     assert.equal(pc2After.status, 200);
     assert.equal(pc2After.json.ok, true);
   });
+
+  it('supports self-service /deactivate and seamless prevDeviceId migration without locking out the same machine', async () => {
+    const sess = await loginAsAdmin(env);
+    const created = await call(env, '/admin/keys', {
+      method: 'POST',
+      token: sess.token,
+      csrf: sess.csrf,
+      body: { plan: 'pro', months: 3, holderName: 'Reconnect User' },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.license.key;
+
+    // 1) Initial activation with legacy random UUID
+    const a1 = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-legacy-uuid-1111&platform=windows`);
+    assert.equal(a1.status, 200);
+
+    // 2) Seamless upgrade migration to deterministic hardware MachineGuid hash via prevDeviceId
+    const mig = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-hwguid-sha256-9999&prevDeviceId=win-legacy-uuid-1111&platform=windows`);
+    assert.equal(mig.status, 200);
+    assert.equal(mig.json.ok, true);
+
+    // 3) Another device cannot deactivate someone else's seat
+    const badDeact = await call(env, '/deactivate', {
+      method: 'POST',
+      body: { key, deviceId: 'win-attacker-0000', platform: 'windows' },
+    });
+    assert.equal(badDeact.status, 403);
+    assert.equal(badDeact.json.code, 'DEVICE_MISMATCH');
+
+    // 4) Repeated connect / disconnect cycles on same machine work every time
+    for (let i = 0; i < 5; i++) {
+      const off = await call(env, '/deactivate', {
+        method: 'POST',
+        body: { key, deviceId: 'win-hwguid-sha256-9999', platform: 'windows' },
+      });
+      assert.equal(off.status, 200);
+      assert.equal(off.json.released, true);
+
+      const on = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-hwguid-sha256-9999&platform=windows`);
+      assert.equal(on.status, 200);
+      assert.equal(on.json.ok, true);
+    }
+
+    // 5) After disconnecting, a different PC can immediately claim the released desktop seat
+    const offFinal = await call(env, '/deactivate', {
+      method: 'POST',
+      body: { key, deviceId: 'win-hwguid-sha256-9999', platform: 'windows' },
+    });
+    assert.equal(offFinal.status, 200);
+    const otherPc = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-new-laptop-2222&platform=windows`);
+    assert.equal(otherPc.status, 200);
+  });
 });

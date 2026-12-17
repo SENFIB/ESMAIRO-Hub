@@ -1,6 +1,6 @@
 {
-  "name": "ESMAIRO Hub",
-  "short_name": "ESMAIRO Hub",
+  "name": "ESMAIRO Hub Admin",
+  "short_name": "ESMAIRO Admin",
   "description": "ESMAIRO Hub Administration Panel",
   "start_url": "./",
   "display": "standalone",

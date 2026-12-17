@@ -114,10 +114,10 @@ jobs:
           name: ESMAIRO-Hub-Admin-Android-APK
           path: android/admin/app/build/outputs/apk/debug/app-debug.apk
 
-  # ---------------- Publish direct download links (GitHub Release) ----------------
+  # ---------------- Publish direct download links (ALL Windows + Android builds) ----------------
   publish-release:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    needs: [app-windows]
+    needs: [app-windows, admin-windows, app-android, admin-android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -131,19 +131,46 @@ jobs:
         with:
           name: ESMAIRO-Hub-Portable
           path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Admin-Installer
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Android-APK
+          path: raw-apk/hub
+      - uses: actions/download-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Admin-Android-APK
+          path: raw-apk/admin
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(node -p "require('./package.json').version")
+          ADM_VER=$(node -p "require('./admin-desktop/package.json').version")
           TAG="v${VER}"
+          cp raw-apk/hub/app-debug.apk "release-assets/ESMAIRO-Hub-Android-${VER}.apk"
+          cp raw-apk/admin/app-debug.apk "release-assets/ESMAIRO-Hub-Admin-Android-${ADM_VER}.apk"
           ls -lh release-assets
+          cat > release-notes.md <<EOF
+          ## ESMAIRO Hub ${TAG} — Windows & Android Builds
+
+          | Platform | File |
+          |---|---|
+          | Windows Hub (Installer) | \`ESMAIRO-Hub-Setup-${VER}.exe\` |
+          | Windows Hub (Portable) | \`ESMAIRO-Hub-Portable-${VER}.exe\` |
+          | Android Hub (APK) | \`ESMAIRO-Hub-Android-${VER}.apk\` |
+          | Windows Admin Panel (Installer) | \`ESMAIRO-Hub-Admin-Setup-${ADM_VER}.exe\` |
+          | Android Admin Panel (APK) | \`ESMAIRO-Hub-Admin-Android-${ADM_VER}.apk\` |
+          EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/*.exe --clobber
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" release-assets/*.exe \
+            gh release create "$TAG" release-assets/* \
               --target "${{ github.sha }}" \
               --title "ESMAIRO Hub ${TAG}" \
-              --notes "Windows Installer (NSIS Setup) and Portable (.exe) builds for ESMAIRO Hub ${TAG}." \
+              --notes-file release-notes.md \
               --latest
           fi

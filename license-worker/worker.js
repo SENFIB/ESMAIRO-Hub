@@ -39,7 +39,7 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.4.0";
+const SERVICE_VERSION = "2.5.0";
 
 const LICENSE_PREFIX = "license:";
 const SESSION_PREFIX = "session:";
@@ -1766,6 +1766,38 @@ async function handleExport(request, env, url, cors) {
   });
 }
 
+async function handlePublicDeactivate(request, env, cors) {
+  const body = await parseJsonBody(request, 2048);
+  const key = normalizeKey(body && body.key);
+  const deviceId = normalizeDeviceId(body && body.deviceId);
+  const prevDeviceId = normalizeDeviceId(body && body.prevDeviceId);
+  const rawPlatform = (body && body.platform) || "";
+  if (!key || (!deviceId && !prevDeviceId)) {
+    return errJson("License key and deviceId are required.", "VALIDATION_ERROR", 400, cors);
+  }
+  if (!env || !env.LICENSES) {
+    return errJson("License service storage is temporarily unavailable.", "SERVICE_UNAVAILABLE", 503, cors);
+  }
+  const lic = await readLicense(env, key);
+  if (!lic) {
+    return json({ ok: true, released: false }, 200, cors);
+  }
+  const slots = getDeviceSlots(lic);
+  const slot = resolveDeviceSlot(rawPlatform, deviceId || prevDeviceId, request.headers.get("user-agent") || "");
+  const current = slots[slot];
+  if (!current) {
+    return json({ ok: true, released: false, slot }, 200, cors);
+  }
+  if (current.id !== deviceId && (!prevDeviceId || current.id !== prevDeviceId)) {
+    return json({ ok: false, code: "DEVICE_MISMATCH", error: "Device does not own this seat." }, 403, cors);
+  }
+  const nextDevices = { desktop: slots.desktop, mobile: slots.mobile };
+  nextDevices[slot] = null;
+  lic.devices = nextDevices;
+  await writeLicense(env, lic);
+  return json({ ok: true, released: true, slot }, 200, cors);
+}
+
 // ---------- public license check ----------
 
 async function handlePublicCheck(request, env, url, cors) {
@@ -1804,8 +1836,10 @@ async function handlePublicCheck(request, env, url, cors) {
 
   // Enforce simultaneous 1 desktop (Windows/PC) + 1 mobile (Android/phone) seat policy
   const rawDeviceId = url.searchParams.get("deviceId") || url.searchParams.get("device") || request.headers.get("x-device-id") || "";
+  const rawPrevDeviceId = url.searchParams.get("prevDeviceId") || request.headers.get("x-prev-device-id") || "";
   const rawPlatform = url.searchParams.get("platform") || request.headers.get("x-device-platform") || "";
   const deviceId = normalizeDeviceId(rawDeviceId);
+  const prevDeviceId = normalizeDeviceId(rawPrevDeviceId);
   const slots = getDeviceSlots(lic);
   let dirty = false;
 
@@ -1824,10 +1858,17 @@ async function handlePublicCheck(request, env, url, cors) {
         lic.devices = nextDevices;
         slots[slot] = nextDevices[slot];
         dirty = true;
+      } else if (prevDeviceId && current.id === prevDeviceId) {
+        // Seamless one-time upgrade migration from random UUID to deterministic OS machine ID
+        current.id = deviceId;
+        current.platform = cleanText(rawPlatform || current.platform || (slot === "mobile" ? "android" : "windows"), 24).toLowerCase();
+        current.lastSeen = now;
+        lic.devices = { desktop: slots.desktop, mobile: slots.mobile };
+        dirty = true;
       } else if (current.id !== deviceId) {
         const slotMsg = slot === "mobile"
-          ? "This license is already active on another mobile phone. Each license allows 1 Windows PC + 1 Android phone simultaneously."
-          : "This license is already active on another desktop/PC. Each license allows 1 Windows PC + 1 Android phone simultaneously.";
+          ? "This license is already active on another mobile phone. Disconnect the previous phone or ask admin to reset the mobile slot."
+          : "This license is already active on another desktop/PC. Disconnect the previous PC or ask admin to reset the desktop slot.";
         return json({
           ok: false,
           code: "DEVICE_SLOT_TAKEN",
@@ -2172,9 +2213,12 @@ export default {
         return await handleOrderUsdtVerify(request, env, cors);
       }
 
-      // Public license check (desktop + Android clients)
+      // Public license check & self-service disconnect (desktop + Android clients)
       if ((pathname === "/check" || pathname === "/verify") && request.method === "GET") {
         return await handlePublicCheck(request, env, url, cors);
+      }
+      if (pathname === "/deactivate" && request.method === "POST") {
+        return await handlePublicDeactivate(request, env, cors);
       }
 
       // Auth routes

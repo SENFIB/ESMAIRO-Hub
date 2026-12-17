@@ -23,6 +23,11 @@
             android:name=".DownloadManagerActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".HubWebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false" />
+
         <receiver
             android:name=".DownloadAlarmReceiver"
             android:exported="false" />

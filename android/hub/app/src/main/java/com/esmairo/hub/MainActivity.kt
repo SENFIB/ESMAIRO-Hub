@@ -77,15 +77,31 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.setRefreshBtn).setOnClickListener { verifyLicenseOnline(showFeedback = true) }
         findViewById<Button>(R.id.setRemoveBtn).setOnClickListener {
+            val curKey = LicenseStore.loadKey(this)
+            val devId = LicenseStore.getDeviceId(this)
+            val prevDev = LicenseStore.getLegacyDeviceId(this)
             LicenseStore.clearLicense(this)
             toolsBuilt = false
             refreshUi()
+            if (curKey != null) {
+                Thread { WorkerApi.deactivate(curKey, devId, prevDev) }.start()
+            }
             Toast.makeText(this, tr("removed"), Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.setResetAllBtn).setOnClickListener { showFactoryResetDialog() }
         findViewById<Button>(R.id.btnOpenDownloads).setOnClickListener {
             startActivity(Intent(this, DownloadManagerActivity::class.java))
         }
+        findViewById<Button>(R.id.btnOpenFullSuite).setOnClickListener { openSuite("tools") }
+        findViewById<Button>(R.id.btnSuiteMusic).setOnClickListener { openSuite("music") }
+        findViewById<Button>(R.id.btnSuiteVideo).setOnClickListener { openSuite("video") }
+        findViewById<Button>(R.id.btnSuiteDocs).setOnClickListener { openSuite("esdoc") }
+        findViewById<Button>(R.id.btnSuiteSheets).setOnClickListener { openSuite("essheet") }
+        findViewById<Button>(R.id.btnSuiteSlides).setOnClickListener { openSuite("esslide") }
+        findViewById<Button>(R.id.btnSuiteBase).setOnClickListener { openSuite("esbase") }
+        findViewById<Button>(R.id.btnSuiteCalc).setOnClickListener { openSuite("calc") }
+        findViewById<Button>(R.id.btnSuiteAlarms).setOnClickListener { openSuite("alarms") }
+        findViewById<Button>(R.id.btnSuiteClock).setOnClickListener { openSuite("clock") }
 
         findViewById<Button>(R.id.langEnBtn).setOnClickListener { setLanguage("en") }
         findViewById<Button>(R.id.langFaBtn).setOnClickListener { setLanguage("fa") }
@@ -151,6 +167,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openSuite(tab: String) {
+        val i = Intent(this, HubWebActivity::class.java)
+        i.putExtra(HubWebActivity.EXTRA_TAB, tab)
+        startActivity(i)
+    }
+
     private fun openLicenseScreen() {
         startActivity(Intent(this, LicenseActivity::class.java))
     }
@@ -162,10 +184,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
         Thread {
-            val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this))
+            val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(this), LicenseStore.getLegacyDeviceId(this))
             runOnUiThread {
                 if (!res.networkError) {
                     if (res.ok) {
+                        LicenseStore.clearLegacyDeviceId(this)
                         LicenseStore.save(this, key, res.plan, res.expires)
                         if (showFeedback) Toast.makeText(this, tr("licensed"), Toast.LENGTH_SHORT).show()
                     } else {

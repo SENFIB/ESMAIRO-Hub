@@ -230,6 +230,64 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <!-- Full Desktop Suite (100% Parity with Windows: Office, 31 Tools, 68 Visualizers, Calc, Clock, Alarms) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="ESMAIRO Hub Full Suite (Office • 31 Tools • 68 FX)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnOpenFullSuite"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:backgroundTint="@color/primary"
+                            android:text="Open Full Suite (All Windows Features)"
+                            android:textColor="@color/text_primary" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/btnSuiteMusic" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Music (68 FX)" android:textSize="11sp" />
+                            <Button android:id="@+id/btnSuiteVideo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Video Player" android:textSize="11sp" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/btnSuiteDocs" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="ESMAIRO Docs" android:textSize="11sp" />
+                            <Button android:id="@+id/btnSuiteSheets" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Sheets" android:textSize="11sp" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/btnSuiteSlides" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Slides" android:textSize="11sp" />
+                            <Button android:id="@+id/btnSuiteBase" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Base" android:textSize="11sp" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/btnSuiteCalc" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="3dp" android:text="Calculator" android:textSize="11sp" />
+                            <Button android:id="@+id/btnSuiteAlarms" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginHorizontal="3dp" android:text="Alarms" android:textSize="11sp" />
+                            <Button android:id="@+id/btnSuiteClock" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="3dp" android:text="World Clock" android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
                     <!-- Download Manager & Scheduler (Night window, Wi-Fi / SIM preference) -->
                     <LinearLayout
                         android:layout_width="match_parent"
