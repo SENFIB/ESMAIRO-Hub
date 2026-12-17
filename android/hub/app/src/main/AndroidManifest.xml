@@ -7,13 +7,37 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
+    <!-- Android 11+ package visibility so HubWebActivity can list & launch installed apps -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
+        android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ESMIROHub">
+        android:theme="@style/Theme.ESMIROHub"
+        android:usesCleartextTraffic="true">
+
+        <!-- Direct 1:1 Windows-Parity Full Suite Launcher -->
+        <activity
+            android:name=".HubWebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".LicenseActivity"
@@ -23,22 +47,13 @@
             android:name=".DownloadManagerActivity"
             android:exported="false" />
 
+        <!-- Legacy native shell retained non-exported for internal fallback only -->
         <activity
-            android:name=".HubWebActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:name=".MainActivity"
             android:exported="false" />
 
         <receiver
             android:name=".DownloadAlarmReceiver"
             android:exported="false" />
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
     </application>
 </manifest>
