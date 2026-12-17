@@ -1351,6 +1351,14 @@ class HubWebActivity : AppCompatActivity() {
         }
     }
 
+    private fun readSysTemp(path: String): Double? {
+        return try {
+            val raw = java.io.File(path).readText().trim().toDoubleOrNull() ?: return null
+            val c = if (raw > 200) raw / 1000.0 else if (raw > 120) raw / 10.0 else raw
+            if (c in 10.0..118.0) c else null
+        } catch (_: Exception) { null }
+    }
+
     private fun buildMonLiveJson(): String {
         synchronized(monLock) {
             val out = JSONObject()
@@ -1494,8 +1502,10 @@ class HubWebActivity : AppCompatActivity() {
         val pkg = uri.getQueryParameter("pkg")?.trim() ?: return null
         if (pkg.isEmpty()) return null
         return try {
-            var bytes = iconCache.get(pkg)
-            if (bytes == null) {
+            val cached = iconCache.get(pkg)
+            val finalBytes: ByteArray = if (cached != null) {
+                cached
+            } else {
                 val d = packageManager.getApplicationIcon(pkg)
                 val size = 44
                 val origBmp = (d as? BitmapDrawable)?.bitmap
@@ -1512,8 +1522,9 @@ class HubWebActivity : AppCompatActivity() {
                 val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.PNG
                 bmp.compress(fmt, 80, bos)
                 if (bmp !== origBmp) bmp.recycle()
-                bytes = bos.toByteArray()
-                iconCache.put(pkg, bytes)
+                val arr = bos.toByteArray()
+                iconCache.put(pkg, arr)
+                arr
             }
             val mime = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) "image/webp" else "image/png"
             WebResourceResponse(
@@ -1522,7 +1533,7 @@ class HubWebActivity : AppCompatActivity() {
                 200,
                 "OK",
                 mapOf("Cache-Control" to "max-age=86400"),
-                ByteArrayInputStream(bytes)
+                ByteArrayInputStream(finalBytes)
             )
         } catch (_: Exception) {
             null
@@ -1893,14 +1904,6 @@ class HubWebActivity : AppCompatActivity() {
                 .put("cpu", "${Build.HARDWARE.ifBlank { "SoC" }} · $cores cores ($abi)")
                 .put("gpu", "${Build.MANUFACTURER} ${Build.MODEL}")
                 .toString()
-        }
-
-        private fun readSysTemp(path: String): Double? {
-            return try {
-                val raw = java.io.File(path).readText().trim().toDoubleOrNull() ?: return null
-                val c = if (raw > 200) raw / 1000.0 else if (raw > 120) raw / 10.0 else raw
-                if (c in 10.0..118.0) c else null
-            } catch (_: Exception) { null }
         }
 
         @JavascriptInterface
