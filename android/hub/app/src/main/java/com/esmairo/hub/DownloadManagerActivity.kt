@@ -1,0 +1,306 @@
+package com.esmairo.hub
+
+import android.Manifest
+import android.app.AlertDialog
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+/**
+ * Native Download Manager + Scheduled Window (Start/End time, Wi-Fi vs SIM1/SIM2 preference).
+ * Clearly discloses Android 10+ OS security restrictions (apps cannot silently flip radios or SIM data).
+ */
+class DownloadManagerActivity : AppCompatActivity() {
+
+    private lateinit var jobsBox: LinearLayout
+    private lateinit var schedSwitch: Switch
+    private lateinit var startBtn: Button
+    private lateinit var endBtn: Button
+    private lateinit var autoPauseSwitch: Switch
+    private lateinit var netGroup: RadioGroup
+    private lateinit var simGroup: RadioGroup
+    private var cfg = DownloadScheduler.Config()
+
+    private fun lang() = LicenseStore.loadLang(this)
+    private fun L(en: String, fa: String, ar: String) = when (lang()) { "fa" -> fa; "ar" -> ar; else -> en }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun fmtTime(h: Int, m: Int) = String.format("%02d:%02d", h, m)
+    private fun fmtBytes(n: Long): String {
+        if (n < 1024) return "$n B"
+        val u = arrayOf("KB", "MB", "GB", "TB")
+        var v = n / 1024.0; var i = 0
+        while (v >= 1024 && i < u.lastIndex) { v /= 1024; i++ }
+        return String.format("%.1f %s", v, u[i])
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+        }
+        cfg = DownloadScheduler.loadCfg(this)
+        window.decorView.layoutDirection = if (lang() == "en") View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0B1120"))
+            setPadding(dp(14), dp(14), dp(14), dp(24))
+        }
+
+        // Top bar
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val backBtn = Button(this).apply {
+            text = if (lang() == "en") "← Back" else "→ بازگشت"
+            setOnClickListener { finish() }
+        }
+        val title = TextView(this).apply {
+            text = L("Downloads & Scheduler", "دانلود منیجر و زمان‌بندی", "التنزيلات والجدولة")
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val addBtn = Button(this).apply {
+            text = "+ " + L("Add URL", "افزودن لینک", "إضافة رابط")
+            setBackgroundColor(Color.parseColor("#2563EB"))
+            setTextColor(Color.WHITE)
+            setOnClickListener { showAddDialog() }
+        }
+        head.addView(backBtn); head.addView(title); head.addView(addBtn)
+        root.addView(head)
+
+        // Schedule window card
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#111B33"))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#1F3358"))
+            }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(12)
+            }
+        }
+        val sTitle = TextView(this).apply {
+            text = L("Night / Window Schedule", "زمان‌بندی خودکار دانلود (مثلاً ۲ شب تا ۷ صبح)", "جدولة التنزيل التلقائي")
+            textSize = 15f; setTextColor(Color.parseColor("#38BDF8"))
+        }
+        schedSwitch = Switch(this).apply {
+            text = L("Enable schedule window", "فعال‌سازی زمان‌بندی", "تفعيل الجدولة")
+            setTextColor(Color.WHITE)
+            isChecked = cfg.schedOn
+            setOnCheckedChangeListener { _, checked -> cfg = cfg.copy(schedOn = checked); DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg) }
+        }
+        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6)) }
+        startBtn = Button(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+            text = L("Start", "شروع", "البدء") + ": " + fmtTime(cfg.startHour, cfg.startMin)
+            setOnClickListener {
+                TimePickerDialog(this@DownloadManagerActivity, { _, hh, mm ->
+                    cfg = cfg.copy(startHour = hh, startMin = mm)
+                    text = L("Start", "شروع", "البدء") + ": " + fmtTime(hh, mm)
+                    DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg)
+                }, cfg.startHour, cfg.startMin, true).show()
+            }
+        }
+        endBtn = Button(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            text = L("End", "پایان", "الانتهاء") + ": " + fmtTime(cfg.endHour, cfg.endMin)
+            setOnClickListener {
+                TimePickerDialog(this@DownloadManagerActivity, { _, hh, mm ->
+                    cfg = cfg.copy(endHour = hh, endMin = mm)
+                    text = L("End", "پایان", "الانتهاء") + ": " + fmtTime(hh, mm)
+                    DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg)
+                }, cfg.endHour, cfg.endMin, true).show()
+            }
+        }
+        timeRow.addView(startBtn); timeRow.addView(endBtn)
+
+        val netLbl = TextView(this).apply {
+            text = L("Preferred Network", "نوع اینترنت موردنظر", "الشبكة المفضلة")
+            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13f
+        }
+        netGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val rAny = RadioButton(this).apply { id = 1; text = L("Any", "هر دو", "أي شبكة"); setTextColor(Color.WHITE); isChecked = cfg.netMode == "any" }
+        val rWifi = RadioButton(this).apply { id = 2; text = L("Wi-Fi", "وای‌فای", "واي فاي"); setTextColor(Color.WHITE); isChecked = cfg.netMode == "wifi" }
+        val rCell = RadioButton(this).apply { id = 3; text = L("Mobile Data", "دیتای سیم‌کارت", "بيانات الجوال"); setTextColor(Color.WHITE); isChecked = cfg.netMode == "mobile" }
+        netGroup.addView(rAny); netGroup.addView(rWifi); netGroup.addView(rCell)
+
+        val simLbl = TextView(this).apply {
+            text = L("SIM Card Slot (for Mobile Data)", "انتخاب سیم‌کارت (برای دیتای موبایل)", "شريحة البيانات")
+            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13f; setPadding(0, dp(6), 0, 0)
+        }
+        simGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val sAuto = RadioButton(this).apply { id = 10; text = L("Auto", "خودکار", "تلقائي"); setTextColor(Color.WHITE); isChecked = cfg.simSlot == 0 }
+        val s1 = RadioButton(this).apply { id = 11; text = DownloadScheduler.getSimLabel(this@DownloadManagerActivity, 1); setTextColor(Color.WHITE); isChecked = cfg.simSlot == 1 }
+        val s2 = RadioButton(this).apply { id = 12; text = DownloadScheduler.getSimLabel(this@DownloadManagerActivity, 2); setTextColor(Color.WHITE); isChecked = cfg.simSlot == 2 }
+        simGroup.addView(sAuto); simGroup.addView(s1); simGroup.addView(s2)
+
+        netGroup.setOnCheckedChangeListener { _, id ->
+            val mode = when (id) { 2 -> "wifi"; 3 -> "mobile"; else -> "any" }
+            cfg = cfg.copy(netMode = mode)
+            if (mode == "mobile" && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_PHONE_STATE), 102)
+            }
+            DownloadScheduler.saveCfg(this, cfg)
+        }
+        simGroup.setOnCheckedChangeListener { _, id ->
+            val slot = when (id) { 11 -> 1; 12 -> 2; else -> 0 }
+            cfg = cfg.copy(simSlot = slot)
+            DownloadScheduler.saveCfg(this, cfg)
+        }
+
+        autoPauseSwitch = Switch(this).apply {
+            text = L("Auto-pause at end time", "توقف خودکار در ساعت پایان", "إيقاف تلقائي عند الانتهاء")
+            setTextColor(Color.WHITE)
+            isChecked = cfg.autoPause
+            setOnCheckedChangeListener { _, checked -> cfg = cfg.copy(autoPause = checked); DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg) }
+        }
+
+        val note = TextView(this).apply {
+            text = L(
+                "Note: Android 10+ security policies block third-party apps from silently turning Wi-Fi/Mobile Data on or switching the active data SIM. When the schedule starts, ESMAIRO Hub begins downloading automatically if the chosen network is on, or sends an instant notification with a 1-tap Settings shortcut if it is off.",
+                "توجه: در اندروید ۱۰ به بالا، سیستم‌عامل اجازه روشن کردن مخفیانهٔ وای‌فای/دیتا یا تغییر سیم‌کارت دیتا را به برنامه‌ها نمی‌دهد. سر ساعت تنظیم‌شده اگر اینترنت انتخاب‌شده روشن باشد دانلود خودکار شروع می‌شود، و اگر خاموش باشد اعلان فوری همراه با میانبر یک‌لمسی برای روشن کردن ارسال می‌گردد.",
+                "ملاحظة: يمنع أندرويد 10+ التطبيقات من تشغيل Wi-Fi أو تبديل شريحة البيانات تلقائياً في الخلفية. عند بدء الجدول، يبدأ التنزيل تلقائياً إذا كانت الشبكة المطلوبة مفعلة، وإلا يرسل إشعاراً فورياً مع اختصار سريع."
+            )
+            textSize = 11.5f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(6), 0, dp(6))
+        }
+
+        val panelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        panelRow.addView(Button(this).apply {
+            text = L("Open Wi-Fi Panel", "باز کردن وای‌فای", "لوحة Wi-Fi")
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS)
+                try { startActivity(intent) } catch (_: Exception) {}
+            }
+        })
+        panelRow.addView(Button(this).apply {
+            text = L("SIM / Internet Panel", "پنل اینترنت / سیم‌کارت", "لوحة الإنترنت / SIM")
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                try { startActivity(intent) } catch (_: Exception) {}
+            }
+        })
+
+        card.addView(sTitle); card.addView(schedSwitch); card.addView(timeRow)
+        card.addView(netLbl); card.addView(netGroup); card.addView(simLbl); card.addView(simGroup)
+        card.addView(autoPauseSwitch); card.addView(note); card.addView(panelRow)
+        root.addView(card)
+
+        val actRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(12), 0, dp(6))
+        }
+        actRow.addView(Button(this).apply {
+            text = "▶ " + L("Start All", "شروع همه", "بدء الكل")
+            setOnClickListener { DownloadScheduler.startMatchingDownloads(this@DownloadManagerActivity, ignoreWindow = true) }
+        })
+        actRow.addView(Button(this).apply {
+            text = "⏸ " + L("Pause All", "توقف همه", "إيقاف الكل")
+            setOnClickListener { DownloadScheduler.pauseAll(this@DownloadManagerActivity) }
+        })
+        root.addView(actRow)
+
+        jobsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(jobsBox)
+
+        setContentView(ScrollView(this).apply { addView(root) })
+        DownloadScheduler.onUpdate = { runOnUiThread { renderJobs() } }
+        renderJobs()
+    }
+
+    override fun onDestroy() {
+        DownloadScheduler.onUpdate = null
+        super.onDestroy()
+    }
+
+    private fun showAddDialog() {
+        val inp = EditText(this).apply {
+            hint = "https://example.com/file.zip\n(one URL per line)"
+            minLines = 3
+        }
+        AlertDialog.Builder(this)
+            .setTitle(L("Add download URLs", "افزودن لینک دانلود", "إضافة روابط"))
+            .setView(inp)
+            .setPositiveButton(L("Start Now", "شروع فوری", "بدء الآن")) { _, _ ->
+                var ok = 0
+                inp.text.toString().lines().forEach { if (DownloadScheduler.addJob(this, it, true)) ok++ }
+                Toast.makeText(this, "+$ok", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton(L("Queue for Schedule", "ذخیره برای زمان‌بندی", "للجدولة")) { _, _ ->
+                var ok = 0
+                inp.text.toString().lines().forEach { if (DownloadScheduler.addJob(this, it, false)) ok++ }
+                Toast.makeText(this, "+$ok", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun renderJobs() {
+        jobsBox.removeAllViews()
+        val list = DownloadScheduler.loadJobs(this)
+        if (list.isEmpty()) {
+            jobsBox.addView(TextView(this).apply {
+                text = L("No downloads yet. Tap + Add URL.", "هنوز دانلودی اضافه نشده است.", "لا توجد تنزيلات بعد.")
+                setTextColor(Color.parseColor("#94A3B8"))
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(24), dp(16), dp(24))
+            })
+            return
+        }
+        for (j in list) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#111B33"))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), Color.parseColor("#1E293B"))
+                }
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(8)
+                }
+            }
+            row.addView(TextView(this).apply { text = j.name; setTextColor(Color.WHITE); textSize = 13.5f; maxLines = 1 })
+            val pct = if (j.total > 0) ((j.got * 100) / j.total).toInt().coerceIn(0, 100) else if (j.status == "done") 100 else 0
+            row.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct })
+            val meta = "${fmtBytes(j.got)} / ${if (j.total > 0) fmtBytes(j.total) else "?"} · $pct% · ${j.status}" +
+                (if (j.speedBps > 0) " · ${fmtBytes(j.speedBps)}/s" else "") +
+                (if (j.error.isNotBlank()) " · ${j.error}" else "")
+            row.addView(TextView(this).apply { text = meta; setTextColor(Color.parseColor("#94A3B8")); textSize = 11.5f })
+            val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (j.status == "downloading" || j.status == "queued") {
+                btns.addView(Button(this).apply { text = "⏸"; setOnClickListener { DownloadScheduler.pauseJob(this@DownloadManagerActivity, j.id) } })
+            } else if (j.status != "done") {
+                btns.addView(Button(this).apply { text = "▶"; setOnClickListener { DownloadScheduler.resumeJob(this@DownloadManagerActivity, j.id) } })
+            }
+            btns.addView(Button(this).apply { text = "🗑"; setOnClickListener { DownloadScheduler.deleteJob(this@DownloadManagerActivity, j.id, removeFile = true) } })
+            row.addView(btns)
+            jobsBox.addView(row)
+        }
+    }
+}

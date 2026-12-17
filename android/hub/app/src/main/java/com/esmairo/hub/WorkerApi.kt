@@ -17,9 +17,14 @@ object WorkerApi {
         val networkError: Boolean = false
     )
 
-    fun checkKey(key: String): Result {
+    fun checkKey(key: String, deviceId: String = ""): Result {
         return try {
-            val url = URL(BASE + "/check?key=" + URLEncoder.encode(key, "UTF-8"))
+            val sb = StringBuilder(BASE + "/check?key=" + URLEncoder.encode(key, "UTF-8"))
+            if (deviceId.isNotBlank()) {
+                sb.append("&deviceId=").append(URLEncoder.encode(deviceId, "UTF-8"))
+                sb.append("&platform=android")
+            }
+            val url = URL(sb.toString())
             val conn = url.openConnection() as HttpURLConnection
             conn.connectTimeout = 12000
             conn.readTimeout = 12000

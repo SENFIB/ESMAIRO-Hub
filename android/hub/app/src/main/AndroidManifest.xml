@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <application
         android:allowBackup="true"
@@ -14,6 +17,14 @@
 
         <activity
             android:name=".LicenseActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".DownloadManagerActivity"
+            android:exported="false" />
+
+        <receiver
+            android:name=".DownloadAlarmReceiver"
             android:exported="false" />
 
         <activity

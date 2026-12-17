@@ -20,6 +20,16 @@ object LicenseStore {
     private const val POWERED_EN = "powered_en"
     private const val POWERED_FA = "powered_fa"
     private const val POWERED_AR = "powered_ar"
+    private const val DEVICE_ID = "device_id"
+
+    fun getDeviceId(context: Context): String {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cur = p.getString(DEVICE_ID, null)
+        if (!cur.isNullOrBlank() && cur.startsWith("and-")) return cur
+        val id = "and-" + java.util.UUID.randomUUID().toString()
+        p.edit().putString(DEVICE_ID, id).apply()
+        return id
+    }
 
     fun normalizeKey(raw: String?): String {
         return (raw ?: "").trim().uppercase().replace(Regex("\\s+"), "-")

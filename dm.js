@@ -4,13 +4,19 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
   const FILE = () => path.join(app.getPath('userData'), 'downloads.json');
   const CAT = { Video: 'mp4 mkv avi mov wmv webm flv m4v ts mpg mpeg', Music: 'mp3 flac wav aac m4a ogg opus wma', Documents: 'pdf doc docx xls xlsx ppt pptx txt epub csv', Programs: 'exe msi apk dmg iso bat', Compressed: 'zip rar 7z tar gz bz2 xz', Images: 'jpg jpeg png gif webp bmp svg' };
   const catOf = n => { const e = path.extname(n).slice(1).toLowerCase(); for (const k in CAT) if (CAT[k].split(' ').includes(e)) return k; return 'Other'; };
-  let cfg = { max: 3, conn: 8, limit: 0, dir: '', clip: true, capture: true, sniff: true, retry: 6, sched: { on: false, time: '02:00' } }, jobs = [];
+  let cfg = { max: 3, conn: 8, limit: 0, dir: '', clip: true, capture: true, sniff: true, retry: 6, sched: { on: false, start: '02:00', end: '07:00', days: [0, 1, 2, 3, 4, 5, 6], autoPause: true, onFinish: 'notify', time: '02:00' } }, jobs = [];
   const strip = j => { const o = { ...j }; delete o.rt; return o; };
-  let saveT = null;
+  let saveT = null, speedHist = [];
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(FILE() + '.tmp', JSON.stringify({ cfg, jobs: jobs.map(strip) })); fs.renameSync(FILE() + '.tmp', FILE()); } catch (e) { log('dm save ' + e.message); } }, 800); };
-  try { const d = JSON.parse(fs.readFileSync(FILE(), 'utf8')); cfg = { ...cfg, ...d.cfg, sched: { ...cfg.sched, ...((d.cfg || {}).sched || {}) } }; jobs = d.jobs || []; jobs.forEach(j => { if (j.status === 'downloading' || j.status === 'queued') j.status = 'paused'; }); } catch {}
-  if (!cfg.dir) cfg.dir = path.join(app.getPath('downloads'), 'SEN');
-  const light = j => ({ id: j.id, url: j.url, name: j.name, cat: j.cat, size: j.size, got: j.got, speed: j.speed || 0, status: j.status, error: j.error, added: j.added, done: j.done, file: j.file, conn: j.conn, resumable: j.resumable });
+  try {
+    const d = JSON.parse(fs.readFileSync(FILE(), 'utf8'));
+    const prevSched = (d.cfg || {}).sched || {};
+    cfg = { ...cfg, ...d.cfg, sched: { ...cfg.sched, ...prevSched, start: prevSched.start || prevSched.time || '02:00', end: prevSched.end || '07:00', days: Array.isArray(prevSched.days) ? prevSched.days : [0, 1, 2, 3, 4, 5, 6] } };
+    jobs = d.jobs || [];
+    jobs.forEach(j => { if (j.status === 'downloading' || j.status === 'queued') j.status = 'paused'; });
+  } catch {}
+  if (!cfg.dir) cfg.dir = path.join(app.getPath('downloads'), 'ESMAIRO Hub');
+  const light = j => ({ id: j.id, url: j.url, name: j.name, cat: j.cat, size: j.size, got: j.got, speed: j.speed || 0, status: j.status, error: j.error, added: j.added, done: j.done, file: j.file, conn: j.conn, resumable: j.resumable, prio: j.prio || 0, hash: j.hash || '' });
   const send = (ch, d) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, d); };
   let pushT = null; const push = () => { if (pushT) return; pushT = setTimeout(() => { pushT = null; send('dm:all', jobs.map(light)); }, 150); };
   let upT = null;
@@ -18,9 +24,16 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
     if (upT) return;
     upT = setInterval(() => {
       const act = jobs.filter(j => j.status === 'downloading');
-      for (const j of act) { j.speed = Math.max(0, j.got - (j.rt.last || 0)); j.rt.last = j.got; }
+      let totalSp = 0;
+      for (const j of act) { j.speed = Math.max(0, j.got - (j.rt.last || 0)); j.rt.last = j.got; totalSp += j.speed; }
+      speedHist.push(totalSp); if (speedHist.length > 40) speedHist.shift();
       const w = getWin(); if (w && w.isVisible() && !w.isMinimized()) send('dm:upd', act.map(j => ({ id: j.id, got: j.got, size: j.size, speed: j.speed, status: j.status, name: j.name })));
-      if (!act.length) { clearInterval(upT); upT = null; }
+      if (!act.length) {
+        clearInterval(upT); upT = null;
+        if (cfg.sched.on && cfg.sched.onFinish === 'sleep' && jobs.some(j => j.status === 'completed') && !jobs.some(j => j.status === 'queued' || j.status === 'downloading')) {
+          try { require('child_process').spawn('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'], { detached: true, stdio: 'ignore' }).unref(); } catch {}
+        }
+      }
     }, 1000);
   }
   // --- http helpers ---
@@ -129,7 +142,9 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
   }
   function pump() {
     let slots = cfg.max - jobs.filter(x => x.status === 'downloading').length;
-    for (const j of jobs) { if (slots <= 0) break; if (j.status === 'queued') { startJob(j); slots--; } }
+    if (slots <= 0) return;
+    const queued = jobs.filter(x => x.status === 'queued').sort((a, b) => (b.prio || 0) - (a.prio || 0) || (a.added || 0) - (b.added || 0));
+    for (const j of queued) { if (slots <= 0) break; startJob(j); slots--; }
   }
   function add(items, fromBrowser) {
     const ids = [];
@@ -137,35 +152,70 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
       if (!/^https?:\/\//i.test(it.url || '')) continue;
       const nm = it.name || nameFrom(null, it.url);
       const j = { id: Math.random().toString(36).slice(2, 10), url: it.url, referer: it.referer || '', cookie: it.cookie || '', name: nm, nameSet: !!it.name, dir: it.dir || '', dirSet: !!it.dir, cat: catOf(nm), catSet: false,
-        conn: it.conn || cfg.conn, size: null, got: 0, segs: [], status: it.paused ? 'paused' : 'queued', added: Date.now(), probed: false };
+        conn: it.conn || cfg.conn, size: null, got: 0, segs: [], prio: Number(it.prio) || 0, status: it.paused ? 'paused' : 'queued', added: Date.now(), probed: false };
       jobs.unshift(j); ids.push(j.id);
     }
     push(); save(); pump(); if (fromBrowser) send('dm:captured', items.length); return ids;
   }
   function act(a, id) {
-    const j = jobs.find(x => x.id === id);
+    const idx = jobs.findIndex(x => x.id === id);
+    const j = idx >= 0 ? jobs[idx] : null;
     if (a === 'pauseall') jobs.forEach(x => { if (x.status === 'downloading' || x.status === 'queued') pause(x); });
     else if (a === 'resumeall') { jobs.forEach(x => { if (x.status === 'paused' || x.status === 'error') x.status = 'queued'; }); pump(); push(); }
     else if (a === 'clear') { jobs = jobs.filter(x => x.status !== 'completed'); push(); save(); }
     else if (!j) return;
     else if (a === 'pause') pause(j);
     else if (a === 'resume' || a === 'retry') { j.status = 'queued'; j.error = ''; if (a === 'retry') j.segs.forEach(s => { s.r = 0; }); pump(); push(); }
+    else if (a === 'prio_up') { j.prio = Math.min(2, (j.prio || 0) + 1); push(); save(); }
+    else if (a === 'prio_down') { j.prio = Math.max(-1, (j.prio || 0) - 1); push(); save(); }
+    else if (a === 'move_up' && idx > 0) { const tmp = jobs[idx - 1]; jobs[idx - 1] = jobs[idx]; jobs[idx] = tmp; push(); save(); }
+    else if (a === 'move_down' && idx < jobs.length - 1) { const tmp = jobs[idx + 1]; jobs[idx + 1] = jobs[idx]; jobs[idx] = tmp; push(); save(); }
     else if (a === 'remove' || a === 'removefile') { pause(j); if (a === 'removefile') { try { fs.unlinkSync(j.file || j.part); } catch {} try { if (j.part) fs.unlinkSync(j.part); } catch {} } else if (j.status !== 'completed') { try { fs.unlinkSync(j.part); } catch {} } jobs = jobs.filter(x => x !== j); push(); save(); }
     else if (a === 'open' && j.file) shell.openPath(j.file);
     else if (a === 'folder') shell.showItemInFolder(j.file || j.part || cfg.dir);
   }
-  // --- clipboard watcher & scheduler ---
-  let clipT = null, schT = null, lastClip = '', lastDay = '';
+  function inWindow(d, sched) {
+    const days = Array.isArray(sched.days) && sched.days.length ? sched.days : [0, 1, 2, 3, 4, 5, 6];
+    const [sh, sm] = String(sched.start || sched.time || '02:00').split(':').map(n => +n || 0);
+    const [eh, em] = String(sched.end || '07:00').split(':').map(n => +n || 0);
+    const curM = d.getHours() * 60 + d.getMinutes(), startM = sh * 60 + sm, endM = eh * 60 + em;
+    if (startM === endM) return days.includes(d.getDay()) && curM === startM;
+    if (startM < endM) return days.includes(d.getDay()) && curM >= startM && curM < endM;
+    // Overnight window (e.g. 22:00 -> 07:00)
+    const prevDay = (d.getDay() + 6) % 7;
+    return (curM >= startM && days.includes(d.getDay())) || (curM < endM && days.includes(prevDay));
+  }
+  // --- clipboard watcher & windowed scheduler ---
+  let clipT = null, schT = null, lastClip = '', wasInWin = null;
   const LINK = /^https?:\/\/\S+\.(zip|rar|7z|exe|msi|iso|apk|mp4|mkv|avi|mov|webm|mp3|flac|wav|m4a|pdf|docx?|xlsx?|pptx?|tar|gz|dmg)(\?\S*)?$/i;
   function applyCfg() {
-    ensureLim(); if (clipT) { clearInterval(clipT); clipT = null; } if (schT) { clearInterval(schT); schT = null; }
+    ensureLim(); if (clipT) { clearInterval(clipT); clipT = null; } if (schT) { clearInterval(schT); schT = null; } wasInWin = null;
     if (cfg.clip) clipT = setInterval(() => { const w = getWin(); if (!w || !w.isVisible() || w.isMinimized()) return; let t = ''; try { t = clipboard.readText().trim(); } catch {} if (t && t !== lastClip && LINK.test(t)) { lastClip = t; send('dm:clip', t); } }, 2500);
-    if (cfg.sched.on) schT = setInterval(() => { const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), key = d.toDateString() + hm; if (hm === cfg.sched.time && key !== lastDay) { lastDay = key; act('resumeall'); } }, 30000);
+    if (cfg.sched.on) {
+      const tickSched = () => {
+        const nowWin = inWindow(new Date(), cfg.sched);
+        if (nowWin && wasInWin !== true) act('resumeall');
+        else if (!nowWin && wasInWin === true && cfg.sched.autoPause !== false) act('pauseall');
+        wasInWin = nowWin;
+      };
+      tickSched();
+      schT = setInterval(tickSched, 20000);
+    }
   }
-  ipcMain.handle('dm:list', () => ({ cfg, jobs: jobs.map(light) }));
+  ipcMain.handle('dm:list', () => ({ cfg, jobs: jobs.map(light), speedHist }));
   ipcMain.handle('dm:add', (_, items) => add(items, false));
   ipcMain.handle('dm:act', (_, a, id) => { act(a, id); return true; });
   ipcMain.handle('dm:cfg', (_, p) => { cfg = { ...cfg, ...p, sched: { ...cfg.sched, ...((p || {}).sched || {}) } }; applyCfg(); save(); pump(); return cfg; });
+  ipcMain.handle('dm:export', () => JSON.stringify({ exportedAt: new Date().toISOString(), jobs: jobs.map(j => ({ url: j.url, name: j.name, cat: j.cat, status: j.status, size: j.size })) }, null, 2));
+  ipcMain.handle('dm:hash', (_, id) => new Promise(res => {
+    const j = jobs.find(x => x.id === id);
+    if (!j || !j.file || !fs.existsSync(j.file)) return res({ ok: false, error: 'File not found' });
+    const h = require('crypto').createHash('sha256');
+    const st = fs.createReadStream(j.file);
+    st.on('data', chunk => h.update(chunk));
+    st.on('error', e => res({ ok: false, error: e.message }));
+    st.on('end', () => { const digest = h.digest('hex'); j.hash = digest; save(); push(); res({ ok: true, sha256: digest }); });
+  }));
   applyCfg();
   return { add, cfg: () => cfg };
 };
