@@ -288,6 +288,8 @@ const UI_ICO = {
   esslide: sIcon('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 13h10"/>', 22),
   esbase: sIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>', 22),
   eslink: sIcon('<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 17h5M8.5 14v3"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M19 17h.01M10 9l5 3"/>', 22),
+  esphone: sIcon('<path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/>', 22),
+  essms: sIcon('<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M8 10h8M8 14h5"/>', 22),
   refresh: sIcon('<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>', 18),
   plus: sIcon('<path d="M12 5v14M5 12h14"/>', 20),
   calculator: sIcon('<rect x="4" y="2" width="16" height="20" rx="2"/><rect x="8" y="6" width="8" height="3" rx="0.5"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/>', 22),
@@ -333,6 +335,11 @@ T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
 T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
+T.esphone = ['ESMAIRO Phone', 'تماس ESMAIRO', 'هاتف ESMAIRO'];
+T.essms = ['Smart SMS', 'پیامک هوشمند ESMAIRO', 'رسائل ESMAIRO الذكية'];
+T.free_badge = ['FREE', 'رایگان', 'مجاني'];
+T.exit_back_hint = ['Press back again to exit', 'برای خروج دوباره بازگشت را بزنید', 'اضغط رجوع مرة أخرى للخروج'];
+T.playing_native = ['Opened in Native ExoPlayer', 'در پخش‌کننده بومی ExoPlayer باز شد', 'تم التشغيل في المشغل الأصلي'];
 T.l_bottom = ['Bottom bar', 'نوار افقی پایین', 'شريط سفلي'];
 T.sys_and_settings = ['Phone Settings', 'تنظیمات گوشی', 'إعدادات الهاتف'];
 T.sys_and_wifi = ['Wi-Fi', 'وای‌فای', 'واي فاي'];
@@ -437,13 +444,28 @@ const FOLDER_PALETTE = [
 
 const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browser', 'esdoc', 'essheet', 'esslide', 'esbase', 'eslink', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar', 'bell'];
 const CORE_TOOLS = [
+  ['esphone', 'esphone', 'sys'], ['essms', 'essms', 'sys'],
   ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
   ['downloads', 'downloads', 'web'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
   ['eslink', 'eslink', 'sys'],
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys']
 ];
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
+const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
+const mediaTitleOf = p => {
+  const s = String(p || '');
+  try {
+    if (s.includes('__esmairo_uri?')) {
+      const nm = new URL(s).searchParams.get('name');
+      if (nm) return nm;
+    }
+  } catch {}
+  return s.split(/[\\/]/).pop() || 'ESMAIRO Player';
+};
+const NAV_HIST = [];
+let _lastTab = 'home', _backExitTs = 0;
 const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || [])];
 const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
 const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
@@ -1169,6 +1191,8 @@ function customTabView(ct) {
       : tk === 'weather' ? weatherView()
       : tk === 'look' ? lookView()
       : tk === 'eslink' ? (window.ESMAIRO_LINK ? window.ESMAIRO_LINK.render(toolCtx()) : h('div', { class: 'empty' }, '—'))
+      : tk === 'esphone' ? (window.ESMAIRO_COMMS ? window.ESMAIRO_COMMS.renderPhone(toolCtx()) : h('div', { class: 'empty' }, '—'))
+      : tk === 'essms' ? (window.ESMAIRO_COMMS ? window.ESMAIRO_COMMS.renderSms(toolCtx()) : h('div', { class: 'empty' }, '—'))
       : (window.ESMAIRO_OFFICE && OFFICE_KEYS.has(tk)) ? window.ESMAIRO_OFFICE.renderApp(tk, toolCtx())
       : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tk)) ? window.ESMAIRO_TOOLS.renderTool(tk, toolCtx())
       : h('div', { class: 'empty' }, '—');
@@ -1564,6 +1588,12 @@ function attachMediaListeners(k, el) {
   on('error', () => {
     if (S.switching) return;
     const curFile = M.list[M.i];
+    if (IS_ANDROID && k === 'video' && curFile && typeof api.openNativePlayer === 'function') {
+      const fUrl = fileUrl(curFile);
+      api.openNativePlayer(fUrl, mediaTitleOf(curFile));
+      toast(t('playing_native'));
+      return;
+    }
     if (!IS_ANDROID && curFile && !S._compatTried && typeof api.streamStart === 'function') {
       const pos = trueCur(k) || 0;
       startCompatStream(k, curFile, pos, true, true);
@@ -1722,6 +1752,13 @@ function playIdx(k, i) {
   const other = k === 'video' ? 'music' : 'video';
   if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
+  if (IS_ANDROID && k === 'video' && NATIVE_VIDEO_RE.test(String(p || '')) && typeof api.openNativePlayer === 'function') {
+    const fUrl = fileUrl(p);
+    api.openNativePlayer(fUrl, mediaTitleOf(p));
+    toast(t('playing_native'));
+    if (isShowing) render();
+    return;
+  }
   const el = document.createElement(k === 'video' ? 'video' : 'audio');
   el.preload = 'auto';
   if (k === 'video') { el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); el.style.background = '#000'; }
@@ -3251,7 +3288,7 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 const TABS = [['home', 'home'], ['tools', 'tools'], ['settings', 'settings']];
 const LOGO = '<img src="logo.png" width="32" height="32" class="app-brand-logo" alt="ESMAIRO Hub">';
 function openTool(k) {
-  if (!isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
+  if (!FREE_TOOL_KEYS.has(k) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
   tab = k; q = ''; render();
 }
 function freeProCompare() {
@@ -3305,17 +3342,20 @@ function renderToolsGridCards() {
     (toolCat === 'all' || cat === toolCat) &&
     (!qLo || t(k).toLowerCase().includes(qLo) || k.toLowerCase().includes(qLo))
   );
-  return filtered.length ? filtered.map(([k, ic]) =>
-    h('button', {
-      class: 'tool-card' + (locked ? ' locked' : ''),
-      'aria-disabled': locked ? 'true' : null,
+  return filtered.length ? filtered.map(([k, ic]) => {
+    const itemFree = FREE_TOOL_KEYS.has(k);
+    const itemLocked = locked && !itemFree;
+    return h('button', {
+      class: 'tool-card' + (itemLocked ? ' locked' : ''),
+      'aria-disabled': itemLocked ? 'true' : null,
       onclick: () => openTool(k)
     },
-      locked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro') : null,
+      itemLocked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro')
+        : (itemFree ? h('span', { class: 'tlock', style: 'background:rgba(16,185,129,.18);color:#10b981;border-color:#10b981' }, t('free_badge')) : null),
       h('span', { class: 'tic' }, uiEl(ic)),
       h('b', {}, t(k))
-    )
-  ) : [h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('b_empty'))];
+    );
+  }) : [h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('b_empty'))];
 }
 function toolsView() {
   const locked = !isLicensed();
@@ -3457,8 +3497,15 @@ function wxHeaderPill() {
   );
 }
 function render() {
+  if (tab !== _lastTab) {
+    if (_lastTab) {
+      if (NAV_HIST[NAV_HIST.length - 1] !== _lastTab) NAV_HIST.push(_lastTab);
+      if (NAV_HIST.length > 30) NAV_HIST.shift();
+    }
+    _lastTab = tab;
+  }
   const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
-  if ((TOOL_KEYS.has(tab) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
+  if (((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
   if (tab !== 'music' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'music') && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
   if (tab !== 'weather' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'weather') && WX_FXSTOP) { try { WX_FXSTOP(); } catch {} WX_FXSTOP = null; }
   if (!EXTRA_TOOL_KEYS.has(tab) && !(activeCustomTab && ctSubTool && EXTRA_TOOL_KEYS.has(ctSubTool.tool)) && window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
@@ -3490,6 +3537,8 @@ function render() {
     : tab === 'weather' ? weatherView()
     : tab === 'look' ? lookView()
     : tab === 'eslink' ? (window.ESMAIRO_LINK ? window.ESMAIRO_LINK.render(toolCtx()) : h('div', { class: 'empty' }, '—'))
+    : tab === 'esphone' ? (window.ESMAIRO_COMMS ? window.ESMAIRO_COMMS.renderPhone(toolCtx()) : h('div', { class: 'empty' }, '—'))
+    : tab === 'essms' ? (window.ESMAIRO_COMMS ? window.ESMAIRO_COMMS.renderSms(toolCtx()) : h('div', { class: 'empty' }, '—'))
     : (window.ESMAIRO_OFFICE && OFFICE_KEYS.has(tab)) ? window.ESMAIRO_OFFICE.renderApp(tab, toolCtx())
     : (window.ESMAIRO_TOOLS && EXTRA_TOOL_KEYS.has(tab)) ? window.ESMAIRO_TOOLS.renderTool(tab, toolCtx())
     : activeCustomTab ? customTabView(activeCustomTab)
@@ -3594,7 +3643,39 @@ if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
 if (boot && boot.pricing) PRICING = { ...DEFAULT_PRICING, ...boot.pricing };
-api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && (TOOL_KEYS.has(tab) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
+api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && ((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
+window.__esmairoHandleBack = () => {
+  try {
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return 'handled'; }
+    const cm = document.querySelector('.cm'); if (cm) { closeMenu(); return 'handled'; }
+    const ov = document.querySelector('.ov');
+    if (ov) {
+      const cancelBtn = ov.querySelector('[data-cancel], .ov-close, button.x');
+      if (cancelBtn) cancelBtn.click(); else ov.remove();
+      return 'handled';
+    }
+    if (document.body.classList.contains('mob-nav-open')) { document.body.classList.remove('mob-nav-open'); return 'handled'; }
+    if (monOpen) { monOpen = false; render(); return 'handled'; }
+    if (ctSubTool) { ctSubTool = null; render(); return 'handled'; }
+    if (TOOL_KEYS.has(tab)) {
+      if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
+      if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
+      if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
+      tab = 'tools'; q = ''; _lastTab = 'tools'; render();
+      return 'handled';
+    }
+    if (NAV_HIST.length > 0) {
+      const prev = NAV_HIST.pop();
+      if (prev && prev !== tab) { tab = prev; _lastTab = prev; render(); return 'handled'; }
+    }
+    if (tab !== 'home') { tab = 'home'; _lastTab = 'home'; render(); return 'handled'; }
+    const now = Date.now();
+    if (now - _backExitTs < 2000) return 'exit';
+    _backExitTs = now;
+    toast(t('exit_back_hint'));
+    return 'handled';
+  } catch { return 'exit'; }
+};
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
 api.onPricingChanged(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; });
 api.onMediaKey(act => {
