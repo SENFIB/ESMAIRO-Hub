@@ -153,6 +153,13 @@ class HubWebActivity : AppCompatActivity() {
     private var lastDiskCheckMs: Long = 0L
     private var lastDiskTotal: Long = 0L
     private var lastDiskFree: Long = 0L
+    private var lastNetRx: Long = -1L
+    private var lastNetTx: Long = -1L
+    private var lastNetMs: Long = 0L
+    private var lastIoDev: String = ""
+    private var lastIoRs: Long = -1L
+    private var lastIoWs: Long = -1L
+    private var lastIoMs: Long = 0L
     @Volatile private var thermalZonesScanned: Boolean = false
     private val cachedCpuThermalPaths = ArrayList<String>()
     private val cachedGpuThermalPaths = ArrayList<String>()
@@ -256,6 +263,17 @@ class HubWebActivity : AppCompatActivity() {
             }
         } catch (_: Exception) { }
         return out
+    }
+
+    private fun subToSlotMap(): Map<Int, Int> {
+        val m = mutableMapOf<Int, Int>()
+        try {
+            if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                val sm = getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
+                sm?.activeSubscriptionInfoList?.forEach { m[it.subscriptionId] = it.simSlotIndex }
+            }
+        } catch (_: Exception) { }
+        return m
     }
 
     private fun findPhoneAccountForSub(subId: Int): PhoneAccountHandle? {
@@ -1510,7 +1528,54 @@ class HubWebActivity : AppCompatActivity() {
                 out.put("cpuT", effCpuT ?: JSONObject.NULL)
                 out.put("overallT", overallT ?: JSONObject.NULL)
                 out.put("gpu", JSONObject().put("load", JSONObject.NULL).put("temp", effGpuT ?: JSONObject.NULL).put("vu", JSONObject.NULL).put("vt", JSONObject.NULL))
-                out.put("net", JSONObject.NULL)
+                // Network throughput: TrafficStats totals diffed over time (no permission needed)
+                try {
+                    val rx = android.net.TrafficStats.getTotalRxBytes()
+                    val tx = android.net.TrafficStats.getTotalTxBytes()
+                    if (rx >= 0 && tx >= 0) {
+                        val dtNet = (nowMs - lastNetMs) / 1000.0
+                        if (lastNetRx >= 0 && dtNet >= 0.5) {
+                            val dRate = ((rx - lastNetRx) / dtNet).toLong()
+                            val uRate = ((tx - lastNetTx) / dtNet).toLong()
+                            if (dRate >= 0 && uRate >= 0) out.put("net", JSONObject().put("d", dRate).put("u", uRate))
+                        }
+                        lastNetRx = rx; lastNetTx = tx; lastNetMs = nowMs
+                    }
+                } catch (_: Exception) { }
+                // Disk I/O rates from /proc/diskstats for the /data partition (best-effort)
+                try {
+                    if (lastIoDev.isEmpty()) {
+                        java.io.File("/proc/mounts").useLines { lines ->
+                            for (ln in lines) {
+                                val pp = ln.split(Regex("\\s+"))
+                                if (pp.size >= 2 && pp[1] == "/data") { lastIoDev = pp[0].substringAfterLast("/"); break }
+                            }
+                        }
+                        if (lastIoDev.isEmpty()) lastIoDev = "?"
+                    }
+                    val devName = lastIoDev
+                    if (devName != "?") {
+                        java.io.File("/proc/diskstats").useLines { lines ->
+                            for (ln in lines) {
+                                val pp = ln.split(Regex("\\s+"))
+                                if (pp.size > 9 && pp[2] == devName) {
+                                    val rs = pp[5].toLongOrNull() ?: -1L
+                                    val ws = pp[9].toLongOrNull() ?: -1L
+                                    if (rs >= 0 && ws >= 0) {
+                                        val dtIo = (nowMs - lastIoMs) / 1000.0
+                                        if (lastIoRs >= 0 && dtIo >= 0.5) {
+                                            val rr = ((rs - lastIoRs) * 512 / dtIo).toLong()
+                                            val wr = ((ws - lastIoWs) * 512 / dtIo).toLong()
+                                            if (rr >= 0 && wr >= 0) out.put("io", JSONObject().put("r", rr).put("w", wr))
+                                        }
+                                        lastIoRs = rs; lastIoWs = ws; lastIoMs = nowMs
+                                    }
+                                    break
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) { }
             } catch (_: Exception) { }
             return out.toString()
         }
@@ -1666,7 +1731,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 12000
                         conn.readTimeout = 25000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.16")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.17")
                         conn.setRequestProperty("Accept", "image/avif,image/webp,image/jpeg,image/png,*/*")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2419,21 +2484,24 @@ class HubWebActivity : AppCompatActivity() {
                 val arr = JSONArray()
                 try {
                     if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
-                        val proj = arrayOf(
+                        val base = arrayOf(
                             CallLog.Calls._ID,
                             CallLog.Calls.CACHED_NAME,
                             CallLog.Calls.NUMBER,
                             CallLog.Calls.TYPE,
                             CallLog.Calls.DATE,
-                            CallLog.Calls.DURATION
+                            CallLog.Calls.DURATION,
+                            CallLog.Calls.PHONE_ACCOUNT_ID
                         )
-                        contentResolver.query(
-                            CallLog.Calls.CONTENT_URI,
-                            proj,
-                            null,
-                            null,
-                            "${CallLog.Calls.DATE} DESC"
-                        )?.use { c ->
+                        val order = "${CallLog.Calls.DATE} DESC"
+                        var proj = base + arrayOf("subscription_id", "sim_slot_index")
+                        var cc: android.database.Cursor? = null
+                        try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null }
+                        if (cc == null) { proj = base; try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
+                        val slotMap = subToSlotMap()
+                        cc?.use { c ->
+                            val simIdx = proj.indexOf("subscription_id")
+                            val slotIdx = proj.indexOf("sim_slot_index")
                             while (c.moveToNext() && arr.length() < 400) {
                                 val id = c.getString(0) ?: ""
                                 val nm = c.getString(1) ?: ""
@@ -2441,7 +2509,12 @@ class HubWebActivity : AppCompatActivity() {
                                 val ty = c.getInt(3)
                                 val dt = c.getLong(4)
                                 val dur = c.getLong(5)
-                                arr.put(JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur))
+                                var subId = try { c.getString(6)?.toIntOrNull() ?: -1 } catch (_: Exception) { -1 }
+                                if (simIdx >= 0) { try { if (!c.isNull(simIdx)) { val v = c.getInt(simIdx); if (v > 0) subId = v } } catch (_: Exception) { } }
+                                var slot = -1
+                                if (slotIdx >= 0) { try { if (!c.isNull(slotIdx)) slot = c.getInt(slotIdx) } catch (_: Exception) { } }
+                                if (slot < 0 && subId > 0) slot = slotMap[subId] ?: -1
+                                arr.put(JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur).put("sim", subId).put("slot", slot))
                             }
                         }
                     }
@@ -2461,7 +2534,7 @@ class HubWebActivity : AppCompatActivity() {
                 val arr = JSONArray()
                 try {
                     if (checkSelfPermission(android.Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
-                        val proj = arrayOf(
+                        val base = arrayOf(
                             Telephony.Sms._ID,
                             Telephony.Sms.THREAD_ID,
                             Telephony.Sms.ADDRESS,
@@ -2470,14 +2543,18 @@ class HubWebActivity : AppCompatActivity() {
                             Telephony.Sms.TYPE,
                             Telephony.Sms.READ
                         )
-                        contentResolver.query(
-                            Telephony.Sms.CONTENT_URI,
-                            proj,
-                            null,
-                            null,
-                            "${Telephony.Sms.DATE} DESC"
-                        )?.use { c ->
+                        val order = "${Telephony.Sms.DATE} DESC"
+                        var proj = base + "subscription_id"
+                        var cc: android.database.Cursor? = null
+                        try { cc = contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null }
+                        if (cc == null) { proj = base; try { cc = contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
+                        val slotMap = subToSlotMap()
+                        cc?.use { c ->
+                            val simIdx = proj.indexOf("subscription_id")
                             while (c.moveToNext() && arr.length() < 1500) {
+                                var subId = -1
+                                if (simIdx >= 0) { try { if (!c.isNull(simIdx)) subId = c.getInt(simIdx) } catch (_: Exception) { } }
+                                val slot = if (subId > 0) (slotMap[subId] ?: -1) else -1
                                 arr.put(
                                     JSONObject()
                                         .put("id", c.getString(0) ?: "")
@@ -2487,6 +2564,8 @@ class HubWebActivity : AppCompatActivity() {
                                         .put("date", c.getLong(4))
                                         .put("type", c.getInt(5))
                                         .put("read", c.getInt(6) == 1)
+                                        .put("sim", subId)
+                                        .put("slot", slot)
                                 )
                             }
                         }
@@ -2876,11 +2955,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.16.0"
-            } catch (_: Exception) { "2.16.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.17.0"
+            } catch (_: Exception) { "2.17.0" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/2.16")
+                .put("ua", "ESMAIROHubAndroid/2.17")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -2933,7 +3012,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.16")
+                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.17")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()
