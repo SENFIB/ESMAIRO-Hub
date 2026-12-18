@@ -687,7 +687,7 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
     ];
     if (includeLicense) {
       files.push(LICENSE_FILE);
-      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
+      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now(), hardLock: false };
     }
     for (const f of files) {
       try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
@@ -1043,6 +1043,9 @@ const DEFAULT_PRICING = {
   network: 'TRC20',
   emailOrdersEnabled: true,
   usdtAutoEnabled: false,
+  purchasesEnabled: true,
+  trialMode: false,
+  trialDays: 3,
 };
 
 const loadPricing = () => { try { const j = JSON.parse(fs.readFileSync(PRICING_FILE, 'utf8')); return j && typeof j === 'object' ? { ...DEFAULT_PRICING, ...j } : { ...DEFAULT_PRICING }; } catch { return { ...DEFAULT_PRICING }; } };
@@ -1126,7 +1129,7 @@ const maskLicKey = k => {
   return s.slice(0, 8) + '••••-' + s.slice(-4);
 };
 
-let licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: 0 };
+let licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: 0, hardLock: false };
 
 const broadcastLicense = () => {
   try {
@@ -1204,33 +1207,50 @@ async function deactivateKey(key) {
   } finally { clearTimeout(tm); }
 }
 
+const LIC_GRACE_MS = 30 * 86400000;      // time-limited licenses must re-verify online every 30 days
+const LIC_TAMPER_MS = 26 * 3600000;      // clock rolled back more than 26h => untrusted, force online
+function licenseGrace(lic, now) {
+  if (!lic.expires) return { licensed: true, hardLock: false }; // unlimited (admin) never locks
+  const maxSeen = Number(lic.maxSeen) || 0;
+  const lastOnline = Number(lic.lastOnlineCheck) || now; // legacy files start their grace now
+  const tampered = maxSeen > 0 && now < maxSeen - LIC_TAMPER_MS;
+  const stale = now - lastOnline > LIC_GRACE_MS;
+  const expired = new Date(lic.expires).getTime() <= now;
+  if (tampered || stale) return { licensed: false, hardLock: true };
+  if (expired) return { licensed: false, hardLock: false };
+  return { licensed: true, hardLock: false };
+}
 async function refreshLicenseState() {
   const lic = loadLicense();
   if (!lic || !lic.valid || !lic.key) {
-    licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
+    licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now(), hardLock: false };
     broadcastLicense();
     return { ...licState, maxFreeApps: FREE_MAX_APPS };
   }
   const key = normalizeLicKey(lic.key);
   if (!isRealLicKey(key)) {
     clearLicenseFile();
-    licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
+    licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now(), hardLock: false };
     broadcastLicense();
     return { ...licState, maxFreeApps: FREE_MAX_APPS };
   }
   try {
     const res = await checkKey(key);
     if (res && res.ok) {
-      const updated = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: lic.activatedAt || Date.now() };
+      const now = Date.now();
+      const updated = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: lic.activatedAt || now, lastOnlineCheck: now, maxSeen: now };
       saveLicense(updated);
-      licState = { licensed: true, plan: updated.plan, expires: updated.expires, keyMasked: maskLicKey(key), checkedAt: Date.now() };
+      licState = { licensed: true, plan: updated.plan, expires: updated.expires, keyMasked: maskLicKey(key), checkedAt: now, hardLock: false };
     } else {
       clearLicenseFile();
-      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
+      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now(), hardLock: false };
     }
   } catch {
-    // Offline: trust previously verified license activation
-    licState = { licensed: true, plan: lic.plan || 'pro', expires: lic.expires || null, keyMasked: maskLicKey(key), checkedAt: Date.now(), offline: true };
+    // Offline: keep working inside the 30-day grace window — hard-lock when stale or clock tampered
+    const now = Date.now();
+    const g = licenseGrace(lic, now);
+    saveLicense({ ...lic, key, maxSeen: Math.max(Number(lic.maxSeen) || 0, now), lastOnlineCheck: Number(lic.lastOnlineCheck) || now });
+    licState = { licensed: g.licensed, plan: lic.plan || 'pro', expires: lic.expires || null, keyMasked: maskLicKey(key), checkedAt: now, offline: true, hardLock: g.hardLock };
   }
   broadcastLicense();
   return { ...licState, maxFreeApps: FREE_MAX_APPS };
@@ -1247,7 +1267,7 @@ ipcMain.handle('license:clear', async () => {
     try { await deactivateKey(normalizeLicKey(prev.key)); } catch {}
   }
   clearLicenseFile();
-  licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now() };
+  licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now(), hardLock: false };
   broadcastLicense();
   return { ok: true, status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
 });
@@ -1257,9 +1277,10 @@ ipcMain.handle('license:submit', async (_, key, reclaim = false) => {
   let res;
   try { res = await checkKey(key, Boolean(reclaim)); } catch { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
   if (res && res.ok) {
-    const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: Date.now() };
+    const nowSub = Date.now();
+    const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: nowSub, lastOnlineCheck: nowSub, maxSeen: nowSub };
     saveLicense(rec);
-    licState = { licensed: true, plan: rec.plan, expires: rec.expires, keyMasked: maskLicKey(key), checkedAt: Date.now() };
+    licState = { licensed: true, plan: rec.plan, expires: rec.expires, keyMasked: maskLicKey(key), checkedAt: nowSub, hardLock: false };
     broadcastLicense();
     if (licenseDone) licenseDone(true);
     return { ok: true, migrated: Boolean(res.migrated), reclaimed: Boolean(res.reclaimed), status: { ...licState, maxFreeApps: FREE_MAX_APPS } };
@@ -1276,6 +1297,7 @@ app.whenReady().then(async () => {
   hook(session.fromPartition('persist:sen-web'));
   hook(session.fromPartition('sen-private'));
   try { await refreshLicenseState(); } catch (e) { log('license check error: ' + e.message); }
+  setInterval(() => { try { refreshLicenseState(); } catch {} }, 24 * 3600000);
   refreshBranding().catch(() => {});
   create();
   // Register hardware keyboard media keys (Next/Prev/Play-Pause) reliably

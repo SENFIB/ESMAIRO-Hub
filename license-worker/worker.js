@@ -39,7 +39,7 @@
 //   3. Optional var: ALLOWED_ORIGINS (comma-separated origins, defaults to https://senfib.github.io)
 
 const SERVICE_NAME = "ESMAIRO Hub License";
-const SERVICE_VERSION = "2.6.0";
+const SERVICE_VERSION = "2.7.0";
 
 const LEGACY_UUID_RE = /^((win|and)-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HW_ID_RE = /^(win|and)-[0-9a-f]{32}$/i;
@@ -92,6 +92,9 @@ const DEFAULT_SETTINGS = {
   usdtTrc20Wallet: "",
   emailOrdersEnabled: true,
   usdtAutoEnabled: true,
+  purchasesEnabled: true,
+  trialMode: false,
+  trialDays: 3,
   updatedAt: null,
 };
 
@@ -388,6 +391,9 @@ async function readSettings(env) {
       usdtTrc20Wallet: isValidTrc20Wallet(w) ? w : "",
       emailOrdersEnabled: typeof stored.emailOrdersEnabled === "boolean" ? stored.emailOrdersEnabled : true,
       usdtAutoEnabled: typeof stored.usdtAutoEnabled === "boolean" ? stored.usdtAutoEnabled : true,
+      purchasesEnabled: typeof stored.purchasesEnabled === "boolean" ? stored.purchasesEnabled : true,
+      trialMode: typeof stored.trialMode === "boolean" ? stored.trialMode : false,
+      trialDays: normInt(stored.trialDays, 1, 30) ?? 3,
       updatedAt: typeof stored.updatedAt === "number" ? stored.updatedAt : null,
     };
   } catch {
@@ -1675,11 +1681,17 @@ async function handleUpdateSettings(request, env, cors) {
     }
     if (next.usdtTrc20Wallet !== w) { next.usdtTrc20Wallet = w; changed.push("usdtTrc20Wallet"); }
   }
-  for (const field of ["emailOrdersEnabled", "usdtAutoEnabled"]) {
+  for (const field of ["emailOrdersEnabled", "usdtAutoEnabled", "purchasesEnabled", "trialMode"]) {
     if (body[field] !== undefined) {
       if (typeof body[field] !== "boolean") return errJson(`${field} must be a boolean.`, "VALIDATION_ERROR", 400, cors);
       if (next[field] !== body[field]) { next[field] = body[field]; changed.push(field); }
     }
+  }
+  if (body.trialDays !== undefined) {
+    const d = Number(body.trialDays);
+    if (!Number.isFinite(d) || d < 1 || d > 30) return errJson("trialDays must be between 1 and 30.", "VALIDATION_ERROR", 400, cors);
+    const dd = Math.round(d);
+    if (next.trialDays !== dd) { next.trialDays = dd; changed.push("trialDays"); }
   }
 
   next.updatedAt = Date.now();
@@ -1947,6 +1959,9 @@ async function handleOrderFa(request, env, cors) {
   if (!settings.emailOrdersEnabled) {
     return errJson("سفارش ایمیلی موقتاً غیرفعال است.", "DISABLED", 503, cors);
   }
+  if (!settings.purchasesEnabled) {
+    return errJson("خرید موقتاً غیرفعال است. لطفاً بعداً تلاش کنید.", "PURCHASES_DISABLED", 503, cors);
+  }
   const email = String(body.email || "").trim().toLowerCase();
   if (!isValidEmail(email)) {
     return errJson("لطفاً یک آدرس ایمیل معتبر وارد کنید.", "VALIDATION_ERROR", 400, cors);
@@ -1985,7 +2000,7 @@ async function handleOrderFa(request, env, cors) {
 
   const amountToman = settings.pricesToman[String(months)];
   const fromAddr = (env.RESEND_FROM && String(env.RESEND_FROM).trim()) || "ESMAIRO Hub <onboarding@resend.dev>";
-  const subject = `سفارش لایسنس پرو ESMAIRO Hub - ${months} ماهه`;
+  const subject = `خرید اشتراک برنامه ESMAIRO Hub - ${months} ماهه`;
   const userNote = cleanMultilineText(body.note, 400);
   const textBody = [
     "درخواست جدید خرید لایسنس پرو ESMAIRO Hub",
@@ -2045,6 +2060,9 @@ async function handleOrderUsdtVerify(request, env, cors) {
   const settings = await readSettings(env);
   if (!settings.usdtAutoEnabled || !isValidTrc20Wallet(settings.usdtTrc20Wallet)) {
     return errJson("Automated USDT (TRC20) payment is not configured yet.", "USDT_NOT_CONFIGURED", 503, cors);
+  }
+  if (!settings.purchasesEnabled) {
+    return errJson("Purchases are temporarily disabled. Please try again later.", "PURCHASES_DISABLED", 503, cors);
   }
   const txid = String(body.txid || "").trim().toLowerCase();
   if (!isValidTxId(txid)) {
@@ -2226,6 +2244,9 @@ export default {
               network: "TRC20",
               emailOrdersEnabled: Boolean(settings.emailOrdersEnabled),
               usdtAutoEnabled: Boolean(settings.usdtAutoEnabled && isValidTrc20Wallet(settings.usdtTrc20Wallet)),
+              purchasesEnabled: Boolean(settings.purchasesEnabled),
+              trialMode: Boolean(settings.trialMode),
+              trialDays: Math.max(1, Math.min(30, Number(settings.trialDays) || 3)),
             },
             updatedAt: settings.updatedAt,
           },

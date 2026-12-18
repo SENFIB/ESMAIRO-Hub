@@ -122,6 +122,9 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
     });
     const emailOrdersSw = makeSwitch(s.emailOrdersEnabled !== false, t('setEmailOrdersEn'));
     const usdtAutoSw = makeSwitch(s.usdtAutoEnabled !== false, t('setUsdtAutoEn'));
+    const purchasesSw = makeSwitch(s.purchasesEnabled !== false, t('setPurchEn'));
+    const trialSw = makeSwitch(s.trialMode === true, t('setTrialEn'));
+    const trialDaysIn = h('input', { type: 'number', min: 1, max: 30, class: 'input tabular', value: String(s.trialDays || 3) });
 
     // Allowed plans editor
     const tagsWrap = h('div', { class: 'tag-list' });
@@ -201,6 +204,9 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
           usdtTrc20Wallet: usdtWalletIn.value.trim(),
           emailOrdersEnabled: emailOrdersSw.inp.checked,
           usdtAutoEnabled: usdtAutoSw.inp.checked,
+          purchasesEnabled: purchasesSw.inp.checked,
+          trialMode: trialSw.inp.checked,
+          trialDays: Number(trialDaysIn.value) || 3,
         };
 
         saveBtn.disabled = true;
@@ -332,6 +338,24 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
             h('div', { class: 'switch-desc' }, t('setUsdtAutoDesc'))
           ),
           usdtAutoSw.wrap
+        ),
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'switch-info' },
+            h('div', { class: 'switch-title' }, t('setPurchEn')),
+            h('div', { class: 'switch-desc' }, t('setPurchDesc'))
+          ),
+          purchasesSw.wrap
+        ),
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'switch-info' },
+            h('div', { class: 'switch-title' }, t('setTrialEn')),
+            h('div', { class: 'switch-desc' }, t('setTrialDesc'))
+          ),
+          trialSw.wrap
+        ),
+        h('div', { class: 'field', style: 'max-width:220px' },
+          h('label', {}, t('setTrialDays')),
+          trialDaysIn
         )
       ),
 

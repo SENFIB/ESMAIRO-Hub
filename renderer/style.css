@@ -6,11 +6,11 @@
 @font-face{font-family:'Estedad';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/estedad-arabic-500-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
 @font-face{font-family:'Estedad';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/estedad-arabic-600-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
 @font-face{font-family:'Estedad';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/estedad-arabic-700-normal.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
-:root{--bg:#f1f5fb;--pn:#ffffff;--tx:#0f172a;--mu:#5a6a85;--bd:#d6e0ef;--ac:#2563eb;--hv:color-mix(in srgb,var(--ac) 12%,var(--pn));--sh:0 6px 22px rgba(2,6,23,.09);--r:14px;--pa:78%;--bl:14px;--fz:1;--actx:#ffffff}
-[data-t=dark]{--bg:#070d19;--pn:#0e1628;--tx:#eff4ff;--mu:#8ea0c0;--bd:rgba(148,163,184,.18);--sh:0 10px 30px rgba(2,6,23,.42)}
+:root{--bg:#f2f5fb;--pn:#ffffff;--tx:#0f172a;--mu:#5b6b86;--bd:rgba(15,23,42,.11);--ac:#2563eb;--hv:color-mix(in srgb,var(--ac) 12%,var(--pn));--sh:0 1px 2px rgba(2,6,23,.05),0 12px 32px -12px rgba(2,6,23,.18);--r:14px;--pa:78%;--bl:14px;--fz:1;--actx:#ffffff}
+[data-t=dark]{--bg:#070d19;--pn:#0e1628;--tx:#eff4ff;--mu:#8ea0c0;--bd:rgba(148,163,184,.16);--sh:0 1px 2px rgba(0,0,0,.32),0 16px 40px -16px rgba(0,0,0,.5)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font:calc(14px*var(--fz)) 'Estedad','Segoe UI',Tahoma,sans-serif;background:var(--bg);background-attachment:fixed;color:var(--tx);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{font:calc(14px*var(--fz)) -apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,'Estedad',Tahoma,sans-serif;background:var(--bg);background-attachment:fixed;color:var(--tx);overflow:hidden;-webkit-font-smoothing:antialiased}
 /* ===== Flagship Zero-CPU Pure-CSS Launcher Wallpapers ===== */
 :root[data-wp=aurora][data-t=dark] body,:root:not([data-wp])[data-t=dark] body{
   background:
@@ -180,7 +180,7 @@ nav{background:color-mix(in srgb,var(--pn) var(--pa),transparent);backdrop-filte
 nav.mini{width:62px}nav.mini .l{display:none}
 nav button{display:flex;gap:12px;align-items:center;border:1px solid transparent;background:transparent;box-shadow:none;backdrop-filter:none;color:var(--tx);padding:9px 12px;border-radius:10px;font:inherit;cursor:pointer;text-align:start;white-space:nowrap}
 nav button:hover{background:var(--hv);box-shadow:none;transform:none;border-color:transparent}
-nav button.on{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 68%,#fff),var(--ac));color:var(--actx)}
+nav button.on{background:color-mix(in srgb,var(--ac) 15%,var(--pn));color:var(--ac);font-weight:650;border-color:color-mix(in srgb,var(--ac) 32%,transparent);box-shadow:none}
 main{overflow-y:auto;overflow-x:hidden;padding:18px;min-width:0;max-width:100%}
 button,select,input{font:inherit;color:var(--tx);background:var(--pn);border:1px solid var(--bd);border-radius:calc(var(--r)*.7);padding:6px 10px}
 input,select{border-radius:var(--r)}
@@ -1045,3 +1045,75 @@ html.is-android .vw video{
 
 
 
+
+/* ===== v2.16 · iOS-grade polish, auto-theme, calendar & lock components ===== */
+.plan-card{transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.plan-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--ac) 55%,var(--bd))}
+.plan-card.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 35%,transparent),var(--sh)}
+
+/* header language pill (label = current language name, click cycles) */
+.lang-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.2px;background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);box-shadow:none;backdrop-filter:none;transition:background .15s,transform .15s,border-color .15s,box-shadow .15s}
+.lang-pill:hover{transform:translateY(-1px);background:color-mix(in srgb,var(--ac) 20%,transparent);box-shadow:0 4px 12px color-mix(in srgb,var(--ac) 30%,transparent)}
+.lang-pill:active{transform:scale(.96)}
+.lang-pill .lp-ic{display:inline-flex;align-items:center;opacity:.9}
+
+/* full-screen offline license lock (30-day online verification) */
+.hardlock{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.hardlock-card{max-width:430px;width:100%;text-align:center;background:var(--pn);border:1px solid var(--bd);border-radius:calc(var(--r)*1.4);padding:34px 26px;box-shadow:var(--sh)}
+.hardlock-card .hl-ic{font-size:44px;margin-bottom:10px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
+.hardlock-card h2{margin:0 0 10px;font-size:19px}
+.hardlock-card p{margin:0 0 18px;color:var(--mu);font-size:13.5px;line-height:1.7}
+.hardlock-card button{width:100%;padding:11px 14px;font-weight:700;border-radius:12px}
+
+/* calendar month grid (Gregorian / Jalali / Hijri) */
+.cal-box{display:flex;flex-direction:column;gap:10px}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cal-nav b{flex:1;text-align:center;font-size:15px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal-grid .cw{font-size:11px;font-weight:700;color:var(--mu);text-align:center;padding:2px 0;user-select:none}
+.cal-grid .cd{aspect-ratio:1;min-height:36px;border-radius:11px;border:1px solid var(--bd);background:color-mix(in srgb,var(--pn) 88%,transparent);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:none;transition:background .12s,border-color .12s,transform .12s}
+.cal-grid .cd:hover{border-color:var(--ac);transform:translateY(-1px);box-shadow:none}
+.cal-grid .cd:active{transform:scale(.94)}
+.cal-grid .cd.dim{opacity:.38}
+.cal-grid .cd.today{border-color:var(--ac);font-weight:800;color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.cal-grid .cd.on{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 78%,#fff),var(--ac));color:#fff;border-color:transparent;font-weight:700;box-shadow:0 4px 10px color-mix(in srgb,var(--ac) 35%,transparent)}
+
+/* iOS-style switches everywhere checkboxes are used */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:99px;background:color-mix(in srgb,var(--mu) 45%,transparent);border:none;padding:0;position:relative;cursor:pointer;flex:none;vertical-align:middle;transition:background .18s ease}
+input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s ease}
+input[type=checkbox]:checked{background:var(--ac)}
+input[type=checkbox]:checked::after{transform:translateX(18px)}
+[dir=rtl] input[type=checkbox]:checked::after{transform:translateX(-18px)}
+input[type=checkbox]:focus-visible{outline:2px solid color-mix(in srgb,var(--ac) 60%,transparent);outline-offset:2px}
+
+/* focus rings, selection color, reduced motion */
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid color-mix(in srgb,var(--ac) 65%,transparent);outline-offset:2px}
+::selection{background:color-mix(in srgb,var(--ac) 30%,transparent)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* verdant nature wallpaper (default) — dark & light */
+:root[data-wp=verdant][data-t=dark] body{
+  background:
+    radial-gradient(1100px 620px at 12% -10%, rgba(74,222,128,.20), transparent 58%),
+    radial-gradient(940px 560px at 92% 106%, rgba(16,185,129,.16), transparent 58%),
+    radial-gradient(rgba(134,239,172,.06) 1px, transparent 1px),
+    linear-gradient(160deg,#04120b 0%,#0b3d24 52%,#031a10 100%);
+  background-size:auto,auto,28px 28px,auto;
+  background-attachment:fixed;
+}
+:root[data-wp=verdant][data-t=light] body{
+  background:
+    radial-gradient(1100px 560px at 8% -10%, rgba(34,197,94,.18), transparent 58%),
+    radial-gradient(960px 520px at 94% 6%, rgba(16,185,129,.14), transparent 56%),
+    radial-gradient(rgba(15,23,42,.045) 1px, transparent 1px),
+    linear-gradient(165deg,#f2fbf4 0%,#e7f6ec 55%,#f0faf3 100%);
+  background-size:auto,auto,28px 28px,auto;
+  background-attachment:fixed;
+}
+
+/* mobile header polish (no layout-rule changes) */
+@media (max-width:780px){
+  header{gap:8px;padding:0 10px}
+  .lang-pill{padding:5px 9px;font-size:11.5px;gap:5px}
+  .hardlock-card{padding:28px 20px}
+}
