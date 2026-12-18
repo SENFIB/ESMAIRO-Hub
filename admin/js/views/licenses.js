@@ -37,6 +37,7 @@ export function createLicensesView({ onUpdated }) {
     items: [],
     total: 0,
     totalPages: 1,
+    selected: new Set(),
   };
 
   let exportMenuOpen = false;
@@ -150,8 +151,41 @@ export function createLicensesView({ onUpdated }) {
   );
 
   const listCard = h('section', { class: 'card' });
+  const bulkCount = h('span', { style: 'font-size:13px;font-weight:600' });
+  const bulkBar = h('div', { class: 'card', style: 'display:none;align-items:center;gap:12px;flex-wrap:wrap' },
+    bulkCount,
+    h('button', { type: 'button', class: 'btn btn-danger', onclick: deleteSelected }, icon('trash', 'icon-xs'), t('deleteSelected'))
+  );
   container.appendChild(toolbarCard);
+  container.appendChild(bulkBar);
   container.appendChild(listCard);
+
+  function syncBulk() {
+    const n = state.selected.size;
+    bulkBar.style.display = n ? 'flex' : 'none';
+    bulkCount.textContent = t('selectedCount', { n });
+  }
+
+  async function deleteSelected() {
+    const keys = [...state.selected];
+    if (!keys.length) return;
+    const ok = await confirmDialog({
+      title: t('deleteSelected'),
+      message: t('deleteSelectedMsg', { count: keys.length }),
+      confirmLabel: t('deleteSelected'),
+      danger: true,
+    });
+    if (!ok) return;
+    let done = 0;
+    for (const k of keys) {
+      try { const r = await deleteKey(k); if (r && r.ok) done++; } catch {}
+    }
+    state.selected.clear();
+    syncBulk();
+    toast(t('deletedBulk', { n: done }), 'ok');
+    if (onUpdated) onUpdated(Date.now());
+    await load();
+  }
 
   function syncPlanOptions() {
     clear(planSelect);
@@ -193,6 +227,14 @@ export function createLicensesView({ onUpdated }) {
         onclick: () => openDetailDrawer(item.key),
         onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetailDrawer(item.key); } },
       },
+        h('td', { onclick: e => e.stopPropagation() },
+          h('input', {
+            type: 'checkbox',
+            'aria-label': t('colSelect'),
+            checked: state.selected.has(item.key),
+            onchange: () => { if (state.selected.has(item.key)) state.selected.delete(item.key); else state.selected.add(item.key); syncBulk(); },
+          })
+        ),
         h('td', {},
           h('div', { class: 'key-cell' },
             h('span', { class: 'key-text' }, item.key),
@@ -230,6 +272,17 @@ export function createLicensesView({ onUpdated }) {
       h('table', { class: 'table' },
         h('thead', {},
           h('tr', {},
+            h('th', {}, h('input', {
+            type: 'checkbox',
+            'aria-label': t('selectAllPage'),
+            checked: state.items.length > 0 && state.items.every(it => state.selected.has(it.key)),
+            onchange: e => {
+              const on = e.target.checked;
+              state.items.forEach(it => { if (on) state.selected.add(it.key); else state.selected.delete(it.key); });
+              listCard.querySelectorAll('tbody input[type="checkbox"]').forEach(b => { b.checked = on; });
+              syncBulk();
+            },
+          })),
             h('th', {}, t('colKey')),
             h('th', {}, t('colHolder')),
             h('th', {}, t('colPlan')),

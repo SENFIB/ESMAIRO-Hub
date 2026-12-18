@@ -870,9 +870,50 @@
       ));
     }
 
-    // 6. Jalali / Gregorian / Hijri Calendar & Age Calculator
+    // 6. Jalali / Gregorian / Hijri Calendar (month grid, system selector) & Date Converter
     if (k === 'calendar') {
       const now = new Date();
+      const gregUtc = (y, m, d) => new Date(Date.UTC(y, m - 1, d, 12));
+      const todayUtc = gregUtc(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      let sys = lang === 'en' ? 'gregory' : lang === 'ar' ? 'islamic-umalqura' : 'persian';
+      let view = 'cal';
+      let selDate = todayUtc;
+      const CAL_OPTS = [
+        ['gregory', L('Gregorian (میلادی)', 'میلادی', 'ميلادي')],
+        ['persian', L('Solar Hijri (شمسی)', 'هجری شمسی', 'الشمسي')],
+        ['islamic-umalqura', L('Lunar Hijri (قمری)', 'هجری قمری', 'الهجري')]
+      ];
+      const localeOf = () => lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar-SA' : 'en-US';
+      const partsOf = (date, cal) => {
+        const ps = new Intl.DateTimeFormat('en-u-ca-' + cal, { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' }).formatToParts(date);
+        const o = {};
+        for (const pp of ps) if (pp.type !== 'literal') o[pp.type] = Number(pp.value);
+        return o;
+      };
+      const firstOfMonth = d0 => {
+        let d = new Date(d0.getTime());
+        const p0 = partsOf(d, sys);
+        for (let i = 0; i < 80; i++) {
+          const prev = new Date(d.getTime() - 86400000);
+          const p = partsOf(prev, sys);
+          if (p.month !== p0.month || p.year !== p0.year) return d;
+          d = prev;
+        }
+        return d;
+      };
+      const stepMonth = (d0, dir) => {
+        const p0 = partsOf(d0, sys);
+        let d = new Date(d0.getTime());
+        for (let i = 0; i < 80; i++) {
+          d = new Date(d.getTime() + dir * 86400000);
+          const p = partsOf(d, sys);
+          if (p.month !== p0.month || p.year !== p0.year) return d;
+        }
+        return d0;
+      };
+      let anchor = firstOfMonth(todayUtc);
+
+      // --- date converter subtree ---
       const [njy, njm, njd] = g2j(now.getFullYear(), now.getMonth() + 1, now.getDate());
       const modeSel = sel([['g2', L('Gregorian → Jalali & Hijri', 'میلادی ← شمسی و قمری', 'ميلادي ← شمسي وهجري')], ['j2', L('Jalali → Gregorian & Hijri', 'شمسی ← میلادی و قمری', 'شمسي ← ميلادي وهجري')]], 'g2', () => { if (modeSel.value === 'j2') { yIn.value = njy; mIn.value = njm; dIn.value = njd; } else { yIn.value = now.getFullYear(); mIn.value = now.getMonth() + 1; dIn.value = now.getDate(); } calc(); });
       const yIn = h('input', { type: 'number', value: String(now.getFullYear()), style: 'width:90px', dir: 'ltr' });
@@ -893,15 +934,70 @@
         out.replaceChildren(
           h('div', {}, `${L('Gregorian', 'میلادی', 'ميلادي')}: ${g[0]}-${pad(g[1])}-${pad(g[2])}`),
           h('div', {}, `${L('Jalali (Solar Hijri)', 'شمسی (هجری خورشیدی)', 'الشمسي')}: ${j[0]}/${pad(j[1])}/${pad(j[2])}`),
-          h('div', {}, `${L('Islamic Hijri (approx.)', 'قمری (تقریبی)', 'الهجري (تقريبي)')}: ${hi[0]}/${pad(hi[1])}/${pad(hi[2])}`),
+          h('div', {}, `${L('Islamic Hijri (approx.)', 'هجری قمری (تقریبی)', 'الهجري (تقريبي)')}: ${hi[0]}/${pad(hi[1])}/${pad(hi[2])}`),
           h('small', { class: 'mu' }, `${wd} · ${Math.abs(diffDays)} ${L('days from today', 'روز فاصله تا امروز', 'يوم عن اليوم')}${diffDays > 0 ? ` (~${(diffDays / 365.2425).toFixed(1)} ${L('yrs', 'سال', 'سنة')})` : ''}`)
         );
       };
       [yIn, mIn, dIn].forEach(el => { el.oninput = calc; });
       calc();
-      return wrap(card(L('Date Converter & Age Calculator', 'تبدیل تاریخ شمسی/میلادی/قمری و محاسبه سن', 'محوّل التاريخ وحاسبة العمر'),
-        row(modeSel), row(L('Year', 'سال', 'السنة'), yIn, L('Month', 'ماه', 'الشهر'), mIn, L('Day', 'روز', 'اليوم'), dIn), out
-      ));
+      const convBox = h('div', { class: 'frm' }, row(modeSel), row(L('Year', 'سال', 'السنة'), yIn, L('Month', 'ماه', 'الشهر'), mIn, L('Day', 'روز', 'اليوم'), dIn), out);
+
+      // --- month grid subtree ---
+      const calLabel = h('b', { style: 'font-size:15px' });
+      const cells = h('div', { class: 'cal-grid' });
+      const detail = h('div', { class: 'ut-out', style: 'font-size:14px;line-height:1.9;margin-top:6px' });
+      const paintDetail = () => {
+        const loc = localeOf();
+        const f = c => new Intl.DateTimeFormat(loc, { calendar: c, year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' }).format(selDate);
+        const wd = new Intl.DateTimeFormat(loc, { weekday: 'long', timeZone: 'UTC' }).format(selDate);
+        detail.replaceChildren(
+          h('div', { style: 'font-weight:700' }, wd),
+          h('div', {}, L('Gregorian', 'میلادی', 'ميلادي') + ': ' + f('gregory')),
+          h('div', {}, L('Solar Hijri (Jalali)', 'شمسی (هجری خورشیدی)', 'الشمسي') + ': ' + f('persian')),
+          h('div', {}, L('Lunar Hijri', 'هجری قمری', 'الهجري') + ': ' + f('islamic-umalqura'))
+        );
+      };
+      const paintGrid = () => {
+        const loc = localeOf();
+        const calFmt = new Intl.DateTimeFormat(loc, { calendar: sys, month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const wdFmt = new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'UTC' });
+        const dayFmt = new Intl.DateTimeFormat(loc, { calendar: sys, day: 'numeric', timeZone: 'UTC' });
+        calLabel.textContent = calFmt.format(anchor);
+        const p1 = partsOf(anchor, sys);
+        const pT = partsOf(todayUtc, sys);
+        const pS = partsOf(selDate, sys);
+        const weekStart = lang === 'en' ? 0 : 6;
+        const lead = (anchor.getUTCDay() - weekStart + 7) % 7;
+        const wk = [];
+        for (let i = 0; i < 7; i++) {
+          wk.push(h('div', { class: 'cw' }, wdFmt.format(new Date(Date.UTC(2024, 0, 7 + weekStart + i, 12)))));
+        }
+        const btns = [];
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(anchor.getTime() + (i - lead) * 86400000);
+          const p = partsOf(d, sys);
+          const inM = p.month === p1.month && p.year === p1.year;
+          const isT = p.day === pT.day && p.month === pT.month && p.year === pT.year;
+          const isS = p.day === pS.day && p.month === pS.month && p.year === pS.year;
+          const cls = 'cd' + (inM ? '' : ' dim') + (isT ? ' today' : '') + (isS ? ' on' : '');
+          btns.push(h('button', { type: 'button', class: cls, onclick: () => { selDate = d; if (!inM) anchor = firstOfMonth(d); paintGrid(); } }, dayFmt.format(d)));
+        }
+        cells.replaceChildren(...wk, ...btns);
+        paintDetail();
+      };
+      const sysSel = sel(CAL_OPTS, sys, v => { sys = v; anchor = firstOfMonth(todayUtc); selDate = todayUtc; paintGrid(); });
+      const navBar = h('div', { class: 'cal-nav' },
+        btn('‹', () => { anchor = stepMonth(anchor, -1); paintGrid(); }, 'rb'),
+        calLabel,
+        btn('›', () => { anchor = stepMonth(anchor, 1); paintGrid(); }, 'rb'),
+        btn(L('Today', 'امروز', 'اليوم'), () => { anchor = firstOfMonth(todayUtc); selDate = todayUtc; paintGrid(); }, 'rb')
+      );
+      const gridBox = h('div', { class: 'cal-box' }, row(L('Show', 'نمایش', 'عرض'), sysSel), navBar, cells, detail);
+      const host = h('div', {});
+      const viewSel = sel([['cal', L('Calendar', 'تقویم', 'التقويم')], ['conv', L('Date converter', 'مبدّل تاریخ', 'محوّل التاريخ')]], 'cal', v => { view = v; host.replaceChildren(v === 'cal' ? gridBox : convBox); if (v === 'cal') paintGrid(); });
+      host.replaceChildren(gridBox);
+      paintGrid();
+      return wrap(card(L('Calendar & Date Converter', 'تقویم و مبدّل تاریخ', 'التقويم ومحوّل التاريخ'), row(viewSel), host));
     }
 
     // 7. Quick Notes

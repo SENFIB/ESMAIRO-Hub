@@ -23,6 +23,10 @@ object LicenseStore {
     private const val DEVICE_ID = "device_id"
     private const val LEGACY_DEVICE_ID = "legacy_device_id"
     private const val HUB_STATE = "hub_web_state"
+    private const val LAST_ONLINE = "last_online"
+    private const val MAX_SEEN = "max_seen"
+    private const val GRACE_MS = 30L * 86400000L   // time-limited licenses re-verify online every 30 days
+    private const val TAMPER_MS = 26L * 3600000L   // clock rolled back >26h => untrusted, force online
 
     private fun sha256Hex(s: String): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
@@ -102,9 +106,59 @@ object LicenseStore {
         val ed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, norm)
             .putBoolean(VALID, true)
+            .putLong(LAST_ONLINE, System.currentTimeMillis())
         if (plan != null) ed.putString(PLAN, plan) else ed.remove(PLAN)
         if (expires != null) ed.putString(EXPIRES, expires) else ed.remove(EXPIRES)
         ed.apply()
+        touchSeen(context)
+    }
+
+    /** Highest wall-clock time ever observed — rolling the clock back past this trips tamper mode. */
+    fun touchSeen(context: Context) {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (p.getLong(MAX_SEEN, 0L) < now) p.edit().putLong(MAX_SEEN, now).apply()
+    }
+
+    data class Grace(val licensed: Boolean, val hardLock: Boolean)
+
+    /**
+     * Offline grace policy (mirrors desktop):
+     *  - unlimited licenses (no expiry) never lock;
+     *  - time-limited licenses must re-verify online every 30 days;
+     *  - a clock rolled back >26h is untrusted => hard lock until an online check succeeds.
+     */
+    fun evaluateGrace(context: Context): Grace {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (p.getLong(MAX_SEEN, 0L) < now) p.edit().putLong(MAX_SEEN, now).apply()
+        if (loadKey(context) == null) return Grace(false, false)
+        val expires = loadExpires(context)
+        if (expires.isNullOrEmpty()) return Grace(true, false) // unlimited — never locks
+        var lastOnline = p.getLong(LAST_ONLINE, 0L)
+        if (lastOnline <= 0L) { // legacy install upgrading to v2.16: start the grace window now
+            lastOnline = now
+            p.edit().putLong(LAST_ONLINE, now).apply()
+        }
+        val maxSeen = p.getLong(MAX_SEEN, 0L)
+        val tampered = maxSeen > 0 && now < maxSeen - TAMPER_MS
+        val stale = now - lastOnline > GRACE_MS
+        val expMs = try { java.time.Instant.parse(expires).toEpochMilli() } catch (_: Exception) { 0L }
+        val expired = expMs in 1..now
+        return when {
+            tampered || stale -> Grace(false, true)
+            expired -> Grace(false, false)
+            else -> Grace(true, false)
+        }
+    }
+
+    /** Online re-validation (boot + manual refresh). Never throws. */
+    fun revalidate(context: Context) {
+        touchSeen(context)
+        val key = loadKey(context) ?: return
+        val res = WorkerApi.checkKey(key, getDeviceId(context), getLegacyDeviceId(context), false)
+        if (res.ok) save(context, key, res.plan, res.expires)
+        else if (!res.networkError) clearLicense(context)
     }
 
     fun loadKey(context: Context): String? {

@@ -13,7 +13,8 @@
     ['crimson', 'linear-gradient(145deg,#0d0507,#450a0a 54%,#f43f5e)'],
     ['dune', 'linear-gradient(155deg,#1c1208,#78350f 55%,#f59e0b)'],
     ['sakura', 'linear-gradient(155deg,#170a1c,#581c4f 52%,#f472b6)'],
-    ['frost', 'linear-gradient(135deg,#eef5ff,#cfe4ff 55%,#d1fae5)']
+    ['frost', 'linear-gradient(135deg,#eef5ff,#cfe4ff 55%,#d1fae5)'],
+    ['verdant', 'linear-gradient(150deg,#04120b,#0b3d24 55%,#4ade80)']
   ];
 
   const CATS = [
@@ -104,7 +105,8 @@
       crimson: ['Crimson Noir', 'یاقوت سرخ تاریک', 'أحمر قرمزي'],
       dune: ['Desert Gold', 'طلای کویر', 'ذهب الصحراء'],
       sakura: ['Tokyo Twilight', 'غروب توکیو', 'شفق طوكيو'],
-      frost: ['Daylight Frost', 'یخی روشن', 'جليدي نهاري']
+      frost: ['Daylight Frost', 'یخی روشن', 'جليدي نهاري'],
+      verdant: ['Verdant Forest', 'طبیعت سرسبز', 'غابة خضراء']
     }
   };
 
@@ -122,8 +124,8 @@
     if (!L || typeof L !== 'object') return {};
     if (!L.wpCfg || typeof L.wpCfg !== 'object') {
       L.wpCfg = {
-        mode: 'preset', // 'preset' | 'auto' | 'fixed'
-        cats: ['cars', 'nature'],
+        mode: 'auto', // 'preset' | 'auto' | 'fixed'  — default: online daily nature wallpaper
+        cats: ['nature'],
         custom: [],
         catIdx: 0,
         intervalVal: 1,
@@ -139,6 +141,13 @@
       };
     }
     const c = L.wpCfg;
+    // v2.16: untouched installs (old preset default, never fetched/uploaded) move to online nature
+    if (c.mode === 'preset' && !c.lastAt && !c.imgUrl && c.catIdx === 0 &&
+        Array.isArray(c.cats) && c.cats.length === 2 && c.cats[0] === 'cars' && c.cats[1] === 'nature' &&
+        (!Array.isArray(c.custom) || !c.custom.length)) {
+      c.mode = 'auto';
+      c.cats = ['nature'];
+    }
     if (!['preset', 'auto', 'fixed'].includes(c.mode)) c.mode = 'preset';
     if (!Array.isArray(c.cats)) c.cats = ['nature'];
     if (!Array.isArray(c.custom)) c.custom = [];

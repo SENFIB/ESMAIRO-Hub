@@ -439,11 +439,13 @@ class HubWebActivity : AppCompatActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var monRunning = false
+    @Volatile
+    private var monIntervalMs = 30000L
     private val monRunnable = object : Runnable {
         override fun run() {
             if (!monRunning) return
             pushTelemetry()
-            mainHandler.postDelayed(this, 8000L)
+            mainHandler.postDelayed(this, monIntervalMs)
         }
     }
 
@@ -973,6 +975,9 @@ class HubWebActivity : AppCompatActivity() {
         // Warm installed apps cache on background thread so JS startup is instant (<1ms)
         preloadInstalledAppsAsync()
 
+        // v2.16: re-validate stored license online on boot (30-day grace / clock-tamper policy)
+        Thread { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }.start()
+
         val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
         mountWebView(if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" else BASE_URL)
     }
@@ -1244,6 +1249,23 @@ class HubWebActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try {
+            val extraTab = intent.getStringExtra(EXTRA_TAB)
+            val isHome = intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == Intent.ACTION_MAIN
+            when {
+                !extraTab.isNullOrBlank() -> webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoOpenTab&&window.__esmairoOpenTab(${JSONObject.quote(extraTab)});", null)
+                }
+                isHome -> webView?.post {
+                    webView?.evaluateJavascript("window.__esmairoGoHome&&window.__esmairoGoHome();", null)
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE || level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
@@ -1402,7 +1424,7 @@ class HubWebActivity : AppCompatActivity() {
                 val rawBatTemp: Double? = if (batTempRaw != Int.MIN_VALUE && batTempRaw in 50..850) batTempRaw / 10.0 else null
                 if (rawBatTemp != null) lastGoodBattTemp = rawBatTemp
                 val batTemp: Double? = rawBatTemp ?: lastGoodBattTemp
-                if (lastAppRamBytes == 0L || nowMs - lastPssCheckMs > 20000L) {
+                if (lastAppRamBytes == 0L || nowMs - lastPssCheckMs > 60000L) {
                     try {
                         val memInfo = Debug.MemoryInfo()
                         Debug.getMemoryInfo(memInfo)
@@ -1644,7 +1666,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 12000
                         conn.readTimeout = 25000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.15")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.16")
                         conn.setRequestProperty("Accept", "image/avif,image/webp,image/jpeg,image/png,*/*")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -1899,7 +1921,7 @@ class HubWebActivity : AppCompatActivity() {
       if (p) B.launchTarget(String(p));
       return okP({ ok: true });
     },
-    licenseStatus: () => okP(parse(B.getLicenseJson(), { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 })),
+    licenseStatus: (force) => okP(parse(force ? B.refreshLicense() : B.getLicenseJson(), { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 })),
     licenseSubmit: (k, rec) => okP(parse(B.submitLicense(String(k || ''), Boolean(rec)), { ok: false, error: 'Error' })),
     licenseClear: () => okP(parse(B.clearLicense(), { ok: true })),
     factoryReset: (o) => okP(parse(B.factoryReset(Boolean(o && o.includeLicense)), { ok: true })),
@@ -1921,7 +1943,7 @@ class HubWebActivity : AppCompatActivity() {
     gStatus: () => okP({ has: false, email: '' }),
     monStatic: () => okP(parse(B.getMonStaticJson(), {})),
     monLive: () => okP(parse(B.getMonLiveJson(), null)),
-    monCfg: () => okP(true),
+    monCfg: (ms) => { try { B.setMonInterval(Math.max(5000, Number(ms) || 30000)); } catch {} return okP(true); },
     launcherGetMode: () => okP({ mode: B.isDefaultHomeLauncher() ? 'shell' : 'app', isDefault: Boolean(B.isDefaultHomeLauncher()), platform: 'android' }),
     launcherSetMode: () => { try { B.openHomeSettings(); } catch {} return okP({ ok: true }); },
     openNavSettings: () => { try { B.openNavSettings(); } catch {} return okP(true); },
@@ -2820,15 +2842,29 @@ class HubWebActivity : AppCompatActivity() {
         fun getLicenseJson(): String {
             val ctx = this@HubWebActivity
             val key = LicenseStore.loadKey(ctx)
-            val licensed = key != null
+            val g = LicenseStore.evaluateGrace(ctx)
             return JSONObject()
-                .put("licensed", licensed)
-                .put("plan", if (licensed) LicenseStore.loadPlan(ctx) else JSONObject.NULL)
+                .put("licensed", g.licensed)
+                .put("hardLock", g.hardLock)
+                .put("plan", if (g.licensed) LicenseStore.loadPlan(ctx) else JSONObject.NULL)
                 .put("expires", LicenseStore.loadExpires(ctx) ?: JSONObject.NULL)
-                .put("keyMasked", if (licensed) LicenseStore.maskKey(key) else "")
+                .put("keyMasked", if (key != null) LicenseStore.maskKey(key) else "")
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
                 .put("maxFreeGroups", 1)
                 .toString()
+        }
+
+        /** Force an online re-validation (used by the lock screen retry + settings refresh). */
+        @JavascriptInterface
+        fun refreshLicense(): String {
+            LicenseStore.revalidate(this@HubWebActivity)
+            return getLicenseJson()
+        }
+
+        /** Sets the telemetry push interval from JS (settings → monitor interval). */
+        @JavascriptInterface
+        fun setMonInterval(ms: Long) {
+            monIntervalMs = ms.coerceIn(5000L, 3600000L)
         }
 
         @JavascriptInterface
@@ -2840,11 +2876,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.15.0"
-            } catch (_: Exception) { "2.15.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.16.0"
+            } catch (_: Exception) { "2.16.0" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/2.8")
+                .put("ua", "ESMAIROHubAndroid/2.16")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -2897,7 +2933,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.15")
+                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.16")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()

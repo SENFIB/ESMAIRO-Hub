@@ -207,6 +207,18 @@ T.buy_verify_usdt = ['Verify payment & activate Pro instantly', 'تایید و �
 T.buy_verifying = ['Verifying on TRON network…', 'در حال بررسی…', 'جارٍ التحقق على شبكة TRON…'];
 T.buy_usdt_ok = ['Payment verified! Pro license activated automatically.', 'پرداخت تایید و پرو فعال شد.', 'تم التحقق من الدفع وتفعيل Pro تلقائياً!'];
 T.buy_usdt_na = ['Automated USDT (TRC20) wallet is not configured yet in Admin Settings.', 'در حال حاضر کیف پول تنظیم نشده است.', 'لم يتم ضبط محفظة USDT (TRC20) في لوحة الإدارة بعد.'];
+T.buy_disabled = ['Purchases are temporarily disabled by the admin. Please try again later.', 'خرید موقتاً توسط ادمین غیرفعال شده است. لطفاً بعداً تلاش کنید.', 'الشراء معطّل مؤقتاً من قبل المدير. حاول لاحقاً.'];
+T.th_auto = ['Automatic (day/night)', 'خودکار (روز/شب)', 'تلقائي (نهار/ليل)'];
+T.th_auto_from = ['Day starts at', 'شروع روز از', 'بداية النهار'];
+T.th_auto_to = ['Night starts at', 'شروع شب از', 'بداية الليل'];
+T.th_auto_loc = ['Use sunrise & sunset (saved location)', 'با طلوع و غروب خورشید (موقعیت ذخیره‌شده)', 'حسب شروق و غروب الشمس (الموقع المحفوظ)'];
+T.th_auto_note = ['Light from morning to night, dark from night to morning — like Telegram.', 'صبح تا شب روشن، شب تا صبح تیره — مثل تلگرام.', 'فاتح من الصباح إلى المساء، داكن من المساء إلى الصباح — مثل تلگرام.'];
+T.cmp_trial = ['Trial', 'نسخه آزمایشی', 'تجريبي'];
+T.hardlock_t = ['Internet connection required', 'اتصال به اینترنت لازم است', 'يلزم الاتصال بالإنترنت'];
+T.hardlock_d = ['Your license must be verified online every 30 days. Connect to the internet and retry — otherwise the app stays locked.', 'هر ۳۰ روز یک‌بار باید لایسنس به‌صورت آنلاین تایید شود. به اینترنت وصل شوید و دوباره تلاش کنید — در غیر این صورت برنامه قفل می‌ماند.', 'يجب التحقق من الترخيص عبر الإنترنت كل 30 يوماً. اتصل بالإنترنت وأعد المحاولة — وإلا يبقى التطبيق مقفلًا.'];
+T.hardlock_retry = ['Retry verification', 'تلاش مجدد', 'إعادة المحاولة'];
+T.cal_view = ['Calendar', 'تقویم', 'التقويم'];
+T.cal_show = ['Show', 'نمایش', 'عرض'];
 T.kb_hint = ['Space: Play/Pause · F: Fullscreen · ←/→: 5s (Shift: 30s, Ctrl: 3m) · ↑/↓: Volume (Shift/Ctrl: bigger)', 'Space: پخش/توقف · F: تمام‌صفحه · ←/→: ۵ث (Shift: ۳۰ث، Ctrl: ۳د) · ↑/↓: صدا (Shift/Ctrl: بیشتر)', 'Space: تشغيل/إيقاف · F: ملء الشاشة · ←/→: 5ث (Shift: 30ث، Ctrl: 3د) · ↑/↓: الصوت'];
 T.fr_title = ['Factory Reset (Wipe All App Data)', 'بازنشانی کارخانه‌ای (پاک‌سازی کامل داده‌ها)', 'إعادة ضبط المصنع (مسح جميع بيانات التطبيق)'];
 T.fr_btn = ['Wipe all data & reset app', 'پاک کردن همهٔ اطلاعات و خام کردن برنامه', 'مسح جميع البيانات وإعادة تعيين التطبيق'];
@@ -512,16 +524,16 @@ const IS_ANDROID = !!(window.EsmairoAndroidHub || (typeof document !== 'undefine
 const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16', '#f97316', '#14b8a6'];
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
-  look: { scheme: 'default', wp: 'aurora', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
+  look: { scheme: 'default', wp: 'verdant', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null },
   widgets: [
-    { id: 'system', kind: 'system', col: 0, view: 'm', sort: 'custom', h: 0 },
-    { id: 'popular', kind: 'popular', col: 0, view: 'm', sort: 'custom', h: 0 },
-    { id: 'frequent', kind: 'frequent', col: 1, view: 'l', sort: 'custom', h: 0 },
-    { id: 'web', kind: 'web', col: 1, view: 'm', sort: 'custom', h: 0 },
-    { id: 'favorites', kind: 'favorites', col: 1, view: 'l', sort: 'custom', h: 0 }
+    { id: 'system', kind: 'system', col: 0, view: 's', sort: 'custom', h: 0 },
+    { id: 'popular', kind: 'popular', col: 0, view: 's', sort: 'custom', h: 0 },
+    { id: 'frequent', kind: 'frequent', col: 1, view: 's', sort: 'custom', h: 0 },
+    { id: 'web', kind: 'web', col: 1, view: 's', sort: 'custom', h: 0 },
+    { id: 'favorites', kind: 'favorites', col: 1, view: 's', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', cal: 'auto', theme: 'system', tray: true, autostart: false, interval: 8, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 'm', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
+  s: { lang: 'en', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
 });
 const DEFAULT_PRICING = {
   plans: [1, 3, 6, 9, 12],
@@ -531,14 +543,37 @@ const DEFAULT_PRICING = {
   network: 'TRC20',
   emailOrdersEnabled: true,
   usdtAutoEnabled: false,
+  purchasesEnabled: true,
+  trialMode: false,
+  trialDays: 3,
 };
+const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/meta';
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
 let APP_VER = '2.0.0';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
-const isLicensed = () => Boolean(LIC && LIC.licensed);
+const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
+const isHardLocked = () => Boolean(LIC && LIC.hardLock);
+const trialCfg = () => ({ purch: PRICING.purchasesEnabled !== false, on: PRICING.trialMode === true, days: Math.max(1, Math.min(30, Number(PRICING.trialDays) || 3)) });
+function trialActive() {
+  if (isLicensedRaw() || !D || !D.s) return false;
+  const c = trialCfg();
+  if (c.purch || !c.on) return false;
+  const now = Date.now();
+  if (!D.s.firstRunTs) { D.s.firstRunTs = now; D.s.maxSeenTs = now; save(); return true; }
+  const seen = Number(D.s.maxSeenTs) || 0;
+  if (seen && now < seen - 26 * 3600e3) return false; // clock rolled back — trial refuses to resume
+  if (now - seen > 300000) { D.s.maxSeenTs = now; save(); }
+  return now - D.s.firstRunTs <= c.days * 864e5;
+}
+function trialDaysLeft() {
+  if (!D || !D.s || !D.s.firstRunTs) return 0;
+  const c = trialCfg();
+  return Math.max(0, Math.ceil((D.s.firstRunTs + c.days * 864e5 - Date.now()) / 864e5));
+}
+const isLicensed = () => isLicensedRaw() || trialActive();
 const freeMaxApps = () => (LIC && Number(LIC.maxFreeApps)) || 5;
 const freeMaxGroups = () => (LIC && Number(LIC.maxFreeGroups)) || 1;
 const userAddedCount = () => D.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
@@ -641,6 +676,14 @@ function applyLoaded(o) {
   if (!D.m) { const keep = ['pop:telegram', 'pop:spotify', 'pop:discord', 'pop:youtube', 'pop:chrome']; D.items.forEach(i => { if (i.type === 'popular' && !keep.includes(i.id)) i.hidden = true; }); D.m = 1; }
   D.look = { ...d.look, ...(D.look || {}), layout: { ...d.look.layout, ...((D.look || {}).layout || {}) } }; D.look.custom = D.look.custom || [];
   if (IS_ANDROID && !D.look._mobNavSet) { D.look.layout.nav = 'bottom'; D.look._mobNavSet = 1; }
+  if (!D.look._wpv) { if (D.look.wp === 'aurora') D.look.wp = 'verdant'; D.look._wpv = 216; }
+  if (!D.s._v216) {
+    if (D.s.interval === 8) D.s.interval = 30;
+    if (D.s.view === 'm' || D.s.view === 'l') D.s.view = 's';
+    (D.widgets || []).forEach(wv0 => { if (wv0 && (wv0.view === 'm' || wv0.view === 'l')) wv0.view = 's'; });
+    if (!D.s.themeAuto) D.s.themeAuto = { from: '07:00', to: '19:00', useLoc: false };
+    D.s._v216 = 1;
+  }
   D.b = { ...d.b, ...(D.b || {}) }; D.weather = { ...d.weather, ...(D.weather || {}) };
   if (!Array.isArray(D.b.profiles) || !D.b.profiles.length) D.b.profiles = [{ id: 'default', name: 'Personal', color: '#3b82f6' }];
   if (!D.b.activeProf || !D.b.profiles.some(p => p.id === D.b.activeProf)) D.b.activeProf = D.b.profiles[0].id;
@@ -780,7 +823,7 @@ function itemMenu(e, it) {
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 6) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + 'px';
 }
 async function showLicenseModal(noticeText = '', startTab = 'buy') {
-  api.pricingRefresh().then(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; paintMode(); }).catch(() => {});
+  api.pricingRefresh().then(p => p || (IS_ANDROID ? api.json(LICENSE_META_URL).then(r => (r && r.ok && r.pricing) ? r.pricing : null) : null)).then(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; paintMode(); }).catch(() => {});
   const isFa = D.s.lang === 'fa';
   const PLANS = [1, 3, 6, 9, 12];
   let mode = startTab;
@@ -789,7 +832,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
   const monthLabel = m => m === 1 ? t('buy_month_1') : t('buy_months').replace('{m}', locDigits(m));
   const fmtToman = v => Number(v || 0).toLocaleString('fa-IR') + ' ' + t('buy_toman');
   const fmtUsdt = v => locDigits(Number(v || 0).toFixed(Number(v) % 1 ? 2 : 0)) + ' USDT';
-  const faSubject = m => `سفارش لایسنس پرو ESMAIRO Hub - ${locDigits(m)} ماهه`;
+  const faSubject = m => `خرید اشتراک برنامه ESMAIRO Hub - ${locDigits(m)} ماهه`;
   const faMsg = m => `سلام،\nدرخواست خرید اشتراک پرو ESMAIRO Hub به مدت ${locDigits(m)} ماه (مبلغ ${fmtToman(PRICING.toman && PRICING.toman[String(m)])}) را دارم.\nلطفاً راهنمای پرداخت و فعال‌سازی را به ایمیل من ارسال کنید.`;
 
   const keyInp = h('input', { class: 'lic-key-input', placeholder: t('lic_ph'), autocomplete: 'off', spellcheck: 'false' });
@@ -836,6 +879,16 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
         );
       })
     );
+
+    if (PRICING.purchasesEnabled === false) {
+      actBtn.style.display = 'none';
+      bodyHost.replaceChildren(
+        planGrid,
+        h('div', { class: 'order-preview', style: 'color:#f59e0b;line-height:1.7' }, t('buy_disabled'))
+      );
+      localizeTree(bodyHost);
+      return;
+    }
 
     if (isFa) {
       // Persian users: TOMAN ONLY + email request (1 / 24h, admin email hidden!)
@@ -987,6 +1040,12 @@ function guardLimit() {
   }
   return true;
 }
+function fallbackSection(kind) {
+  const prefer = kind === 'url' ? ['web', 'popular'] : ['popular', 'system', 'group'];
+  for (const k of prefer) { const w = D.widgets.find(x => (x.id === k || x.kind === k) && x.kind !== 'frequent' && x.kind !== 'favorites'); if (w) return w.id; }
+  const w = D.widgets.find(x => x.kind !== 'frequent' && x.kind !== 'favorites');
+  return w ? w.id : null;
+}
 async function addPaths(list, o = {}) {
   let n = 0; const isFavTarget = o.widget === 'favorites' || !!o.fav;
   const w = o.widget !== 'favorites' && D.widgets.some(x => x.id === o.widget) ? o.widget : null;
@@ -995,7 +1054,8 @@ async function addPaths(list, o = {}) {
     const i = await api.info(p);
     if (!i.kind) { toast(t('invalid') + ': ' + p); continue; }
     if (D.s.dupes && D.items.some(x => x.path && x.path.toLowerCase() === i.path.toLowerCase())) { toast(t('dup') + ': ' + i.name); continue; }
-    D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: w, fav: isFavTarget, game: !!o.game, added: Date.now(), last: 0, count: 0 }); n++;
+    const wv = isFavTarget ? null : (w || fallbackSection(i.kind));
+    D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: wv, fav: isFavTarget, game: !!o.game, added: Date.now(), last: 0, count: 0 }); n++;
   }
   if (n) { save(); render(); } return n;
 }
@@ -1007,12 +1067,13 @@ async function pickStore() {
 async function addStore(a, wid) {
   if (!guardLimit()) return;
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
-  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: wid !== 'favorites' && D.widgets.some(w => w.id === wid) ? wid : null, fav: wid === 'favorites', added: Date.now(), last: 0, count: 0 }); save(); render();
+  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites', added: Date.now(), last: 0, count: 0 }); save(); render();
 }
 async function addDlg() {
   if (!guardLimit()) return;
   const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox' });
-  const ws = sel([['', t('apps_only')], ...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'system').map(w => [w.id, wt(w)])], '', () => {});
+  const defSec = (D.widgets.find(w => w.kind !== 'frequent' && w.kind !== 'system') || {}).id || '';
+  const ws = sel([...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'system').map(w => [w.id, wt(w)]), ['', t('apps_only')]], defSec, () => {});
   p.onchange = async () => { const i = await api.info(p.value); if (i.kind && !nm.value) nm.value = i.name; };
   const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked }); close(false); } };
   const r = await modal(t('add'), close => h('div', { class: 'frm' }, p, nm,
@@ -1238,7 +1299,7 @@ document.addEventListener('drop', async e => {
       }
       save(); render(); return;
     }
-    const rawWid = b && !['frequent', 'system'].includes(b.dataset.wid) ? b.dataset.wid : '';
+    const rawWid = b && b.dataset.wid !== 'frequent' ? b.dataset.wid : '';
     const n = await addPaths(paths, rawWid === 'favorites' ? { widget: '', fav: true } : { widget: rawWid }); if (n) toast('+' + n);
   }
 });
@@ -1463,7 +1524,7 @@ function licenseSec() {
   return h('section', { class: 'card lic-card-set' },
     h('h3', {}, '🔑 ' + t('lic_title')),
     h('div', { class: 'lic-status-row' },
-      h('span', { class: 'lic-pill ' + (act ? 'pro' : 'free') }, act ? ('✓ ' + t('licensed')) : ('🔒 ' + t('free_mode'))),
+      h('span', { class: 'lic-pill ' + (act ? 'pro' : 'free') }, act ? ('✓ ' + (LIC.licensed ? t('licensed') : t('cmp_trial'))) : ('🔒 ' + t('free_mode'))),
       act ? h('small', { class: 'mono', style: 'opacity:.78;direction:ltr;unicode-bidi:isolate' }, LIC.keyMasked || '') : h('small', {}, `${t('lic_quota')}: ${cnt} / ${maxA}`)
     ),
     h('p', { style: 'margin:0 0 10px;font-size:12.5px;color:var(--mu);line-height:1.55' }, act ? t('lic_active_desc') : t('lic_free_desc')),
@@ -1515,7 +1576,15 @@ function settings() {
       row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], D.look.layout.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { D.look.layout.nav = v; D.look._mobNavSet = 1; save(); render(); })),
       row(t('cal_sys'), sel([['auto', t('cal_auto')], ['persian', t('cal_persian')], ['islamic-umalqura', t('cal_hijri')], ['gregory', t('cal_greg')]], S.cal || 'auto', v => set('cal', v))),
-      row(t('theme'), sel([['system', t('th_system')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
+      row(t('theme'), sel([['system', t('th_system')], ['auto', t('th_auto')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
+      ...(S.theme === 'auto' ? [
+        row(t('th_auto'), h('div', { class: 'row', style: 'flex:1;gap:14px' },
+          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_from'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.from) || '07:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), from: e.target.value }; save(); render(); } })),
+          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_to'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.to) || '19:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), to: e.target.value }; save(); render(); } })),
+          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12.5px' }, chk(Boolean(S.themeAuto && S.themeAuto.useLoc), v => { S.themeAuto = { ...(S.themeAuto || {}), useLoc: v }; save(); render(); }), ' ' + t('th_auto_loc'))
+        )),
+        row('', h('small', { class: 'mu', style: 'line-height:1.6' }, t('th_auto_note')))
+      ] : []),
       row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); })), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
     sec(t('home'), row(t('cols'), colBtns()), row(t('defview'), sel(VIEWS.map(v => [v, t('v_' + v)]), S.view, v => set('view', v, false))),
       ...D.widgets.map(w => row(wt(w), chk(!w.hidden, v => { w.hidden = !v; save(); }))), row('', h('button', { onclick: resetLayout }, t('resetlayout')))),
@@ -1551,6 +1620,7 @@ function tickClock() {
   const e = $('#clk'); if (!e || document.hidden) return; const z = tzv(), d = new Date();
   e.replaceChildren(h('b', {}, fmtc({ timeStyle: 'medium' }, z).format(d)), h('span', {}, fmtc({ dateStyle: 'full' }, z).format(d) + (z ? ' · ' + z : '')));
   localizeTree(e);
+  try { if (D && D.s && D.s.theme === 'auto' && !isHardLocked() && document.documentElement.dataset.t !== autoThemeNow()) render(); } catch {}
 }
 
 // ---------- media players (video + music: fast, nested tree, lyrics, VLC-style embedded audio track switch) ----------
@@ -3660,6 +3730,88 @@ function wxHeaderPill() {
     h('small', {}, (D.weather.loc.name || '').split(',')[0])
   );
 }
+// ---------- auto day/night theme (Telegram-like) ----------
+const _GLOBE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9S14.6 18.3 12 21c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg>';
+const LANG_NAMES = { en: 'English', fa: 'فارسی', ar: 'العربية' };
+const LANG_ORDER = ['fa', 'en', 'ar'];
+function langBtn() {
+  const cur = D.s.lang;
+  return h('button', {
+    class: 'lang-pill', title: t('language'),
+    onclick: () => {
+      const i = LANG_ORDER.indexOf(cur);
+      D.s.lang = LANG_ORDER[(i + 1) % LANG_ORDER.length] || 'en';
+      save(); render(); toast(LANG_NAMES[D.s.lang] || D.s.lang);
+    }
+  }, h('span', { class: 'lp-ic', html: _GLOBE_SVG }), h('span', {}, LANG_NAMES[cur] || cur));
+}
+function sunTimes(date, lat, lon) {
+  try {
+    const rad = Math.PI / 180, deg = 180 / Math.PI;
+    const start = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    const days = Math.floor((start - Date.UTC(2000, 0, 1)) / 86400000);
+    const g = (357.529 + 0.98560028 * days) * rad;
+    const q = (280.459 + 0.98564736 * days) % 360;
+    const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+    const e = (23.439 - 0.00000036 * days) * rad;
+    const decl = Math.asin(Math.sin(e) * Math.sin(L));
+    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) * deg;
+    let eqt = (q - ra + 180) % 360; if (eqt > 180) eqt -= 360;
+    const eqtMin = eqt * 4;
+    const haCos = Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) - Math.tan(lat * rad) * Math.tan(decl);
+    if (haCos > 1 || haCos < -1) return null;
+    const ha = Math.acos(haCos) * deg;
+    const noonUTC = 720 - 4 * lon - eqtMin;
+    const off = -new Date(start + 12 * 3600e3).getTimezoneOffset();
+    const norm = m => ((m % 1440) + 1440) % 1440;
+    return { rise: norm(noonUTC - 4 * ha + off), set: norm(noonUTC + 4 * ha + off) };
+  } catch { return null; }
+}
+function autoThemeNow() {
+  const A = (D && D.s && D.s.themeAuto) || { from: '07:00', to: '19:00' };
+  const n = new Date();
+  const m = n.getHours() * 60 + n.getMinutes();
+  let day = null;
+  const loc = D && D.weather && D.weather.loc;
+  if (A.useLoc && loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+    const st = sunTimes(n, loc.lat, loc.lon);
+    if (st) day = st.rise <= st.set ? (m >= st.rise && m < st.set) : (m >= st.rise || m < st.set);
+  }
+  if (day == null) {
+    const p = s => { const x = String(s || '').split(':'); return (Number(x[0]) || 0) * 60 + (Number(x[1]) || 0); };
+    const f = p(A.from), t0 = p(A.to);
+    day = f <= t0 ? (m >= f && m < t0) : (m >= f || m < t0);
+  }
+  return day ? 'light' : 'dark';
+}
+const effThemeOf = () => D.s.theme === 'auto' ? autoThemeNow() : (D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme);
+let _hlTimer = null;
+function renderHardLock(root) {
+  const rtl = D.s.lang !== 'en';
+  root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = effThemeOf();
+  applyLook();
+  const btn = h('button', { class: 'pr' }, t('hardlock_retry'));
+  let busy = false;
+  btn.onclick = async () => {
+    if (busy) return;
+    busy = true; btn.disabled = true; btn.textContent = '…';
+    try { const s = await api.licenseStatus(true); if (s) LIC = { ...LIC, ...s }; } catch {}
+    busy = false; render();
+  };
+  $('#app').replaceChildren(h('div', { class: 'hardlock' }, h('div', { class: 'hardlock-card' },
+    h('div', { class: 'hl-ic' }, '🔒'),
+    h('h2', {}, t('hardlock_t')),
+    h('p', {}, t('hardlock_d')),
+    btn
+  )));
+  localizeTree($('#app'));
+  clearTimeout(_hlTimer);
+  _hlTimer = setTimeout(async () => {
+    if (!isHardLocked()) return;
+    try { const s = await api.licenseStatus(true); if (s) LIC = { ...LIC, ...s }; } catch {}
+    if (isHardLocked()) render();
+  }, 20000);
+}
 function render() {
   if (tab !== _lastTab) {
     if (_lastTab) {
@@ -3677,7 +3829,8 @@ function render() {
   if (tab !== 'eslink' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'eslink') && window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); document.body.classList.remove('mob-nav-open'); const rtl = D.s.lang !== 'en', root = document.documentElement;
-  const effTheme = D.s.theme === 'system' ? (mq.matches ? 'dark' : 'light') : D.s.theme;
+  if (isHardLocked()) { renderHardLock(root); return; }
+  const effTheme = effThemeOf();
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = effTheme; applyLook(); applyEco();
   if (api && typeof api.syncTheme === 'function') {
     try {
@@ -3785,11 +3938,11 @@ function render() {
     h('header', {},
       h('button', { class: 'mob-menu-btn', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('mob-nav-open') }, uiEl('menu')),
       h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
-      h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? t('cmp_pro') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
+      h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? (LIC.licensed ? t('cmp_pro') : t('cmp_trial') + ' · ' + locDigits(trialDaysLeft()) + 'd') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
       wxHeaderPill(),
       h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
-      h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], D.s.lang, v => { D.s.lang = v; save(); render(); }),
+      h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), langBtn(),
       monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('div', { id: 'mob-vitals', class: 'mob-vitals', onclick: () => { tab = (tab === 'monitor' ? 'home' : 'monitor'); render(); } }),
     mobBackdrop,
@@ -3810,6 +3963,7 @@ if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
 if (boot && boot.pricing) PRICING = { ...DEFAULT_PRICING, ...boot.pricing };
+else api.json(LICENSE_META_URL).then(r => { if (r && r.ok && r.pricing) { PRICING = { ...DEFAULT_PRICING, ...r.pricing }; try { render(); } catch {} } }).catch(() => {});
 api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && ((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
 window.__esmairoHandleBack = () => {
   try {
@@ -3836,12 +3990,38 @@ window.__esmairoHandleBack = () => {
       if (prev && prev !== tab) { tab = prev; _lastTab = prev; render(); return 'handled'; }
     }
     if (tab !== 'home') { tab = 'home'; _lastTab = 'home'; render(); return 'handled'; }
+    if (IS_ANDROID && LAUNCHER_INFO.isDefault) return 'handled';
     const now = Date.now();
     if (now - _backExitTs < 2000) return 'exit';
     _backExitTs = now;
     toast(t('exit_back_hint'));
     return 'handled';
   } catch { return 'exit'; }
+};
+window.__esmairoGoHome = () => {
+  try {
+    if (TOOL_KEYS.has(tab)) {
+      if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
+      if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
+      if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
+    }
+    closeMenu(); document.body.classList.remove('mob-nav-open'); monOpen = false; ctSubTool = null;
+    document.querySelectorAll('.ov').forEach(x => x.remove());
+    if (tab !== 'home') { tab = 'home'; _lastTab = 'home'; render(); }
+  } catch {}
+};
+window.__esmairoOpenTab = (t0) => {
+  try {
+    const k = String(t0 || '');
+    if (!k || !(k === 'home' || k === 'tools' || k === 'settings' || k === 'monitor' || k === 'look' || TOOL_KEYS.has(k))) return;
+    if (TOOL_KEYS.has(tab) && tab !== k) {
+      if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
+      if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
+      if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
+    }
+    closeMenu(); document.body.classList.remove('mob-nav-open'); monOpen = false; ctSubTool = null;
+    if (tab !== k) { tab = k; _lastTab = k; render(); }
+  } catch {}
 };
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
 api.onPricingChanged(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; });
