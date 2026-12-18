@@ -76,3 +76,7 @@
   .cm-dial-foot{gap:10px}
   .cm-call-orb{min-width:60px;height:60px;padding:0 14px}
 }
+
+/* per-SIM badges (dual-SIM calls & SMS separation) */
+.cm-sim-tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10px;font-weight:700;background:rgba(59,130,246,.16);color:#93c5fd;border:1px solid rgba(59,130,246,.35);white-space:nowrap}
+.cm-sim-tag.s2{background:rgba(16,185,129,.14);color:#6ee7b7;border-color:rgba(16,185,129,.35)}

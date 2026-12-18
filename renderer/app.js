@@ -521,6 +521,20 @@ function activeToolKey() {
 }
 
 const IS_ANDROID = !!(window.EsmairoAndroidHub || (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('is-android')));
+T.ping = ['Ping', 'پینگ', 'بنج'];
+T.m_np = ['Now playing', 'در حال پخش', 'قيد التشغيل'];
+if (IS_ANDROID) {
+  // Phones never show Windows wording anywhere in the UI
+  T.s_system = ['System Apps', 'برنامه‌های سیستمی', 'تطبيقات النظام'];
+  T.s_popular = ['Popular Apps', 'برنامه‌های محبوب', 'تطبيقات شائعة'];
+  T.sys_only = ['This section is only for device system apps', 'این بخش فقط برای برنامه‌های سیستمی گوشی است', 'هذا القسم لتطبيقات النظام في الجهاز فقط'];
+  T.w_allow = ['Allow (device location)', 'اجازه (موقعیت دستگاه)', 'السماح (موقع الجهاز)'];
+  T.w_fail = ['Device location is off or unavailable.', 'موقعیت دستگاه خاموش یا در دسترس نیست.', 'موقع الجهاز متوقف أو غير متاح.'];
+  T.clocknote = ['The clock follows the device clock. Language only changes the calendar and numerals.', 'ساعت از ساعت دستگاه پیروی می‌کند. زبان فقط تقویم و ارقام را تغییر می‌دهد.', 'الساعة تتبع ساعة الجهاز. اللغة تغيّر التقويم والأرقام فقط.'];
+  T.clocknote2 = ['By default the clock shows the time of the selected language country (Persian: Tehran, English: London, Arabic: Riyadh). Device time is never changed.', 'به‌طور پیش‌فرض ساعت زمان کشور مربوط به زبان را نشان می‌دهد (فارسی: تهران، انگلیسی: لندن، عربی: ریاض). ساعت دستگاه هرگز تغییر نمی‌کند.', 'افتراضياً تعرض الساعة وقت البلد المختار (فارسية: طهران، الإنجليزية: لندن، العربية: الرياض). وقت الجهاز لا يتغيّر أبداً.'];
+  T.tzlocal = ['Use the device local timezone instead', 'به‌جای آن از منطقه زمانی دستگاه استفاده شود', 'استخدام المنطقة الزمنية للجهاز بدلاً من ذلك'];
+  T.ex_win = ['Open in Files app', 'باز کردن در فایل‌های گوشی', 'فتح في تطبيق الملفات'];
+}
 const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16', '#f97316', '#14b8a6'];
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
@@ -533,7 +547,7 @@ const DEF = () => ({
     { id: 'web', kind: 'web', col: 1, view: 's', sort: 'custom', h: 0 },
     { id: 'favorites', kind: 'favorites', col: 1, view: 's', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
+  s: { lang: 'en', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: IS_ANDROID ? 0 : 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
 });
 const DEFAULT_PRICING = {
   plans: [1, 3, 6, 9, 12],
@@ -684,6 +698,7 @@ function applyLoaded(o) {
     if (!D.s.themeAuto) D.s.themeAuto = { from: '07:00', to: '19:00', useLoc: false };
     D.s._v216 = 1;
   }
+  if (!D.s._v217) { if (IS_ANDROID) D.s.sensors = { ...D.s.sensors, gpu: 0 }; D.s._v217 = 1; }
   D.b = { ...d.b, ...(D.b || {}) }; D.weather = { ...d.weather, ...(D.weather || {}) };
   if (!Array.isArray(D.b.profiles) || !D.b.profiles.length) D.b.profiles = [{ id: 'default', name: 'Personal', color: '#3b82f6' }];
   if (!D.b.activeProf || !D.b.profiles.some(p => p.id === D.b.activeProf)) D.b.activeProf = D.b.profiles[0].id;
@@ -1462,6 +1477,26 @@ function customTabView(ct) {
 }
 
 // ---------- monitor ----------
+let _pingMs = null, _pingAt = 0;
+async function pingTick() {
+  try {
+    const now = Date.now();
+    if (now - _pingAt < 25000) return;
+    _pingAt = now;
+    const url = LICENSE_META_URL.replace(/\/$/, '').replace(/\/meta$/, '/health');
+    let ms = null;
+    try {
+      const r = window.api && window.api.netPing ? await window.api.netPing(url) : null;
+      if (r && r.ok && typeof r.ms === 'number') ms = r.ms;
+    } catch {}
+    if (ms == null) {
+      const t0 = Date.now();
+      try { await fetch(url, { method: 'HEAD', cache: 'no-store', mode: 'cors' }); ms = Date.now() - t0; }
+      catch { try { await fetch(url, { method: 'HEAD', cache: 'no-store', mode: 'no-cors' }); ms = Date.now() - t0; } catch {} }
+    }
+    if (ms != null && ms !== _pingMs) { _pingMs = ms; paintMon(); }
+  } catch {}
+}
 const pc = v => v == null ? t('na') : Math.round(v) + '%';
 const B = n => { if (n == null) return t('na'); const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + u[i]; };
 const temp = c => c == null ? t('na') : D.s.tf === 'F' ? Math.round(c * 9 / 5 + 32) + '°F' : Math.round(c) + '°C';
@@ -1476,12 +1511,18 @@ function cards() {
   if (S.cpu) { const cT = stableTemp('cpuT', m.cpuT); c.push(mcard('💻', t('cpu'), pc(m.cpu), monInfo.cpu || t('na'), bar(m.cpu), h('div', {}, t('temp') + ': ' + temp(cT)))); }
   if (S.gpu) { const g = m.gpu || {}; const gT = stableTemp('gpuT', g.temp); c.push(mcard('🎮', t('gpu'), pc(g.load), monInfo.gpu || t('na'), bar(g.load), h('div', {}, t('temp') + ': ' + temp(gT)), h('div', {}, t('vram') + ': ' + (g.vu != null && g.vt ? `${Math.round(g.vu)} / ${Math.round(g.vt)} MB` : t('na'))))); }
   if (S.ram) { const r = m.ram; const p = r ? r.used / r.total * 100 : null; c.push(mcard('🧠', IS_ANDROID ? (D.s.lang === 'fa' ? 'رم کل گوشی (OS + همه اپ‌ها)' : 'Total Device RAM') : t('ram'), pc(p), r ? `${B(r.used)} / ${B(r.total)} · ${B(r.avail)} ${t('free')}` : t('na'), bar(p))); }
-  if (S.disk) { const ds = m.disk || []; c.push(mcard('💾', t('disk'), ds[0] ? pc(ds[0].used / ds[0].size * 100) : t('na'), `${t('readwrite')}: ${m.io ? B(m.io.r) + '/s · ' + B(m.io.w) + '/s' : t('na')}`, ds.map(d => h('div', {}, `${d.mount} — ${B(d.size - d.used)} ${t('free')} / ${B(d.size)}`, bar(d.used / d.size * 100))))); }
-  if (S.net) c.push(mcard('🌐', t('net'), m.net ? '↓ ' + B(m.net.d) + '/s' : t('na'), m.net ? '↑ ' + B(m.net.u) + '/s' : ''));
+  if (S.disk) {
+    const ds = m.disk || [];
+    const ioSub = m.io ? `${t('readwrite')}: ${B(m.io.r)}/s · ${B(m.io.w)}/s`
+      : (IS_ANDROID && ds[0] ? `${t('free')}: ${B(ds[0].size - ds[0].used)} / ${B(ds[0].size)}` : `${t('readwrite')}: ${t('na')}`);
+    c.push(mcard('💾', t('disk'), ds[0] ? pc(ds[0].used / ds[0].size * 100) : t('na'), ioSub, ds.map(d => h('div', {}, `${d.mount} — ${B(d.size - d.used)} ${t('free')} / ${B(d.size)}`, bar(d.used / d.size * 100)))));
+  }
+  if (S.net) c.push(mcard('🌐', t('net'), m.net ? '↓ ' + B(m.net.d) + '/s' : t('na'), [m.net ? '↑ ' + B(m.net.u) + '/s' : '', _pingMs != null ? '🏓 ' + _pingMs + ' ms' : ''].filter(Boolean).join(' · ')));
   return c;
 }
 function paintMon() {
   if (document.hidden) return;
+  pingTick();
   const S = D.s.sensors, m = mon || {}, ch = $('#chips'), mv = $('#mob-vitals');
   const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
   const appMb = m.appRamBytes ? Math.round(m.appRamBytes / 1048576) : null;
@@ -1496,6 +1537,7 @@ function paintMon() {
     else if (!appMb && S.ram && ramPct != null) a.push(h('span', {}, `RAM ${ramPct}%`));
     if (withPct && m.batt && m.batt.pct != null) a.push(h('span', {}, `${m.batt.charging ? '⚡' : '🔋'} ${m.batt.pct}%`));
     if (S.net && m.net) a.push(h('span', {}, `↓${B(m.net.d)}/s`));
+    if (_pingMs != null) a.push(h('span', {}, `🏓${_pingMs}ms`));
     if (!a.length) a.push(h('span', {}, '🌡 …'));
     return a;
   };
@@ -1585,14 +1627,14 @@ function settings() {
         )),
         row('', h('small', { class: 'mu', style: 'line-height:1.6' }, t('th_auto_note')))
       ] : []),
-      row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); })), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
+      ...(IS_ANDROID ? [] : [row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); }))]), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
     sec(t('home'), row(t('cols'), colBtns()), row(t('defview'), sel(VIEWS.map(v => [v, t('v_' + v)]), S.view, v => set('view', v, false))),
       ...D.widgets.map(w => row(wt(w), chk(!w.hidden, v => { w.hidden = !v; save(); }))), row('', h('button', { onclick: resetLayout }, t('resetlayout')))),
     sec(t('monitor'), row(t('interval'), sel([2, 3, 5, 10, 30].map(n => [String(n), String(n)]), String(S.interval), v => { set('interval', +v, false); api.monCfg(+v * 1000, D.s.sensors); })),
       row(t('tunit'), sel([['C', '°C'], ['F', '°F']], S.tf, v => set('tf', v))),
       row(t('sensors'), h('div', { class: 'row' }, ['cpu', 'gpu', 'ram', 'disk', 'net'].map(k => h('label', {}, chk(S.sensors[k], v => { S.sensors[k] = v ? 1 : 0; save(); api.monCfg(S.interval * 1000, S.sensors); paintMon(); }), ' ' + t(k)))))),
-    sec(t('apps'), row(t('dupes'), chk(S.dupes, v => set('dupes', v, false))), row(t('s_pcin'), sel([['workspace', t('s_wsp')], ['windows', t('s_winx')]], S.pcIn, v => set('pcIn', v, false))), row(t('s_webopen'), sel([['builtin', t('s_inbr')], ['system', t('s_sysbr')]], S.webOpen, v => set('webOpen', v, false))), row(t('defsort'), sel(SORTS.map(v => [v, t('o_' + v)]), S.sort, v => set('sort', v, false)))),
-    gsyncSec(), defAppsSec(),
+    sec(t('apps'), row(t('dupes'), chk(S.dupes, v => set('dupes', v, false))), ...(IS_ANDROID ? [] : [row(t('s_pcin'), sel([['workspace', t('s_wsp')], ['windows', t('s_winx')]], S.pcIn, v => set('pcIn', v, false)))]), row(t('s_webopen'), sel([['builtin', t('s_inbr')], ['system', t('s_sysbr')]], S.webOpen, v => set('webOpen', v, false))), row(t('defsort'), sel(SORTS.map(v => [v, t('o_' + v)]), S.sort, v => set('sort', v, false)))),
+    ...(IS_ANDROID ? [] : [gsyncSec(), defAppsSec()]),
     sec(t('data') + (!isLicensed() ? ' (Pro)' : ''), h('div', { class: 'row' },
       h('button', { onclick: proGate(async () => { if (await api.jsonSave(D)) toast(t('done')); }) }, (!isLicensed() ? '🔒 ' : '') + t('backup')),
       h('button', { onclick: proGate(async () => { const o = await api.jsonOpen(); if (!o) return; if (o.__error || !Array.isArray(o.items)) return toast(t('invalid')); applyLoaded(o); save(); api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); render(); }) }, (!isLicensed() ? '🔒 ' : '') + t('restore')),
@@ -1614,7 +1656,7 @@ async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
   const lc = chk(D.s.local, v => { D.s.local = v; save(); tickClock(); });
   const z = sel(zones.map(x => [x, x]), D.s.tzl[cur], v => { D.s.tzl[cur] = v; save(); tickClock(); });
-  await modal(t('tz'), h('div', { class: 'frm' }, h('small', {}, t('clocknote2')), h('label', {}, t('tzfor') + ': '), z, h('label', {}, lc, ' ' + t('tzlocal')), h('button', { onclick: () => api.openDate() }, t('opendate'))), [[t('done'), true, 'pr']]);
+  await modal(t('tz'), h('div', { class: 'frm' }, h('small', {}, t('clocknote2')), h('label', {}, t('tzfor') + ': '), z, h('label', {}, lc, ' ' + t('tzlocal')), IS_ANDROID ? null : h('button', { onclick: () => api.openDate() }, t('opendate'))), [[t('done'), true, 'pr']]);
 }
 function tickClock() {
   const e = $('#clk'); if (!e || document.hidden) return; const z = tzv(), d = new Date();
@@ -1780,11 +1822,16 @@ function attachMediaListeners(k, el) {
       try { S.extAudio.currentTime = el.currentTime; } catch {}
     }
   });
-  on('pause', () => { S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause(); });
+  on('pause', () => { S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause();
+    if (k === 'music' && activeToolKey() !== 'music') { const pp = document.getElementById('mp-pill'); if (pp) pp.remove(); } });
   on('play', () => {
     // Playing Video pauses Music (and vice versa) — never two media players at once!
     const other = k === 'video' ? 'music' : 'video';
     if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
+    if (k === 'music' && activeToolKey() !== 'music' && !document.getElementById('mp-pill')) {
+      const clkE = document.getElementById('clk');
+      if (clkE && clkE.parentElement) clkE.insertAdjacentElement('afterend', mpPillEl());
+    }
     const pausedFor = S.pausedAt ? Date.now() - S.pausedAt : 0;
     S.pausedAt = 0;
     if (k === 'video' && !S.switching && !S._resyncing && pausedFor >= 8000) {
@@ -2698,7 +2745,7 @@ function mediaView(k) {
     autoHide(ap); player = ap;
   }
   setTimeout(() => { updUI(k); if (k === 'music') paintLyrics(); const a = $('.pi.on'); if (a) a.scrollIntoView({ block: 'nearest' }); }, 0);
-  return h('div', {}, top, h('div', { class: 'mw' }, player, pl), h('small', { class: 'mu', style: 'display:block;margin-top:8px;text-align:center' }, t('kb_hint')));
+  return h('div', {}, top, h('div', { class: 'mw' }, player, pl), IS_ANDROID ? null : h('small', { class: 'mu', style: 'display:block;margin-top:8px;text-align:center' }, t('kb_hint')));
 }
 addEventListener('beforeunload', () => { savePos('video', true); savePos('music', true); api.streamStop().catch(() => {}); api.save(D); });
 let _lastBlurOrFocusAt = 0;
@@ -3745,6 +3792,12 @@ function langBtn() {
     }
   }, h('span', { class: 'lp-ic', html: _GLOBE_SVG }), h('span', {}, LANG_NAMES[cur] || cur));
 }
+function mpPillEl() {
+  const M = D && D.media && D.media.music, cur = M && M.i >= 0 ? M.list[M.i] : null;
+  const nm = cur ? bn(cur) : '';
+  return h('button', { id: 'mp-pill', class: 'lang-pill mp-pill', title: t('m_np'), onclick: () => { ctSubTool = null; tab = 'music'; render(); } },
+    '♪ ', h('span', {}, nm.length > 22 ? nm.slice(0, 21) + '…' : nm));
+}
 function sunTimes(date, lat, lon) {
   try {
     const rad = Math.PI / 180, deg = 180 / Math.PI;
@@ -3804,6 +3857,8 @@ function renderHardLock(root) {
     h('p', {}, t('hardlock_d')),
     btn
   )));
+  const hlMe = MP.music.el;
+  if (hlMe && !hlMe.isConnected) { try { hlMe.style.display = 'none'; document.body.appendChild(hlMe); } catch {} }
   localizeTree($('#app'));
   clearTimeout(_hlTimer);
   _hlTimer = setTimeout(async () => {
@@ -3943,6 +3998,7 @@ function render() {
       wxHeaderPill(),
       h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), langBtn(),
+      (MP.music.el && !MP.music.el.paused && tab !== 'music') ? mpPillEl() : null,
       monOpen ? h('div', { id: 'mpanel', class: 'mpanel' }) : null),
     h('div', { id: 'mob-vitals', class: 'mob-vitals', onclick: () => { tab = (tab === 'monitor' ? 'home' : 'monitor'); render(); } }),
     mobBackdrop,
@@ -3950,6 +4006,8 @@ function render() {
     (IS_ANDROID && LAUNCHER_INFO.isDefault && D.s.gestures !== 0) ? h('div', { class: 'mob-gest-bar' }) : null
   ].filter(Boolean));
   if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
+  const mEl0 = MP.music.el;
+  if (mEl0 && !mEl0.isConnected) { try { mEl0.style.display = 'none'; document.body.appendChild(mEl0); } catch {} }
   tickClock(); paintMon();
   localizeTree($('#app'));
   if (activeIsBr) { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();

@@ -1352,7 +1352,21 @@
       };
       loadIfs();
       return wrap(card(L('Network, Latency Ping & Public IP', 'اطلاعات شبکه، پینگ و IP عمومی', 'الشبكة والبنغ و IP العام'),
-        row(hostIn, btn('⚡ Ping', async () => { pingOut.textContent = '…'; const r = await window.api.netPing(hostIn.value); pingOut.textContent = r.ok ? `HTTP ${r.status} · ${r.ms} ms · ${r.url}` : `✕ ${r.error} (${r.ms || 0} ms)`; }, 'pr'),
+        row(hostIn, btn('⚡ Ping', async () => {
+          pingOut.textContent = '…';
+          const host = String(hostIn.value || '').trim();
+          let r = null;
+          try { if (window.api && window.api.netPing) r = await window.api.netPing(host); } catch {}
+          if (!r || typeof r.ms !== 'number') {
+            // Android has no netPing bridge: time a real HTTP round-trip from the WebView
+            const u = /^https?:\/\//i.test(host) ? host : 'https://' + host;
+            const t0 = Date.now(), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+            try { await fetch(u, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); r = { ok: true, status: 0, ms: Date.now() - t0, url: u }; }
+            catch (e) { r = { ok: false, ms: Date.now() - t0, error: (e && e.name === 'AbortError') ? 'Timeout (8s)' : ((e && e.message) || 'Offline') }; }
+            finally { clearTimeout(tm); }
+          }
+          pingOut.textContent = r.ok ? `HTTP ${r.status || '—'} · ${r.ms} ms · ${r.url}` : `✕ ${r.error} (${r.ms || 0} ms)`;
+        }, 'pr'),
           btn('🌍 Public IP', async () => { pingOut.textContent = '…'; const r = await window.api.json('https://ipwho.is/'); const d = r && r.data; pingOut.textContent = d && d.ip ? `${d.ip} · ${d.city || ''}, ${d.country || ''} · ${d.connection?.isp || ''}` : 'Offline / blocked'; })),
         pingOut,
         h('h4', { style: 'margin:10px 0 4px' }, L('Local Interfaces', 'کارت‌های شبکه محلی', 'واجهات الشبكة')),

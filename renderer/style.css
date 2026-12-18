@@ -1117,3 +1117,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
   .lang-pill{padding:5px 9px;font-size:11.5px;gap:5px}
   .hardlock-card{padding:28px 20px}
 }
+
+/* now-playing pill (music keeps playing outside the player) */
+header .mp-pill{border-color:color-mix(in srgb,var(--ac) 55%,transparent);color:var(--ac);max-width:210px;overflow:hidden;white-space:nowrap;animation:mpin .18s ease}
+header .mp-pill span{overflow:hidden;text-overflow:ellipsis}
+@keyframes mpin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (max-width:780px){header .mp-pill{max-width:120px;font-size:11px}}
+
+/* phones: lighter shadows = less GPU compositing work, same clean look */
+@media (max-width:780px){:root{--sh:0 1px 2px rgba(0,0,0,.16)}}
