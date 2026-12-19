@@ -1,82 +1,169 @@
 # ESMAIRO Hub
-Customizable Windows application launcher (Electron). Dashboard with draggable widgets, resizable columns,
-Explorer-style views, FA/EN/AR (RTL) with Persian/Hijri/Gregorian calendars, live hardware monitor.
 
-## Build the installer (no tools needed on your PC)
-1. Create a new GitHub repository and upload **all files of this folder** (keep `.github/workflows/build.yml`).
-2. Open the **Actions** tab -> **Build Windows installer** -> **Run workflow** (it also runs on every push to `main`).
-3. When it finishes (~3-5 min) open the run -> **Artifacts** -> download **ESMAIRO-Hub-Installer** -> unzip -> run `ESMAIRO-Hub-Setup-1.0.0.exe`.
+**Cross-platform personal launcher & workspace — Windows (Electron) + Android (Kotlin), one shared UI.**
+Dashboard with draggable widgets, Explorer-style views, built-in browser, media players, download manager, market analysis, live hardware monitor — in **English / فارسی / العربية** with full RTL, Persian · Hijri · Gregorian calendars, and a cloud license system with a complete admin panel.
 
-## Use
-- Drag files/folders from Explorer into the window, or use **Add**. Right-click any entry for rename / icon / pin / hide / move / remove.
-- Drag widget titles (⠿) between columns; drag column borders to resize; drag a widget's bottom edge to change its height.
-- Settings -> Data -> **Import patchapss.json** brings in your old entries. Data lives in the app's user-data folder (`%APPDATA%`).
-- Removing an entry never uninstalls anything.
+**Current release: [v2.17.0](https://github.com/SENFIB/ESMAIRO-Hub/releases/latest)** (Phone-First release)
 
-## Limits
-- CPU temperature needs sensor access Windows often does not expose; GPU load/temp/VRAM are reliable mainly on NVIDIA. Otherwise **N/A** is shown.
-- Windows "This PC / Recycle Bin / Settings…" use emoji glyphs; exe-based ones (Explorer, Task Manager, CMD, PowerShell) use real icons.
-- Installer is unsigned: SmartScreen may warn ("More info" -> "Run anyway").
-Dev: `npm install && npm run icon && npm start`.
+---
 
-## Media players (Video / Music)
-- Playback position is saved per file. Next time a notice offers: continue / play from start / ✕. Until you choose, playback starts from the beginning.
-- Embedded **text** subtitles (SRT/ASS/mov_text in MKV/MP4) and `.srt/.vtt/.ass` files next to the video are detected (bundled ffmpeg). Image subtitles (PGS/DVD) and switching audio tracks are not supported.
-- Codecs the built-in engine cannot decode (e.g. HEVC on some PCs, AC3/DTS audio) show a button to open the file in your default player.
+## ⬇️ Download
 
-## v3 additions
-- Popular & Frequent is one widget (sorted by most used). Telegram, Instagram, WhatsApp, Spotify, etc. are detected as desktop apps **or Microsoft Store apps** (via Start menu); only apps that are not installed fall back to their website. "Add -> Installed apps..." adds any Start/Store app.
-- Browser tab (webview): tabs, vertical tabs, speed dial, bookmarks, history, downloads, ad/tracker blocking, private tabs, reader mode, dark pages, find, dev tools, 4 search engines. No Widevine DRM (Netflix/Spotify web will not play protected media) and no extensions.
-- Weather tab (Open-Meteo, needs internet): Windows Location if allowed, otherwise manual city search (or approximate IP location).
-- Appearance tab: 8 colour schemes, custom colour editor with saved schemes, sidebar/top layout, density, radius, glass strength, text size.
-- Music player has 15 animated driving scenes.
+| Platform | File | Notes |
+|---|---|---|
+| 🪟 Windows — Installer | [`ESMAIRO-Hub-Setup-2.17.0.exe`](https://github.com/SENFIB/ESMAIRO-Hub/releases/download/v2.17.0/ESMAIRO-Hub-Setup-2.17.0.exe) | Recommended |
+| 🪟 Windows — Portable | [`ESMAIRO-Hub-Portable-2.17.0.exe`](https://github.com/SENFIB/ESMAIRO-Hub/releases/download/v2.17.0/ESMAIRO-Hub-Portable-2.17.0.exe) | No installation |
+| 📱 Android — APK | [`ESMAIRO-Hub-Android-2.17.0.apk`](https://github.com/SENFIB/ESMAIRO-Hub/releases/download/v2.17.0/ESMAIRO-Hub-Android-2.17.0.apk) | versionCode 21 |
+| 🪟 Admin Panel — Installer | [`ESMAIRO-Hub-Admin-Setup-2.0.1.exe`](https://github.com/SENFIB/ESMAIRO-Hub/releases/download/v2.17.0/ESMAIRO-Hub-Admin-Setup-2.0.1.exe) | Thin shell over `admin/` |
+| 📱 Admin Panel — APK | [`ESMAIRO-Hub-Admin-Android-2.0.1.apk`](https://github.com/SENFIB/ESMAIRO-Hub/releases/download/v2.17.0/ESMAIRO-Hub-Admin-Android-2.0.1.apk) | Thin shell over `admin/` |
 
-## v4 additions
-- **Download manager** (tab ⬇): multi-connection segmented downloads (up to 32, dynamic re-splitting), pause/resume (also after restart), retry, queue with parallel limit, speed limiter, daily scheduler, batch links (`file[01-20].jpg`), categories/folders, clipboard link watcher, capture of built-in-browser downloads, and a "detected media" button in the browser (direct video/audio files). Not supported: torrents, HLS/DASH streams, DRM.
-- Lighter on CPU/RAM: CPU/RAM read through Node `os`, heavy sensors polled rarely and only when visible; scenes render at reduced resolution and pause when hidden; no per-widget blur; idle browser tabs are discarded after 10 minutes.
-- Home: Windows Apps (desktop + Microsoft Store), Web Apps, Frequent, System (system apps only), Favorites; widgets and columns collapse with arrows; apps you add go to the Applications tab only (move them to Home from the right-click menu).
-- Music player: 15 scenes; playlists group by folder.
+- All builds: **[Releases page](https://github.com/SENFIB/ESMAIRO-Hub/releases)** (every push to `main` republishes the current version automatically).
+- The Windows installer is unsigned — SmartScreen may warn: *More info → Run anyway*.
+- macOS / Linux builds are not produced yet (see [Platform support](#platform-support)).
 
-## v5 notes
-- **Workspace tab** (formerly Browser): web pages *and* a built-in File Explorer ("This PC") as tabs; 1 or 2 columns (panes). Web apps (Telegram Web, Instagram...) and This PC / folders open here. *Native Windows apps (e.g. desktop Telegram) cannot be embedded in a tab by Windows rules; use their web version here or launch them normally.*
-- **Google sync** (Settings): create an OAuth client of type "Desktop app" in Google Cloud Console (APIs & Services -> Credentials), enable the Google Drive API, add your account as a test user, paste Client ID/secret in Settings, sign in. Bookmarks, speed dial, layout, theme, saved places and added apps are stored in your private Drive appDataFolder (`esmiro-sync.json`) so a future mobile build can read the same file. Chrome Sync itself is not available to third-party apps, and Google often blocks sign-in inside embedded browsers, so sign-in uses your system browser.
-- Weather: Open-Meteo forecast averaged over ECMWF, GFS and ICON models, air quality, place search through Open-Meteo + OpenStreetMap, Windows Location.
+---
 
-## Future platforms (architecture)
-All native work goes through `preload.js` -> `main.js` (the `api` object); the UI in `renderer/` is plain HTML/JS. macOS/Linux builds mostly need the Windows-specific calls in `main.js` (PowerShell, shell: URIs, Start-menu/Store detection, explorer.exe) replaced. Android/iOS need a different shell (e.g. Capacitor) that re-implements the same `api`; game consoles are closed platforms and are not realistic targets.
+## Features
 
-## v6 notes
-- **Analysis tab**: candlestick chart (black background, green/red candles, all colours editable) with smart-money overlays (market structure BOS/CHoCH, order blocks, FVG, liquidity pools EQH/EQL/PDH/PDL, premium/discount + OTE, stop-run markers), a projected "heartbeat" path with an alternative scenario, likely stop-hunt wick zones, multi-timeframe bias, economic calendar and headline sentiment. Data: Binance (crypto), Yahoo Finance (forex, metals, indices, stocks), Google News RSS, ForexFactory calendar mirror, tgju (Iran, best effort). **It is a rule-based educational model. It cannot guarantee profit or prevent loss.**
-- **Default apps**: the installer registers ESMAIRO Hub as an available browser (http/https) and as a viewer for common video/audio files. Windows still requires you to pick it in Settings -> Default apps (button in ESMAIRO Hub Settings). Links/files opened this way arrive in the Workspace / players. Windows has no "default download manager" setting; downloads from the built-in browser and copied links are captured instead (capturing downloads from Chrome/Edge would need a browser extension).
-- **Power saving** (Settings): auto on battery; halves monitor polling, lowers scene frame rate/resolution, removes blur and animations.
+### 🏠 Home & applications
+- Resizable columns and draggable widgets (⠿ to move, bottom-edge to resize); widgets collapse with arrows.
+- **Windows Apps** (desktop + Microsoft Store, detected from Start menu), **Web Apps**, **Frequent** (one widget, sorted by usage), **System** (system apps only), **Favorites**.
+- Drag files/folders from Explorer into the window, or **Add** manually; right-click → rename / icon / pin / hide / move / remove. Removing an entry never uninstalls anything.
+- Settings → Data → **Import** brings entries from older versions (`patchapss.json`).
 
-## License activation
-On launch **ESMAIRO Hub** opens directly in Free (limited) mode (up to 5 user-added apps on Home, Tools locked). Users can activate a license key created in the **ESMAIRO Hub Admin Panel** from Settings or the Tools lock screen. Keys are validated against the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...` and cached locally for offline use. No built-in demo key is included — every key is created, viewed, suspended, or deleted in the admin panel.
+### 🗂 Workspace & browser
+- **Workspace tab**: web pages *and* a built-in File Explorer ("This PC") as tabs, 1 or 2 panes.
+- Browser: tabs, vertical tabs, speed dial, bookmarks, history, downloads, ad/tracker blocking, private tabs, reader mode, dark pages, find-in-page, dev tools, 4 search engines.
+- The installer registers ESMAIRO Hub as an available **browser** and **media viewer**; pick it in *Windows → Settings → Default apps*. Opened links/files arrive in the Workspace / players.
 
-## Admin panel (single web codebase + optional packaged shells)
-The previous duplicated native Electron/Android/web admin UIs have been removed and replaced with **one unified, responsive, installable (PWA) web admin panel** in **`admin/`** deployed to GitHub Pages by `.github/workflows/admin-site.yml`.
+### 🎬 Media — video & music
+- Position is saved per file; next time a notice offers *continue / start over / ✕*.
+- Embedded **text** subtitles (SRT/ASS/mov_text) and sidecar `.srt/.vtt/.ass` files (bundled ffmpeg). Image subtitles and audio-track switching are not supported.
+- Codecs the built-in engine cannot decode (e.g. HEVC, AC3/DTS) get a one-click button to open in your default player.
+- **Background music (v2.17)**: leaving the player never stops playback — the audio keeps running and a **♪ now-playing pill** in the header shows live status and jumps back to the player. Stop or starting other media still ends it.
+- 15 animated driving scenes; playlists group by folder. No Widevine DRM (Netflix/Spotify web won't play protected media) and no extensions.
 
-For convenience, `.github/workflows/build-all.yml` also packages all 4 downloadable builds:
-- **`ESMAIRO-Hub-Installer`** (Main Windows Electron `.exe`)
-- **`ESMAIRO-Hub-Admin-Installer`** (`admin-desktop/` — thin Electron shell hosting `admin/`, zero duplicated UI)
-- **`ESMAIRO-Hub-Android-APK`** (Main Android Kotlin `.apk`)
-- **`ESMAIRO-Hub-Admin-Android-APK`** (`android/admin/` — thin Kotlin WebView shell copying `admin/` at build time, zero duplicated UI)
+### ⬇️ Download manager
+Multi-connection segmented downloads (up to 32, dynamic re-splitting), pause/resume (survives restart), retry, queue with parallel limit, speed limiter, daily scheduler, batch links (`file[01-20].jpg`), categories/folders, clipboard link watcher, capture of built-in-browser downloads, and a *detected media* button for direct video/audio files. **Not supported**: torrents, HLS/DASH streams, DRM.
 
-Capabilities (backed directly by `license-worker/worker.js` and Cloudflare KV):
-- **Secure session authentication**: `ADMIN_KEY` is submitted only once at sign-in to receive a revocable server-side opaque session token + CSRF token (constant-time SHA-256 verification, per-IP brute-force lockout, and server-side session revocation on sign-out).
-- **Overview dashboard**: real KPI counts (total, active, unlimited, expiring soon, suspended, expired, 24h checks, active sessions), plan distribution chart, expiring-soon watchlist, quick key check, and recent audit activity.
-- **Licenses & subscriptions manager**: search, status/plan filters, sorting, server-side pagination, create (auto/custom key, plan, months/days/unlimited, optional holder/contact/note), edit metadata, extend, suspend (with elapsed-day deduction option and reason), unsuspend, unlimited/limited switching, live client-response verification, delete with confirmation dialogs, and formula-injection-safe CSV/JSON export.
-- **Audit log**: persistent server-side trail of sensitive admin events with search, action/outcome filters, and pagination (no secrets logged).
-- **Settings & security**: toggle maintenance mode with custom message, configure key prefix, allowed plans, default plan/duration, expiring-soon threshold, session TTL, login lockout limit, public `/check` rate limit, and revoke active admin sessions.
-- **Languages & themes**: English (LTR), Persian (RTL, Persian calendar), Arabic (RTL, Hijri calendar), plus Dark/Light themes matching **ESMAIRO Hub**.
+### 📈 Analysis
+Candlestick chart (fully recolorable) with smart-money overlays (BOS/CHoCH, order blocks, FVG, liquidity pools, premium/discount + OTE, stop-run markers), projected *heartbeat* path with alternative scenario, stop-hunt wick zones, multi-timeframe bias, economic calendar and headline sentiment.
+Data: Binance, Yahoo Finance, Google News RSS, ForexFactory mirror, tgju (best effort).
+**Rule-based educational model — it cannot guarantee profit or prevent loss.**
 
-See [`license-worker/README.md`](license-worker/README.md) for Cloudflare Worker deployment instructions (written in Persian). Keys are never stored in the repo or committed anywhere.
+### 🌤 Weather
+Open-Meteo forecast averaged over ECMWF/GFS/ICON models, air quality, place search (Open-Meteo + OpenStreetMap), device location when allowed (otherwise manual city or approximate IP).
 
-### Local development & tests
+### 📊 Live monitor
+CPU / RAM / storage / network throughput / ping / thermals, sampled natively and cheap:
+- **Windows**: Node `os` + PowerShell sensors; ping via native HTTP timing.
+- **Android**: `TrafficStats` network rates, `/proc/diskstats` I/O, `PSS` RAM, native ping timing — no extra permissions.
+- GPU load/temp is NVIDIA-reliable on Windows and **off by default on phones** (always N/A there).
+- Power saving (auto on battery): halves polling, lowers scene fps/resolution, removes blur.
+
+### 📱 Phone mode (Android)
+- **v2.17 phone-first**: zero Windows wording anywhere on Android (labels, settings, dialogs), Windows-only settings hidden, mobile-optimized performance (lighter shadows, tuned telemetry).
+- **SMS & Calls with full dual-SIM separation**: every call and message carries its SIM; All/SIM1/SIM2 filters, SIM badges on rows and threads, **per-SIM backups plus a combined backup** (Smart SMS + Phone).
+- Contacts, dialer (call with a chosen SIM), hidden-SMS folder, JSON backup/restore.
+
+### 🎨 Appearance & wallpapers
+- 8 colour schemes + custom colour editor with saved schemes; sidebar/top layout, density, radius, glass strength, text size.
+- **Zero-CPU pure-CSS wallpapers** (13 presets) or **daily online photo wallpapers** (13 categories, quality up to 4K, auto/manual interval, dim slider, custom upload) — with a soft vignette overlay for depth on both platforms.
+- Auto day/night theme with NOAA sun times; light & dark modes everywhere.
+
+### 🌐 Languages
+English (LTR), Persian (RTL, Persian calendar, Persian digits), Arabic (RTL, Hijri calendar). The clock follows the device; language changes calendar, numerals and locale only.
+
+---
+
+## 🚀 Quick start
+
+**Windows**
+1. Download the Setup or Portable exe from the table above.
+2. Run it (accept the SmartScreen warning for unsigned builds).
+3. The app opens in **Free mode** (up to 5 user-added apps on Home; Tools locked). Activate a license key from *Settings* or the Tools lock screen.
+
+**Android**
+1. Download the APK, open it, allow *install from unknown sources* if asked.
+2. Grant permissions the features you use need (calls/SMS/phone state for Comms, location for weather).
+3. Same Free mode and license activation as desktop.
+
+---
+
+## 🔑 License & admin
+
+- Keys are created only in the **ESMAIRO Hub Admin Panel** — no built-in demo key exists.
+- Validation goes through the Cloudflare Worker at `https://esmairo-hub-license.pocof5-2302.workers.dev/check?key=...` with local offline caching; clock-tampering and long offline periods trigger a hard lock.
+- **Admin panel (live)**: [senfib.github.io/ESMAIRO-Hub](https://senfib.github.io/ESMAIRO-Hub/) — one responsive PWA in `admin/` (EN/FA/AR, dark/light), plus thin packaged shells (`admin-desktop/`, `android/admin/`). Overview KPIs, license manager (create/extend/suspend/limit/verify/reset-devices/export), audit log, settings & session security.
+- Worker deployment (in Persian): [`license-worker/README.md`](license-worker/README.md). **Keys are never stored in the repo.**
+
+---
+
+## 🗂 Repository layout
+
+| Path | What it is |
+|---|---|
+| `renderer/` | Shared UI (plain HTML/JS/CSS): app, tools, office, browser, media, comms, wallpapers |
+| `main.js` / `preload.js` | Electron main process + the `api` bridge (all native Windows work) |
+| `admin/` | Admin panel web app (PWA) — deployed to GitHub Pages |
+| `admin-desktop/` | Thin Electron shell hosting `admin/` |
+| `android/hub/` | Android app (Kotlin + WebView bridge `HubWebActivity`) |
+| `android/admin/` | Thin Android shell for the admin panel |
+| `license-worker/` | Cloudflare Worker license backend (KV) |
+| `tests/` | Automated tests: worker, admin UI, office (25 checks) |
+| `tools/`, `scripts/` | Dev servers and asset scripts |
+| `.github/workflows/` | CI: `build-all`, `admin-site`, `deploy-worker`, `main` |
+
+---
+
+## 💻 Development
+
 ```bash
-# Run automated backend & UI verification tests
+# Desktop (Windows / any OS with Electron)
+npm install
+npm run icon        # generate icons (Python)
+npm start           # run the app
+npm run dist        # build NSIS + portable installers
+
+# Tests (also run in CI)
 node --test tests/*.test.mjs
 
-# Run the panel locally against the real Worker handler (persisted in .cache/)
+# Admin panel — local dev server against the real Worker
 ADMIN_KEY="replace-with-local-random-key" node tools/admin-dev-server.mjs
+
+# Android (JDK 17 + Android SDK)
+cd android/hub
+./gradlew assembleDebug        # or assembleRelease (CI signs with repo secrets)
 ```
+
+**Rules of the house:** vanilla JS, no bundler, no runtime dependencies in the UI; all native work through `preload.js → main.js`; i18n strings live in the `T`/`DICT` tables (EN/FA/AR triples); never commit keystores (`.jks`/`.keystore`) or secrets.
+
+## ⚙️ Continuous integration
+
+| Workflow | Trigger | Does |
+|---|---|---|
+| `build-all.yml` | push to `main`, PRs | Builds Windows (NSIS + portable), Android APK, both admin shells, runs tests, **publishes/updates the GitHub Release** on `main` |
+| `admin-site.yml` | push to `main` touching `admin/**` | Deploys the admin panel to GitHub Pages |
+| `deploy-worker.yml` | push to `main` touching `license-worker/**` | Deploys the Cloudflare Worker |
+
+---
+
+## 📦 Platform support
+
+| Platform | Status |
+|---|---|
+| Windows 10/11 | ✅ Full (installer + portable) |
+| Android 8+ | ✅ Full (APK) |
+| macOS / Linux | ⏳ Not built yet — the UI is portable; the Windows-specific calls in `main.js` (PowerShell, `shell:` URIs, Start-menu detection, `explorer.exe`) need OS-specific replacements |
+| iOS / consoles | ❌ Closed platforms / unrealistic targets |
+
+## ⚠️ Known limits
+
+- CPU temperature needs sensor access Windows often doesn't expose; GPU load/temp/VRAM are reliable mainly on NVIDIA — otherwise **N/A** is shown.
+- The Windows installer is unsigned (SmartScreen warning).
+- No Widevine DRM, no browser extensions, no torrent/HLS downloads.
+- Download capture works for the built-in browser and clipboard links only (Chrome/Edge capture would need an extension).
+
+---
+
+*All releases: [github.com/SENFIB/ESMAIRO-Hub/releases](https://github.com/SENFIB/ESMAIRO-Hub/releases)*

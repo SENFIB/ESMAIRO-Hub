@@ -996,10 +996,13 @@ app.on('web-contents-created', (_, wc) => {
 function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#111318', title: 'ESMAIRO Hub',
+    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#070d19', show: false, title: 'ESMAIRO Hub',
     icon: path.join(__dirname, 'renderer', 'logo.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, webviewTag: true, spellcheck: false }
   });
+  // Professional startup: no white/flash frame — show only after the first real paint.
+  win.once('ready-to-show', () => { try { win.show(); } catch {} });
+  setTimeout(() => { try { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); } catch {} }, 4000);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
