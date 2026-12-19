@@ -138,6 +138,7 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPickKind: String = "files"
     private var pendingFolderPickId: String? = null
     private var pendingPermKey: String = ""
+    private var pendingGeo: Boolean = false
     private var pendingCallNumber: String = ""
     private var pendingSmsTo: String = ""
     private var pendingSmsBody: String = ""
@@ -178,6 +179,13 @@ class HubWebActivity : AppCompatActivity() {
             val ri = packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
             ri?.activityInfo?.packageName == packageName
         } catch (_: Exception) { false }
+    }
+
+    private val geoPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        pendingGeo = false
+        deliverGeo()
     }
 
     private val commsPermLauncher = registerForActivityResult(
@@ -647,6 +655,90 @@ class HubWebActivity : AppCompatActivity() {
         return arr
     }
 
+    private fun deliverGeo() {
+        try {
+            val lm = getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+            var loc: android.location.Location? = null
+            try { loc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) } catch (_: Exception) {}
+            if (loc == null) try { loc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) } catch (_: Exception) {}
+            if (loc != null) { evalGeo(loc.latitude, loc.longitude); return }
+            val providers = try {
+                lm.allProviders.filter { p -> try { lm.isProviderEnabled(p) } catch (_: Exception) { false } }
+            } catch (_: Exception) { emptyList() }
+            val provider = when {
+                providers.contains(android.location.LocationManager.GPS_PROVIDER) -> android.location.LocationManager.GPS_PROVIDER
+                providers.contains(android.location.LocationManager.NETWORK_PROVIDER) -> android.location.LocationManager.NETWORK_PROVIDER
+                else -> null
+            }
+            if (provider == null) { evalGeo(null, null); return }
+            val done = AtomicBoolean(false)
+            val lsn = object : android.location.LocationListener {
+                override fun onLocationChanged(l: android.location.Location) {
+                    if (done.compareAndSet(false, true)) {
+                        try { lm.removeUpdates(this) } catch (_: Exception) {}
+                        evalGeo(l.latitude, l.longitude)
+                    }
+                }
+            }
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (done.compareAndSet(false, true)) {
+                    try { lm.removeUpdates(lsn) } catch (_: Exception) {}
+                    evalGeo(null, null)
+                }
+            }, 9000L)
+            lm.requestLocationUpdates(provider, 0L, 0f, lsn, Looper.getMainLooper())
+        } catch (_: Exception) {
+            evalGeo(null, null)
+        }
+    }
+
+    private fun evalGeo(lat: Double?, lon: Double?) {
+        try {
+            val js = if (lat != null && lon != null)
+                "window.__esmairoGeoDone && window.__esmairoGeoDone({lat:$lat,lon:$lon});"
+            else
+                "window.__esmairoGeoDone && window.__esmairoGeoDone(null);"
+            webView?.post { webView?.evaluateJavascript(js, null) }
+        } catch (_: Exception) { }
+    }
+
+    private fun execRootCmd(cmd: String): Boolean {
+        return try {
+            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            p.waitFor() == 0
+        } catch (_: Exception) { false }
+    }
+
+    private fun performPower(action: String): JSONObject {
+        val out = JSONObject()
+        try {
+            var ok = false
+            var reason = ""
+            when (action) {
+                "shutdown" -> {
+                    ok = execRootCmd("reboot -p") || execRootCmd("svc power shutdown")
+                    if (!ok) reason = "need_root"
+                }
+                "restart" -> {
+                    ok = execRootCmd("reboot")
+                    if (!ok) reason = "need_root"
+                }
+                "sleep" -> {
+                    ok = try {
+                        val p = Runtime.getRuntime().exec(arrayOf("input", "keyevent", "KEYCODE_SLEEP"))
+                        p.waitFor() == 0
+                    } catch (_: Exception) { false }
+                    if (!ok) reason = "blocked"
+                }
+                else -> reason = "unknown"
+            }
+            out.put("ok", ok).put("reason", reason)
+        } catch (e: Exception) {
+            out.put("ok", false).put("reason", e.message ?: "error")
+        }
+        return out
+    }
+
     private fun linkStatusObj(): JSONObject {
         val clients = JSONArray()
         for ((_, at) in linkTokens) clients.put(JSONObject().put("at", at))
@@ -882,6 +974,10 @@ class HubWebActivity : AppCompatActivity() {
                         sendJson(200, JSONObject().put("ok", true).put("text", clipTxt))
                     }
                 }
+                "/api/power" -> {
+                    val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+                    sendJson(200, performPower(j.optString("action", "")))
+                }
                 "/api/input" -> {
                     val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
                     val t = j.optString("type", j.optString("t", ""))
@@ -1029,7 +1125,7 @@ class HubWebActivity : AppCompatActivity() {
             allowFileAccess = false
             allowContentAccess = true
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW // LAN remote-control fetch() from https app origin must not be blocked
             useWideViewPort = true
             loadWithOverviewMode = false
             textZoom = 100
@@ -1990,7 +2086,23 @@ class HubWebActivity : AppCompatActivity() {
     licenseSubmit: (k, rec) => okP(parse(B.submitLicense(String(k || ''), Boolean(rec)), { ok: false, error: 'Error' })),
     licenseClear: () => okP(parse(B.clearLicense(), { ok: true })),
     factoryReset: (o) => okP(parse(B.factoryReset(Boolean(o && o.includeLicense)), { ok: true })),
-    json: (url) => okP(parse(B.fetchJson(String(url || '')), null)),
+    json: (url) => { try { const o = parse(B.fetchJson(String(url || '')), null); return okP(o && typeof o === 'object' ? { data: o } : { error: 'fetch' }); } catch { return okP({ error: 'fetch' }); } },
+    geo: () => new Promise(resolve => {
+      window.__esmairoGeoDone = (g) => resolve(g && g.lat != null ? { lat: +g.lat, lon: +g.lon } : null);
+      try { B.requestGeo(); } catch { resolve(null); }
+    }),
+    jsonSave: (d) => okP(parse(B.saveTextFile('esmairo-hub-backup.json', JSON.stringify(d || {})), { ok: false })),
+    jsonOpen: () => new Promise(resolve => {
+      const id = 'j' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      pickWaiters[id] = (res) => {
+        try {
+          const p = Array.isArray(res) ? res[0] : (res && (res.path || res.url)) || '';
+          if (!p) { resolve(null); return; }
+          resolve(parse(B.readPickedText(String(p)), null));
+        } catch { resolve(null); }
+      };
+      try { B.startPick(id, 'json'); } catch { delete pickWaiters[id]; resolve(null); }
+    }),
     clipRead: () => okP(String(B.clipRead() || '')),
     clipWrite: (t) => okP(Boolean(B.clipWrite(String(t || '')))),
     notifyShow: (t, b) => { B.showToast((t ? t + ': ' : '') + (b || '')); return okP(true); },
@@ -2055,6 +2167,8 @@ class HubWebActivity : AppCompatActivity() {
     }),
     getCachedWallpaper: () => okP(parse(B.getCachedWallpaperJson(), { ok: false })),
     clearCachedWallpaper: () => okP(parse(B.clearCachedWallpaper(), { ok: true })),
+    powerAct: (a) => okP(parse(B.powerAct(String(a || '')), { ok: false })),
+    wol: (mac) => okP(parse(B.wol(String(mac || '')), { ok: false })),
     getSims: () => okP(parse(B.getSimsJson(), [])),
     phonePermStatus: () => okP(parse(B.phonePermStatus(), { contacts: false, writeContacts: false, callLog: false, callPhone: false, sms: false })),
     requestCommsPerm: (which) => new Promise(resolve => {
@@ -2406,6 +2520,66 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun phonePermStatus(): String = buildPermStatusObj().toString()
+
+        @JavascriptInterface
+        fun requestGeo() {
+            runOnUiThread {
+                try {
+                    val granted = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                        checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (granted) { deliverGeo(); return@runOnUiThread }
+                    pendingGeo = true
+                    geoPermLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                } catch (_: Exception) {
+                    evalGeo(null, null)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun readPickedText(uriStr: String): String {
+            return try {
+                var s = uriStr
+                if (s.contains("?u=")) {
+                    try {
+                        val inner = Uri.parse(s).getQueryParameter("u")
+                        if (!inner.isNullOrEmpty()) s = inner
+                    } catch (_: Exception) { }
+                }
+                val u = Uri.parse(s)
+                when (u.scheme) {
+                    "content" -> contentResolver.openInputStream(u)?.bufferedReader()?.use { it.readText() } ?: ""
+                    "file" -> java.io.File("" + (u.path ?: s)).readText()
+                    else -> if (s.startsWith("/")) java.io.File(s).readText() else ""
+                }
+            } catch (_: Exception) { "" }
+        }
+
+        @JavascriptInterface
+        fun powerAct(action: String): String = performPower(action).toString()
+
+        @JavascriptInterface
+        fun wol(mac: String): String {
+            return try {
+                val clean = mac.replace(Regex("[^0-9A-Fa-f]"), "")
+                if (clean.length != 12) {
+                    JSONObject().put("ok", false).put("error", "bad_mac").toString()
+                } else {
+                    val macBytes = ByteArray(6) { i -> clean.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+                    val pkt = ByteArray(6 + 16 * 6)
+                    System.arraycopy(macBytes, 0, pkt, 0, 6)
+                    for (i in 6 until pkt.size) pkt[i] = 0xFF.toByte()
+                    java.net.DatagramSocket().use { s ->
+                        s.broadcast = true
+                        s.send(java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName("255.255.255.255"), 9))
+                        s.send(java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName("255.255.255.255"), 7))
+                    }
+                    JSONObject().put("ok", true).toString()
+                }
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "err").toString()
+            }
+        }
 
         @JavascriptInterface
         fun requestCommsPerm(which: String) {

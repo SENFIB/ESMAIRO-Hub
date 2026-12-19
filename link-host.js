@@ -7,6 +7,7 @@ const http = require('http');
 const os = require('os');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const dgram = require('dgram');
 
 const DEFAULT_PORT = 48250;
 
@@ -21,6 +22,14 @@ function getLanIfaces() {
     }
   }
   return out;
+}
+
+function powerExec(act) {
+  if (act === 'shutdown') spawn('shutdown', ['/s', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
+  else if (act === 'restart') spawn('shutdown', ['/r', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
+  else if (act === 'sleep') spawn('powershell.exe', ['-NoProfile', '-Command', 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0'], { detached: true, stdio: 'ignore' }).unref();
+  else throw new Error('unknown action');
+  return { ok: true, act };
 }
 
 function genPin() {
@@ -271,6 +280,15 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
       return sendJson(res, 200, { ok: true, text: clipboard.readText() });
     }
 
+    if (path === '/api/power' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      try {
+        return sendJson(res, 200, powerExec(String(body.action || '')));
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message || 'bad action' });
+      }
+    }
+
     if (path === '/api/input' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const b = getPrimaryBounds();
@@ -320,6 +338,24 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
   return {
     status,
     ifaces: getLanIfaces,
+    power: (act) => powerExec(String(act || '')),
+    wol(mac) {
+      const h = String(mac || '').replace(/[^0-9a-fA-F]/g, '');
+      if (h.length !== 12) return { ok: false, error: 'bad_mac' };
+      try {
+        const pkt = Buffer.alloc(6 + 96);
+        Buffer.from(h, 'hex').copy(pkt, 0);
+        pkt.fill(0xff, 6);
+        const s = dgram.createSocket('udp4');
+        s.bind(() => {
+          try { s.setBroadcast(true); } catch {}
+          try { s.send(pkt, 0, pkt.length, 9, '255.255.255.255'); } catch {}
+          try { s.send(pkt, 0, pkt.length, 7, '255.255.255.255'); } catch {}
+          setTimeout(() => { try { s.close(); } catch {} }, 400);
+        });
+        return { ok: true };
+      } catch (e) { return { ok: false, error: e.message }; }
+    },
     regenPin() {
       pin = genPin();
       sessions.clear();

@@ -1,0 +1,10 @@
+{
+  "name": "esmairo-link-relay",
+  "version": "1.0.0",
+  "description": "Zero-dependency Internet relay for ESMAIRO Link remote control",
+  "main": "relay-server.js",
+  "scripts": {
+    "start": "node relay-server.js"
+  },
+  "engines": { "node": ">=16" }
+}

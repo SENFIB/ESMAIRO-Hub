@@ -85,6 +85,7 @@
     unlock: ['Resume Slideshow', 'فعال‌سازی اسلایدشو', 'استئناف العرض'],
     clear: ['Use Designer Theme', 'بازگشت به تم پیش‌فرض', 'العودة للثيم'],
     offline_kept: ['Offline / failed — keeping your previous wallpaper.', 'عدم دسترسی به اینترنت یا خطا — تصویر قبلی نگه داشته شد.', 'لا يوجد اتصال — تم الاحتفاظ بالصورة السابقة.'],
+    err_all: ['No image matched this topic (a source may be blocked) — previous image kept. Tap 🔄 to retry.', 'هیچ تصویری مطابق این موضوع پیدا نشد (ممکن است منبعی مسدود باشد) — تصویر قبلی حفظ شد. برای تلاش دوباره 🔄 بزنید.', 'لم يتم العثور على صورة مطابقة للموضوع (قد يكون المصدر محجوباً) — تم الاحتفاظ بالصورة السابقة. اضغط 🔄 للمحاولة مجدداً.'],
     ok_updated: ['Wallpaper updated', 'تصویر زمینه به‌روز شد', 'تم تحديث الخلفية'],
     local_saved: ['Local photo saved', 'تصویر محلی ذخیره شد', 'تم حفظ الصورة المحلية'],
     status_none: ['No photo cached yet — click "Next Wallpaper Now".', 'هنوز عکسی ذخیره نشده — روی «تغییر تصویر همین الان» بزنید.', 'لا توجد صورة محفوظة بعد.'],
@@ -212,7 +213,10 @@
     if (api && typeof api.json === 'function') {
       try {
         const r = await api.json(url);
-        if (r && typeof r === 'object') return r;
+        if (r && typeof r === 'object') {
+          if (r.error == null && r.data !== undefined && r.data !== null && typeof r.data === 'object') return r.data;
+          if (r.error == null) return r;
+        }
       } catch {}
     }
     try {
@@ -227,39 +231,58 @@
     const qStart = Math.max(0, QUAL_ORDER.indexOf(qualityKey));
     const tiers = QUAL_ORDER.slice(qStart);
     const ratio = orient === 'portrait' ? 'portrait' : 'landscape';
+    const q = String(query || '').trim();
 
-    // 1. Wallhaven Public API v1 (supports exact category, portrait/landscape, and HD/FHD/2K/4K/8K)
+    // 1. Wallhaven — query-relevant, random seed (best quality)
     for (const tk of tiers.slice(0, 3)) {
       const [w, h] = QUALS[tk][orient === 'portrait' ? 'port' : 'land'];
       const seed = Math.random().toString(36).slice(2, 8);
-      const u = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(query)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
+      const u = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
       const j = await fetchJsonSafe(api, u);
       const arr = j && Array.isArray(j.data) ? j.data : [];
       if (arr.length) {
         const picks = arr.slice(0, 6).filter(x => x && typeof x.path === 'string' && x.path.startsWith('http'));
-        for (const p of picks) {
-          out.push({ url: p.path, src: 'Wallhaven', res: (p.resolution || `${w}x${h}`) });
-        }
+        for (const p of picks) out.push({ url: p.path, src: 'Wallhaven', res: (p.resolution || `${w}x${h}`) });
         break;
       }
     }
 
-    // 2. Bing Daily Wallpaper archive (ultra-reliable globally)
-    if (out.length < 2) {
-      const idx = Math.floor(Math.random() * 8);
-      const bu = `https://www.bing.com/HPImageArchive.aspx?format=js&idx=${idx}&n=2&mkt=en-US`;
-      const bj = await fetchJsonSafe(api, bu);
-      const imgs = bj && Array.isArray(bj.images) ? bj.images : [];
-      for (const im of imgs) {
-        if (!im || !im.urlbase) continue;
-        const suffix = (orient === 'portrait') ? '_1080x1920.jpg' : ((qualityKey === '4k' || qualityKey === '8k') ? '_UHD.jpg' : '_1920x1080.jpg');
-        out.push({ url: `https://www.bing.com${im.urlbase}${suffix}`, src: 'Bing UHD', res: suffix.replace(/^_|\.jpg$/g, '') });
+    // 2. Openverse (Flickr, museums…) — matches the topic
+    if (out.length < 4) {
+      const u = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false`;
+      const j = await fetchJsonSafe(api, u);
+      const arr = j && Array.isArray(j.results) ? j.results : [];
+      for (const p of arr) {
+        if (p && typeof p.url === 'string' && p.url.startsWith('http')) {
+          out.push({ url: p.url, src: 'Openverse', res: (p.width && p.height) ? `${p.width}x${p.height}` : ratio });
+        }
       }
     }
 
-    // 3. Picsum Photos fallback (exact portrait/landscape dimensions)
-    const [pw, ph] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
-    out.push({ url: `https://picsum.photos/${pw}/${ph}?random=${Date.now()}`, src: 'Picsum', res: `${pw}x${ph}` });
+    // 3. Wikimedia Commons — matches the topic
+    if (out.length < 4) {
+      const [w] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
+      const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
+      const j = await fetchJsonSafe(api, u);
+      const pages = j && j.query && j.query.pages ? Object.values(j.query.pages) : [];
+      for (const p of pages) {
+        const ii = p && Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+        const url = ii && (ii.thumburl || ii.url);
+        if (typeof url === 'string' && url.startsWith('http') && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) {
+          out.push({ url, src: 'Wikimedia', res: (ii.width && ii.height) ? `${ii.width}x${ii.height}` : ratio });
+        }
+      }
+    }
+
+    // 4. LoremFlickr — tag-based photos that match the topic
+    if (out.length < 4 && q) {
+      const [pw, ph] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
+      const tags = q.split(/\s+/).slice(0, 3).join(',');
+      out.push({ url: `https://loremflickr.com/${pw}/${ph}/${encodeURIComponent(tags)}`, src: 'Flickr', res: `${pw}x${ph}` });
+    }
+
+    // NOTE: Bing daily + Picsum random were REMOVED — they ignore the topic and produced
+    // completely unrelated images (user complaint: "sad"/"BMW" showed random photos).
     return out;
   }
 
@@ -268,7 +291,7 @@
       const img = new Image();
       let done = false;
       const fin = (ok) => { if (done) return; done = true; clearTimeout(t); img.onload = img.onerror = null; resolve(ok ? { w: img.naturalWidth, h: img.naturalHeight } : null); };
-      const t = setTimeout(() => fin(false), timeoutMs || 15000);
+      const t = setTimeout(() => fin(false), timeoutMs || 8000);
       img.onload = () => fin(img.naturalWidth >= 300 && img.naturalHeight >= 300);
       img.onerror = () => fin(false);
       img.src = url;
@@ -295,7 +318,7 @@
 
       const cands = await pickOnlineCandidates(api, chosen.q, orient, qk);
       let success = null;
-      for (const cand of cands) {
+      for (const cand of cands.slice(0, 8)) {
         if (isAndroid && api && typeof api.cacheWallpaper === 'function') {
           const r = await api.cacheWallpaper(cand.url, maxDim);
           if (r && r.ok && r.url) {
@@ -326,13 +349,13 @@
         return true;
       } else {
         // Keep previous cached image untouched!
-        _lastMsg = tr('offline_kept', lang);
+        _lastMsg = tr('err_all', lang);
         _lastErr = true;
         if (opts && opts.ui && toast) toast(_lastMsg);
         return false;
       }
     } catch {
-      _lastMsg = tr('offline_kept', lang);
+      _lastMsg = tr('err_all', lang);
       _lastErr = true;
       if (opts && opts.ui && toast) toast(_lastMsg);
       return false;

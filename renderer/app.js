@@ -64,6 +64,7 @@ clocknote2:['By default the clock shows the time of the selected language countr
 
 ty_store:['Store app','برنامه استور','تطبيق المتجر'],st_installed:['Installed apps…','برنامه‌های نصب‌شده…','التطبيقات المثبتة…'],st_none:['Could not read installed apps','خواندن برنامه‌های نصب‌شده ممکن نشد','تعذّر قراءة التطبيقات المثبتة'],
 browser:['Browser','مرورگر','المتصفح'],weather:['Weather','آب‌وهوا','الطقس'],look:['Appearance','ظاهر برنامه','المظهر'],
+compass:['Compass','قطب‌نما','بوصلة'],qibla:['Qibla','قبله‌نما','قبلة'],pray:['Prayer times','اوقات نماز','مواقيت الصلاة'],
 m_left:['left','مانده','متبقي'],m_end:['ends at','پایان در','ينتهي في'],fx_l:['Scene','صحنه','المشهد'],fx_off:['Off','خاموش','إيقاف'],
 e_mountain:['Mountain road','جاده کوهستانی','طريق جبلي'],e_desert:['Desert','کویر','صحراء'],e_forest:['Forest','جنگل','غابة'],e_snow:['Snowy pass','گردنه برفی','ممر ثلجي'],e_coast:['Coast','ساحل','شاطئ'],e_city:['City','شهر','مدينة'],
 x_sun:['Sunny','آفتابی','مشمس'],x_rain:['Rain','بارانی','ماطر'],x_storm:['Storm','طوفانی','عاصف'],x_fog:['Fog','مه‌آلود','ضباب'],x_snow:['Snow','برفی','ثلج'],x_night:['Night','شب','ليل'],x_sunset:['Sunset','غروب','غروب'],x_neon:['Neon night','شب نئونی','ليل نيون'],
@@ -276,6 +277,9 @@ const UI_ICO = {
   analysis: sIcon('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', 22),
   monitor: sIcon('<path d="M3 12h4l3-7 4 14 3-7h4"/>', 22),
   look: sIcon('<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2"/><circle cx="13" cy="8" r="1.2"/><circle cx="16" cy="11" r="1.2"/><circle cx="10" cy="15" r="1.2"/>', 22),
+  compass: sIcon('<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2l-1.7 4.6-4.6 1.7 1.7-4.6z"/>', 22),
+  qibla: sIcon('<path d="M4 21h16M6.5 21V9.5L12 5l5.5 4.5V21"/><rect x="10" y="12" width="4" height="4" rx=".5"/>', 22),
+  pray: sIcon('<path d="M12 3c1.4 1.4 2 2.8 2 4.2a2 2 0 11-4 0C10 5.8 10.6 4.4 12 3z"/><path d="M5.5 21v-6.5a6.5 6.5 0 0113 0V21"/><path d="M3 21h18"/>', 22),
   folderSm: sIcon('<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V6z"/>', 16),
   expandAll: sIcon('<path d="M7 7l5-4 5 4M7 17l5 4 5-4M4 12h16"/>', 16),
   collapseAll: sIcon('<path d="M7 4l5 4 5-4M7 20l5-4 5 4M4 12h16"/>', 16),
@@ -356,6 +360,7 @@ T.overall_temp = ['Overall Temp', 'دمای کلی سیستم', 'الحرارة 
 T.batt_lbl = ['Battery', 'باتری', 'البطارية'];
 T.wp_title = ['Launcher Background (Zero-CPU CSS)', 'پس‌زمینه لانچر (کم‌مصرف)', 'خلفية المشغل (خفيفة)'];
 T.l_bg_open = ['Open background studio', 'باز کردن استودیوی پس‌زمینه', 'فتح استوديو الخلفية'];
+T.w_ncity = ['No results — check the spelling or try another city name', 'نتیجه‌ای پیدا نشد — املای نام را بررسی کنید یا نام شهر دیگری بنویسید', 'لا توجد نتائج — تحقق من الإملاء أو جرّب اسم مدينة أخرى'];
 T.wp_aurora = ['Sapphire Aurora', 'شفق یاقوتی', 'شفق الياقوت'];
 T.wp_obsidian = ['OLED Obsidian', 'مشکی OLED کم‌مصرف', 'أسود OLED'];
 T.wp_nebula = ['Cosmic Nebula', 'سحابی کیهانی', 'سديم كوني'];
@@ -494,9 +499,10 @@ const CORE_TOOLS = [
   ['downloads', 'downloads', 'web'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
   ['eslink', 'eslink', 'sys'],
-  ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys']
+  ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
+  ['compass', 'compass', 'sys'], ['qibla', 'qibla', 'sys'], ['pray', 'pray', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look']);
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -540,6 +546,7 @@ const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
   look: { scheme: 'default', wp: 'verdant', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
+  pray: { lat: 0, lon: 0, name: '', tz: '', method: 'tehran', asr: 1, hdr: false },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null },
   widgets: [
     { id: 'system', kind: 'system', col: 0, view: 's', sort: 'custom', h: 0 },
@@ -700,7 +707,7 @@ function applyLoaded(o) {
     D.s._v216 = 1;
   }
   if (!D.s._v217) { if (IS_ANDROID) D.s.sensors = { ...D.s.sensors, gpu: 0 }; D.s._v217 = 1; }
-  D.b = { ...d.b, ...(D.b || {}) }; D.weather = { ...d.weather, ...(D.weather || {}) };
+  D.b = { ...d.b, ...(D.b || {}) }; D.weather = { ...d.weather, ...(D.weather || {}) }; D.pray = { ...d.pray, ...(D.pray || {}) };
   if (!Array.isArray(D.b.profiles) || !D.b.profiles.length) D.b.profiles = [{ id: 'default', name: 'Personal', color: '#3b82f6' }];
   if (!D.b.activeProf || !D.b.profiles.some(p => p.id === D.b.activeProf)) D.b.activeProf = D.b.profiles[0].id;
   // Deduplicate customTabs & navOrder to prevent duplicate sidebar entries
@@ -1378,7 +1385,7 @@ async function createCustomTabModal(existingCt = null) {
   D.s.navOrder = getOrderedNavIds();
   tab = id; ctSubTool = null; save(); toast('✓ ' + nm); render();
 }
-function toolCtx() { return { h, toast, lang: D.s.lang, cal: effectiveCal(), tz: tzv(), loc: loc(), locDigits }; }
+function toolCtx() { return { h, toast, lang: D.s.lang, cal: effectiveCal(), tz: tzv(), loc: loc(), locDigits, D, save }; }
 function customTabView(ct) {
   ct.itemIds = Array.isArray(ct.itemIds) ? ct.itemIds : [];
   ct.toolKeys = Array.isArray(ct.toolKeys) ? ct.toolKeys : [];
@@ -1629,7 +1636,7 @@ function settings() {
         )),
         row('', h('small', { class: 'mu', style: 'line-height:1.6' }, t('th_auto_note')))
       ] : []),
-      ...(IS_ANDROID ? [] : [row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); }))]), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
+      ...(IS_ANDROID ? [row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); }))] : [row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); }))]), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
     sec(t('home'), row(t('cols'), colBtns()), row(t('defview'), sel(VIEWS.map(v => [v, t('v_' + v)]), S.view, v => set('view', v, false))),
       ...D.widgets.map(w => row(wt(w), chk(!w.hidden, v => { w.hidden = !v; save(); }))), row('', h('button', { onclick: resetLayout }, t('resetlayout')))),
     sec(t('monitor'), row(t('interval'), sel([2, 3, 5, 10, 30].map(n => [String(n), String(n)]), String(S.interval), v => { set('interval', +v, false); api.monCfg(+v * 1000, D.s.sensors); })),
@@ -3254,9 +3261,9 @@ function weatherView() {
     const doS = async () => {
       const q0 = q.value.trim(); if (!q0) return; res.textContent = '…';
       const [a, b] = await Promise.all([api.json('https://geocoding-api.open-meteo.com/v1/search?count=6&language=' + D.s.lang + '&name=' + encodeURIComponent(q0)), api.json('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=' + D.s.lang + '&q=' + encodeURIComponent(q0))]);
-      const out = []; ((a.data && a.data.results) || []).forEach(x => out.push({ lat: x.latitude, lon: x.longitude, name: [x.name, x.admin1, x.country].filter(Boolean).join(', ') }));
-      if (Array.isArray(b.data)) b.data.forEach(x => { if (!out.some(o => Math.abs(o.lat - +x.lat) < .05 && Math.abs(o.lon - +x.lon) < .05)) out.push({ lat: +x.lat, lon: +x.lon, name: String(x.display_name).split(',').slice(0, 3).join(',').trim() }); });
-      res.replaceChildren(...(out.length ? out.map(x => h('div', { class: 'pi', onclick: () => setLoc({ ...x }) }, '📍 ' + x.name)) : [h('div', { class: 'empty' }, t('b_empty'))]));
+      const out = []; ((a && a.data && a.data.results) || []).forEach(x => out.push({ lat: x.latitude, lon: x.longitude, name: [x.name, x.admin1, x.country].filter(Boolean).join(', ') }));
+      if (b && Array.isArray(b.data)) b.data.forEach(x => { if (!out.some(o => Math.abs(o.lat - +x.lat) < .05 && Math.abs(o.lon - +x.lon) < .05)) out.push({ lat: +x.lat, lon: +x.lon, name: String(x.display_name).split(',').slice(0, 3).join(',').trim() }); });
+      res.replaceChildren(...(out.length ? out.map(x => h('div', { class: 'pi', onclick: () => setLoc({ ...x }) }, '📍 ' + x.name)) : [h('div', { class: 'empty' }, '🔍 ' + t('w_ncity')), h('div', { class: 'empty' }, h('button', { onclick: doS }, '↻ ' + t('search')))]));
     };
     q.addEventListener('keydown', e => { if (e.key === 'Enter') doS(); });
     return h('div', { class: 'card wxask' }, h('h3', {}, t('w_ask')),
@@ -3779,6 +3786,24 @@ function wxHeaderPill() {
     h('small', {}, (D.weather.loc.name || '').split(',')[0])
   );
 }
+function prayHeaderPill() {
+  try {
+    if (!D.pray || !D.pray.hdr || !D.pray.lat) return null;
+    const T = window.ESMAIRO_TOOLS;
+    if (!T || !T.prayNext) return null;
+    const nx = T.prayNext(D);
+    if (!nx) return null;
+    const NAMES = {
+      en: { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' },
+      fa: { fajr: 'فجر', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'مغرب', isha: 'عشاء' },
+      ar: { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }
+    };
+    const nm = (NAMES[D.s.lang] || NAMES.en)[nx.key] || nx.key;
+    const time = T.prayFmt ? T.prayFmt(nx.hour, D.s.lang) : '';
+    return h('button', { class: 'wx-pill', title: t('pray'), onclick: () => { tab = 'pray'; render(); } },
+      '🕌 ', h('b', {}, nm), ' ', h('small', {}, time + (nx.tomorrow ? ' +' : '')));
+  } catch { return null; }
+}
 // ---------- auto day/night theme (Telegram-like) ----------
 const _GLOBE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9S14.6 18.3 12 21c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg>';
 const LANG_NAMES = { en: 'English', fa: 'فارسی', ar: 'العربية' };
@@ -3998,6 +4023,7 @@ function render() {
       h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? (LIC.licensed ? t('cmp_pro') : t('cmp_trial') + ' · ' + locDigits(trialDaysLeft()) + 'd') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
       wxHeaderPill(),
+      prayHeaderPill(),
       h('div', { id: 'chips', class: 'chips', onclick: () => { monOpen = !monOpen; render(); } }),
       h('div', { id: 'clk', class: 'clk', onclick: clockDlg }), langBtn(),
       (MP.music.el && !MP.music.el.paused && tab !== 'music') ? mpPillEl() : null,
