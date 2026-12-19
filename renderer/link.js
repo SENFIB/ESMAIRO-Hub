@@ -176,8 +176,8 @@
               h('small', { style: 'color:var(--mu);font-size:11.5px' }, t('ip_addr')),
               ifaces.length
                 ? ifaces.map(ifc => h('div', { class: 'lnk-ip-pill' },
-                  h('span', {}, `${ifc.address}:${hostState.port || 48250} (${ifc.name || 'LAN'})`),
-                  h('button', { onclick: () => copyTxt(`${ifc.address}:${hostState.port || 48250}`) }, t('copy'))
+                  h('span', {}, `${ifc.address || ifc.ip || '—'}:${hostState.port || 48250} (${ifc.name || 'LAN'})`),
+                  h('button', { onclick: () => copyTxt(`${ifc.address || ifc.ip || ''}:${hostState.port || 48250}`) }, t('copy'))
                 ))
                 : h('div', { class: 'lnk-ip-pill' }, h('span', {}, '— (Connect Wi-Fi or turn on Hotspot)'))
             ),
