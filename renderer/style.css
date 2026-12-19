@@ -115,6 +115,9 @@ body{font:calc(14px*var(--fz)) -apple-system,BlinkMacSystemFont,'SF Pro Text','S
 #wp-bg,#wp-dim{display:none;position:fixed;inset:0;pointer-events:none}
 #wp-bg{z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat}
 #wp-dim{z-index:1}
+/* Professional depth: soft edge vignette over any wallpaper/CSS background, under all content */
+#wp-vig{display:block;position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(135% 100% at 50% 38%,rgba(2,6,16,0) 54%,rgba(2,6,16,.34) 100%)}
+:root[data-t=light] #wp-vig{background:radial-gradient(135% 100% at 50% 38%,rgba(15,23,42,0) 58%,rgba(15,23,42,.10) 100%)}
 #app{position:relative;z-index:2}
 html.has-photo-wp{--tx:#f1f5f9;--mu:#cbd5e1;--pn:rgba(10,16,30,.74)}
 html.has-photo-wp body{background:#030712 !important;color:#f1f5f9}

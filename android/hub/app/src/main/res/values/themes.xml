@@ -3,8 +3,8 @@
     <style name="Theme.ESMIROHub" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:windowBackground">@drawable/window_bg</item>
+        <item name="android:statusBarColor">#040814</item>
         <item name="android:navigationBarColor">@color/surface</item>
         <item name="android:fontFamily">@font/estedad</item>
         <item name="fontFamily">@font/estedad</item>
