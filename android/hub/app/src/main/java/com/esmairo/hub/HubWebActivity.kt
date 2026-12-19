@@ -1125,7 +1125,7 @@ class HubWebActivity : AppCompatActivity() {
             allowFileAccess = false
             allowContentAccess = true
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW // LAN remote-control fetch() from https app origin must not be blocked
             useWideViewPort = true
             loadWithOverviewMode = false
             textZoom = 100
