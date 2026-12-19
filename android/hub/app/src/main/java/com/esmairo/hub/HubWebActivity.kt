@@ -2527,7 +2527,7 @@ class HubWebActivity : AppCompatActivity() {
                 try {
                     val granted = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                         checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    if (granted) { deliverGeo(); return }
+                    if (granted) { deliverGeo(); return@runOnUiThread }
                     pendingGeo = true
                     geoPermLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
                 } catch (_: Exception) {
@@ -2539,7 +2539,7 @@ class HubWebActivity : AppCompatActivity() {
         @JavascriptInterface
         fun readPickedText(uriStr: String): String {
             return try {
-                var s = String(uriStr)
+                var s = uriStr
                 if (s.contains("?u=")) {
                     try {
                         val inner = Uri.parse(s).getQueryParameter("u")
@@ -2549,14 +2549,14 @@ class HubWebActivity : AppCompatActivity() {
                 val u = Uri.parse(s)
                 when (u.scheme) {
                     "content" -> contentResolver.openInputStream(u)?.bufferedReader()?.use { it.readText() } ?: ""
-                    "file" -> java.io.File(u.path ?: s).readText()
+                    "file" -> java.io.File("" + (u.path ?: s)).readText()
                     else -> if (s.startsWith("/")) java.io.File(s).readText() else ""
                 }
             } catch (_: Exception) { "" }
         }
 
         @JavascriptInterface
-        fun powerAct(action: String): String = performPower(String(action)).toString()
+        fun powerAct(action: String): String = performPower(action).toString()
 
         @JavascriptInterface
         fun wol(mac: String): String {
