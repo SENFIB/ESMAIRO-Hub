@@ -770,7 +770,7 @@ ipcMain.handle('icon:app', async (_, id) => {
 // ---------- location + web data ----------
 const GEO = "Add-Type -AssemblyName System.Device; $w=New-Object System.Device.Location.GeoCoordinateWatcher; [void]$w.TryStart($false,[TimeSpan]::FromSeconds(8)); $p=$w.Position.Location; if($p.IsUnknown){'unknown'}else{[string]::Format([Globalization.CultureInfo]::InvariantCulture,'{0},{1}',$p.Latitude,$p.Longitude)}";
 ipcMain.handle('geo:get', async () => { const o = await psRun(GEO, 16000), m = /(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(o); return m ? { lat: +m[1], lon: +m[2] } : null; });
-const NETOK = ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'air-quality-api.open-meteo.com', 'nominatim.openstreetmap.org', 'ipwho.is'];
+const NETOK = ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'air-quality-api.open-meteo.com', 'nominatim.openstreetmap.org', 'ipwho.is', 'wallhaven.cc', 'api.openverse.org', 'commons.wikimedia.org', 'api.aladhan.com', 'www.bing.com', 'picsum.photos', 'loremflickr.com'];
 ipcMain.handle('net:json', async (_, url) => {
   try {
     const u = new URL(url); if (u.protocol !== 'https:' || !NETOK.includes(u.hostname)) return { error: 'blocked' };
@@ -1317,4 +1317,6 @@ ipcMain.handle('link:start', (_, port) => linkHost.start(port));
 ipcMain.handle('link:stop', () => linkHost.stop());
 ipcMain.handle('link:regenPin', () => linkHost.regenPin());
 ipcMain.handle('link:ifaces', () => linkHost.ifaces());
+ipcMain.handle('power:act', (_, a) => { try { return linkHost.power(String(a || '')); } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('wol', (_, mac) => { try { return linkHost.wol(String(mac || '')); } catch (e) { return { ok: false, error: e.message }; } });
 app.on('before-quit', () => { linkHost.stop().catch(() => {}); });

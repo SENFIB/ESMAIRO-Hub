@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   brAllow: i('br:allow'), brClearSite: i('br:clear-site'),
   clipRead: i('sys:clip-read'), clipWrite: i('sys:clip-write'),
   linkStatus: i('link:status'), linkStart: i('link:start'), linkStop: i('link:stop'), linkRegenPin: i('link:regenPin'), linkIfaces: i('link:ifaces'),
+  powerAct: i('power:act'), wol: i('wol'),
   netIfaces: i('net:ifaces'), netPing: i('net:ping'),
   diskScanLarge: i('disk:scan-large'), revealPath: i('shell:reveal'),
   saveTextFile: i('file:save-text'),

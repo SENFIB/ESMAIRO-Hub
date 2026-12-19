@@ -1,7 +1,9 @@
-// ESMAIRO Link — Offline Wi-Fi / Hotspot / Bluetooth Remote Desktop & Control UI
+// ESMAIRO Link — Remote Screen & Control UI (LAN / Hotspot / Bluetooth / Internet-Relay)
 // Supports PC <-> Phone screen viewing, mouse/touch/keyboard/clipboard control,
-// saved peers, AND touch-friendly Virtual Gamepad overlay (WASD/Arrows + action buttons).
-// Zero internet required. Strictly PIN-authenticated & user opt-in.
+// saved peers, touch-friendly Virtual Gamepad overlay, remote power (shutdown/restart/sleep/WOL),
+// and an optional Internet relay mode: both devices connect OUT to a tiny relay server
+// (relay/relay-server.js) so no port-forwarding is needed.
+// Strictly PIN-authenticated & user opt-in.
 
 (function () {
   'use strict';
@@ -12,12 +14,134 @@
   let _cleanup = null;
   const clearCleanup = () => { if (_cleanup) { try { _cleanup(); } catch {} _cleanup = null; } };
 
+  // ---------- Internet relay (module scope — survives view switches) ----------
+  const RLS_KEY = 'eslink_relay_cfg_v1';
+  const loadRelayCfg = () => { try { return JSON.parse(localStorage.getItem(RLS_KEY) || '{}'); } catch { return {}; } };
+  const saveRelayCfg = c => { try { localStorage.setItem(RLS_KEY, JSON.stringify(c)); } catch {} };
+  const b64FromBytes = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+  const bytesFromB64 = (b64) => { try { const s = atob(b64 || ''); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; } catch { return new Uint8Array(0); } };
+  const decB64 = (b64) => { try { return new TextDecoder().decode(bytesFromB64(b64)); } catch { return ''; } };
+
+  const relayMod = {
+    ws: null, url: '', room: '', status: 'off',
+    pend: new Map(),
+    host: { active: false, token: '', port: 48250, pin: '' }
+  };
+  const relayStatusSubs = [];
+  const setRelayStatus = (st) => { relayMod.status = st; relayStatusSubs.forEach(f => { try { f(st); } catch {} }); };
+  const relaySend = (msg) => { if (relayMod.ws && relayMod.ws.readyState === 1) { try { relayMod.ws.send(JSON.stringify(msg)); return true; } catch {} } return false; };
+  const relayClose = () => {
+    const ws = relayMod.ws; relayMod.ws = null;
+    if (ws) { try { ws.close(); } catch {} }
+    relayMod.pend.forEach(p => { try { p.reject(new Error('closed')); } catch {} });
+    relayMod.pend.clear();
+    relayMod.host.active = false; relayMod.host.token = '';
+    setRelayStatus('off');
+  };
+  const relayConnect = (url, room, onMessage) => new Promise((resolve, reject) => {
+    relayClose();
+    let ws;
+    try { ws = new WebSocket(String(url).trim().replace(/\/+$/, '') + '/ws?room=' + encodeURIComponent(String(room).trim())); }
+    catch (e) { reject(e); return; }
+    relayMod.url = String(url).trim(); relayMod.room = String(room).trim(); relayMod.ws = ws;
+    const to = setTimeout(() => { try { ws.close(); } catch {} if (relayMod.ws === ws) relayMod.ws = null; reject(new Error('timeout')); }, 12000);
+    ws.onopen = () => { clearTimeout(to); setRelayStatus('on'); resolve(ws); };
+    ws.onerror = () => { clearTimeout(to); };
+    ws.onclose = () => {
+      clearTimeout(to);
+      if (relayMod.ws === ws) {
+        relayMod.ws = null; relayMod.host.active = false;
+        relayMod.pend.forEach(p => { try { p.reject(new Error('closed')); } catch {} });
+        relayMod.pend.clear();
+        setRelayStatus('off');
+      }
+    };
+    ws.onmessage = (ev) => { try { onMessage(JSON.parse(ev.data)); } catch {} };
+  });
+
+  // Controller side: request/response over the relay
+  const relayRequest = (method, path, opts = {}, timeoutMs = 25000) => new Promise((resolve, reject) => {
+    const id = 'r' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    let b64 = '', ct = '';
+    try {
+      const hdrs = (opts && opts.headers) || {};
+      ct = hdrs['Content-Type'] || hdrs['content-type'] || '';
+      if (opts && opts.body != null) {
+        const str = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+        b64 = b64FromBytes(new TextEncoder().encode(str));
+        if (!ct) ct = 'application/json';
+      }
+    } catch {}
+    const to = setTimeout(() => { relayMod.pend.delete(id); reject(new Error('relay timeout')); }, timeoutMs);
+    relayMod.pend.set(id, {
+      resolve: (m) => {
+        clearTimeout(to);
+        resolve({
+          ok: m.status >= 200 && m.status < 300,
+          status: m.status,
+          json: async () => { const t = decB64(m.b64); try { return JSON.parse(t); } catch { return null; } },
+          text: async () => decB64(m.b64),
+          blob: async () => new Blob([bytesFromB64(m.b64)], { type: m.ct || 'application/octet-stream' })
+        });
+      },
+      reject: (e) => { clearTimeout(to); reject(e); }
+    });
+    if (!relaySend({ t: 'req', id, method: method || 'GET', path, ct, b64 })) {
+      relayMod.pend.delete(id); clearTimeout(to); reject(new Error('relay offline'));
+    }
+  });
+
+  // Host side: execute relayed requests against the local link server (127.0.0.1)
+  const relayHostOnMessage = async (m) => {
+    if (!m || m.t !== 'req') return;
+    try {
+      const port = relayMod.host.port || 48250;
+      const pairLocal = async () => {
+        const pr = await fetch(`http://127.0.0.1:${port}/api/pair`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: relayMod.host.pin, name: 'Relay Loopback' })
+        });
+        const pj = await pr.json().catch(() => null);
+        if (pj && pj.ok) { relayMod.host.token = pj.token; return true; }
+        return false;
+      };
+      if (!relayMod.host.token && !(await pairLocal())) {
+        relaySend({ t: 'res', id: m.id, status: 401, ct: 'application/json', b64: b64FromBytes(new TextEncoder().encode(JSON.stringify({ ok: false, error: 'pair_failed' }))) });
+        return;
+      }
+      const doFetch = (tok) => {
+        const headers = { 'Content-Type': m.ct || 'application/json' };
+        if (tok) headers.Authorization = `Bearer ${tok}`;
+        return fetch(`http://127.0.0.1:${port}${m.path}`, {
+          method: m.method || 'GET', headers,
+          body: m.b64 ? bytesFromB64(m.b64) : undefined
+        });
+      };
+      let res = await doFetch(relayMod.host.token);
+      if (res.status === 401) {
+        relayMod.host.token = '';
+        if (await pairLocal()) res = await doFetch(relayMod.host.token);
+      }
+      const buf = await res.arrayBuffer();
+      relaySend({ t: 'res', id: m.id, status: res.status, ct: res.headers.get('content-type') || '', b64: b64FromBytes(new Uint8Array(buf)) });
+    } catch (e) {
+      try { relaySend({ t: 'res', id: m.id, status: 502, ct: 'application/json', b64: b64FromBytes(new TextEncoder().encode(JSON.stringify({ ok: false, error: String((e && e.message) || e) }))) }); } catch {}
+    }
+  };
+  const relayCtlOnMessage = (m) => {
+    if (!m || m.t !== 'res') return;
+    const p = relayMod.pend.get(m.id);
+    if (!p) return;
+    relayMod.pend.delete(m.id);
+    p.resolve(m);
+  };
+
   const TXT = {
     en: {
       title: 'ESMAIRO Link',
-      sub: 'Offline Wi-Fi / Hotspot / Bluetooth Remote Screen & Control (PC ↔ Phone)',
+      sub: 'Remote Screen & Control over Wi-Fi / Hotspot / Bluetooth / Internet (PC ↔ Phone)',
       tab_ctrl: 'Remote Control (Connect)', tab_host: 'Host This Device (Share)',
-      transport: 'Connection Mode', wifi: 'Wi-Fi / LAN', hotspot: 'Hotspot (Offline)', bt: 'Bluetooth',
+      transport: 'Connection Mode', wifi: 'Wi-Fi / LAN', hotspot: 'Hotspot (Offline)', bt: 'Bluetooth', internet: 'Internet (Relay)',
       host_start: 'Start Hosting', host_stop: 'Stop Hosting', running: 'Hosting Active', stopped: 'Host Stopped',
       pin: 'Pairing PIN', regen: 'New PIN', ip_addr: 'Local Address(es)', copy: 'Copy',
       connect: 'Connect', disconnect: 'Disconnect', connected: 'Connected',
@@ -28,13 +152,23 @@
       bt_devices: 'Paired Bluetooth Devices', bt_scan: 'Refresh Bluetooth',
       bt_note: 'For high-FPS gaming over Bluetooth without internet: enable Bluetooth Tethering on your phone Hotspot settings, connect your PC to that Bluetooth network, then connect using the IP shown above.',
       hotspot_note: 'No router needed! Turn on Phone Hotspot or Windows Mobile Hotspot, connect the other device to it, then enter the IP & 6-digit PIN.',
-      wifi_note: 'Connect both PC and Phone to the same Wi-Fi router (internet not required). Click Start Hosting on the target device, then enter its IP & PIN on the controller.'
+      wifi_note: 'Connect both PC and Phone to the same Wi-Fi router (internet not required). Click Start Hosting on the target device, then enter its IP & PIN on the controller.',
+      internet_note: 'No port forwarding needed: run the tiny relay server (relay/relay-server.js — see relay/README.md) anywhere, then enter its URL + the same room code on BOTH devices.',
+      relay_url: 'Relay server URL (wss://your-server:8443)', relay_room: 'Room code', gen: 'Generate',
+      relay_go: 'Join relay', relay_stop: 'Leave relay', relay_on: 'Relay connected', relay_off: 'Relay offline',
+      relay_fail: 'Cannot join relay. Check URL, room code and that the relay server is running.',
+      host_first: 'Start hosting first (local server must be running).',
+      pwr: 'Power', pwr_off: 'Shut Down', pwr_re: 'Restart', pwr_sleep: 'Sleep', pwr_on: 'Power On (WOL)',
+      pwr_mac: 'PC MAC address (for wake)', pwr_sent: '✓ Power command sent', pwr_confirm: 'Send power command to the remote device?',
+      need_root: 'Blocked: Android shutdown/restart needs root — use Sleep or the device power menu.',
+      start_fail: 'Failed to start hosting.', pwr_local: 'This device',
+      start_fail2: ''
     },
     fa: {
       title: 'ESMAIRO Link',
-      sub: 'مشاهده صفحه و کنترل از راه دور آفلاین (کامپیوتر ↔ گوشی) بدون نیاز به اینترنت',
+      sub: 'مشاهده صفحه و کنترل از راه دور از طریق وای‌فای / هات‌اسپات / بلوتوث / اینترنت (کامپیوتر ↔ گوشی)',
       tab_ctrl: 'کنترل دستگاه دیگر (اتصال)', tab_host: 'اشتراک این دستگاه (میزبان)',
-      transport: 'روش ارتباط', wifi: 'وای‌فای / شبکه محلی', hotspot: 'هات‌اسپات (آفلاین)', bt: 'بلوتوث',
+      transport: 'روش ارتباط', wifi: 'وای‌فای / شبکه محلی', hotspot: 'هات‌اسپات (آفلاین)', bt: 'بلوتوث', internet: 'اینترنت (رله)',
       host_start: 'شروع اشتراک', host_stop: 'توقف اشتراک', running: 'میزبان فعال است', stopped: 'میزبان متوقف است',
       pin: 'کد اتصال (PIN)', regen: 'کد جدید', ip_addr: 'آدرس‌های محلی', copy: 'کپی',
       connect: 'اتصال', disconnect: 'قطع اتصال', connected: 'متصل شد',
@@ -45,13 +179,23 @@
       bt_devices: 'دستگاه‌های بلوتوث جفت‌شده', bt_scan: 'بروزرسانی بلوتوث',
       bt_note: 'برای کنترل و بازی با سرعت بالا از طریق بلوتوث بدون اینترنت: Bluetooth Tethering را در تنظیمات هات‌اسپات گوشی روشن کنید، سیستم را به آن متصل کنید و سپس با IP نمایش‌داده‌شده وصل شوید.',
       hotspot_note: 'بدون نیاز به مودم! هات‌اسپات گوشی یا Windows Mobile Hotspot را روشن کنید، دستگاه دوم را به آن وصل کنید و IP و کد PIN شش‌رقمی را وارد نمایید.',
-      wifi_note: 'گوشی و کامپیوتر را به یک وای‌فای مشترک وصل کنید (اینترنت لازم نیست). روی دستگاه مقصد «شروع اشتراک» را بزنید و در دستگاه کنترل‌کننده IP و PIN را وارد کنید.'
+      wifi_note: 'گوشی و کامپیوتر را به یک وای‌فای مشترک وصل کنید (اینترنت لازم نیست). روی دستگاه مقصد «شروع اشتراک» را بزنید و در دستگاه کنترل‌کننده IP و PIN را وارد کنید.',
+      internet_note: 'بدون نیاز به Port Forwarding: سرور کوچک relay را در هر جایی اجرا کنید (relay/relay-server.js — راهنما در relay/README.md)، سپس آدرس و کد اتاق یکسان را در «هر دو» دستگاه وارد کنید.',
+      relay_url: 'آدرس سرور رله (wss://your-server:8443)', relay_room: 'کد اتاق', gen: 'تولید کد',
+      relay_go: 'ورود به رله', relay_stop: 'خروج از رله', relay_on: 'رله متصل شد', relay_off: 'رله قطع است',
+      relay_fail: 'ورود به رله ممکن نشد. آدرس، کد اتاق و روشن بودن سرور relay را بررسی کنید.',
+      host_first: 'اول «شروع اشتراک» را بزنید (سرور محلی باید فعال باشد).',
+      pwr: 'روشن/خاموش', pwr_off: 'خاموش کردن', pwr_re: 'راه‌اندازی مجدد', pwr_sleep: 'خواب (Sleep)', pwr_on: 'روشن کردن (WOL)',
+      pwr_mac: 'آدرس MAC کامپیوتر (برای بیدار کردن)', pwr_sent: '✓ دستور روشن/خاموش ارسال شد', pwr_confirm: 'دستور روشن/خاموش به دستگاه مقابل ارسال شود؟',
+      need_root: 'مسدود شد: خاموش/راه‌اندازی اندروید نیاز به روت دارد — از «خواب» یا منوی سیستم گوشی استفاده کنید.',
+      start_fail: 'شروع اشتراک ناموفق بود.', pwr_local: 'این دستگاه',
+      start_fail2: ''
     },
     ar: {
       title: 'ESMAIRO Link',
-      sub: 'عرض الشاشة والتحكم عن بُعد دون إنترنت (حاسوب ↔ هاتف)',
+      sub: 'عرض الشاشة والتحكم عن بُعد عبر واي فاي / نقطة اتصال / بلوتوث / الإنترنت (حاسوب ↔ هاتف)',
       tab_ctrl: 'التحكم بجهاز آخر (اتصال)', tab_host: 'مشاركة هذا الجهاز (مضيف)',
-      transport: 'وضع الاتصال', wifi: 'واي فاي / LAN', hotspot: 'نقطة اتصال (أوفلاين)', bt: 'بلوتوث',
+      transport: 'وضع الاتصال', wifi: 'واي فاي / LAN', hotspot: 'نقطة اتصال (أوفلاين)', bt: 'بلوتوث', internet: 'الإنترنت (مُرحّل)',
       host_start: 'بدء المشاركة', host_stop: 'إيقاف المشاركة', running: 'المضيف نشط', stopped: 'المضيف متوقف',
       pin: 'رمز الإقران (PIN)', regen: 'رمز جديد', ip_addr: 'العناوين المحلية', copy: 'نسخ',
       connect: 'اتصال', disconnect: 'قطع الاتصال', connected: 'متصل',
@@ -62,7 +206,17 @@
       bt_devices: 'أجهزة البلوتوث المقترنة', bt_scan: 'تحديث البلوتوث',
       bt_note: 'للتحكم واللعب عبر البلوتوث بدون إنترنت: فعّل مشاركة الإنترنت عبر البلوتوث في الهاتف ثم اتصل باستخدام عنوان IP الظاهر.',
       hotspot_note: 'بدون راوتر! شغّل نقطة اتصال الهاتف أو الحاسوب ووصل الجهاز الآخر ثم أدخل IP ورمز PIN.',
-      wifi_note: 'وصّل الهاتف والحاسوب بنفس شبكة Wi-Fi (الإنترنت غير مطلوب). شغّل الاستضافة على الجهاز الهدف ثم اتصل بالـ IP وPIN.'
+      wifi_note: 'وصّل الهاتف والحاسوب بنفس شبكة Wi-Fi (الإنترنت غير مطلوب). شغّل الاستضافة على الجهاز الهدف ثم اتصل بالـ IP وPIN.',
+      internet_note: 'بدون إعادة توجيه منافذ: شغّل خادم relay الصغير (relay/relay-server.js — راهنما في relay/README.md) في أي مكان ثم أدخل عنوانه ورمز الغرفة نفسه على الجهازين.',
+      relay_url: 'عنوان خادم الرله (wss://your-server:8443)', relay_room: 'رمز الغرفة', gen: 'إنشاء',
+      relay_go: 'انضمام للرله', relay_stop: 'مغادرة الرله', relay_on: 'الرله متصل', relay_off: 'الرله منقطع',
+      relay_fail: 'تعذّر الانضمام للرله. تحقق من العنوان ورمز الغرمة وتشغيل الخادم.',
+      host_first: 'ابدأ المشاركة أولاً (الخادم المحلي يجب أن يعمل).',
+      pwr: 'تشغيل/إيقاف', pwr_off: 'إيقاف التشغيل', pwr_re: 'إعادة التشغيل', pwr_sleep: 'إسبات', pwr_on: 'تشغيل (WOL)',
+      pwr_mac: 'عنوان MAC للحاسوب (للإيقاظ)', pwr_sent: '✓ تم إرسال أمر الطاقة', pwr_confirm: 'إرسال أمر الطاقة إلى الجهاز الآخر؟',
+      need_root: 'محجوب: إيقاف/إعادة تشغيل أندرويد تتطلب صلاحية root — استخدم الإسبات أو قائمة الطاقة.',
+      start_fail: 'فشل بدء الاستضافة.', pwr_local: 'هذا الجهاز',
+      start_fail2: ''
     }
   };
 
@@ -76,7 +230,7 @@
     let mode = 'ctrl';
     let transport = 'wifi';
     let hostState = { running: false, port: 48250, pin: '------', ifaces: [], clients: [], hasProjection: false };
-    let conn = { active: false, baseUrl: '', token: '', peerName: '', peerPlatform: '', rtt: 0, fps: 0 };
+    let conn = { active: false, net: 'lan', baseUrl: '', token: '', peerName: '', peerPlatform: '', rtt: 0, fps: 0 };
     let peers = loadPeers();
     let btList = [];
     let frameTimer = null, fpsCounter = 0, fpsAt = Date.now();
@@ -84,6 +238,7 @@
     let rightClickNext = false;
     let quality = 55, scaleW = isAndroid ? 900 : 1120, targetFps = 15;
     let isDragging = false;
+    let hostTimer = null;
 
     const root = h('div', { class: 'lnk-studio' });
     const body = h('div', {});
@@ -97,12 +252,25 @@
       if (frameTimer) { clearTimeout(frameTimer); frameTimer = null; }
     };
 
-    _cleanup = () => stopPolling();
+    const onRelayStatus = () => { try { paintBody(); } catch {} };
+    relayStatusSubs.push(onRelayStatus);
+
+    _cleanup = () => {
+      stopPolling();
+      if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
+      const i = relayStatusSubs.indexOf(onRelayStatus);
+      if (i >= 0) relayStatusSubs.splice(i, 1);
+    };
+
+    const linkFetch = async (path, opts = {}) => {
+      if (conn.active && conn.net === 'internet') return relayRequest(opts.method || 'GET', path, opts);
+      return fetch(`${conn.baseUrl}${path}`, opts);
+    };
 
     const postInput = async payload => {
       if (!conn.active) return;
       try {
-        await fetch(`${conn.baseUrl}/api/input`, {
+        await linkFetch('/api/input', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` },
           body: JSON.stringify(payload)
@@ -133,16 +301,96 @@
       )
     );
 
+    const relayCfgInputs = () => {
+      const cfg = loadRelayCfg();
+      const urlIn = h('input', { placeholder: 'wss://your-server:8443', value: cfg.url || '', dir: 'ltr', style: 'flex:1;min-width:180px' });
+      const roomIn = h('input', { placeholder: 'ABCD12', value: cfg.room || '', maxlength: '12', dir: 'ltr', style: 'max-width:130px;font-family:monospace;letter-spacing:2px;text-transform:uppercase' });
+      const saveCfg = () => saveRelayCfg({ url: urlIn.value.trim(), room: roomIn.value.trim().toUpperCase() });
+      return { urlIn, roomIn, saveCfg };
+    };
+
     const transportCard = () => h('div', { class: 'lnk-card' },
       h('h3', {}, '📡 ' + t('transport')),
       h('div', { class: 'lnk-transports' },
-        ['wifi', 'hotspot', 'bt'].map(k => h('button', {
+        ['wifi', 'hotspot', 'bt', 'internet'].map(k => h('button', {
           class: transport === k ? 'on' : '',
           onclick: () => { transport = k; paintBody(); if (k === 'bt') loadBt(); }
         }, t(k)))
       ),
-      h('div', { class: 'lnk-info-note' }, t(transport === 'bt' ? 'bt_note' : transport === 'hotspot' ? 'hotspot_note' : 'wifi_note'))
+      h('div', { class: 'lnk-info-note' }, t(transport === 'bt' ? 'bt_note' : transport === 'hotspot' ? 'hotspot_note' : transport === 'internet' ? 'internet_note' : 'wifi_note'))
     );
+
+    const doPower = async (action, remote) => {
+      if (!window.confirm(t('pwr_confirm') + '\n' + t(action === 'shutdown' ? 'pwr_off' : action === 'restart' ? 'pwr_re' : 'pwr_sleep'))) return;
+      try {
+        let j = null;
+        if (remote && conn.active) {
+          const r = await linkFetch('/api/power', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` },
+            body: JSON.stringify({ action })
+          });
+          j = await r.json().catch(() => null);
+        } else if (typeof api.powerAct === 'function') {
+          j = await api.powerAct(action);
+        }
+        if (j && j.ok) toast('✓ ' + t('pwr_sent'));
+        else if (j && j.reason === 'need_root') toast('⛔ ' + t('need_root'));
+        else toast('✗ ' + ((j && (j.error || j.reason)) || 'Failed'));
+      } catch (e) { toast('✗ ' + String((e && e.message) || e)); }
+    };
+
+    const powerCard = (remote) => h('div', { class: 'lnk-card' },
+      h('h3', {}, '⏻ ' + t('pwr') + (remote ? '' : ' · ' + t('pwr_local'))),
+      h('div', { class: 'lnk-row', style: 'flex-wrap:wrap' },
+        h('button', { onclick: () => doPower('shutdown', remote) }, '⏻ ' + t('pwr_off')),
+        h('button', { onclick: () => doPower('restart', remote) }, '↻ ' + t('pwr_re')),
+        h('button', { onclick: () => doPower('sleep', remote) }, '🌙 ' + t('pwr_sleep'))
+      ),
+      remote ? h('div', { class: 'lnk-row' },
+        h('input', { placeholder: 'AA:BB:CC:DD:EE:FF', dir: 'ltr', style: 'flex:1;max-width:220px;font-family:monospace', id: 'lnk-wol-mac' }),
+        h('button', {
+          onclick: async () => {
+            const el = document.getElementById('lnk-wol-mac');
+            const mac = el ? el.value.trim() : '';
+            if (!mac) { toast('AA:BB:CC:DD:EE:FF'); return; }
+            if (typeof api.wol !== 'function') { toast('WOL: not available'); return; }
+            try { const r = await api.wol(mac); toast(r && r.ok ? '✓ ' + t('pwr_on') : '✗ ' + ((r && r.error) || 'WOL failed')); }
+            catch (e) { toast('✗ ' + String(e)); }
+          }
+        }, '⚡ ' + t('pwr_on'))
+      ) : null,
+      remote ? h('small', { style: 'color:var(--mu);font-size:11px' }, t('pwr_mac')) : null
+    );
+
+    const relayHostCard = () => {
+      const { urlIn, roomIn, saveCfg } = relayCfgInputs();
+      const st = relayMod.status;
+      return h('div', { class: 'lnk-card' },
+        h('h3', {}, h('span', { class: 'lnk-status-dot' + (st === 'on' ? ' on' : '') }), st === 'on' ? t('relay_on') : t('relay_off')),
+        h('div', { class: 'lnk-row' }, urlIn),
+        h('div', { class: 'lnk-row' },
+          roomIn,
+          h('button', { onclick: () => { roomIn.value = Math.random().toString(36).slice(2, 8).toUpperCase(); saveCfg(); } }, '🎲 ' + t('gen')),
+          st === 'on'
+            ? h('button', { onclick: () => { saveCfg(); relayClose(); paintBody(); } }, '■ ' + t('relay_stop'))
+            : h('button', {
+              class: 'pr', onclick: async () => {
+                saveCfg();
+                const url = urlIn.value.trim(), room = roomIn.value.trim().toUpperCase();
+                if (!url || !room) { toast(t('relay_url') + ' / ' + t('relay_room')); return; }
+                if (!hostState.running) { toast(t('host_first')); return; }
+                relayMod.host = { active: true, token: '', port: hostState.port || 48250, pin: hostState.pin };
+                try {
+                  await relayConnect(url, room, relayHostOnMessage);
+                  toast('✓ ' + t('relay_on'));
+                } catch (e) { relayMod.host.active = false; toast(t('relay_fail')); }
+                paintBody();
+              }
+            }, '🌐 ' + t('relay_go'))
+        ),
+        h('div', { class: 'lnk-info-note' }, t('internet_note'))
+      );
+    };
 
     const paintHost = () => {
       const portIn = h('input', { type: 'number', value: String(hostState.port || 48250), style: 'max-width:120px' });
@@ -150,7 +398,7 @@
       body.replaceChildren(
         h('div', { class: 'lnk-grid' },
           transportCard(),
-          h('div', { class: 'lnk-card' },
+          transport === 'internet' ? relayHostCard() : h('div', { class: 'lnk-card' },
             h('h3', {}, h('span', { class: 'lnk-status-dot' + (hostState.running ? ' on' : '') }), hostState.running ? t('running') : t('stopped')),
             h('div', { class: 'lnk-row' },
               h('label', { style: 'font-size:12px;color:var(--mu)' }, t('port')),
@@ -160,8 +408,8 @@
                 : h('button', { class: 'pr', onclick: async () => {
                   if (typeof api.linkStart !== 'function') { toast('Host unavailable on this build'); return; }
                   const r = await api.linkStart(Number(portIn.value) || 48250);
-                  if (r && r.ok) hostState = { ...hostState, ...r };
-                  else toast((r && r.error) || 'Failed to start');
+                  if (r && (r.ok || r.running)) { hostState = { ...hostState, ...r }; setTimeout(refreshHost, 700); }
+                  else toast((r && (r.error || r.reason)) || t('start_fail'));
                   paintBody();
                 } }, '▶ ' + t('host_start')),
               isAndroid && typeof api.linkRequestScreen === 'function' ? h('button', {
@@ -183,6 +431,7 @@
             ),
             hostState.clients && hostState.clients.length ? h('small', { style: 'color:#34d399;font-weight:700' }, `✓ ${hostState.clients.length} connected client(s)`) : null
           ),
+          h('div', { class: 'lnk-card' }, powerCard(false)),
           transport === 'bt' || isAndroid ? h('div', { class: 'lnk-card' },
             h('h3', {}, 'ᛒ ' + t('bt_devices')),
             h('div', { class: 'lnk-row' }, h('button', { onclick: loadBt }, '↻ ' + t('bt_scan'))),
@@ -195,9 +444,12 @@
     };
 
     const paintCtrl = () => {
+      const cfg = loadRelayCfg();
       const ipIn = h('input', { placeholder: '192.168.1.10', value: peers[0] ? peers[0].ip : '', dir: 'ltr' });
       const portIn = h('input', { type: 'number', value: peers[0] ? String(peers[0].port || 48250) : '48250', style: 'max-width:105px', dir: 'ltr' });
       const pinIn = h('input', { placeholder: t('enter_pin'), maxlength: '6', style: 'max-width:130px;font-family:monospace;letter-spacing:2px', dir: 'ltr' });
+      const urlIn = h('input', { placeholder: 'wss://your-server:8443', value: cfg.url || '', dir: 'ltr', style: 'flex:1;min-width:180px' });
+      const roomIn = h('input', { placeholder: 'ABCD12', value: cfg.room || '', maxlength: '12', dir: 'ltr', style: 'max-width:130px;font-family:monospace;letter-spacing:2px;text-transform:uppercase' });
       const imgEl = h('img', { class: 'lnk-screen', alt: 'Remote screen', draggable: 'false' });
       const metricsEl = h('span', { class: 'lnk-metrics' }, conn.active ? '0 fps · 0 ms' : 'Offline');
       const wrap = h('div', { class: 'lnk-screen-wrap' });
@@ -267,7 +519,7 @@
         if (!conn.active) return;
         const t0 = Date.now();
         try {
-          const res = await fetch(`${conn.baseUrl}/api/frame?w=${scaleW}&q=${quality}&t=${encodeURIComponent(conn.token)}&_=${t0}`);
+          const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&t=${encodeURIComponent(conn.token)}&_=${t0}`);
           if (res.ok) {
             const blob = await res.blob();
             const nextUrl = URL.createObjectURL(blob);
@@ -287,16 +539,41 @@
           metricsEl.textContent = 'Reconnecting…';
         }
         if (conn.active) {
-          const delay = Math.max(16, Math.round(1000 / targetFps) - (Date.now() - t0));
+          const fpsCap = conn.net === 'internet' ? Math.min(targetFps, 10) : targetFps;
+          const delay = Math.max(16, Math.round(1000 / fpsCap) - (Date.now() - t0));
           frameTimer = setTimeout(pumpFrame, delay);
         }
       };
 
       const doConnect = async () => {
+        const pin = pinIn.value.trim();
+        if (!pin) { toast('Enter 6-digit PIN'); return; }
+        if (transport === 'internet') {
+          const url = urlIn.value.trim(), room = roomIn.value.trim().toUpperCase();
+          if (!url || !room) { toast(t('relay_url') + ' / ' + t('relay_room')); return; }
+          saveRelayCfg({ url, room });
+          try {
+            await relayConnect(url, room, relayCtlOnMessage);
+          } catch { toast(t('relay_fail')); return; }
+          try {
+            const r = await relayRequest('POST', '/api/pair', {
+              headers: { 'Content-Type': 'application/json' },
+              body: { pin, name: isAndroid ? 'Android Phone' : 'Windows PC' }
+            });
+            const j = await r.json();
+            if (!r.ok || !j || !j.ok) { toast((j && j.error) || 'Pairing failed'); return; }
+            conn = { active: true, net: 'internet', baseUrl: '', token: j.token, peerName: j.name || room, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
+            peers = [{ ip: 'relay:' + room, port: 0, name: j.name || room }, ...peers.filter(p => p.ip !== 'relay:' + room)];
+            savePeers(peers);
+            toast(`✓ ${t('connected')}: ${conn.peerName}`);
+            paintBody();
+            setTimeout(pumpFrame, 50);
+          } catch (e) { toast(t('relay_fail')); }
+          return;
+        }
         const ip = ipIn.value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
         const port = Number(portIn.value) || 48250;
-        const pin = pinIn.value.trim();
-        if (!ip || !pin) { toast('Enter IP & 6-digit PIN'); return; }
+        if (!ip) { toast('Enter IP & 6-digit PIN'); return; }
         const base = `http://${ip}:${port}`;
         try {
           const r = await fetch(`${base}/api/pair`, {
@@ -306,26 +583,29 @@
           });
           const j = await r.json();
           if (!r.ok || !j.ok) { toast(j.error || 'Pairing failed'); return; }
-          conn = { active: true, baseUrl: base, token: j.token, peerName: j.name || ip, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
+          conn = { active: true, net: 'lan', baseUrl: base, token: j.token, peerName: j.name || ip, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
           peers = [{ ip, port, name: j.name || ip }, ...peers.filter(p => p.ip !== ip || p.port !== port)];
           savePeers(peers);
           toast(`✓ ${t('connected')}: ${conn.peerName}`);
           paintBody();
           setTimeout(pumpFrame, 50);
         } catch {
-          toast('Cannot reach host. Check Wi-Fi / Hotspot / Firewall.');
+          toast('Cannot reach host. Check Wi-Fi / Hotspot / Firewall — or switch to Internet (Relay).');
         }
       };
 
       const doDisconnect = () => {
         conn.active = false;
         stopPolling();
+        if (conn.net === 'internet') relayClose();
         if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
         paintBody();
       };
 
       wrap.replaceChildren(
-        conn.active ? imgEl : h('div', { class: 'lnk-empty' }, '⇆ Enter the Host IP & 6-digit Pairing PIN above, then tap Connect.'),
+        conn.active ? imgEl : h('div', { class: 'lnk-empty' }, transport === 'internet'
+          ? '🌐 Enter the Relay URL, Room code and the host’s 6-digit PIN, then tap Connect.'
+          : '⇆ Enter the Host IP & 6-digit Pairing PIN above, then tap Connect.'),
         conn.active ? padOverlay() : null
       );
 
@@ -334,7 +614,13 @@
           transportCard(),
           h('div', { class: 'lnk-card' },
             h('h3', {}, h('span', { class: 'lnk-status-dot' + (conn.active ? ' on' : '') }), conn.active ? `${t('connected')} · ${conn.peerName}` : t('connect')),
-            h('div', { class: 'lnk-row' }, ipIn, portIn, pinIn),
+            transport === 'internet'
+              ? h('div', {}, h('div', { class: 'lnk-row' }, urlIn), h('div', { class: 'lnk-row' },
+                roomIn,
+                h('button', { onclick: () => { roomIn.value = Math.random().toString(36).slice(2, 8).toUpperCase(); saveRelayCfg({ url: urlIn.value.trim(), room: roomIn.value }); } }, '🎲 ' + t('gen'))
+              ))
+              : h('div', { class: 'lnk-row' }, ipIn, portIn),
+            h('div', { class: 'lnk-row' }, pinIn),
             h('div', { class: 'lnk-row' },
               conn.active
                 ? h('button', { onclick: doDisconnect }, '■ ' + t('disconnect'))
@@ -348,12 +634,13 @@
             ),
             h('small', { style: 'color:var(--mu);font-size:11.5px' }, t('saved_peers')),
             peers.length
-              ? peers.map(p => h('div', { class: 'lnk-peer', onclick: () => { ipIn.value = p.ip; portIn.value = String(p.port || 48250); pinIn.focus(); } },
+              ? peers.map(p => h('div', { class: 'lnk-peer', onclick: () => { if (p.ip && !p.ip.startsWith('relay:')) { ipIn.value = p.ip; portIn.value = String(p.port || 48250); } pinIn.focus(); } },
                 h('span', {}, p.name || p.ip),
-                h('small', { style: 'direction:ltr;color:var(--mu)' }, `${p.ip}:${p.port || 48250}`)
+                h('small', { style: 'direction:ltr;color:var(--mu)' }, p.port ? `${p.ip}:${p.port}` : String(p.ip))
               ))
               : h('small', { style: 'color:var(--mu)' }, t('no_peers'))
-          )
+          ),
+          conn.active ? h('div', { class: 'lnk-card' }, powerCard(true)) : null
         ),
         h('div', { class: 'lnk-stage-card', style: 'margin-top:10px' },
           h('div', { class: 'lnk-stage-bar' },
@@ -363,8 +650,8 @@
             h('button', { onclick: () => postInput({ type: 'key', key: 'esc' }) }, 'Esc'),
             h('button', { onclick: () => postInput({ type: 'key', key: 'win' }) }, 'Win/Home'),
             h('button', { onclick: () => postInput({ type: 'combo', keys: ['alt', 'tab'] }) }, 'Alt+Tab'),
-            h('button', { onclick: async () => { if (!conn.active) return; try { const r = await fetch(`${conn.baseUrl}/api/clip`, { headers: { Authorization: `Bearer ${conn.token}` } }); const j = await r.json(); if (j && j.text) { await copyTxt(j.text); } } catch {} } }, '⤓ ' + t('pull_clip')),
-            h('button', { onclick: async () => { if (!conn.active) return; try { const txt = await (api.clipRead ? api.clipRead() : navigator.clipboard.readText()); await fetch(`${conn.baseUrl}/api/clip`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ text: String(txt || '') }) }); toast('✓ Sent'); } catch {} } }, '⤒ ' + t('push_clip')),
+            h('button', { onclick: async () => { if (!conn.active) return; try { const r = await linkFetch('/api/clip', { headers: { Authorization: `Bearer ${conn.token}` } }); const j = await r.json(); if (j && j.text) { await copyTxt(j.text); } } catch {} } }, '⤓ ' + t('pull_clip')),
+            h('button', { onclick: async () => { if (!conn.active) return; try { const txt = await (api.clipRead ? api.clipRead() : navigator.clipboard.readText()); await linkFetch('/api/clip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ text: String(txt || '') }) }); toast('✓ Sent'); } catch {} } }, '⤒ ' + t('push_clip')),
             h('button', { onclick: () => { if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); } }, '⛶ ' + t('fullscreen')),
             metricsEl
           ),
@@ -378,8 +665,12 @@
     const paintBody = () => { if (mode === 'host') paintHost(); else paintCtrl(); };
     const paint = () => { root.replaceChildren(paintHero(), body); paintBody(); };
     paint();
+
+    // Host status polling (keeps IP/PIN/clients fresh + repaints relay status changes)
+    hostTimer = setInterval(() => { if (mode === 'host') refreshHost(); }, 4000);
+
     return root;
   }
 
-  window.ESMAIRO_LINK = { render, clearCleanup };
+  window.ESMAIRO_LINK = { render, clearCleanup, relayClose };
 })();
