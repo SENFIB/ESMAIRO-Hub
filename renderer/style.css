@@ -1083,7 +1083,7 @@ html.is-android .vw video{
 
 /* iOS-style switches everywhere checkboxes are used */
 input[type=checkbox]{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:99px;background:color-mix(in srgb,var(--mu) 45%,transparent);border:none;padding:0;position:relative;cursor:pointer;flex:none;vertical-align:middle;transition:background .18s ease}
-input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s ease}
+input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s ease}
 input[type=checkbox]:checked{background:var(--ac)}
 input[type=checkbox]:checked::after{transform:translateX(18px)}
 [dir=rtl] input[type=checkbox]:checked::after{transform:translateX(-18px)}

@@ -639,7 +639,7 @@ class HubWebActivity : AppCompatActivity() {
                             nm.contains("bt", ignoreCase = true) || nm.contains("bnep", ignoreCase = true) -> "bluetooth"
                             else -> "wifi"
                         }
-                        arr.put(JSONObject().put("name", nm).put("ip", ip).put("kind", kind))
+                        arr.put(JSONObject().put("name", nm).put("ip", ip).put("address", ip).put("kind", kind))
                     }
                 }
             }

@@ -355,6 +355,7 @@ T.playing_native = ['Playing in built-in LibVLC player', 'در حال پخش ب�
 T.overall_temp = ['Overall Temp', 'دمای کلی سیستم', 'الحرارة الكلية'];
 T.batt_lbl = ['Battery', 'باتری', 'البطارية'];
 T.wp_title = ['Launcher Background (Zero-CPU CSS)', 'پس‌زمینه لانچر (کم‌مصرف)', 'خلفية المشغل (خفيفة)'];
+T.l_bg_open = ['Open background studio', 'باز کردن استودیوی پس‌زمینه', 'فتح استوديو الخلفية'];
 T.wp_aurora = ['Sapphire Aurora', 'شفق یاقوتی', 'شفق الياقوت'];
 T.wp_obsidian = ['OLED Obsidian', 'مشکی OLED کم‌مصرف', 'أسود OLED'];
 T.wp_nebula = ['Cosmic Nebula', 'سحابی کیهانی', 'سديم كوني'];
@@ -1614,6 +1615,7 @@ function settings() {
   return h('div', { class: 'set' },
     licenseSec(),
     launcherModeSec(),
+    sec('🎨 ' + t('wp_title'), row('', h('button', { class: 'pr', onclick: () => { tab = 'look'; render(); } }, t('l_bg_open')))),
     sec(t('g_general'),
       row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], D.look.layout.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { D.look.layout.nav = v; D.look._mobNavSet = 1; save(); render(); })),
