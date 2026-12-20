@@ -1170,3 +1170,12 @@ html.is-android ::-webkit-scrollbar-thumb{box-shadow:none}
   .chip{min-height:32px}
   .pray-tile{padding:12px 6px}
 }
+
+/* Phone navigation must allow native scrolling on the navigation items themselves. */
+@media (max-width:780px) and (pointer:coarse){
+  [data-nav=bottom] nav, [data-nav=top] nav{justify-content:flex-start;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  [data-nav=bottom] nav .nav-item, [data-nav=top] nav .nav-item{touch-action:pan-x}
+  [data-nav=side] nav .nav-item{touch-action:pan-y}
+  [data-nav=bottom] nav .nav-item{flex:0 0 auto;min-height:48px}
+  main{overscroll-behavior-y:contain}
+}

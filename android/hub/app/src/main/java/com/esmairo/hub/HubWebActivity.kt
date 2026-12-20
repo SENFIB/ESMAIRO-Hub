@@ -789,8 +789,12 @@ class HubWebActivity : AppCompatActivity() {
 
     private fun captureFrameJpeg(maxW: Int, quality: Int): ByteArray? {
         val latch = CountDownLatch(1)
-        var bytes: ByteArray? = null
+        val lock = Any()
+        var bitmap: Bitmap? = null
+        var abandoned = false
+        // View drawing must happen on the UI thread; JPEG compression must not.
         runOnUiThread {
+            var bmp: Bitmap? = null
             try {
                 val v = rootFrame
                 val vw = v.width.coerceAtLeast(1)
@@ -798,22 +802,41 @@ class HubWebActivity : AppCompatActivity() {
                 val targetW = maxW.coerceIn(240, 1280).coerceAtMost(vw)
                 val scale = targetW.toFloat() / vw.toFloat()
                 val targetH = (vh * scale).toInt().coerceAtLeast(1)
-                val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.RGB_565)
-                val canvas = Canvas(bmp)
+                val created = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.RGB_565)
+                bmp = created
+                val canvas = Canvas(created)
                 canvas.scale(scale, scale)
                 v.draw(canvas)
-                val bos = ByteArrayOutputStream()
-                bmp.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(20, 88), bos)
-                bmp.recycle()
-                bytes = bos.toByteArray()
+                synchronized(lock) {
+                    if (abandoned) created.recycle() else bitmap = created
+                }
+                bmp = null
             } catch (_: Exception) {
-                bytes = null
+                bmp?.recycle()
             } finally {
                 latch.countDown()
             }
         }
-        try { latch.await(1200, TimeUnit.MILLISECONDS) } catch (_: Exception) { }
-        return bytes
+        val completed = try { latch.await(1200, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        val frame = synchronized(lock) {
+            if (!completed) {
+                abandoned = true
+                bitmap?.recycle()
+                bitmap = null
+            }
+            bitmap
+        } ?: return null
+        return try {
+            val out = ByteArrayOutputStream()
+            if (frame.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(20, 88), out)) out.toByteArray() else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            frame.recycle()
+        }
     }
 
     private fun handleLinkClient(sock: Socket) {

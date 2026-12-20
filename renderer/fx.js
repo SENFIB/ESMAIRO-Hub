@@ -237,7 +237,9 @@ function createRoad(canvas, spec, playing) {
     if (!canvas.isConnected) return;
     const pl = playing();
     if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, 260); return; }
-    if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) { raf = requestAnimationFrame(frame); return; }
+    if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) {
+      raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, Math.max(1, (window.SEN_ECO ? 110 : 50) - (now - last) - 8)); return;
+    }
     const rw = (canvas.clientWidth || 600) * (window.SEN_ECO ? .5 : .68);
     const rh = (canvas.clientHeight || 300) * (window.SEN_ECO ? .5 : .68);
     const scF = Math.min(1, 760 / Math.max(1, rw));
@@ -549,7 +551,9 @@ function createNew(canvas, sc, playing) {
     if (!canvas.isConnected) return;
     const pl = playing();
     if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, 260); return; }
-    if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) { raf = requestAnimationFrame(frame); return; }
+    if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) {
+      raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, Math.max(1, (window.SEN_ECO ? 110 : 50) - (now - last) - 8)); return;
+    }
     const rw = (canvas.clientWidth || 600) * (window.SEN_ECO ? .5 : .65);
     const rh = (canvas.clientHeight || 300) * (window.SEN_ECO ? .5 : .65);
     const scF = Math.min(1, 760 / Math.max(1, rw));

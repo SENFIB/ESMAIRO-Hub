@@ -234,6 +234,7 @@
     let peers = loadPeers();
     let btList = [];
     let frameTimer = null, fpsCounter = 0, fpsAt = Date.now();
+    let frameGeneration = 0, activeBlobUrl = null;
     let padOpen = isAndroid;
     let rightClickNext = false;
     let quality = 55, scaleW = isAndroid ? 900 : 1120, targetFps = 15;
@@ -249,7 +250,9 @@
     };
 
     const stopPolling = () => {
+      frameGeneration++;
       if (frameTimer) { clearTimeout(frameTimer); frameTimer = null; }
+      if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
     };
 
     const onRelayStatus = () => { try { paintBody(); } catch {} };
@@ -457,9 +460,15 @@
       const mapPos = ev => {
         const rect = imgEl.getBoundingClientRect();
         if (!rect.width || !rect.height) return { x: 0.5, y: 0.5 };
+        // object-fit: contain can leave empty bands; map only the visible image.
+        const aspect = imgEl.naturalWidth && imgEl.naturalHeight ? imgEl.naturalWidth / imgEl.naturalHeight : rect.width / rect.height;
+        const width = Math.min(rect.width, rect.height * aspect);
+        const height = Math.min(rect.height, rect.width / aspect);
+        const left = rect.left + (rect.width - width) / 2;
+        const top = rect.top + (rect.height - height) / 2;
         return {
-          x: Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)),
-          y: Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height))
+          x: Math.max(0, Math.min(1, (ev.clientX - left) / width)),
+          y: Math.max(0, Math.min(1, (ev.clientY - top) / height))
         };
       };
 
@@ -467,6 +476,7 @@
         if (!conn.active) return;
         ev.preventDefault();
         isDragging = true;
+        try { imgEl.setPointerCapture(ev.pointerId); } catch {}
         const p = mapPos(ev);
         const btn = (rightClickNext || ev.button === 2) ? 'right' : 'left';
         rightClickNext = false;
@@ -482,6 +492,12 @@
         isDragging = false;
         const p = mapPos(ev);
         postInput({ type: 'up', x: p.x, y: p.y, btn: ev.button === 2 ? 'right' : 'left' });
+      });
+      imgEl.addEventListener('pointercancel', ev => {
+        if (!conn.active || !isDragging) return;
+        isDragging = false;
+        const p = mapPos(ev);
+        postInput({ type: 'up', x: p.x, y: p.y, btn: 'left' });
       });
       imgEl.addEventListener('contextmenu', ev => {
         ev.preventDefault();
@@ -514,14 +530,19 @@
         )
       );
 
-      let activeBlobUrl = null;
+      const generation = frameGeneration;
+      let failures = 0;
       const pumpFrame = async () => {
-        if (!conn.active) return;
+        if (!conn.active || generation !== frameGeneration) return;
+        if (document.hidden) { frameTimer = setTimeout(pumpFrame, 1000); return; }
         const t0 = Date.now();
         try {
           const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&t=${encodeURIComponent(conn.token)}&_=${t0}`);
-          if (res.ok) {
+          if (!res.ok) throw new Error('Frame unavailable');
+          {
             const blob = await res.blob();
+            if (!conn.active || generation !== frameGeneration) return;
+            failures = 0;
             const nextUrl = URL.createObjectURL(blob);
             imgEl.src = nextUrl;
             if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
@@ -536,11 +557,12 @@
             metricsEl.textContent = `${conn.fps} fps · ${conn.rtt} ms`;
           }
         } catch {
+          failures++;
           metricsEl.textContent = 'Reconnecting…';
         }
-        if (conn.active) {
-          const fpsCap = conn.net === 'internet' ? Math.min(targetFps, 10) : targetFps;
-          const delay = Math.max(16, Math.round(1000 / fpsCap) - (Date.now() - t0));
+        if (conn.active && generation === frameGeneration) {
+          const delay = failures ? Math.min(5000, 250 * Math.pow(2, Math.min(failures - 1, 5)))
+            : Math.max(0, Math.round(1000 / targetFps) - (Date.now() - t0));
           frameTimer = setTimeout(pumpFrame, delay);
         }
       };
@@ -567,7 +589,6 @@
             savePeers(peers);
             toast(`✓ ${t('connected')}: ${conn.peerName}`);
             paintBody();
-            setTimeout(pumpFrame, 50);
           } catch (e) { toast(t('relay_fail')); }
           return;
         }
@@ -588,7 +609,6 @@
           savePeers(peers);
           toast(`✓ ${t('connected')}: ${conn.peerName}`);
           paintBody();
-          setTimeout(pumpFrame, 50);
         } catch {
           toast('Cannot reach host. Check Wi-Fi / Hotspot / Firewall — or switch to Internet (Relay).');
         }
@@ -598,7 +618,6 @@
         conn.active = false;
         stopPolling();
         if (conn.net === 'internet') relayClose();
-        if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
         paintBody();
       };
 
@@ -629,7 +648,7 @@
                 [['40', 'Fast (40%)'], ['55', 'Balanced (55%)'], ['80', 'HD (80%)']].map(([v, l]) => h('option', { value: v, selected: String(quality) === v }, l))
               ),
               h('select', { onchange: e => { targetFps = Number(e.target.value); } },
-                [['8', '8 FPS'], ['15', '15 FPS'], ['24', '24 FPS'], ['30', '30 FPS (Game)']].map(([v, l]) => h('option', { value: v, selected: String(targetFps) === v }, l))
+                [['8', '8 FPS'], ['15', '15 FPS'], ['24', '24 FPS'], ['30', '30 FPS'], ['60', '60 FPS'], ['90', '90 FPS'], ['120', '120 FPS']].map(([v, l]) => h('option', { value: v, selected: String(targetFps) === v }, l))
               )
             ),
             h('small', { style: 'color:var(--mu);font-size:11.5px' }, t('saved_peers')),
@@ -659,10 +678,10 @@
         )
       );
 
-      if (conn.active) setTimeout(pumpFrame, 40);
+      if (conn.active) frameTimer = setTimeout(pumpFrame, 0);
     };
 
-    const paintBody = () => { if (mode === 'host') paintHost(); else paintCtrl(); };
+    const paintBody = () => { stopPolling(); if (mode === 'host') paintHost(); else paintCtrl(); };
     const paint = () => { root.replaceChildren(paintHero(), body); paintBody(); };
     paint();
 

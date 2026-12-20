@@ -3735,7 +3735,8 @@ function paintAlarmOverlay() {
 
 let _navDragState = null;
 function startNavPointerDrag(ev, id, rowEl, navEl) {
-  if (ev.button !== 0 || ev.target.closest('.nav-mv-btn')) return;
+  // On touch, swipes scroll the navigation instead of starting a desktop drag.
+  if (ev.pointerType === 'touch' || ev.button !== 0 || ev.target.closest('.nav-mv-btn')) return;
   const startY = ev.clientY;
   let moved = false, dropTargetId = null, dropAfter = false;
   const onMove = e => {
@@ -3757,6 +3758,7 @@ function startNavPointerDrag(ev, id, rowEl, navEl) {
   const onUp = () => {
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerup', onUp);
+    document.removeEventListener('pointercancel', onCancel);
     rowEl.classList.remove('dragging');
     navEl.querySelectorAll('.nav-item').forEach(el => el.classList.remove('drag-before', 'drag-after'));
     if (moved && dropTargetId && dropTargetId !== id) {
@@ -3770,8 +3772,10 @@ function startNavPointerDrag(ev, id, rowEl, navEl) {
       D.s.navOrder = list; save(); render();
     }
   };
+  const onCancel = () => { dropTargetId = null; onUp(); };
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onCancel);
 }
 function wxHeaderPill() {
   if (!D.s.wxInHeader || !D.weather || !D.weather.loc) return null;
@@ -4150,7 +4154,7 @@ if (IS_ANDROID) {
   document.addEventListener('touchstart', e => {
     if (D.s.gestures === 0 || !e.touches || e.touches.length !== 1) { _gsOk = false; return; }
     const tg = e.target;
-    if (tg && tg.closest && tg.closest('.cm-dial-shell,input[type=range],.vw,canvas,.brw,.sl-present')) { _gsOk = false; return; }
+    if (tg && tg.closest && tg.closest('.cm-dial-shell,input[type=range],.vw,canvas,.brw,.sl-present,nav,.lnk-screen-wrap')) { _gsOk = false; return; }
     _gsX = e.touches[0].clientX; _gsY = e.touches[0].clientY; _gsT = Date.now(); _gsOk = true;
   }, { passive: true });
   document.addEventListener('touchend', e => {

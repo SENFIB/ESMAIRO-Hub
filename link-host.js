@@ -161,7 +161,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     const now = Date.now();
     const w = Math.max(320, Math.min(1600, Number(reqW) || 1024));
     const q = Math.max(25, Math.min(90, Number(reqQ) || 55));
-    if (frameCache.buf && now - frameCache.at < 35 && Math.abs(frameCache.w - w) < 64) {
+    if (frameCache.buf && now - frameCache.at < 8 && frameCache.w === w && frameCache.q === q) {
       return frameCache.buf;
     }
     const b = getPrimaryBounds();
