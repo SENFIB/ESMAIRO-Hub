@@ -213,7 +213,8 @@ T.th_auto = ['Automatic (day/night)', 'خودکار (روز/شب)', 'تلقائ�
 T.th_auto_from = ['Day starts at', 'شروع روز از', 'بداية النهار'];
 T.th_auto_to = ['Night starts at', 'شروع شب از', 'بداية الليل'];
 T.th_auto_loc = ['Use sunrise & sunset (saved location)', 'با طلوع و غروب خورشید (موقعیت ذخیره‌شده)', 'حسب شروق و غروب الشمس (الموقع المحفوظ)'];
-T.th_auto_note = ['Light from morning to night, dark from night to morning — like Telegram.', 'صبح تا شب روشن، شب تا صبح تیره — مثل تلگرام.', 'فاتح من الصباح إلى المساء، داكن من المساء إلى الصباح — مثل تلگرام.'];
+T.th_loc_fail = ['Location unavailable; using the manual schedule.', 'موقعیت در دسترس نیست؛ زمان‌بندی دستی استفاده می‌شود.', 'الموقع غير متاح؛ سيتم استخدام الجدول اليدوي.'];
+T.th_auto_note = ['Light during the selected interval; dark outside it. Location mode uses sunrise and sunset, falling back to these times.', 'در بازهٔ انتخابی روشن و خارج از آن تیره است. در حالت موقعیت از طلوع و غروب استفاده می‌شود؛ در صورت نبود موقعیت از ساعت‌های دستی استفاده می‌شود.', 'فاتح خلال الفترة المحددة وداكن خارجها. يستخدم الموقع وقت الشروق والغروب عند توفره.'];
 T.cmp_trial = ['Trial', 'نسخه آزمایشی', 'تجريبي'];
 T.hardlock_t = ['Internet connection required', 'اتصال به اینترنت لازم است', 'يلزم الاتصال بالإنترنت'];
 T.hardlock_d = ['Your license must be verified online every 30 days. Connect to the internet and retry — otherwise the app stays locked.', 'هر ۳۰ روز یک‌بار باید لایسنس به‌صورت آنلاین تایید شود. به اینترنت وصل شوید و دوباره تلاش کنید — در غیر این صورت برنامه قفل می‌ماند.', 'يجب التحقق من الترخيص عبر الإنترنت كل 30 يوماً. اتصل بالإنترنت وأعد المحاولة — وإلا يبقى التطبيق مقفلًا.'];
@@ -1251,7 +1252,7 @@ function launcherModeSec() {
   );
 }
 function home() {
-  const cols = h('div', { class: 'cols' }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
+  const cols = h('div', { class: 'cols', 'data-columns': D.cols }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
   for (let c = 0; c < D.cols; c++) {
     if (c) cols.append(splitter(c - 1));
     const cc = !!D.colc[c];
@@ -1642,7 +1643,7 @@ function settings() {
         row(t('th_auto'), h('div', { class: 'row', style: 'flex:1;gap:14px' },
           h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_from'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.from) || '07:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), from: e.target.value }; save(); render(); } })),
           h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_to'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.to) || '19:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), to: e.target.value }; save(); render(); } })),
-          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12.5px' }, chk(Boolean(S.themeAuto && S.themeAuto.useLoc), v => { S.themeAuto = { ...(S.themeAuto || {}), useLoc: v }; save(); render(); }), ' ' + t('th_auto_loc'))
+          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12.5px' }, chk(Boolean(S.themeAuto && S.themeAuto.useLoc), async v => { S.themeAuto = { ...(S.themeAuto || {}), useLoc: v }; save(); render(); if (v) { try { const g = await api.geo(); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) { D.weather = D.weather || {}; D.weather.loc = { ...(D.weather.loc || {}), lat: g.lat, lon: g.lon }; save(); render(); } else toast(t('th_loc_fail')); } catch { toast(t('th_loc_fail')); } } }), ' ' + t('th_auto_loc'))
         )),
         row('', h('small', { class: 'mu', style: 'line-height:1.6' }, t('th_auto_note')))
       ] : []),
@@ -3326,7 +3327,7 @@ const lum = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
 const fix6 = c => { c = (c || '').trim(); return /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map(x => x + x).join('') : /^#[0-9a-f]{6}$/i.test(c) ? c : '#888888'; };
 const cssv = k => fix6(getComputedStyle(document.documentElement).getPropertyValue('--' + k));
 function applyLook(vars) {
-  const L = D.look, r = document.documentElement, sc = [...SCHEMES, ...L.custom].find(x => x.id === L.scheme), v = vars || (sc && sc.ac ? sc : null);
+  const L = D.look, r = document.documentElement, sc = [...SCHEMES, ...L.custom].find(x => x.id === L.scheme), v = vars || (D.s.theme !== 'auto' && sc && sc.ac ? sc : null);
   if (v) { CK.forEach(k => r.style.setProperty('--' + k, v[k])); r.dataset.t = (vars ? lum(v.bg) < .5 : v.dark) ? 'dark' : 'light'; } else CK.forEach(k => r.style.removeProperty('--' + k));
   r.style.setProperty('--actx', lum(cssv('ac')) > .62 ? '#111111' : '#ffffff');
   const g = L.layout; r.style.setProperty('--r', g.radius + 'px'); r.style.setProperty('--pa', (100 - g.glass * .45) + '%'); r.style.setProperty('--bl', (g.glass * .24) + 'px'); r.style.setProperty('--fz', g.font / 100); r.dataset.nav = g.nav; r.dataset.den = g.den; r.dataset.wp = L.wp || 'aurora'; if (window.ESMAIRO_WP) window.ESMAIRO_WP.apply(L, IS_ANDROID);
@@ -3930,6 +3931,9 @@ function render() {
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); document.body.classList.remove('mob-nav-open'); const rtl = D.s.lang !== 'en', root = document.documentElement;
   if (isHardLocked()) { renderHardLock(root); return; }
+  const oldMain = $('#app main');
+  const oldViewKey = oldMain && oldMain.dataset.viewKey;
+  const oldScroll = oldMain ? oldMain.scrollTop : 0;
   const effTheme = effThemeOf();
   root.lang = D.s.lang; root.dir = rtl ? 'rtl' : 'ltr'; root.dataset.t = effTheme; applyLook(); applyEco();
   if (api && typeof api.syncTheme === 'function') {
@@ -3940,7 +3944,7 @@ function render() {
   }
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); tab = 'tools'; q = ''; render(); } }, (rtl ? '→ ' : '← ') + t('tools_back')),
+    h('button', { onclick: () => window.__esmairoHandleBack() }, (rtl ? '→ ' : '← ') + t('tools_back')),
     h('b', {}, t(tab))
   ) : null;
   const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
@@ -3966,7 +3970,7 @@ function render() {
   const viewKey = tab + '|' + activeToolKey();
   const previousMain = $('#app main');
   const previousNav = $('#app nav');
-  const mainScroll = previousMain && previousMain.dataset.viewKey === viewKey ? previousMain.scrollTop : 0;
+  const mainScroll = previousMain && oldViewKey === viewKey ? oldScroll : 0;
   const navScroll = previousNav ? previousNav.scrollLeft : 0;
   const main = h('main', { class: activeIsBr ? 'br' : '', 'data-view-key': viewKey }, backBar, (secDescKey && !activeIsBr) ? h('p', { class: 'sec-desc' }, t(secDescKey)) : null, content);
   const orderedIds = getOrderedNavIds();
@@ -4067,6 +4071,8 @@ function render() {
   if (activeIsWx) wxEnter();
 }
 
+// Apply scheduled transitions without rebuilding the active view.
+setInterval(() => { if (D.s.theme === 'auto') document.documentElement.dataset.t = effThemeOf(); }, 30000);
 // ---------- start ----------
 mq.onchange = () => render();
 boot = await api.boot();
@@ -4083,23 +4089,20 @@ window.__esmairoHandleBack = () => {
     const ov = document.querySelector('.ov');
     if (ov) {
       const cancelBtn = ov.querySelector('[data-cancel], .ov-close, button.x');
-      if (cancelBtn) cancelBtn.click(); else ov.remove();
+      if (ov._close) ov._close(null); else if (cancelBtn) cancelBtn.click(); else ov.remove();
       return 'handled';
     }
     if (document.body.classList.contains('mob-nav-open')) { document.body.classList.remove('mob-nav-open'); return 'handled'; }
     if (monOpen) { monOpen = false; render(); return 'handled'; }
+    const inner = document.querySelector('main .cm-wrap');
+    if (inner && inner._handleBack && inner._handleBack()) return 'handled';
+    if ((OFFICE_KEYS.has(tab) || (ctSubTool && OFFICE_KEYS.has(ctSubTool.tool))) && window.ESMAIRO_OFFICE && window.ESMAIRO_OFFICE.handleBack()) return 'handled';
     if (ctSubTool) { ctSubTool = null; render(); return 'handled'; }
-    if (TOOL_KEYS.has(tab)) {
-      if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
-      if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
-      if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
-      tab = 'tools'; q = ''; _lastTab = 'tools'; render();
-      return 'handled';
-    }
-    if (NAV_HIST.length > 0) {
+    while (NAV_HIST.length) {
       const prev = NAV_HIST.pop();
       if (prev && prev !== tab) { tab = prev; _lastTab = prev; render(); return 'handled'; }
     }
+    if (TOOL_KEYS.has(tab)) { tab = 'tools'; q = ''; _lastTab = tab; render(); return 'handled'; }
     if (tab !== 'home') { tab = 'home'; _lastTab = 'home'; render(); return 'handled'; }
     if (IS_ANDROID && LAUNCHER_INFO.isDefault) return 'handled';
     const now = Date.now();
@@ -4131,7 +4134,7 @@ window.__esmairoOpenTab = (t0) => {
       if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup();
     }
     closeMenu(); document.body.classList.remove('mob-nav-open'); monOpen = false; ctSubTool = null;
-    if (tab !== k) { tab = k; _lastTab = k; render(); }
+    if (tab !== k) { tab = k; render(); }
   } catch {}
 };
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });

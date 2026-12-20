@@ -227,62 +227,33 @@
   }
 
   async function pickOnlineCandidates(api, query, orient, qualityKey) {
-    const out = [];
-    const qStart = Math.max(0, QUAL_ORDER.indexOf(qualityKey));
-    const tiers = QUAL_ORDER.slice(qStart);
-    const ratio = orient === 'portrait' ? 'portrait' : 'landscape';
     const q = String(query || '').trim();
-
-    // 1. Wallhaven — query-relevant, random seed (best quality)
-    for (const tk of tiers.slice(0, 3)) {
-      const [w, h] = QUALS[tk][orient === 'portrait' ? 'port' : 'land'];
-      const seed = Math.random().toString(36).slice(2, 8);
-      const u = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
-      const j = await fetchJsonSafe(api, u);
-      const arr = j && Array.isArray(j.data) ? j.data : [];
-      if (arr.length) {
-        const picks = arr.slice(0, 6).filter(x => x && typeof x.path === 'string' && x.path.startsWith('http'));
-        for (const p of picks) out.push({ url: p.path, src: 'Wallhaven', res: (p.resolution || `${w}x${h}`) });
-        break;
-      }
+    const ratio = orient === 'portrait' ? 'portrait' : 'landscape';
+    const [w, h] = QUALS[qualityKey][orient === 'portrait' ? 'port' : 'land'];
+    // Independent sources run together; a slow or blocked provider cannot stall the studio.
+    const bounded = url => Promise.race([
+      fetchJsonSafe(api, url), new Promise(resolve => setTimeout(() => resolve(null), 5500))
+    ]);
+    const seed = Math.random().toString(36).slice(2, 8);
+    const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
+    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false`;
+    const commons = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
+    const [wj, oj, cj] = await Promise.all([bounded(wall), bounded(open), bounded(commons)]);
+    const out = [];
+    for (const p of (wj && Array.isArray(wj.data) ? wj.data : []).slice(0, 6)) {
+      if (p && /^https?:\/\//i.test(p.path || '')) out.push({ url: p.path, src: 'Wallhaven', res: p.resolution || `${w}x${h}` });
     }
-
-    // 2. Openverse (Flickr, museums…) — matches the topic
-    if (out.length < 4) {
-      const u = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false`;
-      const j = await fetchJsonSafe(api, u);
-      const arr = j && Array.isArray(j.results) ? j.results : [];
-      for (const p of arr) {
-        if (p && typeof p.url === 'string' && p.url.startsWith('http')) {
-          out.push({ url: p.url, src: 'Openverse', res: (p.width && p.height) ? `${p.width}x${p.height}` : ratio });
-        }
-      }
+    for (const p of (oj && Array.isArray(oj.results) ? oj.results : [])) {
+      if (p && /^https?:\/\//i.test(p.url || '') && (!p.width || !p.height || (orient === 'portrait' ? p.height >= p.width : p.width >= p.height)))
+        out.push({ url: p.url, src: 'Openverse', res: p.width && p.height ? `${p.width}x${p.height}` : ratio });
     }
-
-    // 3. Wikimedia Commons — matches the topic
-    if (out.length < 4) {
-      const [w] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
-      const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
-      const j = await fetchJsonSafe(api, u);
-      const pages = j && j.query && j.query.pages ? Object.values(j.query.pages) : [];
-      for (const p of pages) {
-        const ii = p && Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
-        const url = ii && (ii.thumburl || ii.url);
-        if (typeof url === 'string' && url.startsWith('http') && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) {
-          out.push({ url, src: 'Wikimedia', res: (ii.width && ii.height) ? `${ii.width}x${ii.height}` : ratio });
-        }
-      }
+    const pages = cj && cj.query && cj.query.pages ? Object.values(cj.query.pages) : [];
+    for (const p of pages) {
+      const ii = p && Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+      const url = ii && (ii.thumburl || ii.url);
+      if (typeof url === 'string' && /^https?:\/\//i.test(url) && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) out.push({ url, src: 'Wikimedia', res: ii.width && ii.height ? `${ii.width}x${ii.height}` : ratio });
     }
-
-    // 4. LoremFlickr — tag-based photos that match the topic
-    if (out.length < 4 && q) {
-      const [pw, ph] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
-      const tags = q.split(/\s+/).slice(0, 3).join(',');
-      out.push({ url: `https://loremflickr.com/${pw}/${ph}/${encodeURIComponent(tags)}`, src: 'Flickr', res: `${pw}x${ph}` });
-    }
-
-    // NOTE: Bing daily + Picsum random were REMOVED — they ignore the topic and produced
-    // completely unrelated images (user complaint: "sad"/"BMW" showed random photos).
+    if (q) out.push({ url: `https://loremflickr.com/${w}/${h}/${encodeURIComponent(q.split(/\s+/).slice(0, 3).join(','))}?lock=${Date.now()}`, src: 'Flickr', res: `${w}x${h}` });
     return out;
   }
 
@@ -318,7 +289,7 @@
 
       const cands = await pickOnlineCandidates(api, chosen.q, orient, qk);
       let success = null;
-      for (const cand of cands.slice(0, 8)) {
+      for (const cand of cands.slice(0, 5)) {
         if (isAndroid && api && typeof api.cacheWallpaper === 'function') {
           const r = await api.cacheWallpaper(cand.url, maxDim);
           if (r && r.ok && r.url) {
@@ -326,7 +297,7 @@
             break;
           }
         } else {
-          const ok = await verifyImageLoadBrowser(cand.url, 15000);
+          const ok = await verifyImageLoadBrowser(cand.url, 7000);
           if (ok) {
             success = { url: cand.url, src: cand.src, res: `${ok.w}x${ok.h}`, cat: chosen.n[langIdx(lang)] || chosen.label };
             break;

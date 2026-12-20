@@ -130,9 +130,27 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     main = w.document.querySelector('#app main');
     assert.equal(main.scrollTop, 180);
     assert.equal(w.document.querySelector('#app nav').scrollLeft, 70);
+    const theme = [...main.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'auto') && [...x.options].some(o => o.value === 'dark'));
+    assert.ok(theme);
+    theme.value = 'auto'; theme.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal(w.document.querySelector('#app main').scrollTop, 180, 'settings change retains scroll');
+    for (const key of ['compass', 'qibla', 'pray']) {
+      w.__esmairoOpenTab(key);
+      assert.ok(w.document.querySelector('#app main').textContent.length > 20, key + ' opens');
+      await tick(); await tick();
+    }
+    w.__esmairoOpenTab('essheet');
+    const tabs = w.document.querySelectorAll('.off-rtab');
+    assert.ok(tabs.length > 1);
+    tabs[1].click();
+    w.__esmairoHandleBack();
+    assert.ok(w.document.querySelector('.off-rtab').classList.contains('on'), 'back restores previous ribbon');
+    w.__esmairoHandleBack();
+    assert.ok(w.document.querySelector('#app main').textContent.includes('Prayer'), 'back restores previous tool');
     w.__esmairoOpenTab('monitor');
     assert.equal(w.document.querySelector('#app main').scrollTop, 0);
     w.dispatchEvent(new w.Event('pagehide'));
     assert.ok(saved > 0, 'pending state should be written before backgrounding');
+    await tick(); await tick();
   } finally { dom.window.close(); }
 });

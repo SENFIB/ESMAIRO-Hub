@@ -601,6 +601,7 @@
   }
 
   function renderPrayTool(k, ctx, ui) {
+    const { h, toast } = ctx;
     const { L, wrap, card, row, btn, sel } = ui;
     const lang = ctx.lang;
     const D = ctx.D || {};

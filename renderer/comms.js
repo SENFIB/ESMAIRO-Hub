@@ -446,6 +446,11 @@
     let hiddenIds = new Set((getLs(LS_HIDDEN_SMS, []) || []).map(String));
     let pendingDel = null;
     let smsAll = [], sims = [], defSmsSim = getLs(LS_SMS_SIM, -1), smsFilter = -2, contactsMap = new Map(), searchQ = '', activeThread = null, composingNew = false, selMsgIds = new Set(), pasteText = '', loaded = false;
+    let rootBack = () => {
+      if (composingNew || activeThread) { composingNew = false; activeThread = null; selMsgIds.clear(); draw(); return true; }
+      if (subTab !== (isAndroid() ? 'inbox' : 'extract')) { subTab = isAndroid() ? 'inbox' : 'extract'; draw(); return true; }
+      return false;
+    };
     const saveHidden = () => setLs(LS_HIDDEN_SMS, [...hiddenIds].slice(-1000));
     const visibleSms = () => smsAll.filter(m => !hiddenIds.has(String(m.id)));
     const hideLocalIds = (ids) => {
@@ -760,6 +765,7 @@
 
     draw();
     loadAll();
+    root._handleBack = rootBack;
     return root;
   }
 

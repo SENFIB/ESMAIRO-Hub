@@ -1189,3 +1189,17 @@ html.is-android ::-webkit-scrollbar-thumb{box-shadow:none}
   .srow>select,.srow>input:not([type=checkbox]),.srow>.row{max-width:100%;min-width:0}
   .mgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 }
+
+/* Compact Android dashboard: honor the user's column setting while retaining touch scrolling. */
+@media(max-width:780px){
+  .is-android .cols[data-columns="2"]{flex-direction:row!important;align-items:flex-start!important;gap:8px!important}
+  .is-android .cols[data-columns="2"]>.col{flex:1 1 0!important;width:0!important;min-width:0!important}
+  .is-android .cols[data-columns="2"] .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .is-android .cols[data-columns="2"] .tiles.v-list{grid-template-columns:1fr!important}
+  .is-android .cols[data-columns="2"] .wh .ti{min-width:0}
+  .is-android .set .srow{gap:10px;flex-wrap:wrap}
+  .is-android .set input[type=time]{min-height:44px;max-width:100%}
+  .is-android nav .nav-item{min-height:48px}
+  .is-android .off-rtab,.is-android .off-rbtn{min-height:42px}
+  .is-android .off-rtabs,.is-android .off-rpanel{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+}

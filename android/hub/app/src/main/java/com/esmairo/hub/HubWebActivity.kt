@@ -1854,8 +1854,8 @@ class HubWebActivity : AppCompatActivity() {
                     for (hop in 0 until 5) {
                         val conn = URL(currentUrl).openConnection() as HttpURLConnection
                         conn.instanceFollowRedirects = true
-                        conn.connectTimeout = 12000
-                        conn.readTimeout = 25000
+                        conn.connectTimeout = 5000
+                        conn.readTimeout = 8000
                         conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.17")
                         conn.setRequestProperty("Accept", "image/avif,image/webp,image/jpeg,image/png,*/*")
                         val code = conn.responseCode
