@@ -33,5 +33,45 @@ const path = require('node:path');
  if(!(await s.evaluate(e=>e===document.activeElement)))throw Error('sms lost focus');
  if(await page.locator('.cm-list > .cm-msg').count()!==11)throw Error('sms filter');
  const errors=await page.evaluate(()=>window.errors);if(errors.length)throw Error(errors.join('\n'));
- console.log('Phone contacts/SMS real-browser touch smoke: passed');await browser.close();
+ console.log('Phone contacts/SMS real-browser touch smoke: passed');
+ // Exercise the real shell, layout and navigation with a mocked Android bridge.
+ const shell = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+ await shell.setContent('<!doctype html><html class="is-android"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body><div id="wp-bg"></div><div id="wp-dim"></div><div id="wp-vig"></div><div id="app"></div></body></html>');
+ await shell.evaluate(() => {
+   window.shellErrors=[]; addEventListener('error', e=>shellErrors.push(e.message));
+   window.EsmairoAndroidHub={};
+   const base={
+     onBrandingChanged: fn => { window.brandingCallback=fn; },
+     boot:async()=>({pop:[],license:{licensed:true},appVersion:'2.17.0'}), load:async()=>null,
+     launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
+     dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}),monLive:async()=>null,
+     pricingRefresh:async()=>null,json:async()=>({error:'offline'}),
+     phonePermStatus:async()=>({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),
+     getSims:async()=>[],getContacts:async()=>[],getCallLogs:async()=>[],getSmsList:async()=>[]
+   };
+   window.api=new Proxy(base,{get(o,k){if(k in o)return o[k];return String(k).startsWith('on')?()=>{}:async()=>null;}});
+ });
+ for (const file of ['style.css','office.css','link.css','comms.css']) await shell.addStyleTag({path:path.join(__dirname,'../renderer',file)});
+ for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await shell.addScriptTag({path:path.join(__dirname,'../renderer',file)});
+ await shell.locator('#app main').waitFor();
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const layout = await shell.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,touch:getComputedStyle(document.querySelector('nav .nav-item')).touchAction}));
+   if (layout.scroll > layout.width + 1) throw Error('shell overflows at '+width+'px');
+   if (layout.touch !== 'pan-x') throw Error('navigation does not allow horizontal touch scrolling');
+ }
+ await shell.evaluate(()=>window.__esmairoOpenTab('settings'));
+ await shell.locator('#app main .set').waitFor();
+ const before = await shell.evaluate(()=>{const m=document.querySelector('#app main');m.scrollTop=180;return m.scrollTop});
+ if (before < 1) throw Error('settings not scrollable on phone');
+ await shell.evaluate(()=>window.brandingCallback({en:'Test',fa:'تست',ar:'اختبار'}));
+ const after = await shell.evaluate(()=>document.querySelector('#app main').scrollTop);
+ if (after !== before) throw Error('settings scroll position lost on refresh');
+ await shell.evaluate(()=>window.__esmairoOpenTab('esphone'));
+ await shell.locator('.cm-dial-shell').waitFor();
+ await shell.evaluate(()=>window.__esmairoOpenTab('essms'));
+ await shell.locator('.cm-wrap').waitFor();
+ const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
+ console.log('Android shell responsive navigation smoke: passed');
+ await browser.close();
 })().catch(e=>{console.error('::error::' + String(e.message || e).replace(/\n/g, ' '));process.exit(1)});
