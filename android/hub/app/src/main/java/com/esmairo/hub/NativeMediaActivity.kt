@@ -61,7 +61,8 @@ class NativeMediaActivity : AppCompatActivity() {
     private lateinit var subBtn: TextView
     private var controlsVisible = true
     private var dragging = false
-    private var isLandscape = true
+    private var isLandscape = false
+    private var fullscreen = false
     private var playlist = ArrayList<Pair<String, String>>()
     private var curIdx = 0
     private var speedIdx = 1
@@ -95,6 +96,7 @@ class NativeMediaActivity : AppCompatActivity() {
     }
 
     private fun hideSystemBars() {
+        if (!fullscreen) return
         try {
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -143,7 +145,7 @@ class NativeMediaActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         val darkBg = Color.parseColor("#040814")
         window.statusBarColor = darkBg
         window.navigationBarColor = darkBg
@@ -225,9 +227,14 @@ class NativeMediaActivity : AppCompatActivity() {
             }
         }
         val rotBtn = pill("↻") {
-            isLandscape = !isLandscape
-            requestedOrientation = if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            hideSystemBars()
+            fullscreen = !fullscreen
+            isLandscape = fullscreen
+            requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            if (fullscreen) hideSystemBars() else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+                WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+            }
         }
         audBtn = pill("♪") { cycleAudioTrack() }
         subBtn = pill("CC") { cycleSubTrack() }

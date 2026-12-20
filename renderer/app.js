@@ -1792,6 +1792,7 @@ function stopExtAudio() {
 }
 function stopEl(k) {
   const S = MP[k];
+  if (IS_ANDROID && k === 'video' && S.native && api.inlineVideoStop) { api.inlineVideoStop(); S.native = false; }
   if (k === 'video') { if (api.streamStop) api.streamStop().catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
   else { if (S.transcode && api.streamStop) api.streamStop().catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
   if (S.el) { try { S.el.pause(); S.el.removeAttribute('src'); S.el.load(); S.el.remove(); } catch {} }
@@ -2045,12 +2046,11 @@ function playIdx(k, i) {
   const other = k === 'video' ? 'music' : 'video';
   if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
-  if (IS_ANDROID && k === 'video' && NATIVE_VIDEO_RE.test(mediaTitleOf(p)) && typeof api.openNativePlayer === 'function') {
-    const fUrl = fileUrl(p);
-    const plJson = JSON.stringify(M.list.map(x => ({ u: fileUrl(x), t: mediaTitleOf(x) })));
-    api.openNativePlayer(fUrl, mediaTitleOf(p), plJson, i);
-    toast(t('playing_native'));
+  if (IS_ANDROID && k === 'video' && typeof api.inlineVideoPlay === 'function') {
+    S.native = true;
     if (isShowing) render();
+    api.inlineVideoPlay(fileUrl(p));
+    requestAnimationFrame(() => positionInlineVideo());
     return;
   }
   const el = document.createElement(k === 'video' ? 'video' : 'audio');
@@ -2923,13 +2923,13 @@ function setCols(n) {
 function movePane(i) { const c = BR.tabs[i]; if (!c || D.b.cols !== 2) return; const old = c.pane; c.pane = 1 - old; if (BR.cur[old] === i) BR.cur[old] = -1; BR.cur[c.pane] = i; BR.ap = c.pane; fixCur(); paintBr(); }
 function toggleMute(x) { x.muted = !x.muted; if (x.wv && x.ready) { try { x.wv.setAudioMuted(x.muted); } catch {} } paintBr(); }
 function navTo(u) {
-  if (IS_ANDROID) { api.openBrowser(withGoogleAuth(u)); return; }
+  if (IS_ANDROID) { let c = bcur(); if (!c) { c = newTab({}); } c.kind = 'web'; c.url = withGoogleAuth(u); api.inlineNavigate(c.url); paintBr(); return; }
   let c = bcur(); if (!c) { newTab({ url: u }); return; }
   if (c.kind === 'fs') c.kind = 'web';
   c.url = u; c.ready = false; if (!c.wv) mkWv(c); else c.wv.setAttribute('src', u); paintBr();
 }
 const wvDo = f => { const c = bcur(); if (c && c.kind === 'web' && c.wv && c.ready) { try { return f(c.wv, c); } catch {} } };
-function openWeb(u) { if (IS_ANDROID && typeof api.openBrowser === 'function') { api.openBrowser(u); return; } if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
+function openWeb(u) { if (IS_ANDROID && typeof api.inlineNavigate === 'function') { tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } render(); navTo(u); return; } if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
 function openExplorer(p) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ kind: 'fs', path: p || '' }); render(); }
 function initBr() {
   const s = D.b.sess || []; if (D.b.cols !== 2) D.b.cols = 1;
@@ -2939,7 +2939,13 @@ function initBr() {
 function placeBrowser() {
   const activeCt = (D.customTabs || []).find(x => x.id === tab);
   const on = tab === 'browser' || !!(activeCt && ctSubTool && ctSubTool.ctId === activeCt.id && ctSubTool.tool === 'browser');
-  bhost.style.visibility = on ? 'visible' : 'hidden'; if (!on) return;
+  bhost.style.visibility = on ? 'visible' : 'hidden';
+  if (IS_ANDROID && typeof api.inlinePosition === 'function') {
+    const pe = on && bcur() && bcur().url ? $('#bp' + BR.ap) : null;
+    const r = pe && pe.getBoundingClientRect();
+    api.inlinePosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r));
+  }
+  if (!on) return;
   BR.tabs.forEach((x, i) => {
     if (!x.wv) return; const pe = $('#bp' + x.pane), vis = x.kind === 'web' && x.url && BR.cur[x.pane] === i && pe;
     if (!vis) { x.wv.style.display = 'none'; return; }
@@ -2947,6 +2953,8 @@ function placeBrowser() {
   });
 }
 addEventListener('resize', placeBrowser);
+let _inlineFrame = 0; document.addEventListener('scroll', () => { if (!_inlineFrame) _inlineFrame = requestAnimationFrame(() => { _inlineFrame = 0; placeBrowser(); }); }, true);
+window.__esmairoInlineUrl = u => { const c = bcur(); if (c && activeToolKey() === 'browser') { c.url = u; histAdd(c); syncSess(); const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u; } };
 // ----- built-in file explorer -----
 const parentOf = p => { if (!p) return ''; const m = p.replace(/[\\/]+$/, ''); if (/^[A-Za-z]:$/.test(m)) return ''; const q = m.replace(/[\\/][^\\/]*$/, ''); return /^[A-Za-z]:$/.test(q) ? q + '\\' : q; };
 const joinP = (a, b) => a.replace(/[\\/]+$/, '') + '\\' + b;
@@ -3016,9 +3024,9 @@ function androidBrowserPane() {
       h('small', { class: 'mu' }, t('br_android_note'))
     ),
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
-      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => api.openBrowser(u) }, lbl))
+      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => navTo(u) }, lbl))
     ),
-    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => api.openBrowser(withGoogleAuth(x.u)) },
+    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => navTo(x.u) },
       h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 38, height: 38 }),
       h('span', { class: 'nm' }, x.t)
     )))
@@ -3915,6 +3923,10 @@ function renderHardLock(root) {
   }, 20000);
 }
 function render() {
+  if (IS_ANDROID && tab !== 'video' && MP.video.native) stopEl('video');
+  if (IS_ANDROID && tab === 'downloads' && typeof api.openDownloads === 'function') {
+    tab = 'tools'; _lastTab = 'tools'; render(); api.openDownloads(); return;
+  }
   if (tab !== _lastTab) {
     if (_lastTab) {
       if (NAV_HIST[NAV_HIST.length - 1] !== _lastTab) NAV_HIST.push(_lastTab);
@@ -4070,7 +4082,25 @@ function render() {
   localizeTree($('#app'));
   if (activeIsBr) { if (!BR.init) { BR.init = 1; initBr(); } paintBr(); } placeBrowser();
   if (activeIsWx) wxEnter();
+  if (IS_ANDROID && MP.video.native) requestAnimationFrame(positionInlineVideo);
 }
+
+function positionInlineVideo() {
+  if (!IS_ANDROID || !api.inlineVideoPosition || !MP.video.native) return;
+  const el = activeToolKey() === 'video' ? document.getElementById('vw') : null;
+  const r = el && el.getBoundingClientRect();
+  api.inlineVideoPosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r));
+}
+window.__esmairoPositionInlineVideo = positionInlineVideo;
+window.__esmairoInlineVideoEnded = () => {
+  const m = D.media.video, s = MP.video;
+  if (!s.native) return;
+  if (s.rep === 'one') playIdx('video', m.i);
+  else if (D.s.autoNext !== false && m.i + 1 < m.list.length) playIdx('video', m.i + 1);
+  else if (s.rep === 'all' && m.list.length) playIdx('video', 0);
+};
+addEventListener('resize', positionInlineVideo);
+document.addEventListener('scroll', positionInlineVideo, true);
 
 // Apply scheduled transitions without rebuilding the active view.
 setInterval(() => { if (D.s.theme === 'auto') document.documentElement.dataset.t = effThemeOf(); }, 30000);

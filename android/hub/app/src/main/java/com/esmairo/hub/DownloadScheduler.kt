@@ -423,8 +423,18 @@ object DownloadScheduler {
         if (!cfg.schedOn) return
         val nextStart = nextTimeMillis(cfg.startHour, cfg.startMin)
         val nextEnd = nextTimeMillis(cfg.endHour, cfg.endMin)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+            } catch (_: SecurityException) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+            }
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+        }
     }
 
     private fun nextTimeMillis(hour: Int, min: Int): Long {

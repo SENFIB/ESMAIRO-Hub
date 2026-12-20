@@ -134,7 +134,7 @@ test('Android browser and download manager use isolated native surfaces', () => 
   const browser = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/BrowserActivity.kt', import.meta.url), 'utf8');
   const downloads = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/DownloadManagerActivity.kt', import.meta.url), 'utf8');
   const scheduler = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/DownloadScheduler.kt', import.meta.url), 'utf8');
-  assert.match(app, /api\.openBrowser\(withGoogleAuth\(u\)\)/);
+  assert.match(app, /api\.inlineNavigate\(c\.url\)/);
   assert.match(hub, /BrowserActivity::class\.java/);
   assert.doesNotMatch(browser, /addJavascriptInterface/);
   assert.match(browser, /DownloadManagerActivity::class\.java/);

@@ -59,6 +59,12 @@ import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.GeomagneticField
+import android.view.Surface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -66,6 +72,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -144,6 +152,109 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingSmsBody: String = ""
     private var pendingCallSubId: Int = -1
     private var pendingSmsSubId: Int = -1
+    private var inlineVideo: InlineVideo? = null
+    fun setInlineVideoFullscreen(on: Boolean) { applyImmersiveMode(on, on) }
+    fun notifyInlineVideoEnded() { webView?.evaluateJavascript("window.__esmairoInlineVideoEnded && window.__esmairoInlineVideoEnded()", null) }
+    fun refreshInlineVideoPosition() { webView?.evaluateJavascript("window.__esmairoPositionInlineVideo && window.__esmairoPositionInlineVideo()", null) }
+    private var inlineBrowserBox: LinearLayout? = null
+    private var inlineBrowser: WebView? = null
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun showInlineBrowser(url: String) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return
+        var browser = inlineBrowser
+        if (browser == null) {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+            val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#111b30")) }
+            browser = WebView(this).apply {
+                settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                settings.allowFileAccess = false; settings.allowContentAccess = false
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        val uri = request.url
+                        if (uri.scheme == "http" || uri.scheme == "https") return false
+                        if (request.isForMainFrame && request.hasGesture() && uri.scheme in listOf("tel", "mailto", "sms")) {
+                            try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
+                        }
+                        return true
+                    }
+                    override fun onPageFinished(view: WebView, url: String) {
+                        webView?.evaluateJavascript("window.__esmairoInlineUrl && window.__esmairoInlineUrl(${JSONObject.quote(url)})", null)
+                    }
+                }
+                setDownloadListener { url, _, _, _, _ ->
+                    if (url.startsWith("http://") || url.startsWith("https://")) startActivity(Intent(this@HubWebActivity, DownloadManagerActivity::class.java).putExtra("url", url))
+                    else Toast.makeText(this@HubWebActivity, "Download type unsupported", Toast.LENGTH_LONG).show()
+                }
+            }
+            val nativeBrowser = browser
+            fun button(label: String, click: () -> Unit) = Button(this).apply {
+                text = label; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
+                minHeight = 0; minimumHeight = 0; setPadding(10, 0, 10, 0); setOnClickListener { click() }
+            }
+            bar.addView(button("‹") { if (nativeBrowser.canGoBack()) nativeBrowser.goBack() })
+            bar.addView(button("›") { if (nativeBrowser.canGoForward()) nativeBrowser.goForward() })
+            bar.addView(button("⟳") { nativeBrowser.reload() })
+            bar.addView(button("↓") { startActivity(Intent(this, DownloadManagerActivity::class.java)) })
+            box.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (42 * resources.displayMetrics.density).toInt()))
+            box.addView(nativeBrowser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            rootFrame.addView(box, FrameLayout.LayoutParams(1, 1))
+            inlineBrowserBox = box; inlineBrowser = nativeBrowser
+        }
+        browser.loadUrl(url)
+    }
+    private fun positionInlineBrowser(x: Double, y: Double, width: Double, height: Double, scale: Double, visible: Boolean) {
+        val box = inlineBrowserBox ?: return
+        if (!visible || width < 2 || height < 2) { box.visibility = View.GONE; return }
+        val factor = scale.coerceIn(0.5, 8.0)
+        box.layoutParams = FrameLayout.LayoutParams((width * factor).toInt().coerceAtLeast(1), (height * factor).toInt().coerceAtLeast(1)).apply {
+            leftMargin = (x * factor).toInt(); topMargin = (y * factor).toInt()
+        }
+        box.visibility = View.VISIBLE
+    }
+
+    private var compassListener: SensorEventListener? = null
+    private var compassLastMs = 0L
+    private fun stopCompassSensor() {
+        compassListener?.let { (getSystemService(Context.SENSOR_SERVICE) as SensorManager).unregisterListener(it) }
+        compassListener = null
+    }
+    private fun beginCompass(lat: Double, lon: Double): Boolean {
+        val manager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        // GAME_ROTATION_VECTOR has no magnetic north and must not be used for Qibla.
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: return false
+        runOnUiThread {
+            stopCompassSensor()
+            val declination = GeomagneticField(lat.toFloat(), lon.toFloat(), 0f, System.currentTimeMillis()).declination
+            val listener = object : SensorEventListener {
+                private var accuracy = SensorManager.SENSOR_STATUS_UNRELIABLE
+                override fun onAccuracyChanged(sensor: Sensor?, value: Int) { accuracy = value }
+                override fun onSensorChanged(event: SensorEvent) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - compassLastMs < 100) return
+                    compassLastMs = now
+                    val raw = FloatArray(9); val adjusted = FloatArray(9); val orientation = FloatArray(3)
+                    SensorManager.getRotationMatrixFromVector(raw, event.values)
+                    @Suppress("DEPRECATION") val rotation = windowManager.defaultDisplay.rotation
+                    val axes = when (rotation) {
+                        Surface.ROTATION_90 -> Pair(SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X)
+                        Surface.ROTATION_180 -> Pair(SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y)
+                        Surface.ROTATION_270 -> Pair(SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X)
+                        else -> Pair(SensorManager.AXIS_X, SensorManager.AXIS_Y)
+                    }
+                    SensorManager.remapCoordinateSystem(raw, axes.first, axes.second, adjusted)
+                    SensorManager.getOrientation(adjusted, orientation)
+                    val degrees = ((Math.toDegrees(orientation[0].toDouble()) + declination + 360.0) % 360.0)
+                    val quality = if (event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE || accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) 0 else 1
+                    webView?.evaluateJavascript("window.__esmairoCompass && window.__esmairoCompass($degrees,$quality)", null)
+                }
+            }
+            compassListener = listener
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        }
+        return true
+    }
+
     private var lastGoodCpuTemp: Double? = null
     private var lastGoodGpuTemp: Double? = null
     private var lastGoodBattTemp: Double? = null
@@ -1092,6 +1203,9 @@ class HubWebActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val wv = webView
+                if (inlineVideo?.fullscreen == true) { inlineVideo?.setFullscreen(false); return }
+                val inBrowser = inlineBrowser
+                if (inlineBrowserBox?.visibility == View.VISIBLE && inBrowser != null && inBrowser.canGoBack()) { inBrowser.goBack(); return }
                 if (customView != null) {
                     wv?.webChromeClient?.onHideCustomView()
                     return
@@ -1118,6 +1232,7 @@ class HubWebActivity : AppCompatActivity() {
         licenseExecutor.execute { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }
 
         val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
+        intent.removeExtra(EXTRA_TAB)
         mountWebView(if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" else BASE_URL)
     }
 
@@ -1397,6 +1512,7 @@ class HubWebActivity : AppCompatActivity() {
         setIntent(intent)
         try {
             val extraTab = intent.getStringExtra(EXTRA_TAB)
+            intent.removeExtra(EXTRA_TAB)
             val isHome = intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == Intent.ACTION_MAIN
             when {
                 !extraTab.isNullOrBlank() -> webView?.post {
@@ -2216,6 +2332,11 @@ class HubWebActivity : AppCompatActivity() {
     saveTextFile: (name, text) => okP(parse(B.saveTextFile(String(name || 'export.txt'), String(text || '')), { ok: false })),
     saveBinaryBase64: (name, b64, mime) => okP(parse(B.saveBinaryBase64(String(name || 'export.bin'), String(b64 || ''), String(mime || 'application/octet-stream')), { ok: false })),
     printHtml: (title, html) => { B.printHtml(String(title || 'Document'), String(html || '')); return okP(true); },
+    inlineVideoPlay: (url) => { B.inlineVideoPlay(String(url || '')); },
+    inlineVideoStop: () => { B.inlineVideoStop(); },
+    inlineVideoPosition: (x,y,w,h,scale,visible) => { B.inlineVideoPosition(x,y,w,h,scale,visible); },
+    inlineNavigate: (url) => { B.inlineNavigate(String(url || '')); return okP(true); },
+    inlinePosition: (x,y,w,h,scale,visible) => { B.inlinePosition(x,y,w,h,scale,visible); },
     openBrowser: (url) => { try { B.openBrowser(String(url || '')); return okP({ok:true}); } catch { return okP({ok:false}); } },
     openDownloads: () => { B.openDownloads(''); return okP(true); },
     dmAdd: (url) => { B.openDownloads(typeof url === 'string' ? url : (Array.isArray(url) && url[0] && url[0].url ? url[0].url : '')); return okP({ ok: true }); },
@@ -3334,6 +3455,29 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startCompass(lat: Double, lon: Double): Boolean = beginCompass(lat, lon)
+
+        @JavascriptInterface
+        fun stopCompass() { runOnUiThread { stopCompassSensor() } }
+
+        @JavascriptInterface
+        fun inlineVideoPlay(url: String) { runOnUiThread { if (inlineVideo == null) inlineVideo = InlineVideo(this@HubWebActivity, rootFrame); inlineVideo?.play(url) } }
+        @JavascriptInterface
+        fun inlineVideoStop() { runOnUiThread { inlineVideo?.release(); inlineVideo = null } }
+        @JavascriptInterface
+        fun inlineVideoPosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean) {
+            runOnUiThread { inlineVideo?.position(x, y, w, h, scale, visible) }
+        }
+
+        @JavascriptInterface
+        fun inlineNavigate(url: String) { runOnUiThread { showInlineBrowser(url) } }
+
+        @JavascriptInterface
+        fun inlinePosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean) {
+            runOnUiThread { positionInlineBrowser(x, y, w, h, scale, visible) }
+        }
+
+        @JavascriptInterface
         fun openBrowser(url: String) {
             runOnUiThread { startActivity(Intent(this@HubWebActivity, BrowserActivity::class.java).putExtra("url", url)) }
         }
@@ -3390,6 +3534,9 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        inlineVideo?.release(); inlineVideo = null
+        inlineBrowser?.destroy(); inlineBrowser = null
+        stopCompassSensor()
         stopLinkServer()
         licenseExecutor.shutdown()
         monRunning = false

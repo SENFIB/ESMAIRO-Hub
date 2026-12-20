@@ -154,3 +154,38 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     await tick(); await tick();
   } finally { dom.window.close(); }
 });
+
+test('offline country/city picker and true-north Qibla dial use the selected coordinates', async () => {
+  const x = setup();
+  try {
+    const data = JSON.parse(readFileSync(join(__dirname, '../renderer/cities-lite.json'), 'utf8'));
+    x.w.fetch = async () => ({ ok: true, json: async () => data });
+    let stopped = false;
+    x.w.EsmairoAndroidHub.startCompass = () => true;
+    x.w.EsmairoAndroidHub.stopCompass = () => { stopped = true; };
+    x.w.eval(readFileSync(join(__dirname, '../renderer/tools.js'), 'utf8'));
+    const ctx = { ...x.ctx, D: {}, save() {} };
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('pray', ctx));
+    await tick(); await tick();
+    const cascade = x.main.querySelector('.pray-cascade');
+    const country = cascade.querySelector('select');
+    assert.ok([...country.options].some(o => o.value === 'IR'), 'Iran is available offline');
+    country.value = 'IR'; country.dispatchEvent(new x.w.Event('change'));
+    const search = cascade.querySelectorAll('input')[1]; input(x.w, search, 'تهران');
+    const city = cascade.querySelectorAll('select')[1];
+    assert.ok(city.options.length > 1, 'Persian city search finds Tehran');
+    city.selectedIndex = 1; city.dispatchEvent(new x.w.Event('change'));
+    assert.ok(ctx.D.pray.lat > 35 && ctx.D.pray.lat < 36);
+    assert.ok(ctx.D.pray.lon > 51 && ctx.D.pray.lon < 52);
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('qibla', ctx));
+    const bearing = Number(x.main.textContent.match(/Qibla bearing:\s*(\d+)/)[1]);
+    assert.ok(bearing >= 217 && bearing <= 220, `Tehran bearing: ${bearing}`);
+    clickText(x.main, '🧭 Start compass');
+    x.w.__esmairoCompass(180, 1);
+    const angle = Number(x.main.querySelector('.pray-qneedle').style.transform.match(/rotate\(([-.\d]+)/)[1]);
+    assert.ok(Math.abs(angle - (bearing - 180)) < 1);
+    x.w.ESMAIRO_TOOLS.clearCleanup();
+    assert.ok(stopped);
+    await tick();
+  } finally { x.close(); }
+});

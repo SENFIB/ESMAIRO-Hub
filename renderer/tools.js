@@ -575,29 +575,28 @@
     return Math.round(2 * R * Math.asin(Math.sqrt(a)));
   };
 
-  function startHeading(cb) {
+  function startHeading(cb, lat, lon) {
+    if (window.EsmairoAndroidHub && window.EsmairoAndroidHub.startCompass) {
+      window.__esmairoCompass = (heading, accuracy) => cb(heading, accuracy > 0);
+      const ok = window.EsmairoAndroidHub.startCompass(Number(lat) || 0, Number(lon) || 0);
+      activeCleanup = () => { window.EsmairoAndroidHub.stopCompass(); window.__esmairoCompass = null; };
+      return Boolean(ok);
+    }
+    const attach = () => {
+      const handler = e => {
+        if (e.webkitCompassHeading != null) cb(e.webkitCompassHeading, true);
+        else if (e.absolute && e.alpha != null) cb((360 - e.alpha + (screen.orientation?.angle || 0)) % 360, true);
+      };
+      window.addEventListener('deviceorientationabsolute', handler, true);
+      window.addEventListener('deviceorientation', handler, true);
+      activeCleanup = () => { window.removeEventListener('deviceorientationabsolute', handler, true); window.removeEventListener('deviceorientation', handler, true); };
+    };
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') attach(); }).catch(() => {});
-        return true; // iOS async permission
+        DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') attach(); }).catch(() => {}); return true;
       }
-    } catch {}
-    return attach();
-    function attach() {
-      const handler = (e) => {
-        if (!e) return;
-        let hd = null;
-        if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading;
-        else if (e.alpha != null) hd = (360 - e.alpha) % 360;
-        if (hd == null) return;
-        const so = (window.screen && screen.orientation && screen.orientation.angle) || window.orientation || 0;
-        hd = (((hd + so) % 360) + 360) % 360;
-        cb(hd, Boolean(e.absolute));
-      };
-      window.addEventListener('deviceorientation', handler, true);
-      activeCleanup = () => window.removeEventListener('deviceorientation', handler, true);
-      return true;
-    }
+      attach(); return true;
+    } catch { return false; }
   }
 
   function renderPrayTool(k, ctx, ui) {
@@ -617,7 +616,7 @@
         const g = await (window.api && window.api.geo ? window.api.geo() : null);
         if (!g || g.lat == null) { toast(L('Location unavailable — allow location permission', 'موقعیت در دسترس نبود — مجوز موقعیت را بدهید', 'تعذّر تحديد الموقع — اسمح بصلاحية الموقع')); return; }
         P.lat = +g.lat; P.lon = +g.lon; P.name = P.name || L('Current location', 'موقعیت فعلی', 'الموقع الحالي');
-        await fillTz();
+        P.tz = '';
         save(); renderSelf();
       } catch { toast('✗ GPS'); }
     };
@@ -699,106 +698,44 @@
       );
     };
 
-    // country → state → city cascade (aladhan API, with GPS/manual fallback)
-    let _countries = null;
+    // Offline GeoNames-based place list; no dependency on an unreliable country API.
     const locationCascade = () => {
       const box = h('div', { class: 'pray-cascade' });
-      const search = h('input', { placeholder: L('Filter countries…', 'جستجوی کشور…', 'بحث عن دولة…'), style: 'flex:1;min-width:150px' });
-      const cSel = h('select', {}, [h('option', { value: '' }, L('Select country…', 'کشور…', 'الدولة…'))]);
-      const sSel = h('select', {}, [h('option', { value: '' }, L('Select state…', 'استان/ولایت…', 'المحافظة…'))]);
-      const ciSel = h('select', {}, [h('option', { value: '' }, L('Select city…', 'شهر…', 'المدينة…'))]);
-      let states = [], cities = [];
-
-      const loadCountries = async () => {
-        if (_countries) return _countries;
-        try {
-          const r = await window.api.json('https://api.aladhan.com/v1/countries');
-          const obj = (r && r.data) || {};
-          _countries = Object.keys(obj).map(c => ({ code: c, name: String(obj[c]) })).sort((a, b) => a.name.localeCompare(b.name));
-        } catch { _countries = []; }
-        return _countries;
+      const countrySearch = h('input', { placeholder: L('Search countries…', 'جستجوی کشور…', 'بحث عن دولة…') });
+      const citySearch = h('input', { placeholder: L('Search cities…', 'جستجوی شهر (نام لاتین)…', 'بحث عن مدينة…') });
+      const country = h('select', {}), city = h('select', {});
+      let data = {}, selected = '';
+      const cityAliases = {tehran:'تهران',mashhad:'مشهد',isfahan:'اصفهان',shiraz:'شیراز',tabriz:'تبریز',karaj:'کرج',qom:'قم',ahvaz:'اهواز',kermanshah:'کرمانشاه',urmia:'ارومیه',rasht:'رشت',kerman:'کرمان',yazd:'یزد',ardabil:'اردبیل',hamadan:'همدان',arak:'اراک',zanjan:'زنجان',qazvin:'قزوین',sanandaj:'سنندج',gorgan:'گرگان',sari:'ساری',bushehr:'بوشهر',bandarabbas:'بندرعباس',zahedan:'زاهدان',khorramabad:'خرم آباد',birjand:'بیرجند',bojnurd:'بجنورد',shahrkord:'شهرکرد',yasuj:'یاسوج',ilam:'ایلام',semnan:'سمنان'};
+      const alias = x => cityAliases[x[0].toLowerCase().replace(/[^a-z]/g, '')] || '';
+      const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([lang === 'fa' ? 'fa' : lang === 'ar' ? 'ar' : 'en'], { type: 'region' }) : null;
+      const fillCities = () => {
+        const q = citySearch.value.trim().toLocaleLowerCase();
+        const list = (data[selected] || []).filter(x => !q || (x[0] + ' ' + alias(x)).toLocaleLowerCase().includes(q)).slice(0, 200);
+        city.replaceChildren(h('option', { value: '' }, L('Choose city (search to narrow)', 'شهر را انتخاب یا جستجو کنید', 'اختر المدينة أو ابحث عنها')), ...list.map((x, i) => h('option', { value: String(i + 1) }, (alias(x) ? alias(x) + ' · ' : '') + x[0] + ' · ' + x[1] + ', ' + x[2])));
+        city.onchange = () => { const x = list[Number(city.value) - 1]; if (!x) return; P.lat = x[1]; P.lon = x[2]; P.name = x[0]; P.tz = ''; save(); renderSelf(); };
       };
-      const fillSel = (el, items, placeholder) => {
-        el.replaceChildren(h('option', { value: '' }, placeholder), ...items.map(it => h('option', { value: it.v }, it.l)));
+      const fillCountries = () => {
+        const q = countrySearch.value.trim().toLocaleLowerCase();
+        const list = Object.keys(data).map(code => ({ code, name: names ? names.of(code) : code })).filter(x => !q || (x.name + ' ' + x.code).toLocaleLowerCase().includes(q)).sort((a,b) => a.name.localeCompare(b.name, lang));
+        country.replaceChildren(h('option', { value: '' }, L('Select country…', 'کشور…', 'الدولة…')), ...list.map(x => h('option', { value:x.code }, x.name)));
       };
-      const refreshCountries = async () => {
-        const list = await loadCountries();
-        const q = search.value.trim().toLowerCase();
-        fillSel(cSel, list.filter(c => !q || c.name.toLowerCase().includes(q)).map(c => ({ v: c.code, l: c.name })), L('Select country…', 'کشور…', 'الدولة…'));
-      };
-      search.addEventListener('input', () => { refreshCountries(); });
-      cSel.addEventListener('change', async () => {
-        const code = cSel.value;
-        fillSel(sSel, [], L('Select state…', 'استان/ولایت…', 'المحافظة…'));
-        fillSel(ciSel, [], L('Select city…', 'شهر…', 'المدينة…'));
-        if (!code) return;
-        sSel.replaceChildren(h('option', { value: '' }, '…'));
-        try {
-          const r = await window.api.json('https://api.aladhan.com/v1/countries/' + encodeURIComponent(code));
-          const d = (r && r.data) || {};
-          if (Array.isArray(d.states)) states = d.states.map(x => ({ id: x.id, name: x.name || String(x) }));
-          else if (d.states && typeof d.states === 'object') states = Object.keys(d.states).map(n => ({ id: n, name: n }));
-          else states = [];
-        } catch { states = []; }
-        fillSel(sSel, states.map(x => ({ v: x.name, l: x.name })), states.length ? L('Select state…', 'استان/ولایت…', 'المحافظة…') : L('No states — pick city directly', 'بدون استان — شهر را بزنید', 'بدون محافظات — اختر المدينة'));
-      });
-      sSel.addEventListener('change', async () => {
-        const code = cSel.value, st = sSel.value;
-        fillSel(ciSel, [], L('Select city…', 'شهر…', 'المدينة…'));
-        if (!code) return;
-        ciSel.replaceChildren(h('option', { value: '' }, '…'));
-        try {
-          const r = await window.api.json('https://api.aladhan.com/v1/countries/' + encodeURIComponent(code) + '/' + encodeURIComponent(st || '_'));
-          const d = (r && r.data) || {};
-          if (Array.isArray(d.cities)) cities = d.cities.map(x => x.name || String(x));
-          else if (!st && d.states && typeof d.states === 'object') {
-            const flat = [];
-            Object.values(d.states).forEach(arr => { if (Array.isArray(arr)) arr.forEach(x => flat.push(x.name || String(x))); });
-            cities = flat;
-          } else if (d.states && typeof d.states === 'object' && Array.isArray(d.states[st])) cities = d.states[st].map(x => x.name || String(x));
-          else cities = [];
-        } catch { cities = []; }
-        fillSel(ciSel, cities.map(n => ({ v: n, l: n })), L('Select city…', 'شهر…', 'المدينة…'));
-      });
-      ciSel.addEventListener('change', async () => {
-        const code = cSel.value, st = sSel.value, city = ciSel.value;
-        if (!code || !city) return;
-        ciSel.replaceChildren(h('option', { value: '' }, '…'));
-        try {
-          const u = `https://api.aladhan.com/v1/coordinates?country=${encodeURIComponent(code)}&region=${encodeURIComponent(st || '')}&city=${encodeURIComponent(city)}`;
-          const r = await window.api.json(u);
-          const d = r && r.data;
-          if (d && d.latitude != null && d.longitude != null) {
-            P.lat = +d.latitude; P.lon = +d.longitude;
-            const names = [city, st, cSel.options[cSel.selectedIndex] && cSel.options[cSel.selectedIndex].text].filter(Boolean);
-            P.name = names.join('، ');
-            await fillTz();
-            save(); renderSelf();
-            toast('✓ ' + P.name);
-            return;
-          }
-        } catch {}
-        toast(L('City coordinates failed — use GPS or manual lat/lon', 'مختصات شهر پیدا نشد — از GPS یا دستی استفاده کنید', 'تعذّر إحداثيات المدينة — استخدم GPS أو الإدخال اليدوي'));
-      });
-
+      countrySearch.addEventListener('input', fillCountries);
+      citySearch.addEventListener('input', fillCities);
+      country.addEventListener('change', () => { selected = country.value; citySearch.value = ''; fillCities(); });
       const manual = h('div', { class: 'row', style: 'gap:6px;margin-top:6px;flex-wrap:wrap' },
         h('input', { placeholder: 'lat', dir: 'ltr', style: 'width:90px', id: 'pray-lat', value: P.lat || '' }),
         h('input', { placeholder: 'lon', dir: 'ltr', style: 'width:90px', id: 'pray-lon', value: P.lon || '' }),
         btn('💾 ' + L('Save', 'ثبت', 'حفظ'), () => {
           const la = parseFloat((document.getElementById('pray-lat') || {}).value);
           const lo = parseFloat((document.getElementById('pray-lon') || {}).value);
-          if (isNaN(la) || isNaN(lo)) { toast('lat / lon'); return; }
-          P.lat = la; P.lon = lo; P.name = P.name || `${la.toFixed(3)}, ${lo.toFixed(3)}`;
-          fillTz().then(() => { save(); renderSelf(); });
+          if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) { toast('lat / lon'); return; }
+          P.lat = la; P.lon = lo; P.name = `${la.toFixed(3)}, ${lo.toFixed(3)}`; P.tz = ''; save(); renderSelf();
         })
       );
-
-      refreshCountries();
-      box.replaceChildren(
-        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, search, cSel),
-        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, sSel, ciSel),
-        manual
-      );
+      box.append(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, countrySearch, country), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, citySearch, city), manual,
+        h('small', { class: 'mu' }, L('Offline city data: GeoNames · Times use device timezone.', 'دادهٔ شهرها: GeoNames، آفلاین · اوقات با منطقهٔ زمانی دستگاه محاسبه می‌شود.', 'بيانات المدن من GeoNames دون اتصال · الأوقات حسب منطقة الجهاز.')));
+      if (typeof fetch !== 'function') { country.append(h('option', {}, L('Use GPS', 'از GPS استفاده کنید', 'استخدم GPS'))); return box; }
+      fetch('cities-lite.json').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(d => { data = d; fillCountries(); fillCities(); }).catch(() => { country.replaceChildren(h('option', {}, L('City database unavailable; use GPS', 'فهرست شهرها در دسترس نیست؛ از GPS استفاده کنید', 'بيانات المدن غير متاحة؛ استخدم GPS'))); });
       return box;
     };
 
@@ -824,19 +761,20 @@
         started = true;
         startBtn.disabled = true;
         const qbNow = (kind === 'qibla' && P.lat && P.lon) ? qiblaBearing(P.lat, P.lon) : 0;
-        const ok = startHeading((hd) => {
+        const ok = startHeading((hd, accurate) => {
           headingEl.textContent = (lang === 'fa' ? Math.round(hd).toLocaleString('fa-IR') : Math.round(hd)) + '°';
           rose.style.transform = `rotate(${-hd}deg)`;
           if (qiblaNeedle) qiblaNeedle.style.transform = `rotate(${qbNow - hd}deg)`;
           subEl.textContent = kind === 'qibla'
-            ? ''
+            ? (accurate === false ? L('Low compass accuracy; calibrate away from metal.', 'دقت قطب‌نما کم است؛ دور از فلز گوشی را به شکل ۸ حرکت دهید.', 'دقة البوصلة منخفضة؛ عاير الهاتف بعيداً عن المعادن.') : L('Keep flat and away from metal; recalibrate with a figure-8.', 'گوشی را صاف و دور از فلز نگه دارید؛ برای کالیبراسیون آن را به شکل ۸ حرکت دهید.', 'أبق الهاتف مستوياً وبعيداً عن المعادن.'))
             : L('Calibrate by moving your phone in a figure-8', 'کالیبراسیون: گوشی را به شکل ۸ حرکت دهید', 'عايرة الهاتف على شكل 8');
-        });
+        }, P.lat, P.lon);
         if (!ok) {
+          started = false; startBtn.disabled = false;
           subEl.textContent = L('Waiting for sensors…', 'در انتظار سنسورها…', 'في انتظار المستشعرات…');
           setTimeout(() => { if (subEl.textContent.includes('Waiting') || subEl.textContent.includes('انتظار') || subEl.textContent.includes('انتظار')) subEl.textContent = L('No sensor data — is this a phone with a magnetometer?', 'داده‌ای از سنسور نرسید — آیا گوشی مجهز به مغناطیس‌سنج است؟', 'لا بيانات من المستشعر — هل هذا هاتف ببوصلة؟'); }, 4000);
         }
-        setTimeout(() => { startBtn.style.display = 'none'; }, 600);
+        if (ok) setTimeout(() => { startBtn.style.display = 'none'; }, 600);
       }, 'pr');
 
       if (kind === 'qibla') {

@@ -1,6 +1,8 @@
 package com.esmairo.hub
 
 import android.Manifest
+import android.app.AlarmManager
+import android.net.Uri
 import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -114,7 +116,16 @@ class DownloadManagerActivity : AppCompatActivity() {
             text = L("Enable schedule window", "فعال‌سازی زمان‌بندی", "تفعيل الجدولة")
             setTextColor(Color.WHITE)
             isChecked = cfg.schedOn
-            setOnCheckedChangeListener { _, checked -> cfg = cfg.copy(schedOn = checked); DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg) }
+            setOnCheckedChangeListener { _, checked ->
+                cfg = cfg.copy(schedOn = checked); DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg)
+                if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !(getSystemService(ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()) {
+                    AlertDialog.Builder(this@DownloadManagerActivity)
+                        .setMessage(L("Allow exact alarms for more reliable scheduling. Android battery restrictions can still delay downloads.", "برای زمان‌بندی دقیق‌تر، دسترسی هشدار دقیق را فعال کنید. محدودیت باتری اندروید همچنان ممکن است باعث تأخیر شود.", "اسمح بالتنبيهات الدقيقة لتحسين الجدولة."))
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+                        }.setNegativeButton(android.R.string.cancel, null).show()
+                }
+            }
         }
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6)) }
         startBtn = Button(this).apply {
