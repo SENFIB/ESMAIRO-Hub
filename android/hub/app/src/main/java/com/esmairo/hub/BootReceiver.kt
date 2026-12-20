@@ -10,6 +10,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val a = intent?.action ?: return
         if (a != Intent.ACTION_BOOT_COMPLETED && a != "android.intent.action.QUICKBOOT_POWERON") return
+        try { DownloadScheduler.scheduleAlarms(context, DownloadScheduler.loadCfg(context)) } catch (_: Exception) { }
         try {
             val raw = try { LicenseStore.loadHubJson(context) } catch (_: Exception) { "" }
             val autostart = try { JSONObject(raw).getJSONObject("s").optBoolean("autostart", false) } catch (_: Exception) { false }

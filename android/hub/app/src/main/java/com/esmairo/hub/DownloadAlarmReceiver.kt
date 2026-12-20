@@ -10,10 +10,10 @@ class DownloadAlarmReceiver : BroadcastReceiver() {
         val cfg = DownloadScheduler.loadCfg(context)
         when (intent.action) {
             DownloadScheduler.ACTION_START -> {
-                DownloadScheduler.startMatchingDownloads(context, ignoreWindow = false)
+                DownloadJobService.enqueue(context)
             }
             DownloadScheduler.ACTION_END -> {
-                if (cfg.autoPause) DownloadScheduler.pauseAll(context)
+                if (cfg.autoPause) DownloadScheduler.pauseForSchedule(context)
             }
         }
         // Re-schedule next day's window automatically

@@ -2216,6 +2216,8 @@ class HubWebActivity : AppCompatActivity() {
     saveTextFile: (name, text) => okP(parse(B.saveTextFile(String(name || 'export.txt'), String(text || '')), { ok: false })),
     saveBinaryBase64: (name, b64, mime) => okP(parse(B.saveBinaryBase64(String(name || 'export.bin'), String(b64 || ''), String(mime || 'application/octet-stream')), { ok: false })),
     printHtml: (title, html) => { B.printHtml(String(title || 'Document'), String(html || '')); return okP(true); },
+    openBrowser: (url) => { try { B.openBrowser(String(url || '')); return okP({ok:true}); } catch { return okP({ok:false}); } },
+    openDownloads: () => { B.openDownloads(''); return okP(true); },
     dmAdd: (url) => { B.openDownloads(typeof url === 'string' ? url : (Array.isArray(url) && url[0] && url[0].url ? url[0].url : '')); return okP({ ok: true }); },
     dmList: () => okP({ jobs: [], cfg: { dir: 'Downloads/ESMAIRO Hub', conn: 4, limit: 0 }, speedHist: [] }),
     dmExport: () => okP('[]'),
@@ -3329,6 +3331,11 @@ class HubWebActivity : AppCompatActivity() {
                 val script = "window.__esmairoJsonDone && window.__esmairoJsonDone(${JSONObject.quote(requestId)}, ${JSONObject.quote(result)});"
                 webView?.post { webView?.evaluateJavascript(script, null) }
             }.start()
+        }
+
+        @JavascriptInterface
+        fun openBrowser(url: String) {
+            runOnUiThread { startActivity(Intent(this@HubWebActivity, BrowserActivity::class.java).putExtra("url", url)) }
         }
 
         @JavascriptInterface

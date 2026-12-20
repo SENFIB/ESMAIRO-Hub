@@ -127,3 +127,18 @@ test('weather network failures do not leave the UI stuck loading', async () => {
   assert.equal(context.WX.busy, false);
   assert.equal(context.WX.err, 'weather error');
 });
+
+test('Android browser and download manager use isolated native surfaces', () => {
+  const app = readFileSync(new URL('../renderer/app.js', import.meta.url), 'utf8');
+  const hub = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt', import.meta.url), 'utf8');
+  const browser = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/BrowserActivity.kt', import.meta.url), 'utf8');
+  const downloads = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/DownloadManagerActivity.kt', import.meta.url), 'utf8');
+  const scheduler = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/DownloadScheduler.kt', import.meta.url), 'utf8');
+  assert.match(app, /api\.openBrowser\(withGoogleAuth\(u\)\)/);
+  assert.match(hub, /BrowserActivity::class\.java/);
+  assert.doesNotMatch(browser, /addJavascriptInterface/);
+  assert.match(browser, /DownloadManagerActivity::class\.java/);
+  assert.match(downloads, /showAddDialog\(it\)/);
+  assert.match(scheduler, /else "scheduled"/);
+  assert.match(scheduler, /Incomplete download/);
+});

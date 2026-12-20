@@ -2045,7 +2045,7 @@ function playIdx(k, i) {
   const other = k === 'video' ? 'music' : 'video';
   if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
-  if (IS_ANDROID && k === 'video' && NATIVE_VIDEO_RE.test(String(p || '')) && typeof api.openNativePlayer === 'function') {
+  if (IS_ANDROID && k === 'video' && NATIVE_VIDEO_RE.test(mediaTitleOf(p)) && typeof api.openNativePlayer === 'function') {
     const fUrl = fileUrl(p);
     const plJson = JSON.stringify(M.list.map(x => ({ u: fileUrl(x), t: mediaTitleOf(x) })));
     api.openNativePlayer(fUrl, mediaTitleOf(p), plJson, i);
@@ -2923,13 +2923,13 @@ function setCols(n) {
 function movePane(i) { const c = BR.tabs[i]; if (!c || D.b.cols !== 2) return; const old = c.pane; c.pane = 1 - old; if (BR.cur[old] === i) BR.cur[old] = -1; BR.cur[c.pane] = i; BR.ap = c.pane; fixCur(); paintBr(); }
 function toggleMute(x) { x.muted = !x.muted; if (x.wv && x.ready) { try { x.wv.setAudioMuted(x.muted); } catch {} } paintBr(); }
 function navTo(u) {
-  if (IS_ANDROID) { api.open(withGoogleAuth(u)); return; }
+  if (IS_ANDROID) { api.openBrowser(withGoogleAuth(u)); return; }
   let c = bcur(); if (!c) { newTab({ url: u }); return; }
   if (c.kind === 'fs') c.kind = 'web';
   c.url = u; c.ready = false; if (!c.wv) mkWv(c); else c.wv.setAttribute('src', u); paintBr();
 }
 const wvDo = f => { const c = bcur(); if (c && c.kind === 'web' && c.wv && c.ready) { try { return f(c.wv, c); } catch {} } };
-function openWeb(u) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
+function openWeb(u) { if (IS_ANDROID && typeof api.openBrowser === 'function') { api.openBrowser(u); return; } if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
 function openExplorer(p) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ kind: 'fs', path: p || '' }); render(); }
 function initBr() {
   const s = D.b.sess || []; if (D.b.cols !== 2) D.b.cols = 1;
@@ -3016,9 +3016,9 @@ function androidBrowserPane() {
       h('small', { class: 'mu' }, t('br_android_note'))
     ),
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
-      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => api.open(u) }, lbl))
+      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => api.openBrowser(u) }, lbl))
     ),
-    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => api.open(withGoogleAuth(x.u)) },
+    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => api.openBrowser(withGoogleAuth(x.u)) },
       h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 38, height: 38 }),
       h('span', { class: 'nm' }, x.t)
     )))
@@ -3483,6 +3483,7 @@ function paintDm() {
   paintDmSpark();
 }
 function dmView() {
+  if (IS_ANDROID) return h('div', { class: 'card', style: 'padding:20px' }, h('h3', {}, t('downloads')), h('p', {}, D.s.lang === 'fa' ? 'مدیریت دانلودها و زمان‌بندی در بخش اندروید برنامه انجام می‌شود.' : 'Manage downloads and scheduling in the Android download manager.'), h('button', { class: 'pr', onclick: () => api.openDownloads() }, '⬇ ' + t('downloads')));
   const jobs = DMS.jobs || [];
   const activeCnt = jobs.filter(j => j.status === 'downloading').length;
   const queuedCnt = jobs.filter(j => j.status === 'queued' || j.status === 'paused').length;

@@ -25,6 +25,9 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import android.webkit.MimeTypeMap
+import java.io.File
 
 /**
  * Native Download Manager + Scheduled Window (Start/End time, Wi-Fi vs SIM1/SIM2 preference).
@@ -231,6 +234,7 @@ class DownloadManagerActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { addView(root) })
         DownloadScheduler.onUpdate = { runOnUiThread { renderJobs() } }
         renderJobs()
+        intent.getStringExtra("url")?.takeIf { it.isNotBlank() }?.let { showAddDialog(it) }
     }
 
     override fun onDestroy() {
@@ -238,10 +242,11 @@ class DownloadManagerActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun showAddDialog() {
+    private fun showAddDialog(initialUrl: String = "") {
         val inp = EditText(this).apply {
             hint = "https://example.com/file.zip\n(one URL per line)"
             minLines = 3
+            setText(initialUrl)
         }
         AlertDialog.Builder(this)
             .setTitle(L("Add download URLs", "افزودن لینک دانلود", "إضافة روابط"))
@@ -298,6 +303,17 @@ class DownloadManagerActivity : AppCompatActivity() {
             } else if (j.status != "done") {
                 btns.addView(Button(this).apply { text = "▶"; setOnClickListener { DownloadScheduler.resumeJob(this@DownloadManagerActivity, j.id) } })
             }
+            if (j.status == "done") btns.addView(Button(this).apply {
+                text = "📂"
+                setOnClickListener {
+                    try {
+                        val file = File(j.filePath)
+                        val uri = FileProvider.getUriForFile(this@DownloadManagerActivity, "$packageName.downloads", file)
+                        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
+                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    } catch (_: Exception) { Toast.makeText(this@DownloadManagerActivity, L("Cannot open file", "فایل باز نشد", "تعذر فتح الملف"), Toast.LENGTH_SHORT).show() }
+                }
+            })
             btns.addView(Button(this).apply { text = "🗑"; setOnClickListener { DownloadScheduler.deleteJob(this@DownloadManagerActivity, j.id, removeFile = true) } })
             row.addView(btns)
             jobsBox.addView(row)
