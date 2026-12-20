@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -49,6 +50,22 @@ class DownloadManagerActivity : AppCompatActivity() {
     private fun lang() = LicenseStore.loadLang(this)
     private fun L(en: String, fa: String, ar: String) = when (lang()) { "fa" -> fa; "ar" -> ar; else -> en }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun polish(view: View) {
+        if (view is Button) {
+            view.isAllCaps = false
+            view.minWidth = 0
+            view.minimumWidth = 0
+            view.minHeight = dp(44)
+            view.setTextColor(Color.WHITE)
+            view.setPadding(dp(12), dp(5), dp(12), dp(5))
+            view.background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1B3154"))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.parseColor("#355783"))
+            }
+        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) polish(view.getChildAt(i))
+    }
     private fun fmtTime(h: Int, m: Int) = String.format("%02d:%02d", h, m)
     private fun fmtBytes(n: Long): String {
         if (n < 1024) return "$n B"
@@ -242,6 +259,7 @@ class DownloadManagerActivity : AppCompatActivity() {
         jobsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(jobsBox)
 
+        polish(root)
         setContentView(ScrollView(this).apply { addView(root) })
         DownloadScheduler.onUpdate = { runOnUiThread { renderJobs() } }
         renderJobs()
@@ -332,6 +350,7 @@ class DownloadManagerActivity : AppCompatActivity() {
             })
             btns.addView(Button(this).apply { text = "🗑"; setOnClickListener { DownloadScheduler.deleteJob(this@DownloadManagerActivity, j.id, removeFile = true) } })
             row.addView(btns)
+            polish(row)
             jobsBox.addView(row)
         }
     }
