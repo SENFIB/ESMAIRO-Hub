@@ -155,6 +155,8 @@ class HubWebActivity : AppCompatActivity() {
     private var inlineVideo: InlineVideo? = null
     fun setInlineVideoFullscreen(on: Boolean) { applyImmersiveMode(on, on) }
     fun notifyInlineVideoEnded() { webView?.evaluateJavascript("window.__esmairoInlineVideoEnded && window.__esmairoInlineVideoEnded()", null) }
+    fun notifyInlineVideoState(state: JSONObject) { webView?.evaluateJavascript("window.__esmairoInlineVideoState && window.__esmairoInlineVideoState($state)", null) }
+
     fun refreshInlineVideoPosition() { webView?.evaluateJavascript("window.__esmairoPositionInlineVideo && window.__esmairoPositionInlineVideo()", null) }
     private var inlineBrowserBox: LinearLayout? = null
     private var inlineBrowser: WebView? = null
@@ -1215,7 +1217,6 @@ class HubWebActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val wv = webView
-                if (inlineVideo?.fullscreen == true) { inlineVideo?.setFullscreen(false); return }
                 val inBrowser = inlineBrowser
                 if (inlineBrowserBox?.visibility == View.VISIBLE && inBrowser != null && inBrowser.canGoBack()) { inBrowser.goBack(); return }
                 if (customView != null) {
@@ -1986,8 +1987,8 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.17")
-                        conn.setRequestProperty("Accept", "image/avif,image/webp,image/jpeg,image/png,*/*")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/2.17 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
                             val loc = conn.getHeaderField("Location")
@@ -2350,6 +2351,8 @@ class HubWebActivity : AppCompatActivity() {
     printHtml: (title, html) => { B.printHtml(String(title || 'Document'), String(html || '')); return okP(true); },
     inlineVideoPlay: (url) => { B.inlineVideoPlay(String(url || '')); },
     inlineVideoStop: () => { B.inlineVideoStop(); },
+    inlineVideoCommand: (name, value) => { B.inlineVideoCommand(String(name), Number(value) || 0); },
+    inlineVideoFullscreen: on => { B.inlineVideoFullscreen(Boolean(on)); },
     inlineVideoPosition: (x,y,w,h,scale,visible) => { B.inlineVideoPosition(x,y,w,h,scale,visible); },
     inlineNavigate: (url) => { B.inlineNavigate(String(url || '')); return okP(true); },
     inlinePosition: (x,y,w,h,scale,visible) => { B.inlinePosition(x,y,w,h,scale,visible); },
@@ -3451,7 +3454,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO Hub Android/2.17")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/2.17 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()
@@ -3497,6 +3500,10 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun inlineVideoPlay(url: String) { runOnUiThread { if (inlineVideo == null) inlineVideo = InlineVideo(this@HubWebActivity, rootFrame); inlineVideo?.play(url) } }
+        @JavascriptInterface
+        fun inlineVideoCommand(name: String, value: Double) { runOnUiThread { inlineVideo?.command(name, value) } }
+        @JavascriptInterface
+        fun inlineVideoFullscreen(on: Boolean) { runOnUiThread { setInlineVideoFullscreen(on) } }
         @JavascriptInterface
         fun inlineVideoStop() { runOnUiThread { inlineVideo?.release(); inlineVideo = null } }
         @JavascriptInterface

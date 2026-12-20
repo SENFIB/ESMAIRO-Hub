@@ -4,79 +4,40 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.SeekBar
-import android.widget.TextView
-import android.widget.Toast
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
+import android.widget.Toast
+import org.json.JSONObject
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 
-/** A separate native surface inside the launcher's video rectangle, not a separate activity. */
+/** VLC draws only into the video rectangle; the original WebView player controls remain visible. */
 class InlineVideo(private val activity: HubWebActivity, private val root: FrameLayout) {
     private var vlc: LibVLC? = null
     private var player: MediaPlayer? = null
     private var fd: ParcelFileDescriptor? = null
-    private var box: LinearLayout? = null
-    private var seek: SeekBar? = null
-    private var time: TextView? = null
-    private var playButton: Button? = null
-    private var isSeeking = false
+    private var video: VLCVideoLayout? = null
     private val handler = Handler(Looper.getMainLooper())
-    private var rect = intArrayOf(0, 0, 1, 1)
-    var fullscreen = false
-        private set
+    private var previousVolume = 100
     private val ticker = object : Runnable {
         override fun run() {
-            val p = player
-            if (p != null) {
-                if (!isSeeking && p.length > 0) seek?.progress = (p.time.coerceAtLeast(0) * 1000 / p.length).toInt().coerceIn(0, 1000)
-                time?.text = "${(p.time.coerceAtLeast(0) / 1000) / 60}:${String.format("%02d", (p.time.coerceAtLeast(0) / 1000) % 60)}"
-                playButton?.text = if (p.isPlaying) "⏸" else "▶"
-                handler.postDelayed(this, 500)
-            }
+            val p = player ?: return
+            activity.notifyInlineVideoState(JSONObject().put("time", p.time.coerceAtLeast(0) / 1000.0)
+                .put("duration", p.length.coerceAtLeast(0) / 1000.0).put("playing", p.isPlaying))
+            handler.postDelayed(this, if (p.isPlaying) 1000 else 3000)
         }
     }
     fun play(raw: String) {
         release()
-        val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(android.graphics.Color.BLACK) }
-        val video = VLCVideoLayout(activity)
-        container.addView(video, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(android.graphics.Color.rgb(12, 20, 35)) }
-        fun btn(label: String, action: () -> Unit) = Button(activity).apply { text = label; setPadding(4, 0, 4, 0); minWidth = 0; minimumWidth = 0; setOnClickListener { action() } }
-        playButton = btn("⏸") { player?.let { if (it.isPlaying) it.pause() else it.play() } }
-        time = TextView(activity).apply { setTextColor(android.graphics.Color.WHITE); text = "0:00" }
-        seek = SeekBar(activity).apply {
-            max = 1000
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { }
-                override fun onStartTrackingTouch(bar: SeekBar?) { isSeeking = true }
-                override fun onStopTrackingTouch(bar: SeekBar?) { player?.let { p -> if (p.length > 0 && bar != null) p.time = p.length * bar.progress / 1000 }; isSeeking = false }
-            })
-        }
-        row.addView(playButton); row.addView(time)
-        row.addView(seek, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(btn("⛶") { setFullscreen(!fullscreen) })
-        container.addView(row)
-        val extra = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(android.graphics.Color.rgb(12, 20, 35)) }
-        extra.addView(btn("−10s") { player?.let { it.time = (it.time - 10000L).coerceAtLeast(0L) } })
-        extra.addView(btn("+10s") { player?.let { if (it.length > 0) it.time = (it.time + 10000L).coerceAtMost(it.length) } })
-        extra.addView(btn("🔉−") { player?.let { it.volume = (it.volume - 10).coerceAtLeast(0) } })
-        extra.addView(btn("🔊+") { player?.let { it.volume = (it.volume + 10).coerceAtMost(100) } })
-        extra.addView(btn("✕") { release() })
-        container.addView(HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; addView(extra) })
-        root.addView(container, FrameLayout.LayoutParams(1, 1)); box = container
+        val surface = VLCVideoLayout(activity)
+        root.addView(surface, FrameLayout.LayoutParams(1, 1)); video = surface
         try {
-            val engine = LibVLC(activity, arrayListOf("--file-caching=1500", "--network-caching=1500")); vlc = engine
+            val engine = LibVLC(activity, arrayListOf("--file-caching=1000", "--network-caching=1000")); vlc = engine
             val mp = MediaPlayer(engine); player = mp
-            mp.attachViews(video, null, true, false)
+            mp.attachViews(surface, null, true, false)
             mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
             var softwareRetry = false
             val parsed = Uri.parse(raw)
@@ -98,35 +59,36 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
                 }
                 if (event.type == MediaPlayer.Event.EndReached) activity.runOnUiThread { if (player === mp) activity.notifyInlineVideoEnded() }
             }
-            mp.media = media; media.release(); mp.play()
-            handler.post(ticker)
+            mp.media = media; media.release(); mp.play(); handler.post(ticker)
         } catch (_: Exception) { Toast.makeText(activity, "Cannot play this video", Toast.LENGTH_LONG).show(); release() }
     }
+    fun command(name: String, value: Double) {
+        val p = player ?: return
+        when (name) {
+            "toggle" -> if (p.isPlaying) p.pause() else p.play()
+            "pause" -> p.pause()
+            "seek" -> if (value.isFinite()) p.time = (value.coerceAtLeast(0.0) * 1000).toLong().coerceAtMost(p.length.coerceAtLeast(0))
+            "volume" -> if (value.isFinite()) p.volume = (value * 100).toInt().coerceIn(0, 100)
+            "mute" -> { if (p.volume > 0) { previousVolume = p.volume; p.volume = 0 } else p.volume = previousVolume }
+            "rate" -> if (value.isFinite()) p.rate = value.toFloat().coerceIn(0.5f, 2f)
+        }
+        handler.removeCallbacks(ticker); handler.post(ticker)
+    }
     fun position(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean) {
+        val surface = video ?: return
         val factor = scale.coerceIn(0.5, 8.0)
-        rect = intArrayOf((x * factor).toInt(), (y * factor).toInt(), (w * factor).toInt().coerceAtLeast(1), (h * factor).toInt().coerceAtLeast(1))
-        if (fullscreen) return
-        box?.visibility = if (visible && w > 1 && h > 1) View.VISIBLE else View.GONE
-        if (!visible) player?.pause()
-        layout()
-    }
-    private fun layout() {
-        box?.layoutParams = if (fullscreen) FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        else FrameLayout.LayoutParams(rect[2], rect[3]).apply { leftMargin = rect[0]; topMargin = rect[1] }
-    }
-    fun setFullscreen(value: Boolean) {
-        fullscreen = value
-        activity.setInlineVideoFullscreen(value)
-        layout()
-        if (!value) activity.refreshInlineVideoPosition()
+        surface.visibility = if (visible && w > 1 && h > 1) View.VISIBLE else View.GONE
+        if (!visible && player?.isPlaying == true) player?.pause()
+        val lp = FrameLayout.LayoutParams((w * factor).toInt().coerceAtLeast(1), (h * factor).toInt().coerceAtLeast(1))
+        lp.leftMargin = (x * factor).toInt(); lp.topMargin = (y * factor).toInt()
+        surface.layoutParams = lp
     }
     fun release() {
-        if (fullscreen) { fullscreen = false; activity.setInlineVideoFullscreen(false) }
         handler.removeCallbacks(ticker)
         try { player?.stop(); player?.detachViews(); player?.release() } catch (_: Exception) { }
         player = null
         try { fd?.close() } catch (_: Exception) { }; fd = null
         try { vlc?.release() } catch (_: Exception) { }; vlc = null
-        box?.let { root.removeView(it) }; box = null
+        video?.let { root.removeView(it) }; video = null
     }
 }

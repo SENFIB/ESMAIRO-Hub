@@ -1626,6 +1626,22 @@ async function showFactoryResetModal() {
   api.brandingRefresh().catch(() => {});
   tab = 'home'; render(); toast(t('fr_done'));
 }
+// Separate numeric hour/minute selectors keep the format 24-hour on every OS locale.
+function themeTimeControl(key, S) {
+  const fallback = key === 'from' ? '07:00' : '19:00';
+  const raw = (S.themeAuto && S.themeAuto[key]) || fallback;
+  const parts = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(raw) || /^([01]\d|2[0-3]):([0-5]\d)$/.exec(fallback);
+  const choose = (index, value) => {
+    const h0 = index === 0 ? value : parts[1], m0 = index === 1 ? value : parts[2];
+    S.themeAuto = { ...(S.themeAuto || {}), [key]: h0 + ':' + m0 };
+    S.theme = 'auto'; save(); render();
+  };
+  const opts = n => Array.from({length:n}, (_,i) => { const v=String(i).padStart(2,'0'); return h('option', { value:v }, v); });
+  const hour = h('select', { 'aria-label': 'Hour (00–23)', value:parts[1], onchange:e => choose(0,e.target.value) }, ...opts(24));
+  const minute = h('select', { 'aria-label': 'Minute (00–59)', value:parts[2], onchange:e => choose(1,e.target.value) }, ...opts(60));
+  hour.value = parts[1]; minute.value = parts[2];
+  return h('span', { class:'theme-time', dir:'ltr' }, hour, ':', minute);
+}
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
@@ -1641,8 +1657,8 @@ function settings() {
       row(t('theme'), sel([['system', t('th_system')], ['auto', t('th_auto')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
       ...[
         row(t('th_auto'), h('div', { class: 'row', style: 'flex:1;gap:14px' },
-          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_from'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.from) || '07:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), from: e.target.value || '07:00' }; S.theme = 'auto'; save(); render(); } })),
-          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_to'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.to) || '19:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), to: e.target.value || '19:00' }; S.theme = 'auto'; save(); render(); } })),
+          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_from'), themeTimeControl('from', S)),
+          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_to'), themeTimeControl('to', S)),
           h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12.5px' }, chk(Boolean(S.themeAuto && S.themeAuto.useLoc), async v => { S.themeAuto = { ...(S.themeAuto || {}), useLoc: v }; S.theme = 'auto'; save(); render(); if (v) { try { const g = await api.geo(); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) { D.weather = D.weather || {}; D.weather.loc = { ...(D.weather.loc || {}), lat: g.lat, lon: g.lon }; save(); render(); } else toast(t('th_loc_fail')); } catch { toast(t('th_loc_fail')); } } }), ' ' + t('th_auto_loc'))
         )),
         row('', h('small', { class: 'mu', style: 'line-height:1.6' }, t('th_auto_note')))
@@ -1680,9 +1696,10 @@ async function clockDlg() {
 }
 function tickClock() {
   const e = $('#clk'); if (!e || document.hidden) return; const z = tzv(), d = new Date();
-  e.replaceChildren(h('b', {}, fmtc({ timeStyle: 'medium' }, z).format(d)), h('span', {}, fmtc({ dateStyle: 'full' }, z).format(d) + (z ? ' · ' + z : '')));
-  localizeTree(e);
-  try { if (D && D.s && D.s.theme === 'auto' && !isHardLocked() && document.documentElement.dataset.t !== autoThemeNow()) render(); } catch {}
+  const time = fmtc({ hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }, z).format(d);
+  const date = fmtc({ dateStyle: 'full' }, z).format(d) + (z ? ' · ' + z : '');
+  if (!e.firstChild) e.replaceChildren(h('b', {}, time), h('span', {}, date));
+  else { if (e.firstChild.textContent !== time) e.firstChild.textContent = time; if (e.lastChild.textContent !== date) e.lastChild.textContent = date; }
 }
 
 // ---------- media players (video + music: fast, nested tree, lyrics, VLC-style embedded audio track switch) ----------
@@ -1725,11 +1742,13 @@ function trueDur(k) {
 }
 function trueCur(k) {
   const S = MP[k], el = S.el;
+  if (k === 'video' && S.native) return S.nativeTime || 0;
   if (!el) return 0;
   return (isStreaming(k) ? (S.streamOffset || 0) : 0) + (isFinite(el.currentTime) ? el.currentTime : 0);
 }
 function seekTrue(k, sec) {
   const S = MP[k], M = D.media[k], el = S.el;
+  if (k === 'video' && S.native) { api.inlineVideoCommand('seek', Math.max(0, sec)); return; }
   if (!el) return;
   const dur = trueDur(k);
   const tgt = Math.max(0, Math.min(dur > 0 ? dur : 1e9, sec));
@@ -1792,7 +1811,7 @@ function stopExtAudio() {
 }
 function stopEl(k) {
   const S = MP[k];
-  if (IS_ANDROID && k === 'video' && S.native && api.inlineVideoStop) { api.inlineVideoStop(); S.native = false; }
+  if (IS_ANDROID && k === 'video' && S.native && api.inlineVideoStop) { document.documentElement.classList.remove('native-video-fullscreen'); api.inlineVideoFullscreen(false); api.inlineVideoStop(); S.native = false; S.duration = 0; S.nativeTime = 0; }
   if (k === 'video') { if (api.streamStop) api.streamStop().catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
   else { if (S.transcode && api.streamStop) api.streamStop().catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
   if (S.el) { try { S.el.pause(); S.el.removeAttribute('src'); S.el.load(); S.el.remove(); } catch {} }
@@ -1825,7 +1844,7 @@ function updUI(k) {
   if (ce && ce.textContent !== cs) ce.textContent = cs;
   if (te && te.textContent !== ts) te.textContent = ts;
   if (le) { const lv = locDigits(fmtT(Math.max(0, d - c))) + ' ' + t('m_left'); if (le.textContent !== lv) le.textContent = lv; }
-  const pb = g('play'); if (pb) { const want = el && !el.paused ? ICO.pause : ICO.play; if (pb._ic !== want) { pb._ic = want; pb.innerHTML = want; } }
+  const pb = g('play'); if (pb) { const want = (el && !el.paused) || (k === 'video' && S.native && S.nativePlaying) ? ICO.pause : ICO.play; if (pb._ic !== want) { pb._ic = want; pb.innerHTML = want; } }
   const mb = g('mute'); if (mb) { const want = el && (el.muted || el.volume === 0) ? ICO.mute : ICO.vol; if (mb._ic !== want) { mb._ic = want; mb.innerHTML = want; } }
   const en = g('end'); if (en) { const ev = d && el && !el.paused ? t('m_end') + ' ' + locDigits(fmtc({ timeStyle: 'short' }, tzv()).format(Date.now() + Math.max(0, d - c) / (el.playbackRate || 1) * 1000)) : ''; if (en.textContent !== ev) en.textContent = ev; }
   const sp = g('spd'); if (sp) { const sv = locDigits((S.rate || 1) + '×'); if (sp.textContent !== sv) sp.textContent = sv; }
@@ -1848,7 +1867,8 @@ function attachMediaListeners(k, el) {
   on('play', () => {
     // Playing Video pauses Music (and vice versa) — never two media players at once!
     const other = k === 'video' ? 'music' : 'video';
-    if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
+    if (other === 'video' && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0);
+  if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
     if (k === 'music' && activeToolKey() !== 'music' && !document.getElementById('mp-pill')) {
       const clkE = document.getElementById('clk');
       if (clkE && clkE.parentElement) clkE.insertAdjacentElement('afterend', mpPillEl());
@@ -2044,6 +2064,7 @@ function playIdx(k, i) {
   if (i < 0 || i >= M.list.length) { M.i = -1; save(); if (isShowing && !document.fullscreenElement) render(); return; }
   // Pause opposite player immediately (Video stops Music and Music stops Video!)
   const other = k === 'video' ? 'music' : 'video';
+  if (other === 'video' && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0);
   if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
   if (IS_ANDROID && k === 'video' && typeof api.inlineVideoPlay === 'function') {
@@ -2427,20 +2448,20 @@ function scenePicker() {
 function ctlBar(k) {
   const S = MP[k], M = D.media[k], id = x => k + '-' + x, isV = k === 'video';
   const step = d => () => { if (M.list.length) playIdx(k, (Math.max(M.i, 0) + d + M.list.length) % M.list.length); };
-  const skip = s => () => { if (S.el) seekTrue(k, trueCur(k) + s); };
+  const skip = s => () => { if (S.el || (isV && S.native)) seekTrue(k, trueCur(k) + s); };
   const seek = h('input', { id: id('seek'), class: 'seek', type: 'range', min: 0, max: 0, step: 'any', value: 0,
     oninput: e => { S.seeking = true; const ce = $('#' + id('cur')); if (ce) ce.textContent = locDigits(fmtT(e.target.value)); e.target.style.setProperty('--p', (+e.target.max ? e.target.value / e.target.max * 100 : 0) + '%'); },
     onchange: e => { seekTrue(k, +e.target.value); S.seeking = false; } });
   const tip = h('span', { class: 'tip' }), sw = h('div', { class: 'seekw' }, seek, tip);
   seek.addEventListener('mousemove', e => { const r = seek.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); tip.textContent = locDigits(fmtT(f * trueDur(k))); tip.style.left = (f * 100) + '%'; });
-  const vol = h('input', { class: 'seek vol', type: 'range', min: 0, max: 1, step: 0.02, value: S.vol == null ? 1 : S.vol, oninput: e => { S.vol = +e.target.value; if (S.el) { S.el.volume = S.vol; S.el.muted = false; } e.target.style.setProperty('--p', S.vol * 100 + '%'); } });
+  const vol = h('input', { class: 'seek vol', type: 'range', min: 0, max: 1, step: 0.02, value: S.vol == null ? 1 : S.vol, oninput: e => { S.vol = +e.target.value; if (S.el) { S.el.volume = S.vol; S.el.muted = false; } else if (isV && S.native) api.inlineVideoCommand('volume', S.vol); e.target.style.setProperty('--p', S.vol * 100 + '%'); } });
   vol.style.setProperty('--p', (S.vol == null ? 1 : S.vol) * 100 + '%');
-  const toggle = () => { if (!S.el) { if (M.list.length) playIdx(k, Math.max(M.i, 0)); } else if (S.el.paused) S.el.play().catch(() => {}); else S.el.pause(); };
-  const speedMenu = e => popMenu(e, [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(x => [((S.rate || 1) === x ? '● ' : '○ ') + locDigits(x + '×'), () => { S.rate = x; if (S.el) S.el.playbackRate = x; updUI(k); }]));
+  const toggle = () => { if (isV && S.native) { api.inlineVideoCommand('toggle', 0); return; } if (!S.el) { if (M.list.length) playIdx(k, Math.max(M.i, 0)); } else if (S.el.paused) S.el.play().catch(() => {}); else S.el.pause(); };
+  const speedMenu = e => popMenu(e, [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(x => [((S.rate || 1) === x ? '● ' : '○ ') + locDigits(x + '×'), () => { S.rate = x; if (S.el) S.el.playbackRate = x; else if (isV && S.native) api.inlineVideoCommand('rate', x); updUI(k); }]));
   const subMenu = e => popMenu(e, subMenuItems());
   const audMenu = e => popMenu(e, audioTrackItems());
   const sleepMenu = e => popMenu(e, [['✕', () => setSleep(0)], ...[15, 30, 45, 60, 90].map(m => [locDigits(m + ' min'), () => setSleep(m)])]);
-  const mute = () => { if (S.el) { S.el.muted = !S.el.muted; updUI(k); } };
+  const mute = () => { if (isV && S.native) { api.inlineVideoCommand('mute', 0); } else if (S.el) { S.el.muted = !S.el.muted; updUI(k); } };
   const pip = () => { if (S.el && S.el.requestPictureInPicture) S.el.requestPictureInPicture().catch(() => {}); };
   const repBtn = () => ib(ICO.rep, () => { S.rep = !S.rep ? 'all' : S.rep === 'all' ? 'one' : ''; const el = document.getElementById(id('rep')); if (el) el.classList.toggle('on', !!S.rep); }, S.rep ? 'on' : '', id('rep'), S.rep === 'one' ? t('rep_one') : S.rep === 'all' ? t('rep_all') : t('rep_off'));
   const autoNextBtn = h('button', {
@@ -2486,7 +2507,7 @@ function ctlBar(k) {
       h('span', { class: 'tmx' }, cur, ' / ', tot), h('span', { class: 'sp' }), left, end,
       h('div', { class: 'grp' }, ...right)));
 }
-function toggleFsEl(id) { const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
+function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 let _autoHideOff = null;
 function autoHide(el) {
   if (_autoHideOff) { try { _autoHideOff(); } catch {} _autoHideOff = null; }
@@ -2750,7 +2771,7 @@ function mediaView(k) {
   ) : null;
   let player;
   if (k === 'video') {
-    const vw = h('div', { class: 'vw', id: 'vw' }, S.el || h('div', { class: 'vph' }, uiEl('video')), h('div', { id: 'n-video', class: 'nv' }, noticeEl('video') || ''), h('div', { id: 'subbox', class: 'subbox' }, subBox().filter(Boolean)), ctlBar('video'));
+    const vw = h('div', { class: 'vw', id: 'vw' }, S.el || h('div', { class: S.native ? 'vph native-video-surface' : 'vph' }, S.native ? null : uiEl('video')), h('div', { id: 'n-video', class: 'nv' }, noticeEl('video') || ''), h('div', { id: 'subbox', class: 'subbox' }, subBox().filter(Boolean)), ctlBar('video'));
     autoHide(vw); player = h('div', { class: 'vwrap-col' }, vw, err);
   } else {
     const fxi = D.s.fx === -2 ? autoFx(cur) : D.s.fx, cv = h('canvas', { class: 'fxc' });
@@ -4059,7 +4080,7 @@ function render() {
   $('#app').replaceChildren(...[
     h('header', {},
       h('button', { class: 'mob-menu-btn', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('mob-nav-open') }, uiEl('menu')),
-      h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
+      IS_ANDROID ? null : h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
       h('button', { class: 'lic-pill ' + (isLicensed() ? 'pro' : 'free'), onclick: () => { if (!isLicensed()) showLicenseModal(t('tools_locked_desc')); else { tab = 'settings'; render(); } } }, uiEl(isLicensed() ? 'check' : 'lock'), ' ', isLicensed() ? (LIC.licensed ? t('cmp_pro') : t('cmp_trial') + ' · ' + locDigits(trialDaysLeft()) + 'd') : `${t('cmp_free')} · ${userAddedCount()}/${freeMaxApps()}`),
       h('div', { class: 'sp' }),
       wxHeaderPill(),
@@ -4087,11 +4108,16 @@ function render() {
 
 function positionInlineVideo() {
   if (!IS_ANDROID || !api.inlineVideoPosition || !MP.video.native) return;
-  const el = activeToolKey() === 'video' ? document.getElementById('vw') : null;
+  const el = activeToolKey() === 'video' ? document.querySelector('#vw .native-video-surface') : null;
   const r = el && el.getBoundingClientRect();
   api.inlineVideoPosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r));
 }
 window.__esmairoPositionInlineVideo = positionInlineVideo;
+window.__esmairoInlineVideoState = state => {
+  const s = MP.video; if (!s.native || !state) return;
+  s.nativeTime = Math.max(0, Number(state.time) || 0); s.duration = Math.max(0, Number(state.duration) || 0); s.nativePlaying = !!state.playing;
+  if (activeToolKey() === 'video') updUI('video');
+};
 window.__esmairoInlineVideoEnded = () => {
   const m = D.media.video, s = MP.video;
   if (!s.native) return;
@@ -4103,7 +4129,16 @@ addEventListener('resize', positionInlineVideo);
 document.addEventListener('scroll', positionInlineVideo, true);
 
 // Apply scheduled transitions without rebuilding the active view.
-setInterval(() => { if (D.s.theme !== 'auto') return; const root = document.documentElement, next = effThemeOf(); if (root.dataset.t !== next) { root.dataset.t = next; applyLook(); try { api.syncTheme(next === 'dark', getComputedStyle(root).getPropertyValue('--bg').trim()); } catch {} } }, 30000);
+function refreshScheduledTheme() {
+  if (!D || !D.s || D.s.theme !== 'auto') return;
+  const root = document.documentElement, next = effThemeOf();
+  if (root.dataset.t !== next) {
+    root.dataset.t = next; applyLook();
+    try { api.syncTheme(next === 'dark', getComputedStyle(root).getPropertyValue('--bg').trim()); } catch {}
+  }
+}
+setInterval(() => { if (!document.hidden) refreshScheduledTheme(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshScheduledTheme(); else if (IS_ANDROID && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0); });
 // ---------- start ----------
 mq.onchange = () => render();
 boot = await api.boot();
@@ -4124,6 +4159,7 @@ refreshPublicMeta();
 api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && ((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
 window.__esmairoHandleBack = () => {
   try {
+    if (document.documentElement.classList.contains('native-video-fullscreen')) { toggleFsEl('vw'); return 'handled'; }
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return 'handled'; }
     const cm = document.querySelector('.cm'); if (cm) { closeMenu(); return 'handled'; }
     const ov = document.querySelector('.ov');

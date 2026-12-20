@@ -18,9 +18,9 @@
   ];
 
   const CATS = [
-    { id: 'cars', q: 'sports car supercar', ic: '🚗', n: ['Cars', 'ماشین', 'سيارات'] },
+    { id: 'cars', q: 'car', ic: '🚗', n: ['Cars', 'ماشین', 'سيارات'] },
     { id: 'nature', q: 'nature landscape forest', ic: '🌿', n: ['Nature', 'طبیعت', 'طبيعة'] },
-    { id: 'sports', q: 'sports athlete stadium', ic: '⚽', n: ['Sports', 'ورزش', 'رياضة'] },
+    { id: 'sports', q: 'sport', ic: '⚽', n: ['Sports', 'ورزش', 'رياضة'] },
     { id: 'space', q: 'space galaxy nebula', ic: '🌌', n: ['Space', 'فضا', 'فضاء'] },
     { id: 'mountains', q: 'mountain peaks sunrise', ic: '🏔️', n: ['Mountains', 'کوهستان', 'جبال'] },
     { id: 'ocean', q: 'ocean beach waves', ic: '🌊', n: ['Ocean', 'دریا', 'بحر'] },
@@ -218,6 +218,7 @@
           if (r.error == null) return r;
         }
       } catch {}
+      return null; // The native/desktop adapter already attempted the request.
     }
     try {
       const res = await fetch(url, { cache: 'no-store' });
@@ -230,21 +231,23 @@
     const q = String(query || '').trim();
     const ratio = orient === 'portrait' ? 'portrait' : 'landscape';
     const [w, h] = QUALS[qualityKey][orient === 'portrait' ? 'port' : 'land'];
-    // Independent sources run together; a slow or blocked provider cannot stall the studio.
-    const bounded = url => Promise.race([
-      fetchJsonSafe(api, url), new Promise(resolve => setTimeout(() => resolve(null), 5500))
-    ]);
+    // Native requests may take longer than 5 seconds on mobile networks.
+    const bounded = url => new Promise(resolve => {
+      let done = false; const finish = value => { if (!done) { done = true; clearTimeout(timer); resolve(value); } };
+      const timer = setTimeout(() => finish(null), 12000);
+      fetchJsonSafe(api, url).then(finish, () => finish(null));
+    });
     const seed = Math.random().toString(36).slice(2, 8);
-    const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
-    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&page=${1 + Math.floor(Math.random() * 4)}&mature=false`;
-    const commons = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
+    const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&atleast=720x720&sorting=random&seed=${seed}`;
+    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false`;
+    const commons = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q.split(/\s+/)[0] + ' filetype:bitmap')}&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
     const [wj, oj, cj] = await Promise.all([bounded(wall), bounded(open), bounded(commons)]);
     const out = [];
     for (const p of (wj && Array.isArray(wj.data) ? wj.data : []).slice(0, 6)) {
       if (p && /^https?:\/\//i.test(p.path || '')) out.push({ url: p.path, src: 'Wallhaven', res: p.resolution || `${w}x${h}` });
     }
     for (const p of (oj && Array.isArray(oj.results) ? oj.results : [])) {
-      if (p && /^https?:\/\//i.test(p.url || '') && (!p.width || !p.height || (orient === 'portrait' ? p.height >= p.width : p.width >= p.height)))
+      if (p && /^https?:\/\//i.test(p.url || ''))
         out.push({ url: p.url, src: 'Openverse', res: p.width && p.height ? `${p.width}x${p.height}` : ratio });
     }
     const pages = cj && cj.query && cj.query.pages ? Object.values(cj.query.pages) : [];
@@ -294,8 +297,11 @@
       // Randomize each source's results and prefer files not recently used.
       for (let i = unique.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [unique[i], unique[j]] = [unique[j], unique[i]]; }
       unique.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)));
+      const candidates = [];
+      for (const src of ['Wallhaven', 'Openverse', 'Wikimedia', 'Flickr']) candidates.push(...unique.filter(x => x.src === src).slice(0, 4));
+      candidates.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)));
       let success = null;
-      for (const cand of unique.slice(0, 10)) {
+      for (const cand of candidates) {
         if (isAndroid && api && typeof api.cacheWallpaper === 'function') {
           const r = await api.cacheWallpaper(cand.url, maxDim);
           if (r && r.ok && r.url) {
@@ -312,6 +318,7 @@
       }
 
       if (success) {
+        failureCount = 0; retryAfter = 0;
         c.imgUrl = success.url;
         c.recentUrls = [success.originalUrl, ...recent.filter(u => u !== success.originalUrl)].slice(0, 20);
         c.lastAt = Date.now();
@@ -338,6 +345,7 @@
       if (opts && opts.ui && toast) toast(_lastMsg);
       return false;
     } finally {
+      if (_lastErr) { failureCount = Math.min(6, failureCount + 1); retryAfter = Date.now() + Math.min(3600000, 60000 * 2 ** failureCount); }
       _busy = false;
       if (opts && opts.ui && render) render();
     }
@@ -386,6 +394,7 @@
     fr.readAsDataURL(file);
   }
 
+  let retryAfter = 0, failureCount = 0;
   function start(ctx) {
     _ctx = ctx;
     if (!ctx || !ctx.D || !ctx.D.look) return;
@@ -404,7 +413,7 @@
     }
 
     const maybeTick = () => {
-      if (!_ctx || document.hidden || _busy) return;
+      if (!_ctx || document.hidden || _busy || Date.now() < retryAfter) return;
       const cfg = ensureCfg(_ctx.D.look, _ctx.isAndroid);
       if (cfg.mode !== 'auto') return;
       const due = !cfg.imgUrl || !cfg.lastAt || (Date.now() - cfg.lastAt >= intervalMs(cfg));

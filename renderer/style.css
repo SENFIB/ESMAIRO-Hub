@@ -1203,3 +1203,19 @@ html.is-android ::-webkit-scrollbar-thumb{box-shadow:none}
   .is-android .off-rtab,.is-android .off-rbtn{min-height:42px}
   .is-android .off-rtabs,.is-android .off-rpanel{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 }
+/* Android player keeps the shared, accessible control bar outside the VLC surface. */
+html.is-android .native-video-surface{width:100%;height:auto;min-height:180px;aspect-ratio:16/9;flex:1;background:#000}
+html.is-android.native-video-fullscreen #vw{position:fixed;inset:0;z-index:1000;border-radius:0;height:100dvh;width:100vw}
+html.is-android.native-video-fullscreen #vw .native-video-surface{min-height:0;aspect-ratio:auto}
+.theme-time{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+.theme-time select{padding:4px;min-width:3.5em}
+@media(max-width:780px){
+  html.is-android header{overflow:hidden;gap:4px;padding-inline:6px}
+  html.is-android header .sp{min-width:0;flex:1 1 0}
+  html.is-android header .wx-pill{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline:5px}
+  html.is-android header .wx-pill small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.is-android header .clk{min-width:0;flex:0 1 auto;padding-inline:3px;overflow:hidden}
+  html.is-android header .clk span{display:none}
+  html.is-android header .lic-pill{padding-inline:5px}
+  html.is-android header .lang-pill{padding-inline:5px;flex:none}
+}
