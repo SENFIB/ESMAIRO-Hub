@@ -1179,3 +1179,13 @@ html.is-android ::-webkit-scrollbar-thumb{box-shadow:none}
   [data-nav=bottom] nav .nav-item{flex:0 0 auto;min-height:48px}
   main{overscroll-behavior-y:contain}
 }
+
+/* Phone-specific layout: dialogs, settings and monitor must fit narrow screens. */
+@media (max-width:780px){
+  .ov{padding:8px;align-items:center}
+  .md{max-width:100%;max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+  .srow{flex-wrap:wrap;align-items:flex-start}
+  .srow>label{min-width:0;overflow-wrap:anywhere}
+  .srow>select,.srow>input:not([type=checkbox]),.srow>.row{max-width:100%;min-width:0}
+  .mgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+}

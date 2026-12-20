@@ -478,6 +478,7 @@ class HubWebActivity : AppCompatActivity() {
     @Volatile
     private var cachedAppsJson: String = "[]"
     private val appsLoading = AtomicBoolean(false)
+    @Volatile private var appsReady = false
     private var recoverCount = 0
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -1978,7 +1979,6 @@ class HubWebActivity : AppCompatActivity() {
                 val resolved = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
                     .filter { it.activityInfo.packageName != packageName }
                     .sortedBy { it.loadLabel(pm).toString().lowercase() }
-                    .take(120)
                 val seen = HashSet<String>()
                 for (ri in resolved) {
                     val pkg = ri.activityInfo.packageName
@@ -1996,6 +1996,7 @@ class HubWebActivity : AppCompatActivity() {
                 }
             } catch (_: Exception) { }
             cachedAppsJson = out.toString()
+            appsReady = true
             appsLoading.set(false)
         }.start()
     }
@@ -2060,6 +2061,33 @@ class HubWebActivity : AppCompatActivity() {
   const noop = () => {};
   const okP = (v) => Promise.resolve(v);
   const parse = (s, d) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
+  // Concurrent views can request the same native dataset; keep every caller's promise.
+  const listRequests = Object.create(null);
+  function loadNativeList(key, callback, start) {
+    if (listRequests[key]) return listRequests[key];
+    let finish;
+    const promise = new Promise(resolve => { finish = resolve; });
+    listRequests[key] = promise;
+    let done = false;
+    const complete = value => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      delete listRequests[key];
+      window[callback] = null;
+      finish(Array.isArray(value) ? value : []);
+    };
+    const timer = setTimeout(() => complete([]), 30000);
+    const id = key + Date.now() + '_' + Math.random().toString(36).slice(2);
+    window[callback] = (requestId, value) => { if (requestId === id) complete(value); };
+    try { start(id); } catch { complete([]); }
+    return promise;
+  }
+  const jsonWaiters = Object.create(null);
+  window.__esmairoJsonDone = (id, result) => {
+    const done = jsonWaiters[id];
+    if (done) done(result);
+  };
   const monCbs = [];
   window.__esmairoOnMon = (m) => monCbs.forEach(cb => { try { cb(m); } catch {} });
   const pickWaiters = {};
@@ -2098,7 +2126,15 @@ class HubWebActivity : AppCompatActivity() {
     prefs: () => okP(true),
     appReady: () => okP(true),
     syncTheme: (dark, bg) => { try { B.syncTheme(Boolean(dark), String(bg || '')); } catch {} return okP(true); },
-    apps: () => okP(parse(B.getAppsJson(), [])),
+    apps: async () => {
+      // Wait for the initial background package scan instead of reporting an empty list at startup.
+      for (let i = 0; i < 50; i++) {
+        const apps = parse(B.getAppsJson(), []);
+        if (!B.isAppsLoading()) return apps;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return parse(B.getAppsJson(), []);
+    },
     open: (u) => { B.openExternal(String(u || '')); return okP(true); },
     launch: (x) => {
       const p = x && (x.url || x.path || x.id);
@@ -2109,7 +2145,19 @@ class HubWebActivity : AppCompatActivity() {
     licenseSubmit: (k, rec) => okP(parse(B.submitLicense(String(k || ''), Boolean(rec)), { ok: false, error: 'Error' })),
     licenseClear: () => okP(parse(B.clearLicense(), { ok: true })),
     factoryReset: (o) => okP(parse(B.factoryReset(Boolean(o && o.includeLicense)), { ok: true })),
-    json: (url) => { try { const o = parse(B.fetchJson(String(url || '')), null); return okP(o && typeof o === 'object' ? { data: o } : { error: 'fetch' }); } catch { return okP({ error: 'fetch' }); } },
+    json: (url) => new Promise(resolve => {
+      const id = 'j' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const done = result => {
+        if (!jsonWaiters[id]) return;
+        clearTimeout(timer);
+        delete jsonWaiters[id];
+        const value = parse(result, null);
+        resolve(value && typeof value === 'object' ? { data: value } : { error: 'fetch' });
+      };
+      const timer = setTimeout(() => done(null), 25000);
+      jsonWaiters[id] = done;
+      try { B.fetchJsonAsync(id, String(url || '')); } catch { done(null); }
+    }),
     geo: () => new Promise(resolve => {
       window.__esmairoGeoDone = (g) => resolve(g && g.lat != null ? { lat: +g.lat, lon: +g.lon } : null);
       try { B.requestGeo(); } catch { resolve(null); }
@@ -2199,18 +2247,9 @@ class HubWebActivity : AppCompatActivity() {
       window.__esmairoPermDone = (_k, res) => resolve(res || {});
       try { B.requestCommsPerm(k); } catch { resolve({}); }
     }),
-    getContacts: () => new Promise(resolve => {
-      window.__esmairoContactsDone = (res) => resolve(Array.isArray(res) ? res : []);
-      try { B.loadContactsAsync(); } catch { resolve([]); }
-    }),
-    getCallLogs: () => new Promise(resolve => {
-      window.__esmairoCallsDone = (res) => resolve(Array.isArray(res) ? res : []);
-      try { B.loadCallLogsAsync(); } catch { resolve([]); }
-    }),
-    getSmsList: () => new Promise(resolve => {
-      window.__esmairoSmsDone = (res) => resolve(Array.isArray(res) ? res : []);
-      try { B.loadSmsAsync(); } catch { resolve([]); }
-    }),
+    getContacts: () => loadNativeList('contacts', '__esmairoContactsDone', id => B.loadContactsAsync(id)),
+    getCallLogs: () => loadNativeList('calls', '__esmairoCallsDone', id => B.loadCallLogsAsync(id)),
+    getSmsList: () => loadNativeList('sms', '__esmairoSmsDone', id => B.loadSmsAsync(id)),
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
@@ -2341,9 +2380,12 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun getAppsJson(): String {
-            if (cachedAppsJson == "[]") preloadInstalledAppsAsync()
+            if (!appsReady) preloadInstalledAppsAsync()
             return cachedAppsJson
         }
+
+        @JavascriptInterface
+        fun isAppsLoading(): Boolean = appsLoading.get()
 
         @JavascriptInterface
         fun getMonStaticJson(): String {
@@ -2634,7 +2676,7 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun loadContactsAsync() {
+        fun loadContactsAsync(requestId: String) {
             Thread {
                 val arr = JSONArray()
                 try {
@@ -2670,13 +2712,13 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 val json = arr.toString()
                 webView?.post {
-                    webView?.evaluateJavascript("window.__esmairoContactsDone && window.__esmairoContactsDone($json);", null)
+                    webView?.evaluateJavascript("window.__esmairoContactsDone && window.__esmairoContactsDone(${JSONObject.quote(requestId)}, $json);", null)
                 }
             }.start()
         }
 
         @JavascriptInterface
-        fun loadCallLogsAsync() {
+        fun loadCallLogsAsync(requestId: String) {
             Thread {
                 val arr = JSONArray()
                 try {
@@ -2720,13 +2762,13 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 val json = arr.toString()
                 webView?.post {
-                    webView?.evaluateJavascript("window.__esmairoCallsDone && window.__esmairoCallsDone($json);", null)
+                    webView?.evaluateJavascript("window.__esmairoCallsDone && window.__esmairoCallsDone(${JSONObject.quote(requestId)}, $json);", null)
                 }
             }.start()
         }
 
         @JavascriptInterface
-        fun loadSmsAsync() {
+        fun loadSmsAsync(requestId: String) {
             Thread {
                 val arr = JSONArray()
                 try {
@@ -2772,7 +2814,7 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 val json = arr.toString()
                 webView?.post {
-                    webView?.evaluateJavascript("window.__esmairoSmsDone && window.__esmairoSmsDone($json);", null)
+                    webView?.evaluateJavascript("window.__esmairoSmsDone && window.__esmairoSmsDone(${JSONObject.quote(requestId)}, $json);", null)
                 }
             }.start()
         }
@@ -3217,6 +3259,15 @@ class HubWebActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 "null"
             }
+        }
+
+        @JavascriptInterface
+        fun fetchJsonAsync(requestId: String, rawUrl: String) {
+            Thread {
+                val result = fetchJson(rawUrl)
+                val script = "window.__esmairoJsonDone && window.__esmairoJsonDone(${JSONObject.quote(requestId)}, ${JSONObject.quote(result)});"
+                webView?.post { webView?.evaluateJavascript(script, null) }
+            }.start()
         }
 
         @JavascriptInterface

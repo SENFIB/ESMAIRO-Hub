@@ -769,7 +769,7 @@ const glyph = id => GL[id] ? 'data:image/svg+xml;utf8,' + encodeURIComponent('<s
 function icon(it, sz) {
   const e = h('span', { class: 'ic' }); e.style.setProperty('--z', sz + 'px');
   const pop = it.type === 'popular' ? boot.pop.find(p => p.id === it.id) : null;
-  const img = u => { e.className = 'ic'; e.style.background = ''; e.textContent = ''; e.append(h('img', { src: u, draggable: 'false' })); };
+  const img = u => { e.className = 'ic'; e.style.background = ''; e.textContent = ''; e.append(h('img', { src: u, draggable: 'false', loading: 'lazy', decoding: 'async' })); };
   const badge = () => {
     const g = pop && glyph(pop.id.slice(4)); if (g) { img(g); return; }
     const sysMeta = it.type === 'system' ? SYSI.find(x => 'sys:' + x[0] === it.id) : null;

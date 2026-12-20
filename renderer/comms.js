@@ -29,7 +29,7 @@
       perm_sms_desc: 'Allow SMS read & send permissions to view/send messages right inside ESMAIRO Hub.',
       perm_sms_tip: 'Android 13/14 sideload note: if Grant is blocked, tap App Info → top ⋮ menu → Allow restricted settings.',
       set_def_dialer: 'Set Default Phone', is_def_dialer: 'Default Phone ✓',
-      search: 'Search…', call: 'Call', sms: 'SMS', copy_digits: 'Copy digits',
+      more: 'Show more', search: 'Search…', call: 'Call', sms: 'SMS', copy_digits: 'Copy digits',
       copy_ir: 'Copy with IR', copy_noir: 'Copy without IR', copy_otp: 'Copy code',
       sel_all: 'All', sel_none: 'Clear', bk_sel: 'Backup', bk_all: 'Backup all',
       bk_restore: 'Restore', bk_saved: 'Backup saved ✓', bk_empty: 'No saved backups yet.',
@@ -57,7 +57,7 @@
       perm_sms_desc: 'برای خواندن و ارسال مستقیم پیامک داخل برنامه، دسترسی پیامک را فعال کنید.',
       perm_sms_tip: 'نکته اندروید ۱۳ و ۱۴: اگر دکمه دسترسی باز نشد، روی «تنظیمات برنامه» بزنید ← سه‌نقطه بالا ← Allow restricted settings.',
       set_def_dialer: 'تنظیم تماس پیش‌فرض', is_def_dialer: 'تماس پیش‌فرض فعال ✓',
-      search: 'جستجو…', call: 'تماس', sms: 'پیامک', copy_digits: 'کپی فقط اعداد',
+      more: 'نمایش بیشتر', search: 'جستجو…', call: 'تماس', sms: 'پیامک', copy_digits: 'کپی فقط اعداد',
       copy_ir: 'کپی با IR', copy_noir: 'کپی بدون IR', copy_otp: 'کپی کد',
       sel_all: 'همه', sel_none: 'لغو', bk_sel: 'بکاپ', bk_all: 'بکاپ همه',
       bk_restore: 'بازیابی', bk_saved: 'ذخیره شد ✓', bk_empty: 'هنوز بکاپی ذخیره نشده.',
@@ -85,7 +85,7 @@
       perm_sms_desc: 'اسمح بقراءة وإرسال الرسائل داخل التطبيق مباشرة.',
       perm_sms_tip: 'في أندرويد 13/14: إذا لم يظهر الإذن اضغط معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيدة.',
       set_def_dialer: 'تعيين كافتراضي', is_def_dialer: 'الهاتف الافتراضي ✓',
-      search: 'بحث…', call: 'اتصال', sms: 'رسالة', copy_digits: 'الأرقام فقط',
+      more: 'عرض المزيد', search: 'بحث…', call: 'اتصال', sms: 'رسالة', copy_digits: 'الأرقام فقط',
       copy_ir: 'مع IR', copy_noir: 'بدون IR', copy_otp: 'نسخ الرمز',
       sel_all: 'الكل', sel_none: 'إلغاء', bk_sel: 'نسخ', bk_all: 'نسخ الكل',
       bk_restore: 'استعادة', bk_saved: 'تم الحفظ ✓', bk_empty: 'لا توجد نسخ بعد.',
@@ -250,6 +250,7 @@
   function renderPhone(ctx) {
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap' });
+    let phoneLimit = 100;
     let subTab = 'dial', dialNum = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
     const callWithSim = (num, explicitSub) => {
       const sub = explicitSub != null ? explicitSub : (defCallSim >= 0 ? defCallSim : (sims[0] ? sims[0].subId : -1));
@@ -278,7 +279,7 @@
       await saveBackupFile(`ESMAIRO-${kind}${safeTag ? '-' + safeTag : ''}-${items.length}-${ts}.json`, JSON.stringify({ app: 'ESMAIRO-Phone', kind, tag, at: Date.now(), items }, null, 2), 'application/json', toast, lang);
     };
 
-    const draw = () => {
+    const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
           h('h2', {}, '📞 ' + tr(lang, 'ph_title'),
@@ -351,14 +352,14 @@
         const filtered = contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.number.toLowerCase().includes(q));
         body = h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
           h('div', { class: 'cm-bar' },
-            h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; draw(); } }),
-            h('button', { onclick: () => { filtered.forEach(c => selContacts.add(c.id + '|' + c.number)); draw(); } }, tr(lang, 'sel_all')),
+            h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; phoneLimit = 100; draw(true); } }),
+            h('button', { onclick: () => { const q = searchQ.trim().toLowerCase(); contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.number.toLowerCase().includes(q)).forEach(c => selContacts.add(c.id + '|' + c.number)); draw(); } }, tr(lang, 'sel_all')),
             selContacts.size ? h('button', { class: 'pr', onclick: () => backupItems('contacts', contacts.filter(c => selContacts.has(c.id + '|' + c.number))) }, `💾 ${tr(lang, 'bk_sel')} (${selContacts.size})`) : null,
             contacts.length ? h('button', { onclick: () => backupItems('contacts', contacts) }, tr(lang, 'bk_all')) : null,
             contacts.length ? h('button', { onclick: () => { const list = selContacts.size ? contacts.filter(c => selContacts.has(c.id + '|' + c.number)) : contacts; saveBackupFile(`ESMAIRO-Contacts-${list.length}.vcf`, contactsToVcf(list), 'text/vcard', toast, lang); } }, '.vcf') : null,
             window.api.addContactNative ? h('button', { onclick: () => window.api.addContactNative('', '') }, '＋ ' + tr(lang, 'add_contact')) : null
           ),
-          h('div', { class: 'cm-list' }, filtered.map(c => {
+          h('div', { class: 'cm-list' }, filtered.slice(0, phoneLimit).map(c => {
             const k = c.id + '|' + c.number, on = selContacts.has(k);
             return h('div', { class: 'cm-card' + (on ? ' sel' : '') },
               h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selContacts.add(k); else selContacts.delete(k); draw(); } }),
@@ -369,7 +370,7 @@
                 h('button', { class: 'cm-round-sm', onclick: () => copyVal(toEnDigits(c.number).replace(/[^\d+]/g, ''), toast, lang) }, '📋')
               )
             );
-          }))
+          }), filtered.length > phoneLimit ? h('button', { onclick: () => { phoneLimit += 100; draw(true); } }, tr(lang, 'more') + ` (${phoneLimit}/${filtered.length})`) : null)
         );
       } else if (subTab === 'calls') {
         const q = searchQ.trim().toLowerCase();
@@ -383,15 +384,15 @@
             ...sims.map((s, si) => h('button', { class: 'cm-sim-pill' + (si > 0 ? ' s2' : '') + (callFilter === s.subId ? ' on' : ''), onclick: () => { callFilter = s.subId; draw(); } }, s.label))
           ) : null,
           h('div', { class: 'cm-bar' },
-            h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; draw(); } }),
-            h('button', { onclick: () => { filtered.forEach(c => selCalls.add(c.id)); draw(); } }, tr(lang, 'sel_all')),
+            h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; phoneLimit = 100; draw(true); } }),
+            h('button', { onclick: () => { const q = searchQ.trim().toLowerCase(); calls.filter(c => inSim(c) && (!q || (c.name || '').toLowerCase().includes(q) || (c.number || '').includes(q))).forEach(c => selCalls.add(c.id)); draw(); } }, tr(lang, 'sel_all')),
             selCalls.size ? h('button', { class: 'pr', onclick: () => backupItems('calls', calls.filter(c => selCalls.has(c.id))) }, `💾 ${tr(lang, 'bk_sel')} (${selCalls.size})`) : null,
             ...(sims.length > 1 ? sims.map(s => calls.some(c => (c.sim == null ? -1 : Number(c.sim)) === s.subId)
               ? h('button', { onclick: () => backupItems('calls', calls.filter(c => (c.sim == null ? -1 : Number(c.sim)) === s.subId), s.label) }, `💾 ${s.label}`)
               : null) : []),
             calls.length ? h('button', { onclick: () => backupItems('calls', calls) }, tr(lang, 'bk_all')) : null
           ),
-          h('div', { class: 'cm-list' }, filtered.map(c => {
+          h('div', { class: 'cm-list' }, filtered.slice(0, phoneLimit).map(c => {
             const on = selCalls.has(c.id);
             const st = simTxt(c);
             return h('div', { class: 'cm-card' + (on ? ' sel' : '') },
@@ -403,7 +404,7 @@
                 h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, '📞')
               )
             );
-          }))
+          }), filtered.length > phoneLimit ? h('button', { onclick: () => { phoneLimit += 100; draw(true); } }, tr(lang, 'more') + ` (${phoneLimit}/${filtered.length})`) : null)
         );
       } else {
         const bks = getLs(LS_PH_BK, []);
@@ -419,6 +420,11 @@
         );
       }
 
+      if (searchOnly) {
+        const current = root.querySelector('.cm-list');
+        const next = body && body.querySelector('.cm-list');
+        if (current && next) { current.replaceWith(next); return; }
+      }
       root.replaceChildren(...[hero, deskNote, permBanner, body].filter(Boolean));
     };
 
@@ -431,6 +437,7 @@
   function renderSms(ctx) {
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap' });
+    let smsLimit = 100;
     let subTab = isAndroid() ? 'inbox' : 'extract';
     let detectOn = getLs(LS_DETECT, true);
     let perms = { sms: false, sendSms: false, contacts: false };
@@ -559,7 +566,7 @@
       await saveBackupFile(`ESMAIRO-SMS-${items.length}-${ts}.json`, JSON.stringify({ app: 'ESMAIRO-Smart-SMS', at: Date.now(), messages: items }, null, 2), 'application/json', toast, lang);
     };
 
-    const draw = () => {
+    const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
           h('h2', {}, '💬 ' + tr(lang, 'sms_title'),
@@ -691,7 +698,7 @@
         const sorted = [...threads.values()].sort((a, b) => b.latest.date - a.latest.date);
         body = h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
           h('div', { class: 'cm-bar' },
-            h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; draw(); } }),
+            h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; smsLimit = 100; draw(true); } }),
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
             selMsgIds.size ? h('button', { class: 'cm-del-btn', onclick: () => deleteMsgs([...selMsgIds]) }, `🗑 (${selMsgIds.size})`) : null,
             hiddenIds.size ? h('button', { onclick: () => { hiddenIds.clear(); saveHidden(); loadAll(); } }, `👁 ${tr(lang, 'show_hidden')} (${hiddenIds.size})`) : null,
@@ -701,7 +708,7 @@
             smsAll.length ? h('button', { onclick: () => backupMsgs(smsAll, 'all') }, tr(lang, 'bk_all')) : null,
             h('button', { class: 'pr', onclick: () => { composingNew = true; draw(); } }, '＋ ' + tr(lang, 'new_sms'))
           ),
-          h('div', { class: 'cm-list' }, sorted.slice(0, 120).map(g => {
+          h('div', { class: 'cm-list' }, sorted.slice(0, smsLimit).map(g => {
             const dispName = nameFor(g.address);
             const chips = detectOn ? entityChipsEl(h, g.latest.body, lang, toast, true) : null;
             return h('div', { class: 'cm-msg full', style: 'cursor:pointer', onclick: () => { activeThread = g.key; draw(); } },
@@ -717,10 +724,15 @@
               ),
               chips
             );
-          }))
+          }), sorted.length > smsLimit ? h('button', { onclick: () => { smsLimit += 100; draw(true); } }, tr(lang, 'more') + ` (${smsLimit}/${sorted.length})`) : null)
         );
       }
 
+      if (searchOnly) {
+        const current = root.querySelector('.cm-list');
+        const next = body && body.querySelector('.cm-list');
+        if (current && next) { current.replaceWith(next); return; }
+      }
       root.replaceChildren(...[hero, simStrip, deskNote, permBanner, defSmsBanner, body].filter(Boolean));
     };
 
