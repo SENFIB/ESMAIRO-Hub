@@ -4239,7 +4239,7 @@ if (IS_ANDROID) {
 }
 refreshLauncherInfo();
 setInterval(() => { if (!document.hidden) tickClock(); }, 1000);
-if (window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.startDaemon(showAlarmAlert);
+if (!IS_ANDROID && window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.startDaemon(showAlarmAlert);
 let _lastFocusSync = 0;
 addEventListener('focus', async () => {
   if (Date.now() - _lastFocusSync < 60000) return;

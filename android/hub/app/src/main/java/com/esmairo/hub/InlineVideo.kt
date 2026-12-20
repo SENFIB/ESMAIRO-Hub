@@ -70,16 +70,26 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
             val mp = MediaPlayer(engine); player = mp
             mp.attachViews(video, null, true, false)
             mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
-            mp.setEventListener { event ->
-                if (event.type == MediaPlayer.Event.EncounteredError) activity.runOnUiThread { Toast.makeText(activity, "Cannot play this video", Toast.LENGTH_LONG).show() }
-                if (event.type == MediaPlayer.Event.EndReached) activity.runOnUiThread { activity.notifyInlineVideoEnded() }
-            }
+            var softwareRetry = false
             val parsed = Uri.parse(raw)
             val uri = if (raw.contains("__esmairo_uri?")) Uri.parse(parsed.getQueryParameter("u") ?: raw) else parsed
             val media = if (uri.scheme == "content") {
                 val file = activity.contentResolver.openFileDescriptor(uri, "r") ?: throw IllegalStateException("File unavailable")
                 fd = file; Media(engine, file.fileDescriptor)
             } else Media(engine, uri)
+            mp.setEventListener { event ->
+                if (event.type == MediaPlayer.Event.EncounteredError) activity.runOnUiThread {
+                    if (player !== mp) return@runOnUiThread
+                    if (!softwareRetry) {
+                        softwareRetry = true
+                        try {
+                            val retry = if (fd != null) Media(engine, fd!!.fileDescriptor) else Media(engine, uri)
+                            retry.setHWDecoderEnabled(false, false); mp.media = retry; retry.release(); mp.play()
+                        } catch (_: Exception) { Toast.makeText(activity, "Cannot play this video", Toast.LENGTH_LONG).show() }
+                    } else Toast.makeText(activity, "Cannot play this video", Toast.LENGTH_LONG).show()
+                }
+                if (event.type == MediaPlayer.Event.EndReached) activity.runOnUiThread { if (player === mp) activity.notifyInlineVideoEnded() }
+            }
             mp.media = media; media.release(); mp.play()
             handler.post(ticker)
         } catch (_: Exception) { Toast.makeText(activity, "Cannot play this video", Toast.LENGTH_LONG).show(); release() }

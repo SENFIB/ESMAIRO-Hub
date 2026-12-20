@@ -3,7 +3,8 @@
 (function () {
   const esc = s => String(s ?? '');
   const storeGet = (k, def) => { try { const v = localStorage.getItem('eh_tool_' + k); return v ? JSON.parse(v) : def; } catch { return def; } };
-  const storeSet = (k, v) => { try { localStorage.setItem('eh_tool_' + k, JSON.stringify(v)); } catch {} };
+  const storeSet = (k, v) => { try { const raw = JSON.stringify(v); localStorage.setItem('eh_tool_' + k, raw); if (k === 'alarms' && window.EsmairoAndroidHub?.saveReminders) window.EsmairoAndroidHub.saveReminders(raw); } catch {} };
+  if (window.EsmairoAndroidHub?.loadReminders) { try { const remote = JSON.parse(window.EsmairoAndroidHub.loadReminders()); const local = JSON.parse(localStorage.getItem('eh_tool_alarms') || '[]'); if (remote.length) localStorage.setItem('eh_tool_alarms', JSON.stringify(remote)); else if (local.length) window.EsmairoAndroidHub.saveReminders(JSON.stringify(local)); } catch {} }
   const cp = (txt, toast) => {
     const s = String(txt ?? '');
     if (window.api && window.api.clipWrite) window.api.clipWrite(s);

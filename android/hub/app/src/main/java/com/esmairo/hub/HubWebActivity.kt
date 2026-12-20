@@ -3455,6 +3455,25 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun saveReminders(raw: String) {
+            try { ReminderScheduler.save(applicationContext, JSONArray(raw)) } catch (_: Exception) { }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !(getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() && !getSharedPreferences("reminder_permission", MODE_PRIVATE).getBoolean("asked", false)) {
+                getSharedPreferences("reminder_permission", MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+                runOnUiThread {
+                    AlertDialog.Builder(this@HubWebActivity)
+                        .setMessage("برای هشدارهای دقیق، دسترسی هشدار و یادآور را در تنظیمات فعال کنید. / Allow exact alarms for reliable reminders.")
+                        .setPositiveButton(android.R.string.ok) { _, _ -> try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (_: Exception) { } }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1192) }
+            }
+        }
+        @JavascriptInterface
+        fun loadReminders(): String = ReminderScheduler.load(applicationContext).toString()
+
+        @JavascriptInterface
         fun startCompass(lat: Double, lon: Double): Boolean = beginCompass(lat, lon)
 
         @JavascriptInterface
