@@ -572,11 +572,14 @@
       const pl = typeof playing === 'function' ? playing() : !!playing;
       if (!pl || document.hidden) {
         if (!drawn) { paint(); drawn = true; }
-        raf = setTimeout(() => { raf = 0; if (alive) raf = requestAnimationFrame(frame); }, 260);
+        raf = setTimeout(() => { raf = 0; if (alive) raf = requestAnimationFrame(frame); }, document.hidden ? 1000 : 260);
+        return;
+      }
+      if (last && now - last < (window.SEN_ECO ? 110 : 45)) {
+        raf = setTimeout(() => { raf = 0; if (alive) raf = requestAnimationFrame(frame); }, Math.max(1, (window.SEN_ECO ? 110 : 45) - (now - last) - 8));
         return;
       }
       raf = requestAnimationFrame(frame);
-      if (last && now - last < (window.SEN_ECO ? 110 : 45)) return;
       if (last) t += clamp((now - last) / 1000, 0, 0.06);
       last = now;
       paint(); drawn = true;

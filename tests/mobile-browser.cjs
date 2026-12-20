@@ -1,0 +1,37 @@
+const { chromium: pw } = require('playwright-core');
+const path = require('node:path');
+(async () => {
+ const browser = await pw.launch({args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true});
+ const page = await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+ await page.setContent('<!doctype html><html class="is-android"><body><main></main></body></html>');
+ await page.evaluate(() => {
+   window.errors=[]; addEventListener('error',e=>errors.push(e.message));
+   window.EsmairoAndroidHub={};
+   const contacts=Array.from({length:250},(_,i)=>({id:String(i),name:'Person '+i,number:'0912'+String(i).padStart(7,'0')}));
+   window.api={phonePermStatus:async()=>({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),getSims:async()=>[],getContacts:async()=>contacts,getCallLogs:async()=>[],getSmsList:async()=>Array.from({length:150},(_,i)=>({id:String(i),threadId:String(i),address:'Number '+i,body:'message '+i,date:Date.now()-i,type:1})), placeCall(){}};
+   window.h=(tag,a={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(a)){ if(k==='class')e.className=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(k));return e};
+ });
+ await page.addStyleTag({path:path.join(__dirname, '../renderer/comms.css')});
+ await page.addScriptTag({path:path.join(__dirname, '../renderer/comms.js')});
+ await page.evaluate(()=>document.querySelector('main').replaceChildren(ESMAIRO_COMMS.renderPhone({h,toast:()=>{},lang:'en'})));
+ await page.getByRole('button',{name:'Contacts (250)'}).waitFor();
+ await page.getByRole('button',{name:'Contacts (250)'}).click();
+ if(await page.locator('.cm-list .cm-card').count()!==100)throw Error('contact pagination');
+ await page.getByRole('button',{name:'Show more (100/250)'}).click();
+ if(await page.locator('.cm-list .cm-card').count()!==200)throw Error('more contacts');
+ const search=page.locator('input[type=search]'); await search.focus(); await search.fill('Person 23');
+ if(!(await search.evaluate(e=>e===document.activeElement)))throw Error('lost focus');
+ if(await page.locator('.cm-list .cm-card').count()!==11)throw Error('contact filter');
+ await search.pressSequentially('4');
+ if(await page.locator('.cm-list .cm-card').count()!==1)throw Error('continued typing');
+ await page.evaluate(()=>document.querySelector('main').replaceChildren(ESMAIRO_COMMS.renderSms({h,toast:()=>{},lang:'en'})));
+ await page.getByRole('button',{name:'Chats (150)'}).waitFor();
+ if(await page.locator('.cm-list > .cm-msg').count()!==100)throw Error('sms pagination');
+ await page.getByRole('button',{name:'Show more (100/150)'}).click();
+ if(await page.locator('.cm-list > .cm-msg').count()!==150)throw Error('more messages');
+ const s=page.locator('input[type=search]');await s.focus();await s.fill('message 14');
+ if(!(await s.evaluate(e=>e===document.activeElement)))throw Error('sms lost focus');
+ if(await page.locator('.cm-list > .cm-msg').count()!==11)throw Error('sms filter');
+ const errors=await page.evaluate(()=>window.errors);if(errors.length)throw Error(errors.join('\n'));
+ console.log('Phone contacts/SMS real-browser touch smoke: passed');await browser.close();
+})().catch(e=>{console.error('::error::' + String(e.message || e).replace(/\n/g, ' '));process.exit(1)});

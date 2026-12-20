@@ -624,7 +624,17 @@ function localizeTree(root) {
     if (!skip) n.nodeValue = locDigits(n.nodeValue);
   }
 }
-let st; const save = () => { clearTimeout(st); st = setTimeout(() => api.save(D), 250); };
+let st = null;
+const flushSave = () => {
+  if (st === null) return;
+  clearTimeout(st); st = null;
+  const write = api.saveNow || api.save;
+  try { Promise.resolve(write(D)).catch(() => {}); } catch {}
+};
+const save = () => { clearTimeout(st); st = setTimeout(flushSave, 250); };
+// Android can suspend the WebView before a debounced write fires.
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+addEventListener('pagehide', flushSave);
 const dn = it => it.renamed || it.type !== 'system' ? it.name : t('sys_' + it.id.slice(4));
 const wt = w => w.kind === 'group' ? w.title : t('s_' + w.kind);
 const effectiveCal = () => {
@@ -846,7 +856,7 @@ function itemMenu(e, it) {
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 6) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 6) + 'px';
 }
 async function showLicenseModal(noticeText = '', startTab = 'buy') {
-  api.pricingRefresh().then(p => p || (IS_ANDROID ? api.json(LICENSE_META_URL).then(r => (r && r.ok && r.pricing) ? r.pricing : null) : null)).then(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; paintMode(); }).catch(() => {});
+  api.pricingRefresh().then(p => p || (IS_ANDROID ? api.json(LICENSE_META_URL).then(r => (r && r.data && r.data.ok && r.data.pricing) ? r.data.pricing : null) : null)).then(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; paintMode(); }).catch(() => {});
   const isFa = D.s.lang === 'fa';
   const PLANS = [1, 3, 6, 9, 12];
   let mode = startTab;
@@ -3231,18 +3241,22 @@ async function setLoc(l) { if (l.auto && (!l.name || l.name === t('w_my'))) { co
 async function wxFetch() {
   const L = D.weather.loc; if (!L || WX.busy) return; WX.busy = true; WX.err = ''; if (activeToolKey() === 'weather') render();
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&timezone=auto&forecast_days=7`;
-  const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'], avg = (D.weather.model || 'avg') === 'avg';
-  const [r, aq, ...ms] = await Promise.all([api.json(base), api.json(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${L.lat}&longitude=${L.lon}&current=us_aqi,pm2_5,pm10&timezone=auto`), ...(avg ? MODELS.map(m => api.json(base + '&models=' + m)) : [])]);
+  const model = D.weather.model || 'avg';
+  const MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless'], avg = model === 'avg';
+  const get = url => Promise.resolve().then(() => api.json(url)).catch(() => ({}));
+  const [r, aq, ...ms] = await Promise.all([get(base), get(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${L.lat}&longitude=${L.lon}&current=us_aqi,pm2_5,pm10&timezone=auto`), ...(avg ? MODELS.map(m => get(base + '&models=' + m)) : [])]);
   WX.busy = false;
-  if (r.data && r.data.current) {
-    const d = r.data, ok = ms.filter(x => x.data && x.data.current && x.data.hourly && x.data.daily).map(x => x.data), all = [d, ...ok];
+  // A location/model change while the request was in flight needs a fresh forecast.
+  if (D.weather.loc !== L || (D.weather.model || 'avg') !== model) { wxFetch(); return; }
+  if (r && r.data && r.data.current && r.data.hourly && r.data.daily && Array.isArray(r.data.hourly.temperature_2m) && Array.isArray(r.data.daily.temperature_2m_max) && Array.isArray(r.data.daily.temperature_2m_min)) {
+    const d = r.data, ok = ms.filter(x => x && x.data && x.data.current && x.data.hourly && x.data.daily).map(x => x.data), all = [d, ...ok];
     if (ok.length) {
       const mean = a => { const v = a.filter(x => typeof x === 'number'); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
       ['temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'surface_pressure', 'cloud_cover', 'wind_speed_10m', 'wind_gusts_10m'].forEach(k => { const m = mean(all.map(x => x.current[k])); if (m != null) d.current[k] = m; });
       d.hourly.temperature_2m = d.hourly.temperature_2m.map((v, i) => { const m = mean(all.map(x => x.hourly.temperature_2m && x.hourly.temperature_2m[i])); return m != null ? m : v; });
       ['temperature_2m_max', 'temperature_2m_min'].forEach(k => { d.daily[k] = d.daily[k].map((v, i) => { const m = mean(all.map(x => x.daily[k] && x.daily[k][i])); return m != null ? m : v; }); });
     }
-    d.nmodels = all.length; D.weather.cache = { at: Date.now(), d, aq: aq.data && aq.data.current ? aq.data.current : null }; save();
+    d.nmodels = all.length; D.weather.cache = { at: Date.now(), d, aq: aq && aq.data && aq.data.current ? aq.data.current : null }; save();
   } else WX.err = t('w_err');
   if (activeToolKey() === 'weather') render();
 }
@@ -3949,7 +3963,12 @@ function render() {
   const activeNav = inSubTool ? 'tools' : tab;
   const activeIsBr = tab === 'browser' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'browser');
   const activeIsWx = tab === 'weather' || (activeCustomTab && ctSubTool && ctSubTool.ctId === activeCustomTab.id && ctSubTool.tool === 'weather');
-  const main = h('main', { class: activeIsBr ? 'br' : '' }, backBar, (secDescKey && !activeIsBr) ? h('p', { class: 'sec-desc' }, t(secDescKey)) : null, content);
+  const viewKey = tab + '|' + activeToolKey();
+  const previousMain = $('#app main');
+  const previousNav = $('#app nav');
+  const mainScroll = previousMain && previousMain.dataset.viewKey === viewKey ? previousMain.scrollTop : 0;
+  const navScroll = previousNav ? previousNav.scrollLeft : 0;
+  const main = h('main', { class: activeIsBr ? 'br' : '', 'data-view-key': viewKey }, backBar, (secDescKey && !activeIsBr) ? h('p', { class: 'sec-desc' }, t(secDescKey)) : null, content);
   const orderedIds = getOrderedNavIds();
   const isHorizNav = (D.look.layout.nav === 'bottom' || D.look.layout.nav === 'top');
   const navEl = h('nav', { class: (!isHorizNav && !D.s.sb) ? 'mini' : '' });
@@ -4037,6 +4056,8 @@ function render() {
     navEl, main,
     (IS_ANDROID && LAUNCHER_INFO.isDefault && D.s.gestures !== 0) ? h('div', { class: 'mob-gest-bar' }) : null
   ].filter(Boolean));
+  main.scrollTop = mainScroll;
+  navEl.scrollLeft = navScroll;
   if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
   const mEl0 = MP.music.el;
   if (mEl0 && !mEl0.isConnected) { try { mEl0.style.display = 'none'; document.body.appendChild(mEl0); } catch {} }
@@ -4053,7 +4074,7 @@ if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
 if (boot && boot.pricing) PRICING = { ...DEFAULT_PRICING, ...boot.pricing };
-else api.json(LICENSE_META_URL).then(r => { if (r && r.ok && r.pricing) { PRICING = { ...DEFAULT_PRICING, ...r.pricing }; try { render(); } catch {} } }).catch(() => {});
+else api.json(LICENSE_META_URL).then(r => { const meta = r && r.data; if (meta && meta.ok && meta.pricing) { PRICING = { ...DEFAULT_PRICING, ...meta.pricing }; try { render(); } catch {} } }).catch(() => {});
 api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && ((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
 window.__esmairoHandleBack = () => {
   try {

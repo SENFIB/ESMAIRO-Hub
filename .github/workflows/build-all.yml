@@ -14,6 +14,20 @@ jobs:
         with: { node-version: 22 }
       - run: node --test tests/*.test.mjs
 
+  # ---------------- Android-oriented DOM regression tests ----------------
+  mobile-dom-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install isolated DOM test dependency
+        run: npm install --prefix "$RUNNER_TEMP/mobile-tests" --no-package-lock --no-save jsdom@26 playwright-core@1.66.1
+      - name: Test phone UI interactions
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/mobile-dom.cjs
+      - name: Test phone UI in Chrome touch emulation
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" CHROME_PATH="$(command -v google-chrome)" node tests/mobile-browser.cjs
+
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
     runs-on: windows-latest

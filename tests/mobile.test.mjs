@@ -55,7 +55,7 @@ const comms = readFileSync(new URL('../renderer/comms.js', import.meta.url), 'ut
 
 test('phone and SMS search replace only results instead of the focused input', () => {
   assert.equal((comms.match(/searchQ = e\.target\.value; (?:phoneLimit|smsLimit) = 100; draw\(true\)/g) || []).length, 3);
-  assert.equal((comms.match(/current\.replaceWith\(next\); return;/g) || []).length, 2);
+  assert.equal((comms.match(/current\.replaceWith\(next\); return;/g) || []).length, 3);
 });
 
 test('Android native list requests share work and ignore stale responses', async () => {
@@ -83,4 +83,47 @@ test('Android native list requests share work and ignore stale responses', async
   assert.equal(settled, false);
   win.contactsDone(ids[1], ['current']);
   assert.deepEqual(await c, ['current']);
+});
+
+test('weather ignores stale location responses and fetches the new location', async () => {
+  const start = app.indexOf('async function wxFetch() {');
+  const end = app.indexOf('\nfunction wxEnter()', start);
+  assert.ok(start > 0 && end > start);
+  const pending = [];
+  const context = vm.createContext({
+    D: { weather: { loc: { lat: 1, lon: 2 }, model: 'best', cache: null } },
+    WX: { busy: false, err: '' },
+    api: { json: url => new Promise(resolve => pending.push({ url, resolve })) },
+    activeToolKey: () => 'home', render() {}, save() {}, t: () => 'weather error', Date, Promise
+  });
+  vm.runInContext(app.slice(start, end), context);
+  const first = context.wxFetch();
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(pending.length, 2);
+  context.D.weather.loc = { lat: 9, lon: 8 };
+  await context.wxFetch();
+  pending[0].resolve({ data: { current: {}, hourly: { temperature_2m: [] }, daily: { temperature_2m_max: [], temperature_2m_min: [] } } });
+  pending[1].resolve({});
+  await first;
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(context.D.weather.cache, null);
+  assert.equal(pending.length, 4);
+  assert.match(pending[2].url, /latitude=9/);
+  pending[2].resolve({ data: { current: { temperature_2m: 22 }, hourly: { temperature_2m: [] }, daily: { temperature_2m_max: [], temperature_2m_min: [] } } });
+  pending[3].resolve({});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(context.D.weather.cache.d.current.temperature_2m, 22);
+  assert.equal(context.WX.busy, false);
+});
+
+test('weather network failures do not leave the UI stuck loading', async () => {
+  const start = app.indexOf('async function wxFetch() {');
+  const end = app.indexOf('\nfunction wxEnter()', start);
+  const context = vm.createContext({ D: { weather: { loc: { lat: 1, lon: 2 }, model: 'best' } },
+    WX: { busy: false, err: '' }, api: { json: async () => { throw Error('offline'); } },
+    activeToolKey: () => 'home', render() {}, save() {}, t: () => 'weather error', Date, Promise });
+  vm.runInContext(app.slice(start, end), context);
+  await context.wxFetch();
+  assert.equal(context.WX.busy, false);
+  assert.equal(context.WX.err, 'weather error');
 });

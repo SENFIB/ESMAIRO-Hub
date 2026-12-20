@@ -193,6 +193,7 @@
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       toast(tr(lang, 'bk_saved')); return true;
     } catch { toast('Export failed'); return false; }
   }
@@ -437,7 +438,8 @@
   function renderSms(ctx) {
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap' });
-    let smsLimit = 100;
+    let smsLimit = 100, sendBusy = false, newRecipient = '', newMessage = '';
+    const threadDrafts = new Map();
     let subTab = isAndroid() ? 'inbox' : 'extract';
     let detectOn = getLs(LS_DETECT, true);
     let perms = { sms: false, sendSms: false, contacts: false };
@@ -529,7 +531,12 @@
         (list || []).forEach(c => { const tail = toEnDigits(c.number).replace(/\D/g, '').slice(-9); if (tail.length >= 7) contactsMap.set(tail, c.name); });
       }));
       await Promise.all(tasks);
-      loaded = true; draw();
+      loaded = true;
+      const focused = document.activeElement;
+      if (root.contains(focused) && composingNew && /^(INPUT|TEXTAREA)$/.test(focused.tagName)) return;
+      if (root.contains(focused) && focused.matches('.cm-composer input')) draw('messages');
+      else if (root.contains(focused) && focused.matches('input[type=search]')) draw(true);
+      else draw();
     };
 
     const nameFor = addr => {
@@ -540,18 +547,21 @@
     const sendDirect = async (toNum, text) => {
       const clean = String(toNum || '').trim();
       const msg = String(text || '').trim();
-      if (!clean || !msg) return false;
+      const sendThread = activeThread || clean;
+      if (!clean || !msg || sendBusy) return false;
       if (window.api && window.api.sendSmsDirect) {
+        sendBusy = true;
+        try {
         const chosenSub = defSmsSim >= 0 ? defSmsSim : (sims[0] ? sims[0].subId : -1);
       const r = await window.api.sendSmsDirect(clean, msg, chosenSub);
         if (r && r.ok) {
           toast(tr(lang, 'sms_sent'));
-          smsAll.unshift({ id: 'tmp_' + Date.now(), threadId: activeThread || clean, address: clean, body: msg, date: Date.now(), type: 2, read: true, sim: chosenSub });
-          draw();
+          smsAll.unshift({ id: 'tmp_' + Date.now(), threadId: sendThread, address: clean, body: msg, date: Date.now(), type: 2, read: true, sim: chosenSub });
           setTimeout(loadAll, 1600);
           return true;
         }
         if (r && r.error === 'perm_requested') { toast(tr(lang, 'perm_sms_desc')); return false; }
+        } catch {} finally { sendBusy = false; }
       }
       toast(tr(lang, 'sms_fail'));
       return false;
@@ -635,8 +645,8 @@
           )) : h('div', { class: 'empty' }, tr(lang, 'bk_empty'))
         );
       } else if (composingNew) {
-        const toIn = h('input', { type: 'tel', dir: 'ltr', placeholder: tr(lang, 'num_ph') });
-        const msgIn = h('textarea', { rows: '4', dir: 'auto', placeholder: tr(lang, 'msg_ph'), style: 'width:100%;padding:12px;border-radius:14px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);font:inherit' });
+        const toIn = h('input', { type: 'tel', dir: 'ltr', placeholder: tr(lang, 'num_ph'), value: newRecipient, oninput: e => { newRecipient = e.target.value; } });
+        const msgIn = h('textarea', { rows: '4', dir: 'auto', placeholder: tr(lang, 'msg_ph'), oninput: e => { newMessage = e.target.value; }, style: 'width:100%;padding:12px;border-radius:14px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);font:inherit' }, newMessage);
         body = h('div', { class: 'cm-msg full' },
           h('div', { class: 'cm-bar', style: 'border:0;padding:0;background:transparent' },
             h('button', { onclick: () => { composingNew = false; draw(); } }, tr(lang, 'back_threads')),
@@ -645,14 +655,21 @@
           toIn, msgIn,
           h('div', { class: 'row' },
             sims.length > 1 ? h('button', { class: 'cm-sim-pill on' + (sims.findIndex(x => x.subId === defSmsSim) > 0 ? ' s2' : ''), onclick: () => { const idx = sims.findIndex(x => x.subId === defSmsSim); const nx = sims[(idx + 1) % sims.length]; defSmsSim = nx.subId; setLs(LS_SMS_SIM, defSmsSim); draw(); } }, (sims.find(x => x.subId === defSmsSim) || sims[0]).label) : null,
-            h('button', { class: 'pr', onclick: async () => { if (await sendDirect(toIn.value, msgIn.value)) { composingNew = false; draw(); } } }, '➤ ' + tr(lang, 'send'))
+            h('button', { class: 'pr', onclick: async () => { const to = toIn.value, message = msgIn.value; if (await sendDirect(to, message)) { if (newRecipient === to && newMessage === message) { newRecipient = ''; newMessage = ''; composingNew = false; } draw(); } } }, '➤ ' + tr(lang, 'send'))
           )
         );
       } else if (activeThread) {
         const msgs = smsAll.filter(m => String(m.threadId || m.address) === activeThread).sort((a, b) => a.date - b.date);
         const peerAddr = msgs[0] ? msgs[0].address : activeThread;
-        const msgIn = h('input', { type: 'text', dir: 'auto', placeholder: tr(lang, 'msg_ph') });
-        const doSend = async () => { const v = msgIn.value; if (await sendDirect(peerAddr, v)) msgIn.value = ''; };
+        const threadKey = activeThread;
+        const msgIn = h('input', { type: 'text', dir: 'auto', placeholder: tr(lang, 'msg_ph'), value: threadDrafts.get(threadKey) || '', oninput: e => { threadDrafts.set(threadKey, e.target.value); } });
+        const doSend = async () => {
+          const v = msgIn.value;
+          if (await sendDirect(peerAddr, v)) {
+            if (threadDrafts.get(threadKey) === v) { threadDrafts.delete(threadKey); msgIn.value = ''; }
+            if (activeThread === threadKey) draw('messages');
+          }
+        };
         msgIn.onkeydown = e => { if (e.key === 'Enter') doSend(); };
         body = h('div', { class: 'cm-thread-wrap' },
           h('div', { class: 'cm-bar' },
@@ -728,7 +745,12 @@
         );
       }
 
-      if (searchOnly) {
+      if (searchOnly === 'messages') {
+        const current = root.querySelector('.cm-msg-list');
+        const next = body && body.querySelector('.cm-msg-list');
+        if (current && next) { current.replaceWith(next); return; }
+      }
+      if (searchOnly === true) {
         const current = root.querySelector('.cm-list');
         const next = body && body.querySelector('.cm-list');
         if (current && next) { current.replaceWith(next); return; }

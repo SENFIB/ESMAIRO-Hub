@@ -1,0 +1,138 @@
+// DOM-level phone regression tests. Run with jsdom@26 in NODE_PATH.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { JSDOM } = require('jsdom');
+const source = readFileSync(join(__dirname, '../renderer/comms.js'), 'utf8');
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function setup() {
+  const dom = new JSDOM('<!doctype html><html class="is-android"><body><main></main></body></html>', { url: 'https://example.test/', runScripts: 'outside-only' });
+  const { window: w } = dom;
+  w.EsmairoAndroidHub = {};
+  w.h = (tag, attrs = {}, ...children) => {
+    const el = w.document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === 'class') el.className = value;
+      else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
+      else if (value !== false && value != null) el.setAttribute(key, value === true ? '' : value);
+    }
+    for (const child of children.flat()) if (child != null && child !== false) el.append(child.nodeType ? child : w.document.createTextNode(child));
+    return el;
+  };
+  const contacts = Array.from({ length: 250 }, (_, i) => ({ id: String(i), name: `Person ${i}`, number: `0912${String(i).padStart(7, '0')}` }));
+  const messages = Array.from({ length: 150 }, (_, i) => ({ id: String(i), threadId: String(i), address: `Number ${i}`, body: `message ${i}`, date: Date.now() - i, type: 1 }));
+  let resolveSend, sends = 0;
+  w.api = {
+    phonePermStatus: async () => ({ contacts: true, callLog: true, callPhone: true, phoneState: true, sms: true, sendSms: true }),
+    getSims: async () => [{ subId: 1, slotNum: 1, label: 'SIM 1' }, { subId: 2, slotNum: 2, label: 'SIM 2' }],
+    getContacts: async () => contacts, getCallLogs: async () => [], getSmsList: async () => messages,
+    placeCall() {}, sendSmsDirect: () => { sends++; return new Promise(resolve => { resolveSend = resolve; }); }
+  };
+  w.eval(source);
+  const ctx = { h: w.h, toast() {}, lang: 'en' };
+  return { w, ctx, main: w.document.querySelector('main'), resolveSend: value => resolveSend(value), sends: () => sends, close: () => dom.window.close() };
+}
+function clickText(root, text) {
+  const button = [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text);
+  assert.ok(button, `button not found: ${text}`);
+  button.click();
+}
+function input(w, el, value) {
+  el.value = value;
+  el.dispatchEvent(new w.Event('input', { bubbles: true }));
+}
+
+test('contact list pages and search keeps the input focused', async () => {
+  const { w, ctx, main, close } = setup();
+  try {
+    main.replaceChildren(w.ESMAIRO_COMMS.renderPhone(ctx));
+    await tick(); await tick();
+    clickText(main, 'Contacts (250)');
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 100);
+    clickText(main, 'Show more (100/250)');
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 200);
+    const search = main.querySelector('input[type=search]'); search.focus();
+    input(w, search, 'Person 23');
+    assert.equal(w.document.activeElement, search);
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 11);
+    input(w, search, 'Person 234');
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 1);
+  } finally { close(); }
+});
+
+test('message drafts survive SIM switching and concurrent send is suppressed', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 100);
+    clickText(x.main, 'Show more (100/150)');
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 150);
+    clickText(x.main, '＋ New SMS');
+    input(x.w, x.main.querySelector('input[type=tel]'), '09123456789');
+    input(x.w, x.main.querySelector('textarea'), 'Hello from phone');
+    clickText(x.main, 'SIM 1');
+    assert.equal(x.main.querySelector('input[type=tel]').value, '09123456789');
+    assert.equal(x.main.querySelector('textarea').value, 'Hello from phone');
+    clickText(x.main, '➤ Send');
+    clickText(x.main, '➤ Send');
+    assert.equal(x.sends(), 1);
+    x.resolveSend({ ok: true });
+    await tick();
+    assert.ok(x.main.querySelector('input[type=search]'));
+  } finally { x.close(); }
+});
+
+test('chat input retains a draft when changing SIM and after selecting messages', async () => {
+  const { w, ctx, main, close } = setup();
+  try {
+    main.replaceChildren(w.ESMAIRO_COMMS.renderSms(ctx));
+    await tick(); await tick();
+    main.querySelector('.cm-list > .cm-msg').click();
+    input(w, main.querySelector('.cm-composer input'), 'Unsent draft');
+    clickText(main, 'S1');
+    assert.equal(main.querySelector('.cm-composer input').value, 'Unsent draft');
+    main.querySelector('.cm-msg-list input[type=checkbox]').click();
+    assert.equal(main.querySelector('.cm-composer input').value, 'Unsent draft');
+  } finally { close(); }
+});
+
+test('Android shell preserves scroll on refresh and flushes pending changes on background', async () => {
+  const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', { url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  let saved = 0, branding;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  w.EsmairoAndroidHub = {};
+  w.api = new Proxy({
+    onBrandingChanged: fn => { branding = fn; },
+    saveNow: async () => { saved++; },
+    save: async () => { saved++; },
+    boot: async () => ({ pop: [], license: { licensed: true }, appVersion: '2.17.0' }),
+    load: async () => null,
+    launcherGetMode: async () => ({ mode: 'app', isDefault: false, platform: 'android' }),
+    dmList: async () => ({ jobs: [], cfg: {}, speedHist: [] }),
+    monStatic: async () => ({}), monLive: async () => null, pricingRefresh: async () => null,
+    json: async () => ({ error: 'offline' })
+  }, { get(target, key) { if (key in target) return target[key]; return key.startsWith('on') ? () => {} : async () => null; } });
+  try {
+    for (const file of ['fx.js', 'scenes.js', 'fx3d.js', 'tools.js', 'office.js', 'link.js', 'comms.js', 'app.js']) {
+      w.eval(readFileSync(join(__dirname, '../renderer', file), 'utf8'));
+    }
+    await tick(); await tick();
+    assert.ok(w.document.querySelector('#app main'), 'shell should render');
+    w.__esmairoOpenTab('settings');
+    let main = w.document.querySelector('#app main');
+    main.scrollTop = 180;
+    w.document.querySelector('#app nav').scrollLeft = 70;
+    branding({ en: 'Test', fa: 'تست', ar: 'اختبار' });
+    main = w.document.querySelector('#app main');
+    assert.equal(main.scrollTop, 180);
+    assert.equal(w.document.querySelector('#app nav').scrollLeft, 70);
+    w.__esmairoOpenTab('monitor');
+    assert.equal(w.document.querySelector('#app main').scrollTop, 0);
+    w.dispatchEvent(new w.Event('pagehide'));
+    assert.ok(saved > 0, 'pending state should be written before backgrounding');
+  } finally { dom.window.close(); }
+});

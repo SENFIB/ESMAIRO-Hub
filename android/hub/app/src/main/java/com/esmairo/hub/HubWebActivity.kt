@@ -165,6 +165,7 @@ class HubWebActivity : AppCompatActivity() {
     private val cachedCpuThermalPaths = ArrayList<String>()
     private val cachedGpuThermalPaths = ArrayList<String>()
     private val monPushRunning = AtomicBoolean(false)
+    private val licenseExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val iconCache = object : LruCache<String, ByteArray>(1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
@@ -1114,7 +1115,7 @@ class HubWebActivity : AppCompatActivity() {
         preloadInstalledAppsAsync()
 
         // v2.16: re-validate stored license online on boot (30-day grace / clock-tamper policy)
-        Thread { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }.start()
+        licenseExecutor.execute { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }
 
         val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
         mountWebView(if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" else BASE_URL)
@@ -1342,7 +1343,11 @@ class HubWebActivity : AppCompatActivity() {
                         mountWebView(BASE_URL)
                     }
                 } else {
-                    runOnUiThread { showDarkFallback("Display renderer stopped. Tap Reload to restart.") }
+                    runOnUiThread {
+                        // The failed WebView cannot render even the recovery page.
+                        mountWebView(BASE_URL)
+                        showDarkFallback("Display renderer stopped. Tap Reload to restart.")
+                    }
                 }
                 return true
             }
@@ -2088,6 +2093,35 @@ class HubWebActivity : AppCompatActivity() {
     const done = jsonWaiters[id];
     if (done) done(result);
   };
+  const licenseWaiters = Object.create(null);
+  window.__esmairoLicenseDone = (id, result) => {
+    const done = licenseWaiters[id];
+    if (done) { delete licenseWaiters[id]; done(result); }
+  };
+  function licenseRequest(action, key, reclaim, fallback) {
+    return new Promise(resolve => {
+      const id = 'l' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      licenseWaiters[id] = result => resolve(parse(result, fallback));
+      try { B.licenseRequestAsync(id, action, key || '', !!reclaim); }
+      catch { delete licenseWaiters[id]; resolve(fallback); }
+    });
+  }
+  let pendingMon = null;
+  window.__esmairoMonDone = (id, result) => {
+    if (!pendingMon || pendingMon.id !== id) return;
+    const done = pendingMon.done;
+    pendingMon = null;
+    done(parse(result, null));
+  };
+  function readMonAsync() {
+    if (pendingMon) return pendingMon.promise;
+    let done;
+    const promise = new Promise(resolve => { done = resolve; });
+    const id = 'm' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    pendingMon = { id, done, promise };
+    try { B.getMonLiveAsync(id); } catch { pendingMon = null; done(null); }
+    return promise;
+  }
   const monCbs = [];
   window.__esmairoOnMon = (m) => monCbs.forEach(cb => { try { cb(m); } catch {} });
   const pickWaiters = {};
@@ -2141,9 +2175,11 @@ class HubWebActivity : AppCompatActivity() {
       if (p) B.launchTarget(String(p));
       return okP({ ok: true });
     },
-    licenseStatus: (force) => okP(parse(force ? B.refreshLicense() : B.getLicenseJson(), { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 })),
-    licenseSubmit: (k, rec) => okP(parse(B.submitLicense(String(k || ''), Boolean(rec)), { ok: false, error: 'Error' })),
-    licenseClear: () => okP(parse(B.clearLicense(), { ok: true })),
+    licenseStatus: (force) => force
+      ? licenseRequest('refresh', '', false, null)
+      : okP(parse(B.getLicenseJson(), { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 })),
+    licenseSubmit: (k, rec) => licenseRequest('submit', String(k || ''), rec, { ok: false, error: 'Error' }),
+    licenseClear: () => licenseRequest('clear', '', false, { ok: false, error: 'Error' }),
     factoryReset: (o) => okP(parse(B.factoryReset(Boolean(o && o.includeLicense)), { ok: true })),
     json: (url) => new Promise(resolve => {
       const id = 'j' + Date.now() + '_' + Math.random().toString(36).slice(2);
@@ -2190,7 +2226,7 @@ class HubWebActivity : AppCompatActivity() {
     fsList: () => okP({ items: [] }),
     gStatus: () => okP({ has: false, email: '' }),
     monStatic: () => okP(parse(B.getMonStaticJson(), {})),
-    monLive: () => okP(parse(B.getMonLiveJson(), null)),
+    monLive: () => readMonAsync(),
     monCfg: (ms) => { try { B.setMonInterval(Math.max(5000, Number(ms) || 30000)); } catch {} return okP(true); },
     launcherGetMode: () => okP({ mode: B.isDefaultHomeLauncher() ? 'shell' : 'app', isDefault: Boolean(B.isDefaultHomeLauncher()), platform: 'android' }),
     launcherSetMode: () => { try { B.openHomeSettings(); } catch {} return okP({ ok: true }); },
@@ -3179,6 +3215,31 @@ class HubWebActivity : AppCompatActivity() {
             return getLicenseJson()
         }
 
+        @JavascriptInterface
+        fun licenseRequestAsync(id: String, action: String, key: String, reclaim: Boolean) {
+            licenseExecutor.execute {
+                val result = try {
+                    when (action) {
+                        "refresh" -> refreshLicense()
+                        "submit" -> submitLicense(key, reclaim)
+                        "clear" -> clearLicense()
+                        else -> "null"
+                    }
+                } catch (_: Exception) { "null" }
+                val script = "window.__esmairoLicenseDone && window.__esmairoLicenseDone(${JSONObject.quote(id)}, ${JSONObject.quote(result)});"
+                webView?.post { webView?.evaluateJavascript(script, null) }
+            }
+        }
+
+        @JavascriptInterface
+        fun getMonLiveAsync(id: String) {
+            Thread {
+                val result = try { buildMonLiveJson() } catch (_: Exception) { "null" }
+                val script = "window.__esmairoMonDone && window.__esmairoMonDone(${JSONObject.quote(id)}, ${JSONObject.quote(result)});"
+                webView?.post { webView?.evaluateJavascript(script, null) }
+            }.start()
+        }
+
         /** Sets the telemetry push interval from JS (settings → monitor interval). */
         @JavascriptInterface
         fun setMonInterval(ms: Long) {
@@ -3323,12 +3384,13 @@ class HubWebActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopLinkServer()
+        licenseExecutor.shutdown()
         monRunning = false
         mainHandler.removeCallbacks(monRunnable)
         iconCache.evictAll()
         printWebView?.destroy()
         printWebView = null
-        webView?.destroy()
+        webView?.let { rootFrame.removeView(it); it.destroy() }
         webView = null
         super.onDestroy()
     }
