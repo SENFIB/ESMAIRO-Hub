@@ -248,6 +248,11 @@ class DownloadManagerActivity : AppCompatActivity() {
         intent.getStringExtra("url")?.takeIf { it.isNotBlank() }?.let { showAddDialog(it) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (cfg.schedOn) DownloadScheduler.saveCfg(this, cfg)
+    }
+
     override fun onDestroy() {
         DownloadScheduler.onUpdate = null
         super.onDestroy()

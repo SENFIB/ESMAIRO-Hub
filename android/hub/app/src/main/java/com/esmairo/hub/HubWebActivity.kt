@@ -1497,6 +1497,7 @@ class HubWebActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        try { ReminderScheduler.save(applicationContext, ReminderScheduler.load(applicationContext)) } catch (_: Exception) { }
         monRunning = true
         mainHandler.post(monRunnable)
     }
