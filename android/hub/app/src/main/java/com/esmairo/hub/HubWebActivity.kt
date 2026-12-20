@@ -276,6 +276,18 @@ class HubWebActivity : AppCompatActivity() {
     private val cachedCpuThermalPaths = ArrayList<String>()
     private val cachedGpuThermalPaths = ArrayList<String>()
     private val monPushRunning = AtomicBoolean(false)
+    @Volatile private var lastBrandRefresh = 0L
+    private fun refreshBrandingOnline() {
+        val now = System.currentTimeMillis()
+        if (now - lastBrandRefresh < 60000L) return
+        lastBrandRefresh = now
+        Thread {
+            val b = WorkerApi.fetchMeta() ?: return@Thread
+            LicenseStore.saveBranding(applicationContext, b.en, b.fa, b.ar)
+            val value = JSONObject().put("en", b.en).put("fa", b.fa).put("ar", b.ar)
+            webView?.post { webView?.evaluateJavascript("window.__esmairoBrandingChanged && window.__esmairoBrandingChanged($value)", null) }
+        }.start()
+    }
     private val licenseExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val iconCache = object : LruCache<String, ByteArray>(1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
@@ -1500,6 +1512,7 @@ class HubWebActivity : AppCompatActivity() {
         try { ReminderScheduler.save(applicationContext, ReminderScheduler.load(applicationContext)) } catch (_: Exception) { }
         monRunning = true
         mainHandler.post(monRunnable)
+        refreshBrandingOnline()
     }
 
     override fun onPause() {
@@ -2239,6 +2252,8 @@ class HubWebActivity : AppCompatActivity() {
     try { B.getMonLiveAsync(id); } catch { pendingMon = null; done(null); }
     return promise;
   }
+  const brandingCbs = [];
+  window.__esmairoBrandingChanged = b => brandingCbs.forEach(cb => { try { cb(b); } catch {} });
   const monCbs = [];
   window.__esmairoOnMon = (m) => monCbs.forEach(cb => { try { cb(m); } catch {} });
   const pickWaiters = {};
@@ -2429,7 +2444,7 @@ class HubWebActivity : AppCompatActivity() {
     lyricsDelete: () => okP(true),
     streamStart: () => okP({ ok: false, error: 'noffmpeg' }),
     streamStop: () => okP(true),
-    onLicenseChanged: noop, onBrandingChanged: noop, onPricingChanged: noop,
+    onLicenseChanged: noop, onBrandingChanged: cb => { if (typeof cb === 'function') brandingCbs.push(cb); }, onPricingChanged: noop,
     onMediaKey: noop, onDm: noop, onDmCap: noop, onDmClip: noop,
     onDmDone: noop, onBlocked: noop, onBrOpen: noop, onMedia: noop, onOpen: noop
   };

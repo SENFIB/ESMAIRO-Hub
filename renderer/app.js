@@ -1639,14 +1639,14 @@ function settings() {
       row(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], D.look.layout.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { D.look.layout.nav = v; D.look._mobNavSet = 1; save(); render(); })),
       row(t('cal_sys'), sel([['auto', t('cal_auto')], ['persian', t('cal_persian')], ['islamic-umalqura', t('cal_hijri')], ['gregory', t('cal_greg')]], S.cal || 'auto', v => set('cal', v))),
       row(t('theme'), sel([['system', t('th_system')], ['auto', t('th_auto')], ['dark', t('th_dark')], ['light', t('th_light')]], S.theme, v => set('theme', v))),
-      ...(S.theme === 'auto' ? [
+      ...[
         row(t('th_auto'), h('div', { class: 'row', style: 'flex:1;gap:14px' },
-          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_from'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.from) || '07:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), from: e.target.value }; save(); render(); } })),
-          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_to'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.to) || '19:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), to: e.target.value }; save(); render(); } })),
-          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12.5px' }, chk(Boolean(S.themeAuto && S.themeAuto.useLoc), async v => { S.themeAuto = { ...(S.themeAuto || {}), useLoc: v }; save(); render(); if (v) { try { const g = await api.geo(); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) { D.weather = D.weather || {}; D.weather.loc = { ...(D.weather.loc || {}), lat: g.lat, lon: g.lon }; save(); render(); } else toast(t('th_loc_fail')); } catch { toast(t('th_loc_fail')); } } }), ' ' + t('th_auto_loc'))
+          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_from'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.from) || '07:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), from: e.target.value || '07:00' }; S.theme = 'auto'; save(); render(); } })),
+          h('label', { style: 'display:flex;align-items:center;gap:6px' }, t('th_auto_to'), h('input', { type: 'time', value: (S.themeAuto && S.themeAuto.to) || '19:00', onchange: e => { S.themeAuto = { ...(S.themeAuto || {}), to: e.target.value || '19:00' }; S.theme = 'auto'; save(); render(); } })),
+          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12.5px' }, chk(Boolean(S.themeAuto && S.themeAuto.useLoc), async v => { S.themeAuto = { ...(S.themeAuto || {}), useLoc: v }; S.theme = 'auto'; save(); render(); if (v) { try { const g = await api.geo(); if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) { D.weather = D.weather || {}; D.weather.loc = { ...(D.weather.loc || {}), lat: g.lat, lon: g.lon }; save(); render(); } else toast(t('th_loc_fail')); } catch { toast(t('th_loc_fail')); } } }), ' ' + t('th_auto_loc'))
         )),
         row('', h('small', { class: 'mu', style: 'line-height:1.6' }, t('th_auto_note')))
-      ] : []),
+      ],
       ...(IS_ANDROID ? [row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); }))] : [row(t('tray'), chk(S.tray, v => { set('tray', v, false); api.prefs(S); })), row(t('autostart'), chk(S.autostart, v => { set('autostart', v, false); api.prefs(S); }))]), row(t('s_eco'), sel([['auto', t('eco_auto')], ['on', t('eco_on')], ['off', t('eco_off')]], S.eco, v => { set('eco', v, false); applyEco(); }))),
     sec(t('home'), row(t('cols'), colBtns()), row(t('defview'), sel(VIEWS.map(v => [v, t('v_' + v)]), S.view, v => set('view', v, false))),
       ...D.widgets.map(w => row(wt(w), chk(!w.hidden, v => { w.hidden = !v; save(); }))), row('', h('button', { onclick: resetLayout }, t('resetlayout')))),
@@ -3864,7 +3864,7 @@ function sunTimes(date, lat, lon) {
     const e = (23.439 - 0.00000036 * days) * rad;
     const decl = Math.asin(Math.sin(e) * Math.sin(L));
     const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) * deg;
-    let eqt = (q - ra + 180) % 360; if (eqt > 180) eqt -= 360;
+    let eqt = ((q - ra + 180) % 360 + 360) % 360 - 180;
     const eqtMin = eqt * 4;
     const haCos = Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(decl)) - Math.tan(lat * rad) * Math.tan(decl);
     if (haCos > 1 || haCos < -1) return null;
@@ -4103,7 +4103,7 @@ addEventListener('resize', positionInlineVideo);
 document.addEventListener('scroll', positionInlineVideo, true);
 
 // Apply scheduled transitions without rebuilding the active view.
-setInterval(() => { if (D.s.theme === 'auto') document.documentElement.dataset.t = effThemeOf(); }, 30000);
+setInterval(() => { if (D.s.theme !== 'auto') return; const root = document.documentElement, next = effThemeOf(); if (root.dataset.t !== next) { root.dataset.t = next; applyLook(); try { api.syncTheme(next === 'dark', getComputedStyle(root).getPropertyValue('--bg').trim()); } catch {} } }, 30000);
 // ---------- start ----------
 mq.onchange = () => render();
 boot = await api.boot();
@@ -4111,7 +4111,16 @@ if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
 if (boot && boot.pricing) PRICING = { ...DEFAULT_PRICING, ...boot.pricing };
-else api.json(LICENSE_META_URL).then(r => { const meta = r && r.data; if (meta && meta.ok && meta.pricing) { PRICING = { ...DEFAULT_PRICING, ...meta.pricing }; try { render(); } catch {} } }).catch(() => {});
+async function refreshPublicMeta() {
+  try {
+    const res = await api.json(LICENSE_META_URL), meta = res && res.data;
+    if (!meta || !meta.ok) return;
+    if (meta.poweredBy && typeof meta.poweredBy === 'object') BRANDING = { ...DEFAULT_BRANDING, ...meta.poweredBy };
+    if (meta.pricing && typeof meta.pricing === 'object') PRICING = { ...DEFAULT_PRICING, ...meta.pricing };
+    if (tab === 'settings') render();
+  } catch {}
+}
+refreshPublicMeta();
 api.onLicenseChanged(s => { if (s) { LIC = s; if (!isLicensed() && ((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || tab.startsWith('ct:'))) tab = 'tools'; render(); } });
 window.__esmairoHandleBack = () => {
   try {
@@ -4248,6 +4257,7 @@ addEventListener('focus', async () => {
   if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5, maxFreeGroups: boot.maxFreeGroups || 1 };
   if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
   api.brandingRefresh().catch(() => {});
+  refreshPublicMeta();
 });
 render(); applyEco(); api.appReady();
 if (window.ESMAIRO_WP) window.ESMAIRO_WP.start({ h, D, save, api, isAndroid: IS_ANDROID, toast, render });

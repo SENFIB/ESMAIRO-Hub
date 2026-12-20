@@ -13,6 +13,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -64,6 +65,13 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
         row.addView(seek, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(btn("⛶") { setFullscreen(!fullscreen) })
         container.addView(row)
+        val extra = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(android.graphics.Color.rgb(12, 20, 35)) }
+        extra.addView(btn("−10s") { player?.let { it.time = (it.time - 10000L).coerceAtLeast(0L) } })
+        extra.addView(btn("+10s") { player?.let { if (it.length > 0) it.time = (it.time + 10000L).coerceAtMost(it.length) } })
+        extra.addView(btn("🔉−") { player?.let { it.volume = (it.volume - 10).coerceAtLeast(0) } })
+        extra.addView(btn("🔊+") { player?.let { it.volume = (it.volume + 10).coerceAtMost(100) } })
+        extra.addView(btn("✕") { release() })
+        container.addView(HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; addView(extra) })
         root.addView(container, FrameLayout.LayoutParams(1, 1)); box = container
         try {
             val engine = LibVLC(activity, arrayListOf("--file-caching=1500", "--network-caching=1500")); vlc = engine

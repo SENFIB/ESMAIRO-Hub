@@ -484,7 +484,7 @@
 
   function prayCompute(lat, lon, y, m, d, tzHours, methodKey, asrFactor) {
     const M = PRAY_METHODS.find(x => x[0] === methodKey) || PRAY_METHODS[0];
-    const jDate = jdFrom(y, m, d) - lon / (15 * 24);
+    const jDate = jdFrom(y, m, d) - 0.5 - lon / (15 * 24);
     const sunPos = (jd) => {
       const D = jd - 2451545.0;
       const g = fixAngle(357.529 + 0.98560028 * D);
@@ -511,21 +511,22 @@
     const dhuhr = midDay(12 / 24) + 1 / 60;
     const asrT = asrTime(asrFactor || 1, 13 / 24);
     const sunset = sunAngleTime(0.833, 18 / 24, false);
-    let isha = M[3] === 1 ? sunset + M[2] / 60 : sunAngleTime(M[2], 18 / 24, false);
-    const toLocal = t => (isNaN(t) ? NaN : fixHour(t + tzHours));
-    return { fajr: toLocal(fajr), sunrise: toLocal(sunrise), dhuhr: toLocal(dhuhr), asr: toLocal(asrT), maghrib: toLocal(sunset), isha: toLocal(isha) };
+    const maghrib = methodKey === 'tehran' ? sunAngleTime(4.5, 18 / 24, false) : sunset;
+    const isha = M[3] === 1 ? maghrib + M[2] / 60 : sunAngleTime(M[2], 18 / 24, false);
+    const toLocal = t => (isNaN(t) ? NaN : fixHour(t + tzHours - lon / 15));
+    return { fajr: toLocal(fajr), sunrise: toLocal(sunrise), dhuhr: toLocal(dhuhr), asr: toLocal(asrT), maghrib: toLocal(maghrib), isha: toLocal(isha) };
   }
 
-  function tzOffsetHours(tzName) {
-    if (!tzName) return -new Date().getTimezoneOffset() / 60;
+  function tzOffsetHours(tzName, date = new Date()) {
+    if (!tzName) return -date.getTimezoneOffset() / 60;
     try {
-      const now = new Date();
-      const dtf = new Intl.DateTimeFormat('en-US', { timeZone: tzName, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      const now = date;
+      const dtf = new Intl.DateTimeFormat('en-US', { timeZone: tzName, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
       const p = {};
       dtf.formatToParts(now).forEach(x => { p[x.type] = x.value; });
       const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +(p.hour === '24' ? 0 : p.hour), +p.minute, +p.second);
       return Math.round((asUTC - now.getTime()) / 60000) / 60;
-    } catch { return -new Date().getTimezoneOffset() / 60; }
+    } catch { return -date.getTimezoneOffset() / 60; }
   }
 
   const prayFmt = (t, lang) => {
@@ -538,27 +539,26 @@
     return out;
   };
 
+  function locationTimezone(P) {
+    if (P.tz) return P.tz;
+    try { return typeof window.tzlookup === 'function' ? window.tzlookup(P.lat, P.lon) : ''; } catch { return ''; }
+  }
   function prayNext(D) {
     try {
       const P = D && D.pray;
-      if (!P || !P.lat || !P.lon) return null;
-      const now = new Date();
-      const tz = tzOffsetHours(P.tz);
-      const calc = (dt) => prayCompute(P.lat, P.lon, dt.getFullYear(), dt.getMonth() + 1, dt.getDate(), tz, P.method, P.asr || 1);
-      const nowH = now.getHours() + now.getMinutes() / 60;
-      const t0 = calc(now);
-      for (const k of PRAY_KEYS) {
-        if (k === 'sunrise') continue;
-        const t = t0[k];
-        if (!isNaN(t) && t > nowH + 0.001) {
-          const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(t), Math.round((t - Math.floor(t)) * 60));
-          return { key: k, hour: t, at };
+      if (!P || !Number.isFinite(P.lat) || !Number.isFinite(P.lon) || (!P.name && !P.lat && !P.lon)) return null;
+      const now = new Date(), zone = locationTimezone(P);
+      const parts = zone ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(now).reduce((o,x) => (o[x.type] = x.value, o), {}) : { year: now.getFullYear(), month: now.getMonth()+1, day: now.getDate() };
+      const base = Date.UTC(+parts.year, +parts.month - 1, +parts.day, 12);
+      for (let i = 0; i < 2; i++) {
+        const day = new Date(base + i * 86400000), y = day.getUTCFullYear(), m = day.getUTCMonth() + 1, d = day.getUTCDate();
+        const tz = tzOffsetHours(zone, day);
+        const t0 = prayCompute(P.lat, P.lon, y, m, d, tz, P.method, P.asr || 1);
+        for (const k of PRAY_KEYS) {
+          if (k === 'sunrise' || !Number.isFinite(t0[k])) continue;
+          const at = new Date(Date.UTC(y, m - 1, d) + (t0[k] - tz) * 3600000);
+          if (at > now) return { key: k, hour: t0[k], at, tomorrow: i > 0 };
         }
-      }
-      const t1 = calc(new Date(now.getTime() + 86400000));
-      if (!isNaN(t1.fajr)) {
-        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, Math.floor(t1.fajr), Math.round((t1.fajr - Math.floor(t1.fajr)) * 60));
-        return { key: 'fajr', hour: t1.fajr, at, tomorrow: true };
       }
       return null;
     } catch { return null; }
@@ -616,8 +616,8 @@
       try {
         const g = await (window.api && window.api.geo ? window.api.geo() : null);
         if (!g || g.lat == null) { toast(L('Location unavailable — allow location permission', 'موقعیت در دسترس نبود — مجوز موقعیت را بدهید', 'تعذّر تحديد الموقع — اسمح بصلاحية الموقع')); return; }
-        P.lat = +g.lat; P.lon = +g.lon; P.name = P.name || L('Current location', 'موقعیت فعلی', 'الموقع الحالي');
-        P.tz = '';
+        P.lat = +g.lat; P.lon = +g.lon; P.name = L('Current location', 'موقعیت فعلی', 'الموقع الحالي');
+        P.tz = typeof window.tzlookup === 'function' ? window.tzlookup(P.lat, P.lon) : '';
         save(); renderSelf();
       } catch { toast('✗ GPS'); }
     };
@@ -635,9 +635,11 @@
 
     // ---------- PRAY view ----------
     const prayView = () => {
-      const tz = tzOffsetHours(P.tz);
-      const now = new Date();
-      const times = (P.lat && P.lon) ? prayCompute(P.lat, P.lon, now.getFullYear(), now.getMonth() + 1, now.getDate(), tz, P.method, P.asr || 1) : null;
+      const now = new Date(), zone = locationTimezone(P);
+      const tz = tzOffsetHours(zone, now);
+      const cityParts = zone ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(now).reduce((o,x) => (o[x.type] = x.value, o), {}) : null;
+      const cy = cityParts ? +cityParts.year : now.getFullYear(), cm = cityParts ? +cityParts.month : now.getMonth() + 1, cd = cityParts ? +cityParts.day : now.getDate();
+      const times = (P.lat && P.lon) ? prayCompute(P.lat, P.lon, cy, cm, cd, tz, P.method, P.asr || 1) : null;
       const nx = prayNext(D);
 
       const locCard = card('🌍 ' + L('Location', 'موقعیت مکان', 'الموقع'),
@@ -679,8 +681,8 @@
       // 7-day strip
       const week = h('div', { class: 'pray-week' },
         Array.from({ length: 7 }, (_, i) => {
-          const dt = new Date(now.getTime() + i * 86400000);
-          const t = prayCompute(P.lat, P.lon, dt.getFullYear(), dt.getMonth() + 1, dt.getDate(), tz, P.method, P.asr || 1);
+          const dt = new Date(Date.UTC(cy, cm - 1, cd + i, 12));
+          const t = prayCompute(P.lat, P.lon, dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), tzOffsetHours(zone, dt), P.method, P.asr || 1);
           const wd = new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar' : 'en', { weekday: 'short' }).format(dt);
           return h('div', { class: 'pray-daycol' + (i === 0 ? ' on' : '') },
             h('small', {}, wd),
@@ -713,7 +715,7 @@
         const q = citySearch.value.trim().toLocaleLowerCase();
         const list = (data[selected] || []).filter(x => !q || (x[0] + ' ' + alias(x)).toLocaleLowerCase().includes(q)).slice(0, 200);
         city.replaceChildren(h('option', { value: '' }, L('Choose city (search to narrow)', 'شهر را انتخاب یا جستجو کنید', 'اختر المدينة أو ابحث عنها')), ...list.map((x, i) => h('option', { value: String(i + 1) }, (alias(x) ? alias(x) + ' · ' : '') + x[0] + ' · ' + x[1] + ', ' + x[2])));
-        city.onchange = () => { const x = list[Number(city.value) - 1]; if (!x) return; P.lat = x[1]; P.lon = x[2]; P.name = x[0]; P.tz = ''; save(); renderSelf(); };
+        city.onchange = () => { const x = list[Number(city.value) - 1]; if (!x) return; P.lat = x[1]; P.lon = x[2]; P.name = x[0]; P.tz = typeof window.tzlookup === 'function' ? window.tzlookup(P.lat, P.lon) : ''; save(); renderSelf(); };
       };
       const fillCountries = () => {
         const q = countrySearch.value.trim().toLocaleLowerCase();
@@ -730,11 +732,11 @@
           const la = parseFloat((document.getElementById('pray-lat') || {}).value);
           const lo = parseFloat((document.getElementById('pray-lon') || {}).value);
           if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) { toast('lat / lon'); return; }
-          P.lat = la; P.lon = lo; P.name = `${la.toFixed(3)}, ${lo.toFixed(3)}`; P.tz = ''; save(); renderSelf();
+          P.lat = la; P.lon = lo; P.name = `${la.toFixed(3)}, ${lo.toFixed(3)}`; P.tz = typeof window.tzlookup === 'function' ? window.tzlookup(la, lo) : ''; save(); renderSelf();
         })
       );
       box.append(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, countrySearch, country), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, citySearch, city), manual,
-        h('small', { class: 'mu' }, L('Offline city data: GeoNames · Times use device timezone.', 'دادهٔ شهرها: GeoNames، آفلاین · اوقات با منطقهٔ زمانی دستگاه محاسبه می‌شود.', 'بيانات المدن من GeoNames دون اتصال · الأوقات حسب منطقة الجهاز.')));
+        h('small', { class: 'mu' }, L('Offline city data: GeoNames · Times use the location timezone.', 'دادهٔ شهرها: GeoNames، آفلاین · اوقات با منطقهٔ زمانی شهر محاسبه می‌شود.', 'بيانات المدن من GeoNames دون اتصال · الأوقات حسب المنطقة الزمنية للمدينة.')));
       if (typeof fetch !== 'function') { country.append(h('option', {}, L('Use GPS', 'از GPS استفاده کنید', 'استخدم GPS'))); return box; }
       fetch('cities-lite.json').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(d => { data = d; fillCountries(); fillCities(); }).catch(() => { country.replaceChildren(h('option', {}, L('City database unavailable; use GPS', 'فهرست شهرها در دسترس نیست؛ از GPS استفاده کنید', 'بيانات المدن غير متاحة؛ استخدم GPS'))); });
       return box;
@@ -749,7 +751,7 @@
         h('span', { class: 'r-s' }, 'S'), h('span', { class: 'r-w' }, 'W')
       );
       const qiblaNeedle = kind === 'qibla'
-        ? h('div', { class: 'pray-qneedle' }, h('i', {}, '🕋')) : null;
+        ? h('div', { class: 'pray-qneedle', style: 'visibility:hidden' }, h('i', {}, '🕋')) : null;
       const dial = h('div', { class: 'pray-dial' },
         rose,
         qiblaNeedle,
@@ -762,10 +764,13 @@
         started = true;
         startBtn.disabled = true;
         const qbNow = (kind === 'qibla' && P.lat && P.lon) ? qiblaBearing(P.lat, P.lon) : 0;
+        let received = false;
+        subEl.textContent = L('Waiting for compass…', 'در انتظار قطب‌نما…', 'بانتظار البوصلة…');
         const ok = startHeading((hd, accurate) => {
+          received = true; startBtn.style.display = 'none';
           headingEl.textContent = (lang === 'fa' ? Math.round(hd).toLocaleString('fa-IR') : Math.round(hd)) + '°';
           rose.style.transform = `rotate(${-hd}deg)`;
-          if (qiblaNeedle) qiblaNeedle.style.transform = `rotate(${qbNow - hd}deg)`;
+          if (qiblaNeedle) { qiblaNeedle.style.visibility = 'visible'; qiblaNeedle.style.transform = `rotate(${qbNow - hd}deg)`; }
           subEl.textContent = kind === 'qibla'
             ? (accurate === false ? L('Low compass accuracy; calibrate away from metal.', 'دقت قطب‌نما کم است؛ دور از فلز گوشی را به شکل ۸ حرکت دهید.', 'دقة البوصلة منخفضة؛ عاير الهاتف بعيداً عن المعادن.') : L('Keep flat and away from metal; recalibrate with a figure-8.', 'گوشی را صاف و دور از فلز نگه دارید؛ برای کالیبراسیون آن را به شکل ۸ حرکت دهید.', 'أبق الهاتف مستوياً وبعيداً عن المعادن.'))
             : L('Calibrate by moving your phone in a figure-8', 'کالیبراسیون: گوشی را به شکل ۸ حرکت دهید', 'عايرة الهاتف على شكل 8');
@@ -775,7 +780,7 @@
           subEl.textContent = L('Waiting for sensors…', 'در انتظار سنسورها…', 'في انتظار المستشعرات…');
           setTimeout(() => { if (subEl.textContent.includes('Waiting') || subEl.textContent.includes('انتظار') || subEl.textContent.includes('انتظار')) subEl.textContent = L('No sensor data — is this a phone with a magnetometer?', 'داده‌ای از سنسور نرسید — آیا گوشی مجهز به مغناطیس‌سنج است؟', 'لا بيانات من المستشعر — هل هذا هاتف ببوصلة؟'); }, 4000);
         }
-        if (ok) setTimeout(() => { startBtn.style.display = 'none'; }, 600);
+        if (ok) setTimeout(() => { if (!received && startBtn.isConnected) { started = false; startBtn.disabled = false; subEl.textContent = L('No compass data. Check your sensor and try again.', 'داده‌ای از قطب‌نما نرسید؛ حسگر را بررسی و دوباره تلاش کنید.', 'لا توجد بيانات للبوصلة؛ تحقق من المستشعر.'); clearCleanup(); } }, 6000);
       }, 'pr');
 
       if (kind === 'qibla') {
@@ -793,7 +798,7 @@
           card('🕋 ' + L('Qibla Finder', 'یابندهٔ قبله', 'تحديد القبلة'),
             h('div', { class: 'row', style: 'justify-content:center' }, subEl0),
             dial,
-            h('div', { class: 'row', style: 'justify-content:center' }, startBtn),
+            h('div', { class: 'row', style: 'justify-content:center;gap:10px' }, headingEl, startBtn),
             subEl,
             h('small', { class: 'mu', style: 'display:block;text-align:center' }, L('Turn until the 🕋 arrow aligns with the index (top)', 'بچرخید تا فلش 🕋 با نشانگر بالا هم‌راستا شود', 'دور حتى يتطابق سهم 🕋 مع المؤشر الأعلى'))
           )
@@ -2080,5 +2085,5 @@
     return wrap(card(k, h('div', { class: 'empty' }, '—')));
   }
 
-  window.ESMAIRO_TOOLS = { META, DESC, renderTool, clearCleanup, prayNext, prayFmt };
+  window.ESMAIRO_TOOLS = { META, DESC, renderTool, clearCleanup, prayNext, prayFmt, _prayer: { prayCompute, qiblaBearing, tzOffsetHours } };
 })();

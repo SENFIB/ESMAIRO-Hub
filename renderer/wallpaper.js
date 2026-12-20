@@ -236,7 +236,7 @@
     ]);
     const seed = Math.random().toString(36).slice(2, 8);
     const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
-    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false`;
+    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&page=${1 + Math.floor(Math.random() * 4)}&mature=false`;
     const commons = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
     const [wj, oj, cj] = await Promise.all([bounded(wall), bounded(open), bounded(commons)]);
     const out = [];
@@ -287,19 +287,25 @@
       const qk = c.quality || (isAndroid ? 'fhd' : '4k');
       const maxDim = isAndroid ? QUALS[qk].maxMob : QUALS[qk].maxDesk;
 
-      const cands = await pickOnlineCandidates(api, chosen.q, orient, qk);
+      const found = await pickOnlineCandidates(api, chosen.q, orient, qk);
+      const recent = Array.isArray(c.recentUrls) ? c.recentUrls : [];
+      const seen = new Set();
+      const unique = found.filter(x => x.url && !seen.has(x.url) && (seen.add(x.url), true));
+      // Randomize each source's results and prefer files not recently used.
+      for (let i = unique.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [unique[i], unique[j]] = [unique[j], unique[i]]; }
+      unique.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)));
       let success = null;
-      for (const cand of cands.slice(0, 5)) {
+      for (const cand of unique.slice(0, 10)) {
         if (isAndroid && api && typeof api.cacheWallpaper === 'function') {
           const r = await api.cacheWallpaper(cand.url, maxDim);
           if (r && r.ok && r.url) {
-            success = { url: r.url, src: cand.src, res: `${r.w || ''}x${r.h || ''}`.replace(/^x|x$/g, '') || cand.res, cat: chosen.n[langIdx(lang)] || chosen.label };
+            success = { originalUrl: cand.url, url: r.url, src: cand.src, res: `${r.w || ''}x${r.h || ''}`.replace(/^x|x$/g, '') || cand.res, cat: chosen.n[langIdx(lang)] || chosen.label };
             break;
           }
         } else {
           const ok = await verifyImageLoadBrowser(cand.url, 7000);
           if (ok) {
-            success = { url: cand.url, src: cand.src, res: `${ok.w}x${ok.h}`, cat: chosen.n[langIdx(lang)] || chosen.label };
+            success = { originalUrl: cand.url, url: cand.url, src: cand.src, res: `${ok.w}x${ok.h}`, cat: chosen.n[langIdx(lang)] || chosen.label };
             break;
           }
         }
@@ -307,6 +313,7 @@
 
       if (success) {
         c.imgUrl = success.url;
+        c.recentUrls = [success.originalUrl, ...recent.filter(u => u !== success.originalUrl)].slice(0, 20);
         c.lastAt = Date.now();
         c.lastSrc = success.src;
         c.lastCat = success.cat;
