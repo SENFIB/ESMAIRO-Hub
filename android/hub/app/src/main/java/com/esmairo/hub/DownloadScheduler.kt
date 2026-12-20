@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.webkit.CookieManager
 import android.telephony.SubscriptionManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -316,25 +317,44 @@ object DownloadScheduler {
 
                 val partFile = File(job.filePath + ".part")
                 val existing = if (partFile.exists()) partFile.length() else 0L
-                val conn = URL(job.url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 20000
-                conn.instanceFollowRedirects = true
-                if (existing > 0) conn.setRequestProperty("Range", "bytes=$existing-")
-                val code = conn.responseCode
-                if (code !in listOf(200, 206)) {
-                    throw RuntimeException("HTTP $code")
+                // Resolve redirects ourselves so each host receives only its own WebView cookies.
+                var current = URL(job.url)
+                var conn: HttpURLConnection? = null
+                for (hop in 0 until 6) {
+                    if (current.protocol != "http" && current.protocol != "https") throw IllegalStateException("Unsupported URL")
+                    val request = current.openConnection() as HttpURLConnection
+                    request.connectTimeout = 15000
+                    request.readTimeout = 20000
+                    request.instanceFollowRedirects = false
+                    request.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36")
+                    CookieManager.getInstance().getCookie(current.toString())?.takeIf { it.isNotBlank() }?.let { request.setRequestProperty("Cookie", it) }
+                    if (existing > 0) request.setRequestProperty("Range", "bytes=$existing-")
+                    val status = request.responseCode
+                    if (status in listOf(301, 302, 303, 307, 308)) {
+                        val location = request.getHeaderField("Location")
+                        request.disconnect()
+                        if (location.isNullOrBlank()) throw IllegalStateException("Invalid redirect")
+                        val next = URL(current, location)
+                        if (current.protocol == "https" && next.protocol != "https") throw IllegalStateException("Insecure redirect")
+                        current = next
+                        continue
+                    }
+                    if (status !in listOf(200, 206)) { request.disconnect(); throw RuntimeException("HTTP $status") }
+                    conn = request
+                    break
                 }
+                val response = conn ?: throw IllegalStateException("Too many redirects")
+                val code = response.responseCode
                 val append = (code == 206 && existing > 0)
                 val totalLen = if (append) {
-                    val cr = conn.getHeaderField("Content-Range") ?: ""
-                    cr.substringAfterLast('/').toLongOrNull() ?: (existing + conn.contentLengthLong.coerceAtLeast(0L))
-                } else conn.contentLengthLong.coerceAtLeast(0L)
+                    val cr = response.getHeaderField("Content-Range") ?: ""
+                    cr.substringAfterLast('/').toLongOrNull() ?: (existing + response.contentLengthLong.coerceAtLeast(0L))
+                } else response.contentLengthLong.coerceAtLeast(0L)
                 var got = if (append) existing else 0L
                 var lastTick = System.currentTimeMillis()
                 var lastGot = got
 
-                conn.inputStream.use { input ->
+                response.inputStream.use { input ->
                     FileOutputStream(partFile, append).use { out ->
                         val buf = ByteArray(16384)
                         while (activeFlags[id] == true) {
@@ -358,7 +378,7 @@ object DownloadScheduler {
                         }
                     }
                 }
-                conn.disconnect()
+                response.disconnect()
                 synchronized(this) {
                     val after = loadJobs(ctx)
                     val j2 = after.find { it.id == id }
