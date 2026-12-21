@@ -118,7 +118,9 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
   }, { get(target, key) { if (key in target) return target[key]; return key.startsWith('on') ? () => {} : async () => null; } });
   try {
     for (const file of ['fx.js', 'scenes.js', 'fx3d.js', 'tools.js', 'office.js', 'link.js', 'comms.js', 'app.js']) {
-      w.eval(readFileSync(join(__dirname, '../renderer', file), 'utf8'));
+      let src = readFileSync(join(__dirname, '../renderer', file), 'utf8');
+      if (file === 'app.js') src = src.replace(/\}\)\(\);\s*$/, 'window.__testMedia = { MP, render };\n})();');
+      w.eval(src);
     }
     await tick(); await tick();
     assert.ok(w.document.querySelector('#app main'), 'shell should render');
@@ -147,6 +149,12 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     assert.ok(w.document.querySelector('.off-rtab').classList.contains('on'), 'back restores previous ribbon');
     w.__esmairoHandleBack();
     assert.ok(w.document.querySelector('#app main').textContent.includes('Prayer'), 'back restores previous tool');
+    w.__esmairoOpenTab('video');
+    w.__testMedia.MP.video.native = true; w.__testMedia.render();
+    w.__esmairoInlineVideoState({playing:true,time:1,duration:100});
+    assert.match(w.document.querySelector('#video-play path').getAttribute('d'), /^M6 5h4/);
+    w.__esmairoInlineVideoState({playing:false,time:1,duration:100});
+    assert.match(w.document.querySelector('#video-play path').getAttribute('d'), /^M8 5v14/);
     w.__esmairoOpenTab('monitor');
     assert.equal(w.document.querySelector('#app main').scrollTop, 0);
     w.dispatchEvent(new w.Event('pagehide'));
@@ -214,5 +222,18 @@ test('SIM filter applies inside a mixed-SIM conversation', async () => {
     clickText(main, 'SIM 1'); main.querySelector('.cm-list > .cm-msg').click();
     const text = main.querySelector('.cm-msg-list').textContent;
     assert.match(text, /first SIM/); assert.doesNotMatch(text, /second SIM/);
+  } finally { close(); }
+});
+
+test('unknown SIM messages remain visible with a warning and are not attributed to a SIM', async () => {
+  const { w, ctx, main, messages, close } = setup();
+  try {
+    messages.splice(0, messages.length,
+      {id:'a',threadId:'a',address:'123',body:'unknown SIM message',date:2,type:1,sim:-1,slot:-1},
+      {id:'b',threadId:'b',address:'456',body:'SIM 2 only',date:1,type:1,sim:2,slot:1});
+    main.replaceChildren(w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
+    clickText(main, 'SIM 1');
+    assert.match(main.textContent, /unknown SIM message/); assert.match(main.textContent, /Unknown SIM/);
+    assert.doesNotMatch(main.textContent, /SIM 2 only/);
   } finally { close(); }
 });

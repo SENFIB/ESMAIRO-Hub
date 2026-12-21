@@ -152,6 +152,10 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingSmsBody: String = ""
     private var pendingCallSubId: Int = -1
     private var pendingSmsSubId: Int = -1
+    private var musicNotification: MusicNotification? = null
+    fun dispatchMusicAction(action: String) {
+        runOnUiThread { webView?.evaluateJavascript("window.__esmairoMusicAction&&window.__esmairoMusicAction(${JSONObject.quote(action)})", null) }
+    }
     private var inlineVideo: InlineVideo? = null
     fun setInlineVideoFullscreen(on: Boolean) { applyImmersiveMode(on, on) }
     fun notifyInlineVideoEnded() { webView?.evaluateJavascript("window.__esmairoInlineVideoEnded && window.__esmairoInlineVideoEnded()", null) }
@@ -2350,6 +2354,8 @@ class HubWebActivity : AppCompatActivity() {
     saveTextFile: (name, text) => okP(parse(B.saveTextFile(String(name || 'export.txt'), String(text || '')), { ok: false })),
     saveBinaryBase64: (name, b64, mime) => okP(parse(B.saveBinaryBase64(String(name || 'export.bin'), String(b64 || ''), String(mime || 'application/octet-stream')), { ok: false })),
     printHtml: (title, html) => { B.printHtml(String(title || 'Document'), String(html || '')); return okP(true); },
+    musicSessionUpdate: (title, playing, pos, duration) => { try { B.musicSessionUpdate(String(title || ''), !!playing, Number(pos) || 0, Number(duration) || 0); } catch {} },
+    musicSessionStop: () => { try { B.musicSessionStop(); } catch {} },
     inlineVideoPlay: (url) => { B.inlineVideoPlay(String(url || '')); },
     inlineVideoStop: () => { B.inlineVideoStop(); },
     inlineVideoCommand: (name, value) => { B.inlineVideoCommand(String(name), Number(value) || 0); },
@@ -2962,26 +2968,33 @@ class HubWebActivity : AppCompatActivity() {
                             Telephony.Sms.READ
                         )
                         val order = "${Telephony.Sms.DATE} DESC"
-                        var proj = base + "subscription_id"
-                        var cc: android.database.Cursor? = null
-                        try { cc = contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null }
-                        if (cc == null) { proj = base; try { cc = contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
+                        // Providers disagree on the SIM column name (AOSP uses sub_id).
+                        // Ask for available columns, then fall back to the portable base projection.
+                        var cc: android.database.Cursor? = try { contentResolver.query(Telephony.Sms.CONTENT_URI, null, null, null, order) } catch (_: Exception) { null }
+                        if (cc == null) cc = try { contentResolver.query(Telephony.Sms.CONTENT_URI, base, null, null, order) } catch (_: Exception) { null }
                         val slotMap = subToSlotMap()
                         cc?.use { c ->
-                            val simIdx = proj.indexOf("subscription_id")
+                            fun indexOf(vararg names: String): Int = names.map { c.getColumnIndex(it) }.firstOrNull { it >= 0 } ?: -1
+                            fun number(index: Int): Int = try { if (index >= 0 && !c.isNull(index)) c.getInt(index) else -1 } catch (_: Exception) { -1 }
+                            fun text(name: String): String { val i = c.getColumnIndex(name); return if (i >= 0 && !c.isNull(i)) c.getString(i) ?: "" else "" }
+                            val simIdx = indexOf("sub_id", "subscription_id")
+                            val slotIdx = indexOf("sim_slot_index", "sim_slot", "slot_id", "phone_id", "sim_id")
                             while (c.moveToNext() && arr.length() < 1500) {
-                                var subId = -1
-                                if (simIdx >= 0) { try { if (!c.isNull(simIdx)) subId = c.getInt(simIdx) } catch (_: Exception) { } }
-                                val slot = if (subId > 0) (slotMap[subId] ?: -1) else -1
+                                var subId = number(simIdx)
+                                var slot = if (subId >= 0) slotMap[subId] ?: -1 else -1
+                                if (slot < 0) {
+                                    val rawSlot = number(slotIdx)
+                                    if (rawSlot >= 0) { slot = rawSlot; subId = slotMap.entries.firstOrNull { it.value == rawSlot }?.key ?: subId }
+                                }
                                 arr.put(
                                     JSONObject()
-                                        .put("id", c.getString(0) ?: "")
-                                        .put("threadId", c.getString(1) ?: "")
-                                        .put("address", c.getString(2) ?: "")
-                                        .put("body", c.getString(3) ?: "")
-                                        .put("date", c.getLong(4))
-                                        .put("type", c.getInt(5))
-                                        .put("read", c.getInt(6) == 1)
+                                        .put("id", text(Telephony.Sms._ID))
+                                        .put("threadId", text(Telephony.Sms.THREAD_ID))
+                                        .put("address", text(Telephony.Sms.ADDRESS))
+                                        .put("body", text(Telephony.Sms.BODY))
+                                        .put("date", text(Telephony.Sms.DATE).toLongOrNull() ?: 0L)
+                                        .put("type", number(c.getColumnIndex(Telephony.Sms.TYPE)))
+                                        .put("read", number(c.getColumnIndex(Telephony.Sms.READ)) == 1)
                                         .put("sim", subId)
                                         .put("slot", slot)
                                 )
@@ -3500,6 +3513,10 @@ class HubWebActivity : AppCompatActivity() {
         fun stopCompass() { runOnUiThread { stopCompassSensor() } }
 
         @JavascriptInterface
+        fun musicSessionUpdate(title: String, playing: Boolean, position: Double, duration: Double) { runOnUiThread { if (musicNotification == null) musicNotification = MusicNotification(this@HubWebActivity); musicNotification?.update(title, playing, position, duration) } }
+        @JavascriptInterface
+        fun musicSessionStop() { runOnUiThread { musicNotification?.release(); musicNotification = null } }
+        @JavascriptInterface
         fun inlineVideoPlay(url: String) { runOnUiThread { if (inlineVideo == null) inlineVideo = InlineVideo(this@HubWebActivity, rootFrame); inlineVideo?.play(url) } }
         @JavascriptInterface
         fun inlineVideoCommand(name: String, value: Double) { runOnUiThread { inlineVideo?.command(name, value) } }
@@ -3577,6 +3594,7 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        musicNotification?.release(); musicNotification = null
         inlineVideo?.release(); inlineVideo = null
         inlineBrowser?.destroy(); inlineBrowser = null
         stopCompassSensor()

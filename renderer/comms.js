@@ -45,7 +45,7 @@
       del_sms: 'Delete', del_thread: 'Delete chat', del_confirm: 'Delete selected SMS permanently?',
       del_thread_confirm: 'Delete this entire conversation?', sms_deleted: 'Deleted ✓', sms_del_fail: 'Could not delete SMS',
       need_def_sms: 'Android requires ESMAIRO Hub to be the Default SMS app to permanently delete from the phone inbox.',
-      hide_local: 'Hide in app only', sms_hidden_toast: 'Hidden in ESMAIRO Hub only', show_hidden: 'Show hidden', sim_all: 'All SIMs'
+      hide_local: 'Hide in app only', sms_hidden_toast: 'Hidden in ESMAIRO Hub only', show_hidden: 'Show hidden', sim_all: 'All SIMs', sim_unknown_notice: 'Some messages have no SIM information from Android; they are shown here as unknown.', sim_unknown: 'Unknown SIM'
     },
     fa: {
       ph_title: 'تماس ESMAIRO', ph_sub: 'شماره‌گیر مدرن داخلی، تماس مستقیم، مخاطبین و بکاپ',
@@ -73,7 +73,7 @@
       del_sms: 'حذف', del_thread: 'حذف گفتگو', del_confirm: 'پیامک‌های انتخاب‌شده به‌طور دائم حذف شوند؟',
       del_thread_confirm: 'کل این گفتگو حذف شود؟', sms_deleted: 'حذف شد ✓', sms_del_fail: 'حذف پیامک انجام نشد',
       need_def_sms: 'در اندروید برای حذف دائمی از حافظه گوشی باید ESMAIRO Hub برنامه پیش‌فرض پیامک باشد.',
-      hide_local: 'مخفی‌سازی فقط در برنامه', sms_hidden_toast: 'فقط داخل برنامه مخفی شد', show_hidden: 'نمایش مخفی‌ها', sim_all: 'همه سیم‌کارت‌ها'
+      hide_local: 'مخفی‌سازی فقط در برنامه', sms_hidden_toast: 'فقط داخل برنامه مخفی شد', show_hidden: 'نمایش مخفی‌ها', sim_all: 'همه سیم‌کارت‌ها', sim_unknown_notice: 'سیم‌کارت برخی پیام‌ها در اندروید مشخص نیست؛ این پیام‌ها با برچسب نامشخص نمایش داده می‌شوند.', sim_unknown: 'سیم‌کارت نامشخص'
     },
     ar: {
       ph_title: 'هاتف ESMAIRO', ph_sub: 'لوحة اتصال حديثة ومكالمات مباشرة ونسخ احتياطي',
@@ -101,7 +101,7 @@
       del_sms: 'حذف', del_thread: 'حذف المحادثة', del_confirm: 'حذف الرسائل المحددة نهائياً؟',
       del_thread_confirm: 'حذف المحادثة بالكامل؟', sms_deleted: 'تم الحذف ✓', sms_del_fail: 'تعذر الحذف',
       need_def_sms: 'يتطلب أندرويد تعيين ESMAIRO Hub كتطبيق الرسائل الافتراضي للحذف النهائي من الهاتف.',
-      hide_local: 'إخفاء في التطبيق فقط', sms_hidden_toast: 'تم الإخفاء داخل التطبيق فقط', show_hidden: 'إظهار المخفية', sim_all: 'كل شرائح SIM'
+      hide_local: 'إخفاء في التطبيق فقط', sms_hidden_toast: 'تم الإخفاء داخل التطبيق فقط', show_hidden: 'إظهار المخفية', sim_all: 'كل شرائح SIM', sim_unknown_notice: 'بعض الرسائل لا تتضمن معلومات الشريحة؛ تظهر بأنها غير معروفة.', sim_unknown: 'شريحة غير معروفة'
     }
   };
   const tr = (lang, k) => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
@@ -546,6 +546,19 @@
       else draw();
     };
 
+    const smsMatchesFilter = m => {
+      if (smsFilter === -2) return true;
+      const sub = simOf(m), slot = Number(m && m.slot);
+      const selected = sims.find(s => Number(s.subId) === Number(smsFilter));
+      if (sub >= 0 && sims.some(s => Number(s.subId) === sub)) return sub === Number(smsFilter);
+      if (m && m.slot != null && slot >= 0 && selected) return slot === Number(selected.slot != null ? selected.slot : Number(selected.slotNum) - 1);
+      return true; // Provider gave no usable identity: keep visible, marked unknown.
+    };
+    const smsIdentityUnknown = m => {
+      const sub = simOf(m), slot = m && m.slot != null ? Number(m.slot) : -1;
+      return !sims.some(s => Number(s.subId) === sub || (slot >= 0 && slot === Number(s.slot != null ? s.slot : Number(s.slotNum) - 1)));
+    };
+
     const nameFor = addr => {
       const tail = toEnDigits(addr).replace(/\D/g, '').slice(-9);
       return (tail.length >= 7 && contactsMap.get(tail)) || addr || 'Unknown';
@@ -666,7 +679,7 @@
           )
         );
       } else if (activeThread) {
-        const msgs = smsAll.filter(m => String(m.threadId || m.address) === activeThread && (smsFilter === -2 || simOf(m) === smsFilter)).sort((a, b) => a.date - b.date);
+        const msgs = smsAll.filter(m => String(m.threadId || m.address) === activeThread && smsMatchesFilter(m)).sort((a, b) => a.date - b.date);
         const peerAddr = msgs[0] ? msgs[0].address : activeThread;
         const threadKey = activeThread;
         const msgIn = h('input', { type: 'text', dir: 'auto', placeholder: tr(lang, 'msg_ph'), value: threadDrafts.get(threadKey) || '', oninput: e => { threadDrafts.set(threadKey, e.target.value); } });
@@ -694,7 +707,7 @@
             return h('div', { class: 'cm-msg' + (m.type === 2 ? ' sent' : '') + (on ? ' sel' : '') },
               h('div', { class: 'cm-msg-top' },
                 h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selMsgIds.add(m.id); else selMsgIds.delete(m.id); draw(); } }),
-                h('span', { style: 'flex:1' }, `${m.type === 2 ? tr(lang, 'type_out') : tr(lang, 'type_in')} · ${fmtDateTime(m.date)}` + (() => { const st = makeSimLabel(sims, simOf(m), m && m.slot != null ? Number(m.slot) : -1); return st ? ` · ${st}` : ''; })()),
+                h('span', { style: 'flex:1' }, `${m.type === 2 ? tr(lang, 'type_out') : tr(lang, 'type_in')} · ${fmtDateTime(m.date)}` + (() => { const st = smsIdentityUnknown(m) ? '' : makeSimLabel(sims, simOf(m), m && m.slot != null ? Number(m.slot) : -1); return ` · ${st || tr(lang, 'sim_unknown')}`; })()),
                 h('button', { title: tr(lang, 'bk_sel'), onclick: () => backupMsgs([m], 'single') }, '💾'),
                 h('button', { title: 'Copy', onclick: () => copyVal(m.body, toast, lang) }, '📋'),
                 h('button', { class: 'cm-del-btn', title: tr(lang, 'del_sms'), onclick: () => deleteMsgs([m.id]) }, '🗑')
@@ -713,7 +726,7 @@
         const q = searchQ.trim().toLowerCase();
         const threads = new Map();
         for (const m of smsAll) {
-          if (smsFilter !== -2 && simOf(m) !== smsFilter) continue;
+          if (!smsMatchesFilter(m)) continue;
           if (q && !(m.body || '').toLowerCase().includes(q) && !(m.address || '').toLowerCase().includes(q) && !nameFor(m.address).toLowerCase().includes(q)) continue;
           const tk = String(m.threadId || m.address);
           if (!threads.has(tk)) threads.set(tk, { key: tk, address: m.address, latest: m, count: 0, sims: new Set() });
@@ -721,6 +734,7 @@
         }
         const sorted = [...threads.values()].sort((a, b) => b.latest.date - a.latest.date);
         body = h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
+          smsFilter !== -2 && smsAll.some(smsIdentityUnknown) ? h('div', { class: 'cm-perm' }, tr(lang, 'sim_unknown_notice')) : null,
           h('div', { class: 'cm-bar' },
             h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; smsLimit = 100; draw(true); } }),
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
@@ -743,6 +757,7 @@
                   const st = makeSimLabel(sims, x, -1);
                   return st ? h('small', { class: 'cm-sim-tag' + (sims.findIndex(y => Number(y.subId) === x) > 0 ? ' s2' : ''), style: 'flex:none' }, st) : null;
                 }) : []),
+                smsIdentityUnknown(g.latest) ? h('small', { class:'cm-sim-tag' }, tr(lang, 'sim_unknown')) : null,
                 h('small', { style: 'color:var(--mu);font-size:11px;flex:none' }, fmtDateTime(g.latest.date)),
                 h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: e => { e.stopPropagation(); deleteThread(g.key, g.address); } }, '🗑')
               ),

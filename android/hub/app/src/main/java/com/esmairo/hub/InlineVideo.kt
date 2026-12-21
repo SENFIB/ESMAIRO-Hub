@@ -27,7 +27,7 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
             val p = player ?: return
             activity.notifyInlineVideoState(JSONObject().put("time", p.time.coerceAtLeast(0) / 1000.0)
                 .put("duration", p.length.coerceAtLeast(0) / 1000.0).put("playing", p.isPlaying))
-            handler.postDelayed(this, if (p.isPlaying) 1000 else 3000)
+            handler.postDelayed(this, if (p.isPlaying) 500 else 500)
         }
     }
     fun play(raw: String) {
@@ -47,6 +47,9 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
                 fd = file; Media(engine, file.fileDescriptor)
             } else Media(engine, uri)
             mp.setEventListener { event ->
+                if (event.type == MediaPlayer.Event.Playing || event.type == MediaPlayer.Event.Paused) activity.runOnUiThread {
+                    if (player === mp) activity.notifyInlineVideoState(JSONObject().put("time", mp.time.coerceAtLeast(0) / 1000.0).put("duration", mp.length.coerceAtLeast(0) / 1000.0).put("playing", event.type == MediaPlayer.Event.Playing))
+                }
                 if (event.type == MediaPlayer.Event.EncounteredError) activity.runOnUiThread {
                     if (player !== mp) return@runOnUiThread
                     if (!softwareRetry) {

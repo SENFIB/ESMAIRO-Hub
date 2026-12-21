@@ -5,7 +5,7 @@ const read = p => readFileSync(new URL('../'+p, import.meta.url), 'utf8');
 test('Persian prayer names and accessible settings shortcuts are present', () => {
   const tools = read('renderer/tools.js'), app = read('renderer/app.js');
   assert.match(tools, /fa: \{ fajr: 'صبح', sunrise: 'طلوع خورشید'/);
-  assert.match(app, /!\['compass', 'qibla', 'pray'\]\.includes\(k\)/);
+  assert.doesNotMatch(app, /!\['compass', 'qibla', 'pray'\]\.includes\(k\)/);
   assert.match(app, /\['pray', 'compass', 'qibla'\]\.map/);
 });
 test('Android browser exposes image actions without giving pages a bridge', () => {

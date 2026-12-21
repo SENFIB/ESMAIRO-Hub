@@ -1414,7 +1414,7 @@ function customTabView(ct) {
       : h('div', { class: 'empty' }, '—');
     return h('div', {},
       h('div', { class: 'tool-back-bar' },
-        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); ctSubTool = null; render(); } }, (rtl ? '→ ' : '← ') + ct.name),
+        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); ctSubTool = null; render(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', ct.name),
         h('b', {}, t(tk))
       ),
       body
@@ -1812,9 +1812,9 @@ function stopEl(k) {
   const S = MP[k];
   if (IS_ANDROID && k === 'video' && S.native && api.inlineVideoStop) { document.documentElement.classList.remove('native-video-fullscreen'); api.inlineVideoFullscreen(false); api.inlineVideoStop(); S.native = false; S.duration = 0; S.nativeTime = 0; }
   if (k === 'video') { if (api.streamStop) api.streamStop().catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
-  else { if (S.transcode && api.streamStop) api.streamStop().catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
-  if (S.el) { try { S.el.pause(); S.el.removeAttribute('src'); S.el.load(); S.el.remove(); } catch {} }
-  S.el = null;
+  else { if (IS_ANDROID && api.musicSessionStop) api.musicSessionStop(); if (S.transcode && api.streamStop) api.streamStop().catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
+  const oldEl = S.el; S.el = null;
+  if (oldEl) { try { oldEl.pause(); oldEl.removeAttribute('src'); oldEl.load(); oldEl.remove(); } catch {} }
 }
 const toggleFs = () => { const w = $('#vw'); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); };
 
@@ -1856,12 +1856,13 @@ function attachMediaListeners(k, el) {
   on('timeupdate', () => {
     const n = Date.now();
     if (n - (S.uiTs || 0) >= 220) { S.uiTs = n; updUI(k); }
+    if (k === 'music' && IS_ANDROID && n - (S.nativeStateTs || 0) > 4000) { S.nativeStateTs = n; syncNativeMusic(); }
     if (n - (S.ts || 0) > 15000) { S.ts = n; savePos(k); }
     if (k === 'video' && S.extAudio && !el.paused && Math.abs(S.extAudio.currentTime - el.currentTime) > 0.35) {
       try { S.extAudio.currentTime = el.currentTime; } catch {}
     }
   });
-  on('pause', () => { S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause();
+  on('pause', () => { if (k === 'music') syncNativeMusic(); S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause();
     if (k === 'music' && activeToolKey() !== 'music') { const pp = document.getElementById('mp-pill'); if (pp) pp.remove(); } });
   on('play', () => {
     // Playing Video pauses Music (and vice versa) — never two media players at once!
@@ -1891,12 +1892,13 @@ function attachMediaListeners(k, el) {
     }
     updUI(k);
     updateMediaSession(k);
+    if (k === 'music') syncNativeMusic();
     if (k === 'video' && S.extAudio) { S.extAudio.currentTime = el.currentTime; S.extAudio.play().catch(() => {}); }
   });
   on('durationchange', () => updUI(k));
   on('ratechange', () => { S.rate = el.playbackRate; if (k === 'video' && S.extAudio) S.extAudio.playbackRate = el.playbackRate; updUI(k); });
   on('volumechange', () => { S.vol = el.volume; if (k === 'video' && S.extAudio) { S.extAudio.volume = el.volume; S.extAudio.muted = el.muted; } updUI(k); });
-  on('seeked', () => { if (k === 'video' && S.extAudio) { try { S.extAudio.currentTime = el.currentTime; } catch {} } updUI(k); });
+  on('seeked', () => { if (k === 'music') syncNativeMusic(); if (k === 'video' && S.extAudio) { try { S.extAudio.currentTime = el.currentTime; } catch {} } updUI(k); });
   on('error', () => {
     if (S.switching) return;
     const curFile = M.list[M.i];
@@ -1952,6 +1954,22 @@ function mediaStep(k, d) {
   else n = (Math.max(M.i, 0) + d + M.list.length) % M.list.length;
   playIdx(k, n);
 }
+function syncNativeMusic() {
+  if (!IS_ANDROID || !api.musicSessionUpdate) return;
+  const el = MP.music.el, M = D.media.music, cur = M && M.i >= 0 ? M.list[M.i] : null;
+  if (!el || !cur) return;
+  api.musicSessionUpdate(bn(cur), !el.paused, trueCur('music'), trueDur('music'));
+}
+window.__esmairoMusicAction = action => {
+  const el = MP.music.el; if (!el) return;
+  if (action === 'play') el.play().catch(() => {});
+  else if (action === 'pause') el.pause();
+  else if (action === 'next') mediaStep('music', 1);
+  else if (action === 'previous') mediaStep('music', -1);
+  else if (action === 'forward') seekTrue('music', trueCur('music') + 10);
+  else if (action === 'rewind') seekTrue('music', trueCur('music') - 10);
+  else if (action.startsWith('seek:')) { const value = Number(action.slice(5)); if (Number.isFinite(value)) seekTrue('music', value); }
+};
 function updateMediaSession(k) {
   try {
     if (!('mediaSession' in navigator)) return;
@@ -2071,7 +2089,7 @@ function playIdx(k, i) {
   if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
   if (IS_ANDROID && k === 'video' && typeof api.inlineVideoPlay === 'function') {
-    S.native = true;
+    S.native = true; S.nativePlaying = false;
     if (isShowing) render();
     api.inlineVideoPlay(fileUrl(p));
     requestAnimationFrame(() => positionInlineVideo());
@@ -2482,7 +2500,7 @@ function ctlBar(k) {
   const left = h('span', { id: id('left'), class: 'pill' }), end = h('span', { id: id('end'), class: 'pill' });
   const spd = h('button', { class: 'pillb', id: id('spd'), onclick: speedMenu }, locDigits((S.rate || 1) + '×'));
   const fsId = isV ? 'vw' : 'ap';
-  const playB = ib(ICO.play, toggle, 'big', id('play'), 'Space');
+  const playB = ib(((S.el && !S.el.paused) || (isV && S.native && S.nativePlaying)) ? ICO.pause : ICO.play, toggle, 'big', id('play'), 'Space');
   const fsB = ib(ICO.fs, () => toggleFsEl(fsId), '', null, 'F');
   const moonB = ib(ICO.moon, sleepMenu, '', null, 'Sleep');
   const shufB = ib(ICO.shuf, e => { S.shuf = !S.shuf; e.currentTarget.classList.toggle('on', !!S.shuf); }, S.shuf ? 'on' : '', id('shuf'), 'Shuffle');
@@ -3677,7 +3695,6 @@ function renderToolsGridCards() {
   const locked = !isLicensed();
   const qLo = (toolQ || '').trim().toLowerCase();
   const filtered = TOOLS_ITEMS.filter(([k, , cat]) =>
-    !['compass', 'qibla', 'pray'].includes(k) &&
     (toolCat === 'all' || cat === toolCat) &&
     (!qLo || t(k).toLowerCase().includes(qLo) || k.toLowerCase().includes(qLo))
   );
@@ -3969,6 +3986,7 @@ function render() {
   const vs = MP.video.el, was = vs && !vs.paused && !vs.ended;
   closeMenu(); document.body.classList.remove('mob-nav-open'); const rtl = D.s.lang !== 'en', root = document.documentElement;
   if (isHardLocked()) { renderHardLock(root); return; }
+  if (MP.music.el && MP.music.el.isConnected && $('#app').contains(MP.music.el)) document.body.appendChild(MP.music.el);
   const oldMain = $('#app main');
   const oldViewKey = oldMain && oldMain.dataset.viewKey;
   const oldScroll = oldMain ? oldMain.scrollTop : 0;
@@ -3982,7 +4000,7 @@ function render() {
   }
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => window.__esmairoHandleBack() }, (rtl ? '→ ' : '← ') + t('tools_back')),
+    h('button', { onclick: () => window.__esmairoHandleBack() }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
     h('b', {}, t(tab))
   ) : null;
   const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
