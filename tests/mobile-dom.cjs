@@ -32,7 +32,7 @@ function setup() {
   };
   w.eval(source);
   const ctx = { h: w.h, toast() {}, lang: 'en' };
-  return { w, ctx, main: w.document.querySelector('main'), resolveSend: value => resolveSend(value), sends: () => sends, close: () => dom.window.close() };
+  return { w, ctx, messages, main: w.document.querySelector('main'), resolveSend: value => resolveSend(value), sends: () => sends, close: () => dom.window.close() };
 }
 function clickText(root, text) {
   const button = [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text);
@@ -188,4 +188,31 @@ test('offline country/city picker and true-north Qibla dial use the selected coo
     assert.ok(stopped);
     await tick();
   } finally { x.close(); }
+});
+
+
+test('dialer searches contacts by name without hiding the keyboard', async () => {
+  const { w, ctx, main, close } = setup();
+  try {
+    main.replaceChildren(w.ESMAIRO_COMMS.renderPhone(ctx));
+    await tick(); await tick();
+    const search = main.querySelector('.cm-dial-search input'); search.focus();
+    input(w, search, 'Person 234');
+    assert.equal(w.document.activeElement, search);
+    assert.match(main.querySelector('.cm-list').textContent, /Person 234/);
+  } finally { close(); }
+});
+
+test('SIM filter applies inside a mixed-SIM conversation', async () => {
+  const { w, ctx, main, messages, close } = setup();
+  try {
+    messages.splice(0, messages.length,
+      {id:'a',threadId:'same',address:'123',body:'first SIM',date:2,type:1,sim:1},
+      {id:'b',threadId:'same',address:'123',body:'second SIM',date:1,type:1,sim:2});
+    main.replaceChildren(w.ESMAIRO_COMMS.renderSms(ctx));
+    await tick(); await tick();
+    clickText(main, 'SIM 1'); main.querySelector('.cm-list > .cm-msg').click();
+    const text = main.querySelector('.cm-msg-list').textContent;
+    assert.match(text, /first SIM/); assert.doesNotMatch(text, /second SIM/);
+  } finally { close(); }
 });

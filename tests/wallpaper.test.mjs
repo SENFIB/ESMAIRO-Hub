@@ -28,3 +28,12 @@ test('a failed refresh preserves the old image', async () => {
   assert.equal(await wp.refreshNow({D,api,isAndroid:true,save(){}},{ui:false}),false);
   assert.equal(D.look.wpCfg.imgUrl,'https://example.org/old.jpg');
 });
+test('phone prefers portrait images when both orientations are available', async () => {
+  const wp = setup(), D = cfg('cars'), urls = [];
+  const api = { json: async url => ({ data: url.includes('openverse') ? { results: [
+    { url: 'https://example.org/landscape.jpg', width: 1920, height: 1080 },
+    { url: 'https://example.org/portrait.jpg', width: 1080, height: 1920 }
+  ] } : {} }), cacheWallpaper: async url => { urls.push(url); return { ok:true, url:'https://appassets.androidplatform.net/cache.jpg', w:1080, h:1920 }; } };
+  assert.equal(await wp.refreshNow({D, api, isAndroid:true, save(){}, render(){}, toast(){}}, {ui:true}), true);
+  assert.match(urls[0], /portrait/);
+});

@@ -190,6 +190,7 @@ class HubWebActivity : AppCompatActivity() {
                 }
             }
             val nativeBrowser = browser
+            BrowserImageActions.install(this, nativeBrowser)
             fun button(label: String, click: () -> Unit) = Button(this).apply {
                 text = label; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
                 minHeight = 0; minimumHeight = 0; setPadding(10, 0, 10, 0); setOnClickListener { click() }

@@ -77,6 +77,7 @@ class BrowserActivity : AppCompatActivity() {
                 } else Toast.makeText(this@BrowserActivity, label("This download type is not supported", "این نوع دانلود پشتیبانی نمی‌شود", "نوع التنزيل غير مدعوم"), Toast.LENGTH_LONG).show()
             }
         }
+        BrowserImageActions.install(this, browser)
         root.addView(browser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

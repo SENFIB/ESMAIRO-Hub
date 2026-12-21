@@ -1193,8 +1193,6 @@ function launcherHero() {
     }
     const idx = Math.max(0, WPS.findIndex(x => x[0] === wpNow));
     D.look.wp = WPS[(idx + 1) % WPS.length][0];
-    if (D.look.wp === 'frost') D.s.theme = 'light';
-    else if (D.s.theme === 'light' && wpNow === 'frost') D.s.theme = 'dark';
     save(); applyLook(); render();
   };
   return h('div', { class: 'launch-hero' },
@@ -1651,6 +1649,7 @@ function settings() {
     launcherModeSec(),
     sec('🎨 ' + t('wp_title'), row('', h('button', { class: 'pr', onclick: () => { tab = 'look'; render(); } }, t('l_bg_open')))),
     sec(t('g_general'),
+      row(t('pray'), h('div', { class: 'row' }, ...['pray', 'compass', 'qibla'].map(k => h('button', { onclick: () => { tab = k; render(); } }, t(k))))),
       row(t('language'), sel([['en', 'English'], ['fa', 'فارسی'], ['ar', 'العربية']], S.lang, v => set('lang', v))),
       row(t('l_nav'), sel([['bottom', t('l_bottom')], ['top', t('l_top')], ['side', t('l_side')]], D.look.layout.nav || (IS_ANDROID ? 'bottom' : 'side'), v => { D.look.layout.nav = v; D.look._mobNavSet = 1; save(); render(); })),
       row(t('cal_sys'), sel([['auto', t('cal_auto')], ['persian', t('cal_persian')], ['islamic-umalqura', t('cal_hijri')], ['gregory', t('cal_greg')]], S.cal || 'auto', v => set('cal', v))),
@@ -1964,6 +1963,10 @@ function updateMediaSession(k) {
     navigator.mediaSession.setActionHandler('pause', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.pause(); });
     navigator.mediaSession.setActionHandler('previoustrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, -1); });
     navigator.mediaSession.setActionHandler('nexttrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, 1); });
+    const seekBy = delta => { const ak = activeMediaKey(); if (ak && MP[ak].el) seekTrue(ak, Math.max(0, trueCur(ak) + delta)); };
+    try { navigator.mediaSession.setActionHandler('seekbackward', e => seekBy(-(e.seekOffset || 10))); } catch {}
+    try { navigator.mediaSession.setActionHandler('seekforward', e => seekBy(e.seekOffset || 10)); } catch {}
+    try { navigator.mediaSession.setActionHandler('seekto', e => { const ak = activeMediaKey(); if (ak && Number.isFinite(e.seekTime)) seekTrue(ak, e.seekTime); }); } catch {}
   } catch {}
 }
 
@@ -3356,7 +3359,7 @@ const lum = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
 const fix6 = c => { c = (c || '').trim(); return /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map(x => x + x).join('') : /^#[0-9a-f]{6}$/i.test(c) ? c : '#888888'; };
 const cssv = k => fix6(getComputedStyle(document.documentElement).getPropertyValue('--' + k));
 function applyLook(vars) {
-  const L = D.look, r = document.documentElement, sc = [...SCHEMES, ...L.custom].find(x => x.id === L.scheme), v = vars || (D.s.theme !== 'auto' && sc && sc.ac ? sc : null);
+  const L = D.look, r = document.documentElement, sc = [...SCHEMES, ...L.custom].find(x => x.id === L.scheme), v = vars || (sc && sc.ac && Boolean(sc.dark) === (effThemeOf() === 'dark') ? sc : null);
   if (v) { CK.forEach(k => r.style.setProperty('--' + k, v[k])); r.dataset.t = (vars ? lum(v.bg) < .5 : v.dark) ? 'dark' : 'light'; } else CK.forEach(k => r.style.removeProperty('--' + k));
   r.style.setProperty('--actx', lum(cssv('ac')) > .62 ? '#111111' : '#ffffff');
   const g = L.layout; r.style.setProperty('--r', g.radius + 'px'); r.style.setProperty('--pa', (100 - g.glass * .45) + '%'); r.style.setProperty('--bl', (g.glass * .24) + 'px'); r.style.setProperty('--fz', g.font / 100); r.dataset.nav = g.nav; r.dataset.den = g.den; r.dataset.wp = L.wp || 'aurora'; if (window.ESMAIRO_WP) window.ESMAIRO_WP.apply(L, IS_ANDROID);
@@ -3374,7 +3377,7 @@ function lookView() {
   return h('div', { class: 'set' },
     window.ESMAIRO_WP ? window.ESMAIRO_WP.renderStudio({ h, D, save, api, isAndroid: IS_ANDROID, toast, render }) :
     h('section', { class: 'card' }, h('h3', {}, '🎨 ' + t('wp_title')), h('div', { class: 'wp-grid' }, WPS.map(([id, grad]) =>
-      h('button', { class: 'wp-card' + ((L.wp || 'aurora') === id ? ' on' : ''), onclick: () => { L.wp = id; if (id === 'frost') D.s.theme = 'light'; else if (D.s.theme === 'light') D.s.theme = 'dark'; save(); applyLook(); render(); } },
+      h('button', { class: 'wp-card' + ((L.wp || 'aurora') === id ? ' on' : ''), onclick: () => { L.wp = id; save(); applyLook(); render(); } },
         h('div', { class: 'wp-prev', style: `background:${grad}` }),
         t('wp_' + id)
       )
@@ -3674,6 +3677,7 @@ function renderToolsGridCards() {
   const locked = !isLicensed();
   const qLo = (toolQ || '').trim().toLowerCase();
   const filtered = TOOLS_ITEMS.filter(([k, , cat]) =>
+    !['compass', 'qibla', 'pray'].includes(k) &&
     (toolCat === 'all' || cat === toolCat) &&
     (!qLo || t(k).toLowerCase().includes(qLo) || k.toLowerCase().includes(qLo))
   );
@@ -3844,7 +3848,7 @@ function prayHeaderPill() {
     if (!nx) return null;
     const NAMES = {
       en: { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' },
-      fa: { fajr: 'فجر', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'مغرب', isha: 'عشاء' },
+      fa: { fajr: 'صبح', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'غروب', isha: 'شب' },
       ar: { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }
     };
     const nm = (NAMES[D.s.lang] || NAMES.en)[nx.key] || nx.key;

@@ -252,7 +252,7 @@
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap' });
     let phoneLimit = 100;
-    let subTab = 'dial', dialNum = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
+    let subTab = 'dial', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
     const callWithSim = (num, explicitSub) => {
       const sub = explicitSub != null ? explicitSub : (defCallSim >= 0 ? defCallSim : (sims[0] ? sims[0].subId : -1));
       if (window.api && window.api.placeCall) window.api.placeCall(num, sub);
@@ -314,9 +314,10 @@
         });
         const matchesBox = h('div', { class: 'cm-list', style: 'margin-top:10px;width:100%' });
         const drawMatches = () => {
-          const d = toEnDigits(dialNum).replace(/\D/g, '');
-          if (!d) { hitLbl.textContent = ''; matchesBox.replaceChildren(); return; }
-          const hits = contacts.filter(c => toEnDigits(c.number).replace(/\D/g, '').includes(d) || c.name.toLowerCase().includes(dialNum.toLowerCase())).slice(0, 5);
+          const q = (dialSearch || dialNum).trim().toLowerCase();
+          const d = toEnDigits(q).replace(/\D/g, '');
+          if (!q) { hitLbl.textContent = ''; matchesBox.replaceChildren(); return; }
+          const hits = contacts.filter(c => (d && toEnDigits(c.number || '').replace(/\D/g, '').includes(d)) || String(c.name || '').toLowerCase().includes(q)).slice(0, 10);
           hitLbl.textContent = hits[0] ? hits[0].name : '';
           matchesBox.replaceChildren(...hits.map(c => h('div', { class: 'cm-card', onclick: () => { dialNum = c.number; disp.value = dialNum; hitLbl.textContent = c.name; } },
             h('div', { class: 'cm-av', style: `background:${avColor(c.name)}` }, (c.name || '?')[0].toUpperCase()),
@@ -326,6 +327,7 @@
         };
         const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
         body = h('div', {},
+          h('div', { class: 'cm-bar cm-dial-search' }, h('input', { type: 'search', dir: 'auto', placeholder: tr(lang, 'search'), value: dialSearch, oninput: e => { dialSearch = e.target.value; drawMatches(); } })),
           h('div', { class: 'cm-dial-shell', dir: 'ltr' },
             sims.length > 1 ? h('div', { class: 'cm-sim-bar' },
               h('button', { class: 'cm-sim-pill' + (defCallSim === -1 ? ' on' : ''), onclick: () => { defCallSim = -1; setLs(LS_CALL_SIM, -1); draw(); } }, lang === 'fa' ? 'انتخاب موقع تماس' : 'Both SIMs'),
@@ -334,7 +336,7 @@
             h('div', { class: 'cm-dial-screen', dir: 'ltr' }, hitLbl, disp),
             h('div', { class: 'cm-dial-grid', dir: 'ltr' }, keys.map(([k, sub]) => h('button', {
               class: 'cm-key',
-              onclick: () => { dialNum += k; disp.value = dialNum; drawMatches(); },
+              onclick: () => { dialSearch = ''; const field = root.querySelector('.cm-dial-search input'); if (field) field.value = ''; dialNum += k; disp.value = dialNum; drawMatches(); },
               oncontextmenu: k === '0' ? e => { e.preventDefault(); dialNum += '+'; disp.value = dialNum; drawMatches(); } : null
             }, k, sub ? h('small', {}, sub) : null))),
             h('div', { class: 'cm-dial-foot', dir: 'ltr' },
@@ -611,7 +613,7 @@
           h('button', { onclick: () => { pendingDel = null; draw(); } }, '✕')
         )
       ) : null;
-      const permBanner = isAndroid() && loaded && (!perms.sms || !perms.sendSms || !perms.phoneState) ? h('div', { class: 'cm-perm' },
+      const permBanner = isAndroid() && loaded && (!perms.sms || !perms.sendSms || !perms.phoneState || !perms.contacts) ? h('div', { class: 'cm-perm' },
         h('span', {}, tr(lang, 'perm_sms_desc')),
         h('div', { class: 'cm-perm-row' },
           h('button', { class: 'pr', onclick: async () => { perms = await window.api.requestCommsPerm('sms'); await loadAll(); } }, '🔓 ' + tr(lang, 'grant_perm')),
@@ -664,7 +666,7 @@
           )
         );
       } else if (activeThread) {
-        const msgs = smsAll.filter(m => String(m.threadId || m.address) === activeThread).sort((a, b) => a.date - b.date);
+        const msgs = smsAll.filter(m => String(m.threadId || m.address) === activeThread && (smsFilter === -2 || simOf(m) === smsFilter)).sort((a, b) => a.date - b.date);
         const peerAddr = msgs[0] ? msgs[0].address : activeThread;
         const threadKey = activeThread;
         const msgIn = h('input', { type: 'text', dir: 'auto', placeholder: tr(lang, 'msg_ph'), value: threadDrafts.get(threadKey) || '', oninput: e => { threadDrafts.set(threadKey, e.target.value); } });

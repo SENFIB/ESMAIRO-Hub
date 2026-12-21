@@ -238,23 +238,23 @@
       fetchJsonSafe(api, url).then(finish, () => finish(null));
     });
     const seed = Math.random().toString(36).slice(2, 8);
-    const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&atleast=720x720&sorting=random&seed=${seed}`;
-    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false`;
+    const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&atleast=720x720&ratios=${orient === 'portrait' ? '9x16' : '16x9'}&sorting=random&seed=${seed}`;
+    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false&aspect_ratio=${ratio}`;
     const commons = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q.split(/\s+/)[0] + ' filetype:bitmap')}&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
     const [wj, oj, cj] = await Promise.all([bounded(wall), bounded(open), bounded(commons)]);
     const out = [];
     for (const p of (wj && Array.isArray(wj.data) ? wj.data : []).slice(0, 6)) {
-      if (p && /^https?:\/\//i.test(p.path || '')) out.push({ url: p.path, src: 'Wallhaven', res: p.resolution || `${w}x${h}` });
+      if (p && /^https?:\/\//i.test(p.path || '')) out.push({ url: p.path, src: 'Wallhaven', width: p.dimension_x, height: p.dimension_y, res: p.resolution || `${w}x${h}` });
     }
     for (const p of (oj && Array.isArray(oj.results) ? oj.results : [])) {
       if (p && /^https?:\/\//i.test(p.url || ''))
-        out.push({ url: p.url, src: 'Openverse', res: p.width && p.height ? `${p.width}x${p.height}` : ratio });
+        out.push({ url: p.url, src: 'Openverse', width: p.width, height: p.height, res: p.width && p.height ? `${p.width}x${p.height}` : ratio });
     }
     const pages = cj && cj.query && cj.query.pages ? Object.values(cj.query.pages) : [];
     for (const p of pages) {
       const ii = p && Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
       const url = ii && (ii.thumburl || ii.url);
-      if (typeof url === 'string' && /^https?:\/\//i.test(url) && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) out.push({ url, src: 'Wikimedia', res: ii.width && ii.height ? `${ii.width}x${ii.height}` : ratio });
+      if (typeof url === 'string' && /^https?:\/\//i.test(url) && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) out.push({ url, src: 'Wikimedia', width: ii.width, height: ii.height, res: ii.width && ii.height ? `${ii.width}x${ii.height}` : ratio });
     }
     if (q) out.push({ url: `https://loremflickr.com/${w}/${h}/${encodeURIComponent(q.split(/\s+/).slice(0, 3).join(','))}?lock=${Date.now()}`, src: 'Flickr', res: `${w}x${h}` });
     return out;
@@ -299,7 +299,8 @@
       unique.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)));
       const candidates = [];
       for (const src of ['Wallhaven', 'Openverse', 'Wikimedia', 'Flickr']) candidates.push(...unique.filter(x => x.src === src).slice(0, 4));
-      candidates.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)));
+      const wrongOrientation = x => x.width && x.height ? Number(orient === 'portrait' ? x.width > x.height : x.height > x.width) : 0;
+      candidates.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)) || wrongOrientation(a) - wrongOrientation(b));
       let success = null;
       for (const cand of candidates) {
         if (isAndroid && api && typeof api.cacheWallpaper === 'function') {

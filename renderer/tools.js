@@ -344,7 +344,7 @@
   const DESC = {
     compass: ['Digital compass with live heading, smooth rotating rose and calibration hints (works on phones with sensors).', 'قطب‌نما دیجیتال با زندهٔ جهت‌نما، گردش نرم رز و راهنمای کالیبراسیون (روی گوشی‌های مجهز به سنسور).', 'بوصلة رقمية مع اتجاه مباشر ووردة دوارة وإرشادات معايرة.'],
     qibla: ['Find the Qibla direction from your location: live compass needle toward the Kaaba plus distance in km.', 'جهت قبله را از موقعیت خود پیدا کنید: عقربهٔ زنده به سمت کعبه به‌همراه فاصله تا مکه بر حسب کیلومتر.', 'تحديد اتجاه القبلة من موقعك مع سهم مباشر و المسافة إلى مكة بالكيلومتر.'],
-    pray: ['Prayer times (Fajr → Isha) with offline astronomical calculation, country/province/city picker, GPS, method & Asr madhhab selection, next-prayer banner and a header widget.', 'اوقات نماز (فجر تا عشاء) با محاسبهٔ نجومی آفلاین، انتخاب کشور/استان/شهر، GPS، انتخاب روش محاسبه و مذهب (شافعی/حنفی)، بنر نماز بعدی و نمایش در هدر.', 'مواقيت الصلاة (الفجر → العشاء) بحساب فلكي دون اتصال، واختيار الدولة/المدينة/المدينة، GPS، طريقة الحساب والمذهب، وعرض الصلاة القادمة في الرأس.'],
+    pray: ['Prayer times (Fajr → Isha) with offline astronomical calculation, country/province/city picker, GPS, method & Asr madhhab selection, next-prayer banner and a header widget.', 'اوقات نماز (صبح تا شب) با محاسبهٔ نجومی آفلاین، انتخاب کشور/استان/شهر، GPS، انتخاب روش محاسبه و مذهب (شافعی/حنفی)، بنر نماز بعدی و نمایش در هدر.', 'مواقيت الصلاة (الفجر → العشاء) بحساب فلكي دون اتصال، واختيار الدولة/المدينة/المدينة، GPS، طريقة الحساب والمذهب، وعرض الصلاة القادمة في الرأس.'],
     alarms: ['Create event reminders (e.g. birthdays) with lead time (days/weeks/months early), 3 alert levels (toast, persistent banner, full-screen cover) and built-in or custom sounds.', 'یادآور رویداد (مثل تولد) با هشدار زودهنگام (روز/هفته/ماه قبل)، ۳ سطح هشدار (ساده، بنر بالا، تمام‌صفحه) و انتخاب آهنگ پیش‌فرض یا فایل دلخواه.', 'منبهات وتذكيرات مسبقة مع ٣ مستويات تنبيه وأصوات مدمجة أو ملفات صوتية خاصة.'],
     calc: ['Pro scientific calculator with DEG/RAD, memory (MC/MR/M+/M-), ANS, constants (π, e, φ), live preview & clickable history tape.', 'ماشین‌حساب علمی حرفه‌ای با حالت DEG/RAD، حافظه (MC/MR/M+/M-)، مقدار ANS، ثابت‌های π/e/φ، پیش‌نمایش زنده و تاریخچهٔ قابل کلیک.', 'آلة حاسبة علمية احترافية مع الذاكرة والسجل والتقييم المباشر.'],
     units: ['Instant localized converter for Length, Weight, Data, Speed, Area, Volume, Time, Pressure, Energy & Temperature.', 'تبدیل سریع و کاملاً فارسی/انگلیسی/عربی واحدهای طول، وزن، حجم داده، سرعت، مساحت، حجم، زمان، فشار، انرژی و دما.', 'تحويل فوري لوحدات الطول والوزن والبيانات والسرعة والمساحة والحرارة.'],
@@ -468,7 +468,7 @@
   const PRAY_KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
   const PRAY_NAMES = {
     en: { fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' },
-    fa: { fajr: 'فجر', sunrise: 'شروق', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'مغرب', isha: 'عشاء' },
+    fa: { fajr: 'صبح', sunrise: 'طلوع خورشید', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'غروب', isha: 'شب' },
     ar: { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }
   };
   const jdFrom = (y, m, d) => {

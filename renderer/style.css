@@ -1219,3 +1219,9 @@ html.is-android.native-video-fullscreen #vw .native-video-surface{min-height:0;a
   html.is-android header .lic-pill{padding-inline:5px}
   html.is-android header .lang-pill{padding-inline:5px;flex:none}
 }
+
+/* Keep the media controls visually consistent on Android while retaining large touch targets. */
+html.is-android .ctl.vc .rb, html.is-android .ctl.mc .rb { background: transparent; border: 0; }
+html.is-android .ctl.vc .rb.big, html.is-android .ctl.mc .rb.big { background: var(--ac); color: var(--actx); }
+html.is-android .ctl.vc .rb.on, html.is-android .ctl.mc .rb.on { background: color-mix(in srgb,var(--ac) 22%,transparent); color: var(--ac); }
+html.is-android .ctl.vc .pillb { border-radius: 999px; background: transparent; }

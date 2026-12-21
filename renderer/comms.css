@@ -90,3 +90,7 @@
   .cm-acts{gap:3px}
   .cm-msg{max-width:100%}
 }
+
+.cm-dial-search{max-width:348px;margin:0 auto 10px;width:100%;box-sizing:border-box}
+.cm-dial-search input{width:100%;min-height:44px;border-radius:12px}
+@media (max-width:600px){.cm-bar{gap:8px}.cm-bar input[type=search]{flex-basis:100%;min-height:44px}.cm-card{min-height:56px}.cm-tabs{max-width:100%;overflow-x:auto;scrollbar-width:thin}.cm-tab{white-space:nowrap}}
