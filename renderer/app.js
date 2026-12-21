@@ -1250,6 +1250,30 @@ function launcherModeSec() {
     )
   );
 }
+// A real, compact overview of the existing notes and tasks, never sample data.
+function dashboardOverview() {
+  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const read = key => { try { const value = JSON.parse(localStorage.getItem('eh_tool_' + key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } };
+  const tasks = read('todos'), notes = read('notes').sort((a, b) => (b.at || 0) - (a.at || 0));
+  const query = h('input', { type: 'search', placeholder: L('Search the web or enter an address', 'جستجو در وب یا وارد کردن نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label': t('search') });
+  const search = () => { const u = toUrl(query.value); if (u) openWeb(u); };
+  query.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+  const box = (title, key, content) => h('section', { class: 'dash-glance' },
+    h('div', { class: 'dash-glance-head' }, h('b', {}, title), h('button', { title: t('add'), 'aria-label': title, onclick: () => openTool(key) }, '↗')),
+    content.length ? content : h('p', { class: 'dash-empty' }, L('Nothing here yet', 'هنوز موردی ثبت نشده', 'لا توجد عناصر بعد')));
+  return h('div', { class: 'dashboard-stage' },
+    h('div', { class: 'dash-center' },
+      h('div', { id: 'dashboard-clock', class: 'dashboard-clock', dir: 'ltr' }),
+      h('div', { id: 'dashboard-date', class: 'dashboard-date' }),
+      h('div', { class: 'dashboard-search' }, uiEl('browser'), query, h('button', { onclick: search, 'aria-label': t('search') }, '⌕')),
+      h('div', { class: 'dash-heading' }, h('span', {}, L('YOUR WORKSPACE', 'فضای کار شما', 'مساحة عملك')), h('b', {}, L('Everything, within reach.', 'همه‌چیز، در دسترس شما', 'كل شيء في متناولك')))
+    ),
+    h('div', { class: 'dash-overview' },
+      box(L('Today’s tasks', 'کارهای شما', 'مهامك'), 'todo', tasks.slice(0, 4).map(x => h('button', { class: 'dash-list-item', onclick: () => openTool('todo') }, h('span', { class: 'dash-check' + (x.done ? ' done' : '') }, x.done ? '✓' : ''), h('span', {}, x.t || '—')))),
+      box(L('Recent notes', 'یادداشت‌های اخیر', 'الملاحظات الأخيرة'), 'notes', notes.slice(0, 4).map(x => h('button', { class: 'dash-list-item', onclick: () => openTool('notes') }, h('span', { class: 'dash-note-icon' }, '▤'), h('span', {}, x.title || L('Untitled', 'بدون عنوان', 'بدون عنوان')))))
+    )
+  );
+}
 function dashboardShortcuts() {
   const entries = [
     ['browser', 'browser'], ['explorer', 'folderSm'], ['music', 'music'],
@@ -1275,7 +1299,7 @@ function home() {
     ),
     h('button', { class: 'pr', onclick: () => showLicenseModal(t('lic_free_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
   ) : null;
-  return h('div', { class: 'dashboard' }, launcherHero(), dashboardShortcuts(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
+  return h('div', { class: 'dashboard' }, dashboardOverview(), dashboardShortcuts(), launcherHero(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
     h('button', { onclick: async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, uiEl('tools'), ' ' + t('newgroup')),
     h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
     h('button', { onclick: resetLayout }, t('resetlayout'))), cols);
@@ -1708,6 +1732,9 @@ function tickClock() {
   const e = $('#clk'); if (!e || document.hidden) return; const z = tzv(), d = new Date();
   const time = fmtc({ hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }, z).format(d);
   const date = fmtc({ dateStyle: 'full' }, z).format(d) + (z ? ' · ' + z : '');
+  const heroTime = $('#dashboard-clock'), heroDate = $('#dashboard-date');
+  if (heroTime) heroTime.textContent = fmtc({ hour:'2-digit', minute:'2-digit', hourCycle:'h23' }, z).format(d);
+  if (heroDate) heroDate.textContent = date;
   if (!e.firstChild) e.replaceChildren(h('b', {}, time), h('span', {}, date));
   else { if (e.firstChild.textContent !== time) e.firstChild.textContent = time; if (e.lastChild.textContent !== date) e.lastChild.textContent = date; }
 }
@@ -2992,7 +3019,22 @@ function openExplorer(p) {
 function explorerView() {
   if (IS_ANDROID) return h('div', { class: 'card explorer-mobile' }, h('h3', {}, t('explorer')), h('button', { class: 'pr', onclick: () => api.pick('folder') }, t('mp_folder')));
   if (!EXPLORER.loaded) { EXPLORER.loaded = true; setTimeout(() => fsGo(EXPLORER, EXPLORER.fs.path, false), 0); }
-  return h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, fsView(EXPLORER));
+  return h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, explorerContent(EXPLORER));
+}
+function explorerContent(c) {
+  const f = c.fs;
+  const item = (icon, name, path) => h('button', { class: 'explorer-side-item' + (f.path === path ? ' on' : ''), title: path || t('sys_thispc'), onclick: () => fsGo(c, path) }, h('span', {}, icon), h('span', {}, name));
+  return h('div', { class: 'explorer-layout' },
+    h('aside', { class: 'explorer-side' },
+      h('h3', {}, t('explorer')),
+      item('▣', t('sys_thispc'), ''),
+      f.known.length ? h('small', {}, t('ex_quick')) : null,
+      f.known.map(([name, path]) => item('▱', name || path, path)),
+      f.drives.length ? h('small', {}, t('sys_thispc')) : null,
+      f.drives.map(d => item('◫', d.p, d.p))
+    ),
+    h('div', { class: 'explorer-content' }, fsView(c))
+  );
 }
 function initBr() {
   const s = D.b.sess || []; if (D.b.cols !== 2) D.b.cols = 1;
@@ -3029,7 +3071,7 @@ async function fsGo(c, p, push = true) {
   f.path = p; f.err = '';
   if (!p) { const drives = await api.fsDrives(), known = await api.fsKnown(); if (request !== c.fsRequest) return; f.drives = drives; f.known = known; f.items = []; }
   else { const r = await api.fsList(p); if (request !== c.fsRequest) return; if (r.error) { f.err = r.error; f.items = []; } else f.items = r.items.sort((a, b) => (b.d - a.d) || a.n.localeCompare(b.n, undefined, { numeric: true })); }
-  c.title = p ? (p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p) : t('sys_thispc'); c.fsv++; if (c === EXPLORER) { const host = $('#explorer-shell'); if (host) host.replaceChildren(fsView(c)); } else { paintBr(); syncSess(); }
+  c.title = p ? (p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p) : t('sys_thispc'); c.fsv++; if (c === EXPLORER) { const host = $('#explorer-shell'); if (host) host.replaceChildren(explorerContent(c)); } else { paintBr(); syncSess(); }
 }
 function openFsFile(p) {
   const lo = p.toLowerCase();

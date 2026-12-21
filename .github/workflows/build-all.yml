@@ -27,6 +27,8 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/mobile-dom.cjs
       - name: Test license creation controls
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/admin-license-dom.cjs
+      - name: Test workspace navigation
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/workspace-dom.cjs
       - name: Test phone UI in Chrome touch emulation
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" CHROME_PATH="$(command -v google-chrome)" node tests/mobile-browser.cjs
 

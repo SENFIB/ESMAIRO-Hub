@@ -199,7 +199,7 @@
       }
       if (dim) {
         const alpha = Math.max(0, Math.min(0.88, c.dim / 100));
-        dim.style.background = `rgba(3,7,18,${alpha.toFixed(2)})`;
+        dim.style.background = root.dataset.t === 'light' ? `rgba(248,251,255,${Math.min(0.65, alpha).toFixed(2)})` : `rgba(3,7,18,${alpha.toFixed(2)})`;
         dim.style.display = 'block';
       }
     } else {

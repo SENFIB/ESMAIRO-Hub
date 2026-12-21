@@ -8,6 +8,8 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 test('dashboard opens a separate desktop file manager and preserves browser tabs', async () => {
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
   const w = dom.window;
+  w.localStorage.setItem('eh_tool_todos', JSON.stringify([{t:'Finish project',done:false}]));
+  w.localStorage.setItem('eh_tool_notes', JSON.stringify([{title:'My real note',at:10}]));
   w.matchMedia = () => ({ matches:false, addListener(){}, removeListener(){} });
   w.api = new Proxy({
     boot: async () => ({ pop:[], license:{licensed:true}, appVersion:'2.17.0' }), load: async () => null,
@@ -24,6 +26,9 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     }
     await tick(); await tick();
     assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 7);
+    assert.match(w.document.querySelector('#dashboard-clock').textContent, /\d/);
+    assert.match(w.document.querySelector('.dashboard-stage').textContent, /Finish project/);
+    assert.match(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
     w.__esmairoOpenTab('browser'); await tick();
     const originalTabs = w.__workspaceTest.BR.tabs.length;
     w.__workspaceTest.openExplorer(); await tick(); await tick();

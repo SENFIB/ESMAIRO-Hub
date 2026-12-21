@@ -29,6 +29,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowInsetsControllerCompat
 import android.webkit.MimeTypeMap
 import java.io.File
 
@@ -50,18 +51,23 @@ class DownloadManagerActivity : AppCompatActivity() {
     private fun lang() = LicenseStore.loadLang(this)
     private fun L(en: String, fa: String, ar: String) = when (lang()) { "fa" -> fa; "ar" -> ar; else -> en }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private val isDark: Boolean get() = getSharedPreferences("hub_appearance", MODE_PRIVATE).getBoolean("dark", true)
+    private fun textColor() = Color.parseColor(if (isDark) "#F1F5F9" else "#182C40")
+    private fun mutedColor() = Color.parseColor(if (isDark) "#94A3B8" else "#536A7D")
+    private fun surfaceColor() = Color.parseColor(if (isDark) "#111B33" else "#FFFFFF")
+    private fun borderColor() = Color.parseColor(if (isDark) "#1F3358" else "#D9E5EF")
     private fun polish(view: View) {
         if (view is Button) {
             view.isAllCaps = false
             view.minWidth = 0
             view.minimumWidth = 0
             view.minHeight = dp(44)
-            view.setTextColor(Color.WHITE)
+            view.setTextColor(textColor())
             view.setPadding(dp(12), dp(5), dp(12), dp(5))
             view.background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1B3154"))
+                setColor(Color.parseColor(if (isDark) "#1B3154" else "#EAF2F9"))
                 cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.parseColor("#355783"))
+                setStroke(dp(1), borderColor())
             }
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) polish(view.getChildAt(i))
@@ -82,11 +88,18 @@ class DownloadManagerActivity : AppCompatActivity() {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
         }
         cfg = DownloadScheduler.loadCfg(this)
+        val windowColor = Color.parseColor(if (isDark) "#0B1120" else "#F2F7FB")
+        window.statusBarColor = windowColor
+        window.navigationBarColor = windowColor
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isDark
+            isAppearanceLightNavigationBars = !isDark
+        }
         window.decorView.layoutDirection = if (lang() == "en") View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B1120"))
+            setBackgroundColor(Color.parseColor(if (isDark) "#0B1120" else "#F2F7FB"))
             setPadding(dp(14), dp(14), dp(14), dp(24))
         }
 
@@ -99,14 +112,14 @@ class DownloadManagerActivity : AppCompatActivity() {
         val title = TextView(this).apply {
             text = L("Downloads & Scheduler", "دانلود منیجر و زمان‌بندی", "التنزيلات والجدولة")
             textSize = 19f
-            setTextColor(Color.WHITE)
+            setTextColor(textColor())
             setPadding(dp(10), 0, dp(10), 0)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val addBtn = Button(this).apply {
             text = "+ " + L("Add URL", "افزودن لینک", "إضافة رابط")
             setBackgroundColor(Color.parseColor("#2563EB"))
-            setTextColor(Color.WHITE)
+            setTextColor(textColor())
             setOnClickListener { showAddDialog() }
         }
         head.addView(backBtn); head.addView(title); head.addView(addBtn)
@@ -117,9 +130,9 @@ class DownloadManagerActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(14))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#111B33"))
+                setColor(surfaceColor())
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.parseColor("#1F3358"))
+                setStroke(dp(1), borderColor())
             }
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(12)
@@ -127,11 +140,11 @@ class DownloadManagerActivity : AppCompatActivity() {
         }
         val sTitle = TextView(this).apply {
             text = L("Night / Window Schedule", "زمان‌بندی خودکار دانلود (مثلاً ۲ شب تا ۷ صبح)", "جدولة التنزيل التلقائي")
-            textSize = 15f; setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 15f; setTextColor(Color.parseColor(if (isDark) "#38BDF8" else "#1D6F9A"))
         }
         schedSwitch = Switch(this).apply {
             text = L("Enable schedule window", "فعال‌سازی زمان‌بندی", "تفعيل الجدولة")
-            setTextColor(Color.WHITE)
+            setTextColor(textColor())
             isChecked = cfg.schedOn
             setOnCheckedChangeListener { _, checked ->
                 cfg = cfg.copy(schedOn = checked); DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg)
@@ -171,22 +184,22 @@ class DownloadManagerActivity : AppCompatActivity() {
 
         val netLbl = TextView(this).apply {
             text = L("Preferred Network", "نوع اینترنت موردنظر", "الشبكة المفضلة")
-            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13f
+            setTextColor(mutedColor()); textSize = 13f
         }
         netGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val rAny = RadioButton(this).apply { id = 1; text = L("Any", "هر دو", "أي شبكة"); setTextColor(Color.WHITE); isChecked = cfg.netMode == "any" }
-        val rWifi = RadioButton(this).apply { id = 2; text = L("Wi-Fi", "وای‌فای", "واي فاي"); setTextColor(Color.WHITE); isChecked = cfg.netMode == "wifi" }
-        val rCell = RadioButton(this).apply { id = 3; text = L("Mobile Data", "دیتای سیم‌کارت", "بيانات الجوال"); setTextColor(Color.WHITE); isChecked = cfg.netMode == "mobile" }
+        val rAny = RadioButton(this).apply { id = 1; text = L("Any", "هر دو", "أي شبكة"); setTextColor(textColor()); isChecked = cfg.netMode == "any" }
+        val rWifi = RadioButton(this).apply { id = 2; text = L("Wi-Fi", "وای‌فای", "واي فاي"); setTextColor(textColor()); isChecked = cfg.netMode == "wifi" }
+        val rCell = RadioButton(this).apply { id = 3; text = L("Mobile Data", "دیتای سیم‌کارت", "بيانات الجوال"); setTextColor(textColor()); isChecked = cfg.netMode == "mobile" }
         netGroup.addView(rAny); netGroup.addView(rWifi); netGroup.addView(rCell)
 
         val simLbl = TextView(this).apply {
             text = L("SIM Card Slot (for Mobile Data)", "انتخاب سیم‌کارت (برای دیتای موبایل)", "شريحة البيانات")
-            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13f; setPadding(0, dp(6), 0, 0)
+            setTextColor(mutedColor()); textSize = 13f; setPadding(0, dp(6), 0, 0)
         }
         simGroup = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val sAuto = RadioButton(this).apply { id = 10; text = L("Auto", "خودکار", "تلقائي"); setTextColor(Color.WHITE); isChecked = cfg.simSlot == 0 }
-        val s1 = RadioButton(this).apply { id = 11; text = DownloadScheduler.getSimLabel(this@DownloadManagerActivity, 1); setTextColor(Color.WHITE); isChecked = cfg.simSlot == 1 }
-        val s2 = RadioButton(this).apply { id = 12; text = DownloadScheduler.getSimLabel(this@DownloadManagerActivity, 2); setTextColor(Color.WHITE); isChecked = cfg.simSlot == 2 }
+        val sAuto = RadioButton(this).apply { id = 10; text = L("Auto", "خودکار", "تلقائي"); setTextColor(textColor()); isChecked = cfg.simSlot == 0 }
+        val s1 = RadioButton(this).apply { id = 11; text = DownloadScheduler.getSimLabel(this@DownloadManagerActivity, 1); setTextColor(textColor()); isChecked = cfg.simSlot == 1 }
+        val s2 = RadioButton(this).apply { id = 12; text = DownloadScheduler.getSimLabel(this@DownloadManagerActivity, 2); setTextColor(textColor()); isChecked = cfg.simSlot == 2 }
         simGroup.addView(sAuto); simGroup.addView(s1); simGroup.addView(s2)
 
         netGroup.setOnCheckedChangeListener { _, id ->
@@ -205,7 +218,7 @@ class DownloadManagerActivity : AppCompatActivity() {
 
         autoPauseSwitch = Switch(this).apply {
             text = L("Auto-pause at end time", "توقف خودکار در ساعت پایان", "إيقاف تلقائي عند الانتهاء")
-            setTextColor(Color.WHITE)
+            setTextColor(textColor())
             isChecked = cfg.autoPause
             setOnCheckedChangeListener { _, checked -> cfg = cfg.copy(autoPause = checked); DownloadScheduler.saveCfg(this@DownloadManagerActivity, cfg) }
         }
@@ -216,7 +229,7 @@ class DownloadManagerActivity : AppCompatActivity() {
                 "توجه: در اندروید ۱۰ به بالا، سیستم‌عامل اجازه روشن کردن مخفیانهٔ وای‌فای/دیتا یا تغییر سیم‌کارت دیتا را به برنامه‌ها نمی‌دهد. سر ساعت تنظیم‌شده اگر اینترنت انتخاب‌شده روشن باشد دانلود خودکار شروع می‌شود، و اگر خاموش باشد اعلان فوری همراه با میانبر یک‌لمسی برای روشن کردن ارسال می‌گردد.",
                 "ملاحظة: يمنع أندرويد 10+ التطبيقات من تشغيل Wi-Fi أو تبديل شريحة البيانات تلقائياً في الخلفية. عند بدء الجدول، يبدأ التنزيل تلقائياً إذا كانت الشبكة المطلوبة مفعلة، وإلا يرسل إشعاراً فورياً مع اختصار سريع."
             )
-            textSize = 11.5f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(6), 0, dp(6))
+            textSize = 11.5f; setTextColor(mutedColor()); setPadding(0, dp(6), 0, dp(6))
         }
 
         val panelRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -266,7 +279,7 @@ class DownloadManagerActivity : AppCompatActivity() {
         val queueTitle = TextView(this).apply {
             text = L("Download queue", "صف دانلودها", "قائمة التنزيلات")
             textSize = 18f
-            setTextColor(Color.WHITE)
+            setTextColor(textColor())
             setPadding(dp(2), dp(14), dp(2), dp(10))
         }
         root.addView(queueTitle)
@@ -319,7 +332,7 @@ class DownloadManagerActivity : AppCompatActivity() {
         if (list.isEmpty()) {
             jobsBox.addView(TextView(this).apply {
                 text = L("No downloads yet. Tap + Add URL.", "هنوز دانلودی اضافه نشده است.", "لا توجد تنزيلات بعد.")
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(mutedColor())
                 gravity = Gravity.CENTER
                 setPadding(dp(16), dp(24), dp(16), dp(24))
             })
@@ -330,21 +343,21 @@ class DownloadManagerActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#111B33"))
+                    setColor(surfaceColor())
                     cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), Color.parseColor("#1E293B"))
+                    setStroke(dp(1), borderColor())
                 }
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(8)
                 }
             }
-            row.addView(TextView(this).apply { text = j.name; setTextColor(Color.WHITE); textSize = 13.5f; maxLines = 1 })
+            row.addView(TextView(this).apply { text = j.name; setTextColor(textColor()); textSize = 13.5f; maxLines = 1 })
             val pct = if (j.total > 0) ((j.got * 100) / j.total).toInt().coerceIn(0, 100) else if (j.status == "done") 100 else 0
             row.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct })
             val meta = "${fmtBytes(j.got)} / ${if (j.total > 0) fmtBytes(j.total) else "?"} · $pct% · ${j.status}" +
                 (if (j.speedBps > 0) " · ${fmtBytes(j.speedBps)}/s" else "") +
                 (if (j.error.isNotBlank()) " · ${j.error}" else "")
-            row.addView(TextView(this).apply { text = meta; setTextColor(Color.parseColor("#94A3B8")); textSize = 11.5f })
+            row.addView(TextView(this).apply { text = meta; setTextColor(mutedColor()); textSize = 11.5f })
             val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             if (j.status == "downloading" || j.status == "queued") {
                 btns.addView(Button(this).apply { text = "⏸"; setOnClickListener { DownloadScheduler.pauseJob(this@DownloadManagerActivity, j.id) } })

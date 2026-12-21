@@ -62,6 +62,25 @@ const path = require('node:path');
  }
  await shell.evaluate(()=>window.__esmairoOpenTab('settings'));
  await shell.locator('#app main .set').waitFor();
+ // Test the actual computed Android surfaces, including photo wallpaper mode.
+ for (const theme of ['light','dark','light']) {
+   await shell.evaluate(theme => {
+     const select = [...document.querySelectorAll('main select')].find(x => [...x.options].some(o => o.value === 'system') && [...x.options].some(o => o.value === 'light'));
+     if (!select) throw Error('theme selector missing');
+     select.value = theme; select.dispatchEvent(new Event('change', {bubbles:true}));
+     document.documentElement.classList.add('has-photo-wp');
+   }, theme);
+   const colors = await shell.evaluate(() => {
+     const rgb = el => (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || []).slice(0,3).map(Number);
+     return {theme:document.documentElement.dataset.t, card:rgb(document.querySelector('main .card')), header:rgb(document.querySelector('header'))};
+   });
+   if (colors.theme !== theme) throw Error('theme was not applied: '+JSON.stringify(colors));
+   for (const key of ['card','header']) {
+     const average = colors[key].reduce((a,b)=>a+b,0)/3;
+     if (theme === 'light' ? average < 190 : average > 100) throw Error('incorrect '+theme+' '+key+' surface: '+JSON.stringify(colors));
+   }
+ }
+ await shell.evaluate(() => document.documentElement.classList.remove('has-photo-wp'));
  const before = await shell.evaluate(()=>{const m=document.querySelector('#app main');m.scrollTop=180;return m.scrollTop});
  if (before < 1) throw Error('settings not scrollable on phone');
  await shell.evaluate(()=>window.brandingCallback({en:'Test',fa:'تست',ar:'اختبار'}));

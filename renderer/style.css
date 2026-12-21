@@ -119,10 +119,10 @@ body{font:calc(14px*var(--fz)) -apple-system,BlinkMacSystemFont,'SF Pro Text','S
 #wp-vig{display:block;position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(135% 100% at 50% 38%,rgba(2,6,16,0) 54%,rgba(2,6,16,.34) 100%)}
 :root[data-t=light] #wp-vig{background:radial-gradient(135% 100% at 50% 38%,rgba(15,23,42,0) 58%,rgba(15,23,42,.10) 100%)}
 #app{position:relative;z-index:2}
-html.has-photo-wp{--tx:#f1f5f9;--mu:#cbd5e1;--pn:rgba(10,16,30,.74)}
-html.has-photo-wp body{background:#030712 !important;color:#f1f5f9}
-html.has-photo-wp header,html.has-photo-wp nav,html.has-photo-wp .wg,html.has-photo-wp .card,html.has-photo-wp .mpanel,html.has-photo-wp .launch-hero{background:rgba(10,16,30,.72) !important;border-color:rgba(148,163,184,.24) !important}
-html.has-photo-wp .mob-vitals{background:rgba(10,16,30,.82) !important}
+html.has-photo-wp[data-t=dark]{--tx:#f1f5f9;--mu:#cbd5e1;--pn:rgba(10,16,30,.74)}
+html.has-photo-wp[data-t=dark] body{background:#030712 !important;color:#f1f5f9}
+html.has-photo-wp[data-t=dark] header,html.has-photo-wp[data-t=dark] nav,html.has-photo-wp[data-t=dark] .wg,html.has-photo-wp[data-t=dark] .card,html.has-photo-wp[data-t=dark] .mpanel,html.has-photo-wp[data-t=dark] .launch-hero{background:rgba(10,16,30,.72) !important;border-color:rgba(148,163,184,.24) !important}
+html.has-photo-wp[data-t=dark] .mob-vitals{background:rgba(10,16,30,.82) !important}
 /* Wallpaper Studio UI */
 .wp-mode-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .wp-mode-bar button{flex:1;min-width:140px;font-weight:600;padding:8px 12px}
@@ -991,14 +991,14 @@ html.is-android,html.is-android body{
 html.is-android:not(.has-photo-wp) body{
   background-color:var(--bg,#070d19);
 }
-html.is-android .card,html.is-android .wg,html.is-android .launch-hero{
+html.is-android[data-t=dark] .card,html.is-android[data-t=dark] .wg,html.is-android[data-t=dark] .launch-hero{
   background:rgba(14,22,40,.88);
 }
-html.is-android.has-photo-wp .card,
-html.is-android.has-photo-wp .wg,
-html.is-android.has-photo-wp .launch-hero,
-html.is-android.has-photo-wp header,
-html.is-android.has-photo-wp nav{
+html.is-android.has-photo-wp[data-t=dark] .card,
+html.is-android.has-photo-wp[data-t=dark] .wg,
+html.is-android.has-photo-wp[data-t=dark] .launch-hero,
+html.is-android.has-photo-wp[data-t=dark] header,
+html.is-android.has-photo-wp[data-t=dark] nav{
   background:rgba(8,14,26,.76) !important;
 }
 html.is-android header,
@@ -1267,3 +1267,59 @@ html.is-android .ctl.vc .pillb { border-radius: 999px; background: transparent; 
 .brw.pro .bt{border-radius:10px 10px 4px 4px}
 .brw.pro .brurl{border-radius:12px}
 .brw.pro .dial .tile{border:1px solid var(--bd);border-radius:14px;background:color-mix(in srgb,var(--pn) 85%,transparent)}
+
+/* Workspace overview: live clock, real local content and focused navigation. */
+.dashboard-stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,290px);gap:24px;min-height:310px;margin-bottom:16px;padding:30px;border-radius:22px;overflow:hidden;color:#fff;background:linear-gradient(100deg,rgba(5,20,35,.82),rgba(7,28,43,.32)),url('assets/dashboard-landscape.jpg') center 55%/cover;box-shadow:0 18px 45px -26px rgba(7,24,40,.6)}
+.dash-center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0}
+.dashboard-clock{font-size:clamp(48px,7vw,84px);font-weight:600;line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums;text-shadow:0 2px 20px #0004}
+.dashboard-date{margin-top:8px;color:rgba(255,255,255,.88);font-size:14px}
+.dashboard-search{display:flex;align-items:center;gap:10px;width:min(100%,560px);margin:26px auto 18px;padding:5px 8px 5px 16px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(250,253,255,.92);box-shadow:0 8px 30px #102a3b22;color:#42627c}
+.dashboard-search input{flex:1;min-width:0;border:0;box-shadow:none;background:transparent;color:#172b3b;outline:0;padding:9px 0}
+.dashboard-search button{border:0;border-radius:50%;width:38px;height:38px;padding:0;background:#e4eef7;color:#345d79;font-size:24px;box-shadow:none}
+.dash-heading{display:flex;flex-direction:column;gap:3px}.dash-heading span{font-size:10px;letter-spacing:.16em;font-weight:700;opacity:.8}.dash-heading b{font-size:16px}
+.dash-overview{display:grid;grid-template-rows:1fr 1fr;gap:10px;min-width:0}
+.dash-glance{min-width:0;padding:13px 15px;border:1px solid #ffffff42;border-radius:15px;background:rgba(14,33,48,.58);color:#fff}
+.dash-glance-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
+.dash-glance-head button{border:0;background:rgba(255,255,255,.16);color:#fff;width:29px;height:29px;padding:0;border-radius:9px;box-shadow:none}
+.dash-list-item{width:100%;display:flex;align-items:center;gap:8px;text-align:start;padding:5px 0;border:0;background:transparent;color:inherit;box-shadow:none;font-size:12px}
+.dash-list-item span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash-list-item:hover{transform:none;background:transparent;color:#c5f0ff}
+.dash-check{display:grid;place-items:center;width:15px;height:15px;border:1px solid #c6dcea;border-radius:4px;flex:none;font-size:11px}.dash-check.done{background:#60d3af;border-color:#60d3af;color:#123b33}.dash-note-icon{font-size:16px;color:#a2d8f9}.dash-empty{margin:12px 0;color:#d4e3ec;font-size:12px}
+.dashboard .launch-hero{min-height:0;padding:14px 18px;align-items:center;background:color-mix(in srgb,var(--pn) 93%,transparent);color:var(--tx);border-color:var(--bd);box-shadow:var(--sh)}
+.dashboard .launch-hero-l b{font-size:15px;letter-spacing:0}.dashboard .launch-hero-l small{color:var(--mu)}
+.dashboard .launch-vitals .lv-pill{background:color-mix(in srgb,var(--ac) 10%,var(--pn));color:var(--tx);border-color:var(--bd)}
+/* A photo wallpaper must never force the light theme back to a dark palette. */
+html[data-t=light]{color-scheme:light}
+html[data-t=dark]{color-scheme:dark}
+html[data-t=light].has-photo-wp body{background-color:var(--bg);color:var(--tx)}
+html[data-t=light].has-photo-wp header,html[data-t=light].has-photo-wp nav,html[data-t=light].has-photo-wp .wg,html[data-t=light].has-photo-wp .card,html[data-t=light].has-photo-wp .mpanel,html[data-t=light].has-photo-wp .mob-vitals{background:rgba(255,255,255,.94);border-color:var(--bd);color:var(--tx)}
+html.is-android[data-t=light] .wg,html.is-android[data-t=light] .card,html.is-android[data-t=light] .launch-hero{background:var(--pn);color:var(--tx)}
+html[data-t=light] .dashboard-stage{background:linear-gradient(105deg,rgba(241,249,255,.95),rgba(231,244,252,.79)),url('assets/dashboard-landscape.jpg') center/cover;color:#142d43;border:1px solid #d4e4ef}
+html[data-t=light] .dashboard-date{color:#486579}
+html[data-t=light] .dashboard-clock{text-shadow:none}
+html[data-t=light] .dash-glance{background:rgba(255,255,255,.86);border-color:#d9e7ef;color:#233f52}
+html[data-t=light] .dash-glance-head button{background:#e6f1f7;color:#335c75}
+html[data-t=light] .dash-empty{color:#5f7788}
+html[data-t=light] .dash-check{border-color:#86a6b9}
+html[data-t=light] .dash-note-icon{color:#317ba5}
+html[data-t=light] .dash-list-item:hover{color:#17658c}
+html[data-t=light] .media-workspace .fxw{background:radial-gradient(circle at 50% 42%,#d9edf7,#eef5fb 68%)}
+html[data-t=light] .media-workspace .fxw .big{color:#347ba5}
+@media(max-width:700px){
+ .dashboard-stage{grid-template-columns:1fr;gap:18px;min-height:0;padding:22px 16px}
+ .dashboard-clock{font-size:54px}.dashboard-search{margin:18px auto 12px}
+ .dash-overview{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:8px}
+ .dash-glance{padding:10px;min-height:92px}.dash-list-item{font-size:11px}.dash-heading{display:none}
+ .dashboard .launch-hero{padding:12px}
+}
+@media(max-width:360px){.dash-overview{grid-template-columns:1fr}.dash-glance{min-height:0}}
+.explorer-layout{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:60vh}
+.explorer-side{display:flex;flex-direction:column;gap:4px;padding:18px 10px;background:color-mix(in srgb,var(--bg) 76%,var(--pn));border-inline-end:1px solid var(--bd)}
+.explorer-side h3{margin:0 8px 14px;font-size:16px}.explorer-side small{padding:14px 9px 5px;color:var(--mu);font-weight:700}
+.explorer-side-item{display:flex;align-items:center;gap:10px;min-width:0;text-align:start;background:transparent;border:0;box-shadow:none;color:var(--tx);padding:9px;border-radius:9px}
+.explorer-side-item span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.explorer-side-item span:first-child{color:var(--ac);font-size:17px}
+.explorer-side-item.on,.explorer-side-item:hover{background:color-mix(in srgb,var(--ac) 14%,var(--pn));transform:none}
+.explorer-content{min-width:0}.explorer-shell .dt th{padding:12px 10px}.explorer-shell .dt td{padding:10px}.explorer-shell .dt tbody tr:hover{background:var(--hv)}
+.media-workspace .ctl.mc .rb:not(.big),.media-workspace .ctl.vc .rb:not(.big){border:1px solid color-mix(in srgb,var(--ac) 45%,var(--bd));background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.media-workspace .pl-head{padding:12px}.media-workspace .pi{border-radius:10px}
+.dm-wrap .dm-list-card{padding:12px}.dm-wrap .dm-side-btn{min-height:42px}.dm-wrap .dm-side-btn.on{border-inline-start:3px solid var(--ac)}
+@media(max-width:700px){.explorer-layout{grid-template-columns:1fr}.explorer-side{flex-direction:row;align-items:center;overflow-x:auto;padding:8px;border-inline-end:0;border-bottom:1px solid var(--bd)}.explorer-side h3,.explorer-side small{display:none}.explorer-side-item{flex:none}.explorer-shell .dt td,.explorer-shell .dt th{padding:8px 6px}}

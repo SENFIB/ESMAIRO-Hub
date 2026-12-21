@@ -2543,6 +2543,7 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun syncTheme(dark: Boolean, bgHex: String) {
+            getSharedPreferences("hub_appearance", MODE_PRIVATE).edit().putBoolean("dark", dark).apply()
             runOnUiThread {
                 try {
                     val col = try {
