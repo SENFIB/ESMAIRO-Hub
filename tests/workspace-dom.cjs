@@ -11,7 +11,9 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
   w.localStorage.setItem('eh_tool_todos', JSON.stringify([{t:'Finish project',done:false}]));
   w.localStorage.setItem('eh_tool_notes', JSON.stringify([{title:'My real note',at:10}]));
   w.matchMedia = () => ({ matches:false, addListener(){}, removeListener(){} });
+  let licenseChanged;
   w.api = new Proxy({
+    onLicenseChanged: fn => { licenseChanged = fn; },
     boot: async () => ({ pop:[], license:{licensed:true}, appVersion:'2.17.0' }), load: async () => null,
     launcherGetMode: async () => ({mode:'app',isDefault:false,platform:'win32'}),
     dmList: async () => ({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
@@ -27,20 +29,33 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     await tick(); await tick();
     assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 8);
     assert.match(w.document.querySelector('#dashboard-clock').textContent, /\d/);
-    assert.match(w.document.querySelector('.dashboard-stage').textContent, /Finish project/);
-    assert.match(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
+    assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /Finish project|My real note/);
     assert.equal(w.document.querySelectorAll('.home-widgets').length, 1);
-    assert.ok(w.document.querySelector('.dashboard-stage .home-widgets .mini-calendar'), 'calendar belongs in the search and notes overview');
-    const cal = w.document.querySelector('.mini-calendar select');
+    assert.equal(w.document.querySelectorAll('.home-slot-column')[0].children.length, 2);
+    assert.equal(w.document.querySelectorAll('.home-slot-column')[1].children.length, 4);
+    assert.ok(w.document.querySelector('[data-slot="0"] .dashboard-search'));
+    assert.ok(w.document.querySelector('[data-slot="1"] .mini-calendar'));
+    assert.ok(w.document.querySelector('[data-slot="2"] [data-widget="pray"]'));
+    assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="weather"]'));
     for (const value of ['gregory','hijri','persian']) {
       const select = w.document.querySelector('.mini-calendar select'); select.value = value;
       select.dispatchEvent(new w.Event('change', {bubbles:true}));
       assert.equal(w.document.querySelectorAll('.mini-cal-grid span').length, 42);
     }
-    const addPray = [...w.document.querySelectorAll('.home-widget-tools button')].find(b => /Prayer times/.test(b.textContent));
-    assert.ok(addPray); addPray.click();
-    assert.equal(w.document.querySelectorAll('.home-panel').length, 2);
-    assert.equal(w.document.querySelectorAll('.dashboard-stage .home-panel').length, 2);
+    const collapse = w.document.querySelector('[data-widget="calendar"] button[aria-expanded]'); collapse.click();
+    assert.equal(w.document.querySelector('.mini-calendar'), null);
+    assert.equal(w.document.querySelector('[data-widget="calendar"] button[aria-expanded]').getAttribute('aria-expanded'), 'false');
+    w.document.querySelector('[data-widget="calendar"] button[aria-expanded]').click();
+    const move = w.document.querySelector('[data-widget="calendar"] .home-slot-move'); move.value = '3'; move.dispatchEvent(new w.Event('change', {bubbles:true}));
+    assert.ok(w.document.querySelector('[data-slot="3"] .mini-calendar'));
+    const add = w.document.querySelector('[data-slot="4"] .home-slot-add'); add.value = 'notes'; add.dispatchEvent(new w.Event('change', {bubbles:true}));
+    assert.match(w.document.querySelector('[data-slot="4"]').textContent, /My real note/);
+    licenseChanged({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1});
+    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 6);
+    assert.equal(w.document.querySelectorAll('.home-slot .home-panel, .home-slot select').length, 0);
+    assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
+    licenseChanged({licensed:true});
+    assert.ok(w.document.querySelector('[data-slot="3"] .mini-calendar'), 'premium layout is restored after reactivation');
     w.__esmairoOpenTab('mail');
     assert.ok(w.document.querySelector('.mail-workspace'));
     w.__esmairoGoHome();

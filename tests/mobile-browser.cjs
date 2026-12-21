@@ -42,6 +42,7 @@ const path = require('node:path');
    window.EsmairoAndroidHub={};
    const base={
      onBrandingChanged: fn => { window.brandingCallback=fn; },
+     onLicenseChanged: fn => { window.licenseCallback=fn; },
      boot:async()=>({pop:[],license:{licensed:true},appVersion:'2.17.0'}), load:async()=>null,
      launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
      dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}),monLive:async()=>null,
@@ -67,6 +68,10 @@ const path = require('node:path');
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
  }
+ await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
+ if (await shell.locator('.home-slot.empty').count() !== 6 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
+ await shell.evaluate(() => window.licenseCallback({licensed:true}));
+ if (await shell.locator('[data-slot="0"] .dashboard-search').count() !== 1 || await shell.locator('[data-slot="1"] .mini-calendar').count() !== 1) throw Error('premium default order');
  await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
  await shell.locator('.brw.pro').waitFor();
  for (const width of [320,360,430,768]) {

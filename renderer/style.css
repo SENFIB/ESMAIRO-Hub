@@ -1362,3 +1362,14 @@ html[data-t=light] .media-workspace .fxw .big{color:#347ba5}
  .dashboard-stage .home-widget-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 }
 @media(max-width:480px){.dashboard-stage .home-widget-grid{grid-template-columns:minmax(0,1fr)}}
+/* Six premium widget positions: two in one column and four in the other. */
+.dashboard-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.dashboard-stage .dash-center{grid-column:1/-1;align-self:auto}
+.dashboard-stage .home-widgets{grid-column:1/-1;width:100%;min-width:0}
+.dashboard-stage .home-widget-grid.two-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.home-slot-column{display:flex;flex-direction:column;gap:10px;min-width:0}
+.home-slot{min-width:0}.home-slot.empty{min-height:52px;border:1px dashed color-mix(in srgb,var(--bd) 70%,transparent);border-radius:14px;background:color-mix(in srgb,var(--pn) 20%,transparent);display:grid;place-items:center;padding:8px}
+.home-slot-add{max-width:100%;width:100%}.home-slot .home-panel{width:100%;min-width:0}.home-panel.collapsed{padding:9px 12px}.home-panel.collapsed .home-panel-head{margin:0}
+.home-panel-head b{min-width:0;overflow-wrap:anywhere}.home-panel-actions{flex-wrap:wrap}.home-slot-move{width:100%;max-width:100%;margin-top:10px;font-size:12px}.home-panel.collapsed .home-slot-move{margin-top:6px}
+.home-panel .dashboard-search{width:100%;margin:0;padding:4px 7px 4px 12px}.home-list-entry{display:block;width:100%;background:transparent;border:0;box-shadow:none;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:400px){.dashboard-stage .home-widget-grid.two-columns{grid-template-columns:minmax(0,1fr)}}

@@ -1252,46 +1252,39 @@ function launcherModeSec() {
     )
   );
 }
-// A real, compact overview of the existing notes and tasks, never sample data.
+// The clock stays separate from the user's configurable premium dashboard slots.
 function dashboardOverview() {
-  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
-  const read = key => { try { const value = JSON.parse(localStorage.getItem('eh_tool_' + key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } };
-  const tasks = read('todos'), notes = read('notes').sort((a, b) => (b.at || 0) - (a.at || 0));
-  const query = h('input', { type: 'search', placeholder: L('Search the web or enter an address', 'جستجو در وب یا وارد کردن نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label': t('search') });
-  const search = () => { const u = toUrl(query.value); if (u) openWeb(u); };
-  query.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
-  const box = (title, key, content) => h('section', { class: 'dash-glance' },
-    h('div', { class: 'dash-glance-head' }, h('b', {}, title), h('button', { title: t('add'), 'aria-label': title, onclick: () => openTool(key) }, '↗')),
-    content.length ? content : h('p', { class: 'dash-empty' }, L('Nothing here yet', 'هنوز موردی ثبت نشده', 'لا توجد عناصر بعد')));
   return h('div', { class: 'dashboard-stage' },
     h('div', { class: 'dash-center' },
       h('div', { id: 'dashboard-clock', class: 'dashboard-clock', dir: 'ltr' }),
-      h('div', { id: 'dashboard-date', class: 'dashboard-date' }),
-      h('div', { class: 'dashboard-search' }, uiEl('browser'), query, h('button', { onclick: search, 'aria-label': t('search') }, '⌕')),
-      h('div', { class: 'dash-heading' }, h('span', {}, L('YOUR WORKSPACE', 'فضای کار شما', 'مساحة عملك')), h('b', {}, L('Everything, within reach.', 'همه‌چیز، در دسترس شما', 'كل شيء في متناولك')))
-    ),
-    h('div', { class: 'dash-overview' },
-      box(L('Today’s tasks', 'کارهای شما', 'مهامك'), 'todo', tasks.slice(0, 4).map(x => h('button', { class: 'dash-list-item', onclick: () => openTool('todo') }, h('span', { class: 'dash-check' + (x.done ? ' done' : '') }, x.done ? '✓' : ''), h('span', {}, x.t || '—')))),
-      box(L('Recent notes', 'یادداشت‌های اخیر', 'الملاحظات الأخيرة'), 'notes', notes.slice(0, 4).map(x => h('button', { class: 'dash-list-item', onclick: () => openTool('notes') }, h('span', { class: 'dash-note-icon' }, '▤'), h('span', {}, x.title || L('Untitled', 'بدون عنوان', 'بدون عنوان')))))
-    ),
-    homePanels()
-  );
+      h('div', { id: 'dashboard-date', class: 'dashboard-date' })),
+    homePanels());
 }
 // Small dashboard widgets reuse local settings and cached forecasts; no background polling.
 let homeMonth = new Date();
 function homePanels() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
-  const all = ['calendar', 'pray', 'weather'];
-  if (!Array.isArray(D.homePanels)) D.homePanels = ['calendar'];
-  D.homePanels = D.homePanels.filter((x, i, a) => all.includes(x) && a.indexOf(x) === i);
+  const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes'];
+  const labels = { search: t('search'), calendar: t('calendar'), pray: t('pray'), weather: t('weather'), todo: t('todo'), notes: t('notes') };
   const update = () => { save(); render(); };
-  const wrap = (key, body) => {
-    const i = D.homePanels.indexOf(key);
-    return h('section', { class: 'home-panel card', draggable: 'true', ondragstart: e => { e.dataTransfer.setData('text/esmairo-panel', key); }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); e.stopPropagation(); const from = e.dataTransfer.getData('text/esmairo-panel'); const a = D.homePanels.indexOf(from), b = D.homePanels.indexOf(key); if (a >= 0 && b >= 0 && a !== b) { D.homePanels.splice(b, 0, D.homePanels.splice(a, 1)[0]); update(); } } },
-      h('div', { class: 'home-panel-head' }, h('b', {}, '⠿ ' + t(key)), h('div', { class: 'home-panel-actions' },
-        h('button', { disabled: i === 0, title: L('Move up', 'انتقال به بالا', 'نقل لأعلى'), onclick: () => { if (i > 0) { [D.homePanels[i-1], D.homePanels[i]] = [D.homePanels[i], D.homePanels[i-1]]; update(); } } }, '↑'),
-        h('button', { disabled: i === D.homePanels.length-1, title: L('Move down', 'انتقال به پایین', 'نقل لأسفل'), onclick: () => { if (i < D.homePanels.length-1) { [D.homePanels[i+1], D.homePanels[i]] = [D.homePanels[i], D.homePanels[i+1]]; update(); } } }, '↓'),
-        h('button', { title: L('Remove', 'برداشتن', 'إزالة'), onclick: () => { D.homePanels.splice(i, 1); update(); } }, '×'))), body);
+  // Six fixed positions, grouped as two and four. Existing user data is never removed.
+  if (!D.homeLayout || typeof D.homeLayout !== 'object') D.homeLayout = { slots: ['search', 'calendar', 'pray', 'weather', null, null], collapsed: {} };
+  if (!Array.isArray(D.homeLayout.slots)) D.homeLayout.slots = ['search', 'calendar', 'pray', 'weather', null, null];
+  const seen = new Set();
+  D.homeLayout.slots = Array.from({length: 6}, (_, i) => { const k = D.homeLayout.slots[i]; if (!all.includes(k) || seen.has(k)) return null; seen.add(k); return k; });
+  if (!D.homeLayout.collapsed || typeof D.homeLayout.collapsed !== 'object') D.homeLayout.collapsed = {};
+  const slots = D.homeLayout.slots, collapsed = D.homeLayout.collapsed;
+  const swap = (from, to) => { if (from === to || from < 0 || from >= 6 || to < 0 || to >= 6) return; [slots[from], slots[to]] = [slots[to], slots[from]]; update(); };
+  const search = () => {
+    const input = h('input', { type:'search', placeholder:L('Search the web or enter an address', 'جستجو در وب یا وارد کردن نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label':t('search') });
+    const go = () => { const url = toUrl(input.value); if (url) openWeb(url); };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    return h('div', { class:'dashboard-search' }, uiEl('browser'), input, h('button', { onclick:go, 'aria-label':t('search') }, '⌕'));
+  };
+  const listWidget = key => {
+    let items = []; try { const raw = JSON.parse(localStorage.getItem('eh_tool_' + (key === 'todo' ? 'todos' : 'notes')) || '[]'); if (Array.isArray(raw)) items = raw; } catch {}
+    if (key === 'notes') items = [...items].sort((a,b) => (b.at || 0) - (a.at || 0));
+    return h('div', { class:'home-list-widget' }, items.length ? items.slice(0,4).map(x => h('button', { class:'home-list-entry', onclick:() => openTool(key) }, key === 'todo' ? (x.done ? '☑ ' : '☐ ') + (x.t || '—') : '▤ ' + (x.title || L('Untitled','بدون عنوان','بدون عنوان')))) : h('small', { class:'mu' }, L('Nothing here yet', 'هنوز موردی ثبت نشده', 'لا توجد عناصر بعد')), h('button', { class:'home-open', onclick:() => openTool(key) }, t(key) + ' ↗'));
   };
   const calendar = () => {
     const cal = ['persian','gregory','hijri'].includes(D.homeCalendar) ? D.homeCalendar : 'persian', locBase = D.s.lang === 'fa' ? 'fa-IR' : D.s.lang === 'ar' ? 'ar-SA' : 'en-US';
@@ -1326,8 +1319,30 @@ function homePanels() {
     return h('div',{class:'home-weather'},h('div',{class:'home-weather-now'},h('b',{},WC(c.weather_code)[0]+' '+temp(c.temperature_2m)),h('span',{},(W.loc && W.loc.name)||t('weather'))),
       h('details',{},h('summary',{},L('Next 24 hours','۲۴ ساعت آینده','الساعات ٢٤ القادمة')),h('div',{class:'home-hour-grid'},times.slice(index,index+24).map((x,i)=>h('div',{},h('small',{},x.slice(11,16)),h('span',{},WC((d.hourly.weather_code||[])[index+i] ?? 0)[0]),h('b',{},temp((d.hourly.temperature_2m||[])[index+i])))))),h('button',{class:'home-open',onclick:()=>openTool('weather')},t('weather')+' ↗'));
   };
-  const makers={calendar,pray:prayer,weather};
-  return h('div',{class:'home-widgets'},h('div',{class:'home-widget-tools'},h('b',{},L('Your day','روز شما','يومك')),all.filter(k=>!D.homePanels.includes(k)).map(k=>h('button',{onclick:()=>{D.homePanels.push(k);update();}},'＋ '+t(k)))),h('div',{class:'home-widget-grid'},D.homePanels.map(k=>wrap(k,makers[k]()))));
+  const makers = { search, calendar, pray:prayer, weather, todo:() => listWidget('todo'), notes:() => listWidget('notes') };
+  const premium = isLicensed();
+  const slotView = i => {
+    const key = premium ? slots[i] : null;
+    const slot = h('div', { class:'home-slot' + (key ? ' filled' : ' empty'), 'data-slot':String(i),
+      ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
+      ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from)) swap(from, i); } });
+    if (!premium) return slot;
+    if (!key) {
+      const options = all.filter(k => !slots.includes(k));
+      if (options.length) slot.append(h('select', { class:'home-slot-add', 'aria-label':L('Add widget','افزودن ابزار','إضافة أداة'), onchange:e => { if (options.includes(e.target.value)) { slots[i] = e.target.value; update(); } } }, h('option',{value:'',selected:true},'＋ ' + L('Add widget','افزودن ابزار','إضافة أداة')), options.map(k => h('option',{value:k},labels[k]))));
+      return slot;
+    }
+    const closed = !!collapsed[key];
+    const move = h('select', { class:'home-slot-move', 'aria-label':L('Move widget','جابجایی ابزار','نقل الأداة'), value:String(i), onchange:e => swap(i, Number(e.target.value)) }, Array.from({length:6}, (_, j) => h('option', {value:String(j),selected:i===j}, L('Position ', 'جایگاه ', 'الموضع ') + (j+1))));
+    slot.append(h('section', { class:'home-panel card' + (closed ? ' collapsed' : ''), draggable:'true', 'data-widget':key,
+        ondragstart:e => { e.dataTransfer.setData('text/esmairo-slot', String(i)); e.dataTransfer.effectAllowed = 'move'; } },
+      h('div', { class:'home-panel-head' }, h('b', {}, '⠿ ' + labels[key]), h('div', {class:'home-panel-actions'},
+        h('button', { title:closed ? L('Expand','باز کردن','توسيع') : L('Collapse','جمع کردن','طي'), 'aria-expanded':String(!closed), onclick:() => { collapsed[key] = !closed; update(); } }, closed ? '＋' : '−'),
+        h('button', { title:L('Remove','برداشتن','إزالة'), onclick:() => { slots[i] = null; update(); } }, '×'))),
+      closed ? null : makers[key](), move));
+    return slot;
+  };
+  return h('div', {class:'home-widgets'}, h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, [0,1].map(slotView)), h('div', {class:'home-slot-column'}, [2,3,4,5].map(slotView))));
 }
 function dashboardShortcuts() {
   const entries = [
