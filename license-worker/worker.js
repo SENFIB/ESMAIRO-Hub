@@ -1568,6 +1568,7 @@ async function handleGetSettings(request, env, cors) {
       meta: {
         service: SERVICE_NAME,
         version: SERVICE_VERSION,
+        licensePolicies: true,
         allowedOrigins: [...parseAllowedOrigins(env)],
       },
     },

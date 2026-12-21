@@ -438,7 +438,8 @@ export function createLicensesView({ onUpdated }) {
   async function openCreateModal() {
     // Sync latest settings defaults (allowed plans, default plan & duration)
     const setRes = await getSettings();
-    if (!setRes.ok && setRes.status === 401) return;
+    if (!setRes.ok) { if (setRes.status !== 401) toast(setRes.error || t('errGeneric'), 'bad'); return; }
+    const policiesSupported = setRes.data?.meta?.licensePolicies === true;
     if (setRes.ok && setRes.data && setRes.data.settings) {
       const s = setRes.data.settings;
       if (Array.isArray(s.allowedPlans) && s.allowedPlans.length) state.availablePlans = s.allowedPlans;
@@ -526,6 +527,8 @@ export function createLicensesView({ onUpdated }) {
         note: noteInput.value.trim(),
       };
       if (!Number.isInteger(body.offlineDays) || body.offlineDays < 1 || body.offlineDays > 365) { showErr(t('offlineDaysHelp')); return; }
+      if (!policiesSupported && (body.unlimitedDevices || body.offlineDays !== 30)) { showErr(t('policyServerOld')); return; }
+      if (!policiesSupported) { delete body.unlimitedDevices; delete body.offlineDays; }
       if (keyInput.value.trim()) body.key = keyInput.value.trim();
       if (mode === 'unlimited') body.unlimited = true;
       else if (mode === 'months') body.months = Number(monthsSel.value);
@@ -657,9 +660,11 @@ export function createLicensesView({ onUpdated }) {
         onclick: async () => {
           const offlineDays = Number(editOffline.value);
           if (!Number.isInteger(offlineDays) || offlineDays < 1 || offlineDays > 365) { toast(t('offlineDaysHelp'), 'bad'); return; }
+          const supportsPolicies = typeof lic.unlimitedDevices === 'boolean' && Number.isInteger(lic.offlineDays);
+          if (!supportsPolicies && (editSeats.value === 'unlimited' || offlineDays !== 30)) { toast(t('policyServerOld'), 'bad'); return; }
           saveMetaBtn.disabled = true;
           const r = await updateKey(lic.key, {
-            unlimitedDevices: editSeats.value === 'unlimited', offlineDays,
+            ...(supportsPolicies ? { unlimitedDevices: editSeats.value === 'unlimited', offlineDays } : {}),
             plan: editPlan.value,
             holderName: editHolder.value.trim(),
             contact: editContact.value.trim(),

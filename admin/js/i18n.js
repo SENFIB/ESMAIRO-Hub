@@ -32,6 +32,7 @@ export function formatNumber(n, code = currentLang) {
 }
 
 export const DICT = {
+  policyServerOld: ['The license server must be updated before these policies can be used.', 'برای استفاده از این تنظیمات، ابتدا سرور لایسنس باید به‌روزرسانی شود.', 'يجب تحديث خادم الترخيص قبل استخدام هذه الإعدادات.'],
   seatPolicy: ['Device limit', 'محدودیت دستگاه', 'حد الأجهزة'],
   seatDefault: ['One desktop + one mobile', 'یک رایانه و یک گوشی', 'حاسوب واحد وهاتف واحد'],
   seatUnlimited: ['Unlimited devices', 'دستگاه نامحدود', 'أجهزة غير محدودة'],
