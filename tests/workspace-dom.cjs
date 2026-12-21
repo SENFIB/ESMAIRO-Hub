@@ -1,0 +1,38 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { JSDOM } = require('jsdom');
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+test('dashboard opens a separate desktop file manager and preserves browser tabs', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
+  const w = dom.window;
+  w.matchMedia = () => ({ matches:false, addListener(){}, removeListener(){} });
+  w.api = new Proxy({
+    boot: async () => ({ pop:[], license:{licensed:true}, appVersion:'2.17.0' }), load: async () => null,
+    launcherGetMode: async () => ({mode:'app',isDefault:false,platform:'win32'}),
+    dmList: async () => ({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
+    fsDrives:async()=>[{p:'C:\\',t:100,f:50}], fsKnown:async()=>[['Documents','C:\\Documents']],
+    fsList:async()=>({items:[{n:'test.txt',d:false,s:42}]}), pricingRefresh:async()=>null, json:async()=>({error:'offline'})
+  }, {get(target,key){ if(key in target) return target[key]; return key.startsWith('on') ? ()=>{} : async()=>null; }});
+  try {
+    for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
+      let source = readFileSync(join(__dirname,'../renderer',file),'utf8');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__workspaceTest = { BR, EXPLORER, fsGo, openExplorer };\n})();');
+      w.eval(source);
+    }
+    await tick(); await tick();
+    assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 7);
+    w.__esmairoOpenTab('browser'); await tick();
+    const originalTabs = w.__workspaceTest.BR.tabs.length;
+    w.__workspaceTest.openExplorer(); await tick(); await tick();
+    assert.ok(w.document.querySelector('#explorer-shell'));
+    assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
+    assert.match(w.document.querySelector('#explorer-shell').textContent, /C:/);
+    await w.__workspaceTest.fsGo(w.__workspaceTest.EXPLORER, 'C:\\Documents');
+    assert.match(w.document.querySelector('#explorer-shell').textContent, /test\.txt/);
+    w.__esmairoOpenTab('browser'); await tick();
+    assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
+  } finally { dom.window.close(); }
+});

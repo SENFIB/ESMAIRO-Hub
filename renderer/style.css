@@ -1225,3 +1225,45 @@ html.is-android .ctl.vc .rb, html.is-android .ctl.mc .rb { background: transpare
 html.is-android .ctl.vc .rb.big, html.is-android .ctl.mc .rb.big { background: var(--ac); color: var(--actx); }
 html.is-android .ctl.vc .rb.on, html.is-android .ctl.mc .rb.on { background: color-mix(in srgb,var(--ac) 22%,transparent); color: var(--ac); }
 html.is-android .ctl.vc .pillb { border-radius: 999px; background: transparent; }
+
+/* Unified workspace surfaces: respect the selected theme and wallpaper. */
+.dashboard .launch-hero{min-height:160px;padding:26px;align-items:flex-end;background:linear-gradient(90deg,rgba(5,18,32,.87),rgba(7,27,39,.38)),url('assets/dashboard-landscape.jpg') center 54%/cover;border-color:rgba(160,205,225,.25);color:#fff}
+.dashboard .launch-hero-l b{font-size:clamp(21px,2.5vw,32px);letter-spacing:-.03em}
+.dashboard .launch-hero-l small{color:#d8e9f0}
+.dashboard .launch-vitals .lv-pill{background:rgba(12,30,44,.72);color:#eef8ff;border-color:rgba(220,240,255,.22)}
+.dashboard-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin:0 0 16px}
+.dashboard-shortcut{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;min-width:0;min-height:92px;padding:14px;text-align:start;border:1px solid var(--bd);border-radius:calc(var(--r) + 2px);background:color-mix(in srgb,var(--pn) 88%,transparent);color:var(--tx);box-shadow:var(--sh)}
+.dashboard-shortcut .ui-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,var(--ac) 16%,var(--pn));color:var(--ac)}
+.dashboard-shortcut span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dashboard-shortcut:hover{border-color:var(--ac);transform:translateY(-2px)}
+.dashboard .wg,.dashboard .quota-bar{border-radius:calc(var(--r) + 2px)}
+.dashboard-actions{padding:4px 0}
+.explorer-shell{min-height:55vh;overflow:hidden}
+.explorer-shell .fsw{min-height:55vh}
+.explorer-shell .fsbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px;background:color-mix(in srgb,var(--ac) 7%,var(--pn))}
+.explorer-shell .fsbar .brurl{flex:1 1 180px;min-width:0}
+.explorer-shell .fsb{padding:18px;overflow:auto}
+.explorer-shell .fsq{gap:12px}
+.explorer-shell .fsd{border:1px solid var(--bd);border-radius:12px;margin:8px 0;padding:12px}
+.media-workspace .mw{gap:16px}
+.media-workspace .ap,.media-workspace .vw,.media-workspace .pl{border-radius:calc(var(--r) + 4px);overflow:hidden;box-shadow:var(--sh)}
+.media-workspace .pl{overflow-y:auto}
+.media-workspace .fxw{background:radial-gradient(circle at 50% 42%,#263e58,#0a101c 68%)}
+.media-workspace .fxw .big{display:grid;place-items:center;min-height:260px;color:#bce9fa}
+.media-workspace .ctl.mc .rb.big,.media-workspace .ctl.vc .rb.big{box-shadow:0 0 0 5px color-mix(in srgb,var(--ac) 20%,transparent),0 8px 22px -6px var(--ac)}
+.dm-wrap .dm-stat,.dm-wrap .dm-side,.dm-wrap .dm-toolbar,.dm-wrap .dm-list-card,.dm-wrap .dm-spark-card{border-radius:calc(var(--r) + 3px)}
+.dm-wrap .dm-side{padding:14px;gap:6px}
+.dm-wrap .dmr{padding:14px;margin-bottom:10px}
+@media(max-width:600px){
+  .dashboard .launch-hero{min-height:130px;padding:18px;gap:12px}
+  .dashboard-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .dashboard-shortcut{min-height:76px;align-items:center;text-align:center;padding:8px 3px;font-size:11px;gap:6px}
+  .dashboard-shortcut .ui-ic{width:32px;height:32px}
+  .explorer-shell .fsb{padding:10px}
+  .media-workspace .mw{gap:10px}
+}
+.brw.pro{border-radius:calc(var(--r) + 4px);box-shadow:var(--sh)}
+.brw.pro .brbar.pro{padding:12px;gap:10px;background:color-mix(in srgb,var(--ac) 5%,var(--pn))}
+.brw.pro .bt{border-radius:10px 10px 4px 4px}
+.brw.pro .brurl{border-radius:12px}
+.brw.pro .dial .tile{border:1px solid var(--bd);border-radius:14px;background:color-mix(in srgb,var(--pn) 85%,transparent)}

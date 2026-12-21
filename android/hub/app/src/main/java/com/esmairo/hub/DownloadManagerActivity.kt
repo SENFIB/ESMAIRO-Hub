@@ -240,6 +240,13 @@ class DownloadManagerActivity : AppCompatActivity() {
         card.addView(sTitle); card.addView(schedSwitch); card.addView(timeRow)
         card.addView(netLbl); card.addView(netGroup); card.addView(simLbl); card.addView(simGroup)
         card.addView(autoPauseSwitch); card.addView(note); card.addView(panelRow)
+        // Keep scheduling available without pushing the download queue off screen.
+        card.visibility = View.GONE
+        val scheduleButton = Button(this).apply {
+            text = "⚙ " + L("Schedule & network", "زمان‌بندی و شبکه", "الجدولة والشبكة")
+            setOnClickListener { card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        }
+        root.addView(scheduleButton)
         root.addView(card)
 
         val actRow = LinearLayout(this).apply {
@@ -256,6 +263,13 @@ class DownloadManagerActivity : AppCompatActivity() {
         })
         root.addView(actRow)
 
+        val queueTitle = TextView(this).apply {
+            text = L("Download queue", "صف دانلودها", "قائمة التنزيلات")
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            setPadding(dp(2), dp(14), dp(2), dp(10))
+        }
+        root.addView(queueTitle)
         jobsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(jobsBox)
 

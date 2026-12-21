@@ -338,6 +338,7 @@ const UI_ICO = {
 const uiEl = (key, cls = '') => h('span', { class: 'ui-ic ' + cls, html: UI_ICO[key] || '' });
 
 // New tool translations & categories
+T.explorer = ['File Manager', 'مدیریت فایل', 'مدير الملفات'];
 T.alarms = ['Alarms & Reminders', 'هشدار و یادآور', 'المنبهات والتذكيرات'];
 T.loan = ['Loan / EMI Calc', 'محاسبه وام و قسط', 'حاسبة القروض'];
 T.bmi = ['BMI & Calories', 'BMI و کالری', 'مؤشر الكتلة والسعرات'];
@@ -497,7 +498,7 @@ const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browse
 const CORE_TOOLS = [
   ['esphone', 'esphone', 'sys'], ['essms', 'essms', 'sys'],
   ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
-  ['downloads', 'downloads', 'web'], ['weather', 'weather', 'sys'],
+  ['downloads', 'downloads', 'web'], ['explorer', 'folderSm', 'sys'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
   ['eslink', 'eslink', 'sys'],
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
@@ -1249,6 +1250,15 @@ function launcherModeSec() {
     )
   );
 }
+function dashboardShortcuts() {
+  const entries = [
+    ['browser', 'browser'], ['explorer', 'folderSm'], ['music', 'music'],
+    ['video', 'video'], ['downloads', 'downloads'], ['notes', 'note'], ['todo', 'checklist']
+  ];
+  return h('section', { class: 'dashboard-shortcuts', 'aria-label': D.s.lang === 'fa' ? 'دسترسی سریع' : D.s.lang === 'ar' ? 'وصول سريع' : 'Quick access' },
+    entries.map(([key, icon]) => h('button', { class: 'dashboard-shortcut', onclick: () => key === 'explorer' ? openExplorer() : openTool(key) },
+      uiEl(icon), h('span', {}, t(key)))));
+}
 function home() {
   const cols = h('div', { class: 'cols', 'data-columns': D.cols }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
   for (let c = 0; c < D.cols; c++) {
@@ -1265,7 +1275,7 @@ function home() {
     ),
     h('button', { class: 'pr', onclick: () => showLicenseModal(t('lic_free_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
   ) : null;
-  return h('div', {}, launcherHero(), quotaBanner, h('div', { class: 'bar2' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
+  return h('div', { class: 'dashboard' }, launcherHero(), dashboardShortcuts(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
     h('button', { onclick: async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, uiEl('tools'), ' ' + t('newgroup')),
     h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
     h('button', { onclick: resetLayout }, t('resetlayout'))), cols);
@@ -1403,6 +1413,7 @@ function customTabView(ct) {
     const body = tk === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' })
       : (tk === 'video' || tk === 'music') ? mediaView(tk)
       : tk === 'browser' ? brView()
+      : tk === 'explorer' ? explorerView()
       : tk === 'downloads' ? dmView()
       : tk === 'weather' ? weatherView()
       : tk === 'look' ? lookView()
@@ -2807,7 +2818,7 @@ function mediaView(k) {
     autoHide(ap); player = ap;
   }
   setTimeout(() => { updUI(k); if (k === 'music') paintLyrics(); const a = $('.pi.on'); if (a) a.scrollIntoView({ block: 'nearest' }); }, 0);
-  return h('div', {}, top, h('div', { class: 'mw' }, player, pl), IS_ANDROID ? null : h('small', { class: 'mu', style: 'display:block;margin-top:8px;text-align:center' }, t('kb_hint')));
+  return h('div', { class: 'media-workspace media-' + k }, top, h('div', { class: 'mw' }, player, pl), IS_ANDROID ? null : h('small', { class: 'mu', style: 'display:block;margin-top:8px;text-align:center' }, t('kb_hint')));
 }
 addEventListener('beforeunload', () => { savePos('video', true); savePos('music', true); api.streamStop().catch(() => {}); api.save(D); });
 let _lastBlurOrFocusAt = 0;
@@ -2972,10 +2983,22 @@ function navTo(u) {
 }
 const wvDo = f => { const c = bcur(); if (c && c.kind === 'web' && c.wv && c.ready) { try { return f(c.wv, c); } catch {} } };
 function openWeb(u) { if (IS_ANDROID && typeof api.inlineNavigate === 'function') { tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } render(); navTo(u); return; } if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
-function openExplorer(p) { if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ kind: 'fs', path: p || '' }); render(); }
+const EXPLORER = { title: '', fsv: 0, fs: { path: '', back: [], fwd: [], items: [], drives: [], known: [], err: '' } };
+function openExplorer(p) {
+  if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; }
+  if (IS_ANDROID) { api.pick('folder'); return; }
+  tab = 'explorer'; ctSubTool = null; EXPLORER.loaded = true; render(); fsGo(EXPLORER, p == null ? EXPLORER.fs.path : p, false);
+}
+function explorerView() {
+  if (IS_ANDROID) return h('div', { class: 'card explorer-mobile' }, h('h3', {}, t('explorer')), h('button', { class: 'pr', onclick: () => api.pick('folder') }, t('mp_folder')));
+  if (!EXPLORER.loaded) { EXPLORER.loaded = true; setTimeout(() => fsGo(EXPLORER, EXPLORER.fs.path, false), 0); }
+  return h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, fsView(EXPLORER));
+}
 function initBr() {
   const s = D.b.sess || []; if (D.b.cols !== 2) D.b.cols = 1;
-  s.forEach((e, i) => { const o = typeof e === 'string' ? { u: e } : e; newTab({ kind: o.k === 'fs' ? 'fs' : 'web', url: o.u, path: o.path, pin: o.pin, ct: o.ct, prof: o.prof, pane: o.pane, bg: i > 0 }); });
+  const legacyExplorer = s.find(e => e && typeof e === 'object' && e.k === 'fs');
+  if (legacyExplorer && !EXPLORER.loaded) EXPLORER.fs.path = legacyExplorer.path || '';
+  s.filter(e => typeof e === 'string' || e.k !== 'fs').forEach((e, i) => { const o = typeof e === 'string' ? { u: e } : e; newTab({ kind: 'web', url: o.u, path: o.path, pin: o.pin, ct: o.ct, prof: o.prof, pane: o.pane, bg: i > 0 }); });
   if (!BR.tabs.length) newTab({}); if (D.b.cols === 2 && !BR.tabs.some(x => x.pane === 1)) newTab({ pane: 1, bg: true });
 }
 function placeBrowser() {
@@ -3002,11 +3025,11 @@ const parentOf = p => { if (!p) return ''; const m = p.replace(/[\\/]+$/, ''); i
 const joinP = (a, b) => a.replace(/[\\/]+$/, '') + '\\' + b;
 const EXT = [[/\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i, '🖼️'], [/\.(mp4|mkv|avi|mov|wmv|webm|m4v)$/i, '🎬'], [/\.(mp3|flac|wav|ogg|m4a|aac|opus)$/i, '🎵'], [/\.(zip|rar|7z|tar|gz)$/i, '🗜️'], [/\.(exe|msi|bat|lnk)$/i, '⚙️'], [/\.pdf$/i, '📕'], [/\.(txt|md|log|json|xml|csv)$/i, '📝'], [/\.(docx?|xlsx?|pptx?)$/i, '📄']];
 async function fsGo(c, p, push = true) {
-  const f = c.fs; if (push) { f.back.push(f.path); f.fwd = []; }
+  const f = c.fs, request = c.fsRequest = (c.fsRequest || 0) + 1; if (push) { f.back.push(f.path); f.fwd = []; }
   f.path = p; f.err = '';
-  if (!p) { f.drives = await api.fsDrives(); f.known = await api.fsKnown(); f.items = []; }
-  else { const r = await api.fsList(p); if (r.error) { f.err = r.error; f.items = []; } else f.items = r.items.sort((a, b) => (b.d - a.d) || a.n.localeCompare(b.n, undefined, { numeric: true })); }
-  c.title = p ? (p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p) : t('sys_thispc'); c.fsv++; paintBr(); syncSess();
+  if (!p) { const drives = await api.fsDrives(), known = await api.fsKnown(); if (request !== c.fsRequest) return; f.drives = drives; f.known = known; f.items = []; }
+  else { const r = await api.fsList(p); if (request !== c.fsRequest) return; if (r.error) { f.err = r.error; f.items = []; } else f.items = r.items.sort((a, b) => (b.d - a.d) || a.n.localeCompare(b.n, undefined, { numeric: true })); }
+  c.title = p ? (p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p) : t('sys_thispc'); c.fsv++; if (c === EXPLORER) { const host = $('#explorer-shell'); if (host) host.replaceChildren(fsView(c)); } else { paintBr(); syncSess(); }
 }
 function openFsFile(p) {
   const lo = p.toLowerCase();
@@ -3109,7 +3132,7 @@ function toggleBm() {
 // ----- menus -----
 const mediaMenu = e => popMenu(e, BR.media.length ? BR.media.map(m => [`${m.type.split('/')[1] || m.type} · ${B(m.size)} · ${hostOf(m.url)}`, () => dmAddUrl(m.url, m.referer)]) : [[t('b_empty'), () => {}]]);
 function plusMenu(e) {
-  popMenu(e, [[t('b_new'), () => newTab({})], [t('b_explorer'), () => newTab({ kind: 'fs' })], [t('b_priv'), () => newTab({ priv: true })], ...CONT.map(([k]) => [t('b_ctr') + ': ' + k, () => newTab({ ct: k })]), ...(BR.closed.length ? [[t('b_reopen'), reopenTab]] : [])]);
+  popMenu(e, [[t('b_new'), () => newTab({})], [t('b_explorer'), () => openExplorer()], [t('b_priv'), () => newTab({ priv: true })], ...CONT.map(([k]) => [t('b_ctr') + ': ' + k, () => newTab({ ct: k })]), ...(BR.closed.length ? [[t('b_reopen'), reopenTab]] : [])]);
 }
 function reopenTab() { const x = BR.closed.shift(); if (x) newTab({ url: x.url, ct: x.ct, pane: x.pane }); }
 function tabMenu(e, i) {
@@ -3147,7 +3170,7 @@ function brTabSwitcher() {
 }
 function brMenu(e) {
   const B2 = D.b, c = bcur(), web = c && c.kind === 'web', curHost = web && c.url ? hostOf(c.url) : '';
-  popMenu(e, [[t('b_priv'), () => newTab({ priv: true })], [t('b_explorer'), () => newTab({ kind: 'fs' })], ...(BR.closed.length ? [[t('b_reopen'), reopenTab]] : []),
+  popMenu(e, [[t('b_priv'), () => newTab({ priv: true })], [t('b_explorer'), () => openExplorer()], ...(BR.closed.length ? [[t('b_reopen'), reopenTab]] : []),
     [t('br_switcher') + ' (Ctrl+Shift+A)', brTabSwitcher],
     [t('br_hibernate'), hibernateIdleTabs],
     [t('b_find'), () => { BR.find = true; render(); setTimeout(() => { const f = $('#brfind'); if (f) f.focus(); }, 30); }],
@@ -3200,7 +3223,7 @@ function brView() {
       h('button', { id: 'brmedia', class: 'chip br-pill', title: t('b_media'), onclick: mediaMenu }, '📥 ' + BR.media.length),
       h('button', { class: 'chip br-pill' + (B2.adblock ? ' on' : ''), title: t('b_blk'), onclick: () => { B2.adblock = !B2.adblock; api.adblock(B2.adblock); save(); render(); } }, '🛡 ', h('span', { id: 'brblk' }, String(BR.blk))),
       nb(B2.cols === 2 ? '◫' : '▢', () => setCols(B2.cols === 2 ? 1 : 2), t('b_cols'), B2.cols === 2 ? 'on' : ''),
-      nb('🗂️', () => newTab({ kind: 'fs' }), t('b_explorer')),
+      nb('🗂️', () => openExplorer(), t('b_explorer')),
       nb('📑', panel('bm'), t('b_bm'), B2.panel === 'bm' ? 'on' : ''),
       nb('📜', panel('hist'), t('b_hist'), B2.panel === 'hist' ? 'on' : ''),
       nb('🧭', panel('apps'), t('b_apps'), B2.panel === 'apps' ? 'on' : ''),
@@ -3644,6 +3667,7 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 const TABS = [['home', 'home'], ['tools', 'tools'], ['settings', 'settings']];
 const LOGO = '<img src="logo.png" width="32" height="32" class="app-brand-logo" alt="ESMAIRO Hub">';
 function openTool(k) {
+  if (k === 'explorer') { openExplorer(); return; }
   if (!FREE_TOOL_KEYS.has(k) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
   tab = k; q = ''; render();
 }
@@ -4010,6 +4034,7 @@ function render() {
     : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' })
     : (tab === 'video' || tab === 'music') ? mediaView(tab)
     : tab === 'browser' ? brView()
+    : tab === 'explorer' ? explorerView()
     : tab === 'downloads' ? dmView()
     : tab === 'weather' ? weatherView()
     : tab === 'look' ? lookView()
