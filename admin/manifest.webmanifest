@@ -1,11 +1,11 @@
 {
-  "name": "ESMAIRO Hub Admin",
+  "name": "ESMAIRO Hub · مدیریت",
   "short_name": "ESMAIRO Admin",
-  "description": "ESMAIRO Hub Administration Panel",
+  "description": "پنل مدیریت ESMAIRO Hub",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#111318",
-  "theme_color": "#1d4ed8",
+  "background_color": "#070d19",
+  "theme_color": "#0b2a7a",
   "icons": [
     {
       "src": "assets/icon-192.png",
@@ -17,7 +17,16 @@
       "src": "assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "lang": "fa",
+  "dir": "rtl",
+  "scope": "./"
 }

@@ -13,6 +13,7 @@ import { createAuditView } from './views/audit.js';
 import { createSettingsView } from './views/settings.js';
 
 const THEME_STORAGE_KEY = 'esmairo_hub_admin_theme';
+const AUTO_STORAGE_KEY = 'esmairo_hub_admin_auto';
 const ROUTES = ['overview', 'licenses', 'audit', 'settings'];
 
 let theme = (() => {
@@ -27,7 +28,7 @@ let theme = (() => {
 
 let currentRoute = 'overview';
 let lastUpdatedTs = null;
-let autoRefresh = false;
+let autoRefresh = (() => { try { return localStorage.getItem(AUTO_STORAGE_KEY) === 'true'; } catch { return false; } })();
 let autoRefreshTimer = null;
 let loginCleanup = null;
 let sessionMeta = null;
@@ -35,7 +36,7 @@ let sessionMeta = null;
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#111318' : '#f3f4f8');
+  if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#070d19' : '#f1f5fb');
 }
 
 function toggleTheme() {
@@ -51,7 +52,7 @@ function toggleTheme() {
 
 function changeLang(code) {
   setLang(code);
-  document.title = `${APP_NAME} — ${t('brandSubtitle')}`;
+  document.title = `${APP_NAME} · ${t('brandSubtitle')}`;
   mountCurrentState();
 }
 
@@ -82,7 +83,7 @@ function showLogin() {
   stopAutoRefresh();
   closeActiveOverlay();
   if (loginCleanup) { loginCleanup(); loginCleanup = null; }
-  document.title = `${APP_NAME} — ${t('brandSubtitle')}`;
+  document.title = `${APP_NAME} · ${t('brandSubtitle')}`;
   loginCleanup = renderLoginView(root, {
     theme,
     onToggleTheme: toggleTheme,
@@ -101,7 +102,7 @@ function mountShell(initialOpts = null) {
   if (loginCleanup) { loginCleanup(); loginCleanup = null; }
   closeActiveOverlay();
   clear(root);
-  document.title = `${APP_NAME} — ${t('brandSubtitle')}`;
+  document.title = `${APP_NAME} · ${t('brandSubtitle')}`;
 
   let navOpen = false;
   let lastUpdatedNode = null;
@@ -233,6 +234,7 @@ function mountShell(initialOpts = null) {
     'aria-pressed': String(autoRefresh),
     onclick: () => {
       autoRefresh = !autoRefresh;
+      try { localStorage.setItem(AUTO_STORAGE_KEY, String(autoRefresh)); } catch {}
       autoBtn.className = `btn btn-sm hide-sm ${autoRefresh ? 'btn-primary' : 'btn-ghost'}`;
       autoBtn.setAttribute('aria-pressed', String(autoRefresh));
       syncAutoRefresh(() => { if (activeView && activeView.load) activeView.load(); });

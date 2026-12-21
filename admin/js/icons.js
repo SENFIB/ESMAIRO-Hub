@@ -4,16 +4,14 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const PATHS = {
   dashboard: [
-    ['rect', { x: 3, y: 3, width: 7, height: 9, rx: 1.5 }],
-    ['rect', { x: 14, y: 3, width: 7, height: 5, rx: 1.5 }],
-    ['rect', { x: 14, y: 12, width: 7, height: 9, rx: 1.5 }],
-    ['rect', { x: 3, y: 16, width: 7, height: 5, rx: 1.5 }],
+    ['rect', { x:3, y:3, width:7, height:7, rx:1.5 }],
+    ['rect', { x:14, y:3, width:7, height:7, rx:1.5 }],
+    ['rect', { x:3, y:14, width:7, height:7, rx:1.5 }],
+    ['rect', { x:14, y:14, width:7, height:7, rx:1.5 }],
   ],
   key: [
-    ['circle', { cx: 8.5, cy: 15.5, r: 4.5 }],
-    ['path', { d: 'M11.8 12.2 21 3' }],
-    ['path', { d: 'M17 7l3 3' }],
-    ['path', { d: 'M14.5 9.5l2.5 2.5' }],
+    ['circle', { cx:8, cy:8, r:3.6 }],
+    ['path', { d:'M10.7 10.7 20 20M16 16l2-2M13.4 13.4l2-2' }],
   ],
   history: [
     ['path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' }],

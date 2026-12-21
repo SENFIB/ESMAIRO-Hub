@@ -231,6 +231,9 @@ export function createLicensesView({ onUpdated }) {
     return `${fmtDateTime(item.expiresAt)}${rem ? ` · ${rem}` : ''}`;
   }
 
+  const devicePolicyText = item => typeof item.unlimitedDevices !== 'boolean' ? '—' : (item.unlimitedDevices ? t('seatUnlimited') : t('seatDefault'));
+  const offlinePolicyText = item => Number.isInteger(item.offlineDays) ? `${formatNumber(item.offlineDays)} ${t('days')}` : '—';
+
   function renderTable() {
     const tbody = h('tbody', {}, state.items.map(item => {
       const badgeExtra = item.expiringSoon ? t('statusExpiringSoon') : null;
@@ -274,6 +277,8 @@ export function createLicensesView({ onUpdated }) {
             ? h('div', { class: 'cell-sub' }, t('remainingDays', { days: item.remainingDays }))
             : null
         ),
+        h('td', {}, devicePolicyText(item)),
+        h('td', { class: 'tabular' }, offlinePolicyText(item)),
         h('td', { class: 'tabular' },
           h('div', {}, formatNumber(item.checkCount || 0)),
           item.lastCheckedAt ? h('div', { class: 'cell-sub' }, fmtDateTime(item.lastCheckedAt)) : null
@@ -301,6 +306,8 @@ export function createLicensesView({ onUpdated }) {
             h('th', {}, t('colPlan')),
             h('th', {}, t('colStatus')),
             h('th', {}, t('colExpiry')),
+            h('th', {}, t('colDevices')),
+            h('th', {}, t('colOffline')),
             h('th', {}, t('colChecks'))
           )
         ),
@@ -334,6 +341,8 @@ export function createLicensesView({ onUpdated }) {
           h('dd', {}, item.holderName || '—'),
           h('dt', {}, t('colExpiry')),
           h('dd', { class: 'tabular' }, renderExpiryText(item)),
+          h('dt', {}, t('colDevices')), h('dd', {}, devicePolicyText(item)),
+          h('dt', {}, t('colOffline')), h('dd', { class:'tabular' }, offlinePolicyText(item)),
           h('dt', {}, t('colChecks')),
           h('dd', { class: 'tabular' }, formatNumber(item.checkCount || 0))
         )
@@ -610,6 +619,8 @@ export function createLicensesView({ onUpdated }) {
         h('dt', {}, t('fieldUpdated')), h('dd', { class: 'tabular' }, fmtDateTime(lic.updatedAt)),
         h('dt', {}, t('fieldExpires')), h('dd', { class: 'tabular' }, lic.unlimited ? t('noExpiry') : fmtDateTime(lic.expiresAt)),
         h('dt', {}, t('fieldRemaining')), h('dd', { class: 'tabular' }, lic.unlimited ? t('statusUnlimited') : (lic.remainingDays !== null ? t('remainingDays', { days: lic.remainingDays }) : '—')),
+        h('dt', {}, t('colDevices')), h('dd', {}, devicePolicyText(lic)),
+        h('dt', {}, t('colOffline')), h('dd', {class:'tabular'}, offlinePolicyText(lic)),
         h('dt', {}, t('fieldChecks')), h('dd', { class: 'tabular' }, formatNumber(lic.checkCount || 0)),
         h('dt', {}, t('fieldLastCheck')), h('dd', { class: 'tabular' }, fmtDateTime(lic.lastCheckedAt))
       );

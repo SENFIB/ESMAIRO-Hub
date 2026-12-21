@@ -26,14 +26,19 @@ export function toast(message, kind = 'info', durationMs = 4200) {
     }, icon('close', 'icon-sm'))
   );
 
-  let removed = false;
+  let removed = false, timer = null;
   const remove = () => {
     if (removed) return;
-    removed = true;
+    removed = true; clearTimeout(timer);
     node.remove();
   };
+  const arm = ms => { clearTimeout(timer); if (ms > 0) timer = setTimeout(remove, ms); };
+  node.addEventListener('mouseenter', () => clearTimeout(timer));
+  node.addEventListener('mouseleave', () => { if (durationMs > 0) arm(1600); });
+  node.addEventListener('focusin', () => clearTimeout(timer));
+  node.addEventListener('focusout', event => { if (!node.contains(event.relatedTarget) && durationMs > 0) arm(1600); });
   root.appendChild(node);
-  if (durationMs > 0) setTimeout(remove, durationMs);
+  arm(durationMs);
 }
 
 export function closeActiveOverlay() {
