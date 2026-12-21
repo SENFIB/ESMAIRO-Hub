@@ -112,7 +112,8 @@ jobs:
             echo "SIGN_MODE=release"
             export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/esmairo-release.jks"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
-            (cd android/hub && gradle assembleRelease --console=plain)
+            (cd android/hub && gradle assembleRelease --console=plain) > "$RUNNER_TEMP/hub-gradle.log" 2>&1 || { tail -n 35 "$RUNNER_TEMP/hub-gradle.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+            cat "$RUNNER_TEMP/hub-gradle.log"
             cp android/hub/app/build/outputs/apk/release/app-release.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
             rm -f "$ANDROID_KEYSTORE_FILE"
           else
@@ -121,7 +122,8 @@ jobs:
             if [ ! -f "$HOME/.android/debug.keystore" ]; then
               keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ESMAIRO Hub,O=ESMAIRO,C=IR"
             fi
-            (cd android/hub && gradle assembleDebug --console=plain)
+            (cd android/hub && gradle assembleDebug --console=plain) > "$RUNNER_TEMP/hub-gradle.log" 2>&1 || { tail -n 35 "$RUNNER_TEMP/hub-gradle.log" | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+            cat "$RUNNER_TEMP/hub-gradle.log"
             cp android/hub/app/build/outputs/apk/debug/app-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
           fi
           keytool -printcert -jarfile android/hub/app/build/outputs/esmairo/esmairo-output.apk | grep -E "Owner:|SHA256:" || true
