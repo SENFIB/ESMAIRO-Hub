@@ -1722,3 +1722,8 @@ bdi.mono {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Make device limits directly visible and usable on narrow screens. */
+.seat-policy { display:flex; flex-wrap:wrap; width:100%; gap:4px; }
+.seat-policy button { flex:1 1 185px; min-height:44px; white-space:normal; }
+.modal-body { min-height:0; overscroll-behavior:contain; }

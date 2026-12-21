@@ -33,9 +33,10 @@ export function formatNumber(n, code = currentLang) {
 
 export const DICT = {
   policyServerOld: ['The license server must be updated before these policies can be used.', 'برای استفاده از این تنظیمات، ابتدا سرور لایسنس باید به‌روزرسانی شود.', 'يجب تحديث خادم الترخيص قبل استخدام هذه الإعدادات.'],
-  seatPolicy: ['Device limit', 'محدودیت دستگاه', 'حد الأجهزة'],
-  seatDefault: ['One desktop + one mobile', 'یک رایانه و یک گوشی', 'حاسوب واحد وهاتف واحد'],
-  seatUnlimited: ['Unlimited devices', 'دستگاه نامحدود', 'أجهزة غير محدودة'],
+  licenseGenerated: ['A license is created on the server and receives an automatic activation key.', 'لایسنس در سرور ساخته می‌شود و یک کلید فعال‌سازی خودکار دارد.', 'يُنشأ الترخيص على الخادم ويُمنح مفتاح تفعيل تلقائياً.'],
+  seatPolicy: ['Number of users / devices', 'تعداد کاربران / دستگاه‌ها', 'عدد المستخدمين / الأجهزة'],
+  seatDefault: ['Limited: 1 desktop + 1 phone', 'محدود: ۱ رایانه و ۱ گوشی', 'محدود: حاسوب واحد وهاتف واحد'],
+  seatUnlimited: ['Unlimited users / devices', 'کاربر / دستگاه نامحدود', 'مستخدمون / أجهزة بلا حد'],
   offlineDaysLabel: ['Require online check every N days', 'الزام اتصال و بررسی آنلاین هر چند روز', 'التحقق عبر الإنترنت كل عدد من الأيام'],
   offlineDaysHelp: ['Between 1 and 365 days. Applies even if duration is unlimited; changes reach clients at their next successful check.', 'از ۱ تا ۳۶۵ روز؛ حتی با مدت نامحدود. تغییر پس از بررسی آنلاین بعدی به دستگاه می‌رسد.', 'من ١ إلى ٣٦٥ يوماً، حتى للتراخيص غير محدودة المدة. يصل التغيير عند التحقق التالي.'],
   // Brand & common
