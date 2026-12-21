@@ -455,6 +455,8 @@ export function createLicensesView({ onUpdated }) {
       MONTH_PRESETS.map(m => h('option', { value: m, selected: m === state.defaultDurationMonths }, t('monthOption', { n: m })))
     );
     const daysInput = h('input', { type: 'number', min: 1, max: 3650, class: 'input tabular', value: '30', style: 'display:none' });
+    const seatSelect = h('select', { class: 'select' }, h('option', { value:'limited' }, t('seatDefault')), h('option', { value:'unlimited' }, t('seatUnlimited')));
+    const offlineInput = h('input', { type:'number', class:'input', min:1, max:365, value:30 });
     const holderInput = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 80, placeholder: t('holderPh') });
     const contactInput = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 120, placeholder: t('contactPh') });
     const noteInput = h('textarea', { class: 'textarea', dir: 'auto', maxlength: 300, placeholder: t('notePh') });
@@ -499,6 +501,8 @@ export function createLicensesView({ onUpdated }) {
           h('div', { class: 'segmented', style: 'align-self:flex-start' }, modeBtns)
         ),
         durationField,
+        h('div', { class:'field-row' }, h('div', { class:'field' }, h('label', {}, t('seatPolicy')), seatSelect), h('div', { class:'field' }, h('label', {}, t('offlineDaysLabel')), offlineInput)),
+        h('p', { class:'field-help' }, t('offlineDaysHelp')),
         h('div', { class: 'field-row' },
           h('div', { class: 'field' }, h('label', {}, `${t('holderLabel')} (${t('optional')})`), holderInput),
           h('div', { class: 'field' }, h('label', {}, `${t('contactLabel')} (${t('optional')})`), contactInput)
@@ -515,10 +519,13 @@ export function createLicensesView({ onUpdated }) {
       showErr('');
       const body = {
         plan: planSel.value,
+        unlimitedDevices: seatSelect.value === 'unlimited',
+        offlineDays: Number(offlineInput.value),
         holderName: holderInput.value.trim(),
         contact: contactInput.value.trim(),
         note: noteInput.value.trim(),
       };
+      if (!Number.isInteger(body.offlineDays) || body.offlineDays < 1 || body.offlineDays > 365) { showErr(t('offlineDaysHelp')); return; }
       if (keyInput.value.trim()) body.key = keyInput.value.trim();
       if (mode === 'unlimited') body.unlimited = true;
       else if (mode === 'months') body.months = Number(monthsSel.value);
@@ -637,6 +644,9 @@ export function createLicensesView({ onUpdated }) {
       // Edit metadata
       const planOptions = [...new Set([...state.availablePlans, lic.plan])];
       const editPlan = h('select', { class: 'select' }, planOptions.map(p => h('option', { value: p, selected: p === lic.plan }, p.toUpperCase())));
+      const editSeats = h('select', { class:'select' }, h('option', {value:'limited'}, t('seatDefault')), h('option', {value:'unlimited'}, t('seatUnlimited')));
+      editSeats.value = lic.unlimitedDevices ? 'unlimited' : 'limited';
+      const editOffline = h('input', {type:'number', class:'input', min:1, max:365, value:lic.offlineDays || 30});
       const editHolder = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 80, value: lic.holderName || '' });
       const editContact = h('input', { type: 'text', class: 'input', dir: 'auto', maxlength: 120, value: lic.contact || '' });
       const editNote = h('textarea', { class: 'textarea', dir: 'auto', maxlength: 300 });
@@ -645,8 +655,11 @@ export function createLicensesView({ onUpdated }) {
         type: 'button',
         class: 'btn btn-primary btn-sm',
         onclick: async () => {
+          const offlineDays = Number(editOffline.value);
+          if (!Number.isInteger(offlineDays) || offlineDays < 1 || offlineDays > 365) { toast(t('offlineDaysHelp'), 'bad'); return; }
           saveMetaBtn.disabled = true;
           const r = await updateKey(lic.key, {
+            unlimitedDevices: editSeats.value === 'unlimited', offlineDays,
             plan: editPlan.value,
             holderName: editHolder.value.trim(),
             contact: editContact.value.trim(),
@@ -665,6 +678,8 @@ export function createLicensesView({ onUpdated }) {
           h('div', { class: 'field' }, h('label', {}, t('colPlan')), editPlan),
           h('div', { class: 'field' }, h('label', {}, t('holderLabel')), editHolder)
         ),
+        h('div', { class:'field-row' }, h('div', { class:'field' }, h('label', {}, t('seatPolicy')), editSeats), h('div', {class:'field'}, h('label', {}, t('offlineDaysLabel')), editOffline)),
+        h('p', {class:'field-help'}, t('offlineDaysHelp')),
         h('div', { class: 'field' }, h('label', {}, t('contactLabel')), editContact),
         h('div', { class: 'field' }, h('label', {}, t('noteLabel')), editNote),
         h('div', {}, saveMetaBtn)

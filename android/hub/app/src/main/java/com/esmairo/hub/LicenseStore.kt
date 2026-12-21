@@ -25,8 +25,10 @@ object LicenseStore {
     private const val HUB_STATE = "hub_web_state"
     private const val LAST_ONLINE = "last_online"
     private const val MAX_SEEN = "max_seen"
-    private const val GRACE_MS = 30L * 86400000L   // time-limited licenses re-verify online every 30 days
-    private const val TAMPER_MS = 26L * 3600000L   // clock rolled back >26h => untrusted, force online
+    private const val SERVER_REJECTED = "server_rejected"
+    private const val OFFLINE_DAYS = "offline_days"
+    private const val LAST_ELAPSED = "last_elapsed"
+    private const val TAMPER_MS = 2L * 60000L
 
     private fun sha256Hex(s: String): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
@@ -45,28 +47,17 @@ object LicenseStore {
     }
 
     fun getDeviceId(context: Context): String {
-        // Stable hardware fingerprint independent of ephemeral debug keystores & app reinstalls!
-        val hwParts = listOf(
-            android.os.Build.MANUFACTURER,
-            android.os.Build.BRAND,
-            android.os.Build.MODEL,
-            android.os.Build.DEVICE,
-            android.os.Build.HARDWARE,
-            android.os.Build.BOARD,
-            android.os.Build.PRODUCT
-        ).joinToString("|") { (it ?: "").trim().lowercase() }
-        val hwStable = "and-" + sha256Hex("esmairo-hw:$hwParts").take(32)
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldSaved = p.getString(DEVICE_ID, null)
-        val oldAidHash = getAndroidIdHash(context)
-        if (!oldSaved.isNullOrBlank() && oldSaved != hwStable) {
-            p.edit().putString(LEGACY_DEVICE_ID, oldSaved).putString(DEVICE_ID, hwStable).apply()
-        } else if (oldAidHash.isNotEmpty() && oldAidHash != hwStable && p.getString(LEGACY_DEVICE_ID, "").isNullOrBlank()) {
-            p.edit().putString(LEGACY_DEVICE_ID, oldAidHash).putString(DEVICE_ID, hwStable).apply()
-        } else if (oldSaved != hwStable) {
-            p.edit().putString(DEVICE_ID, hwStable).apply()
+        // ANDROID_ID is per-device/app-signing key. Model names alone collide across identical phones.
+        val androidId = getAndroidIdHash(context)
+        val id = androidId.ifEmpty { oldSaved ?: ("and-" + java.util.UUID.randomUUID().toString()) }
+        if (oldSaved != id) {
+            val edit = p.edit().putString(DEVICE_ID, id)
+            if (!oldSaved.isNullOrBlank()) edit.putString(LEGACY_DEVICE_ID, oldSaved)
+            edit.apply()
         }
-        return hwStable
+        return id
     }
 
     fun getLegacyDeviceId(context: Context): String {
@@ -100,13 +91,17 @@ object LicenseStore {
         return if (s.length <= 8) "****" else s.take(8) + "••••-" + s.takeLast(4)
     }
 
-    fun save(context: Context, key: String, plan: String? = null, expires: String? = null) {
+    fun save(context: Context, key: String, plan: String? = null, expires: String? = null, offlineDays: Int = 30) {
         val norm = normalizeKey(key)
         if (norm.isEmpty()) return
         val ed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, norm)
             .putBoolean(VALID, true)
+            .putBoolean(SERVER_REJECTED, false)
             .putLong(LAST_ONLINE, System.currentTimeMillis())
+            .putLong(MAX_SEEN, System.currentTimeMillis())
+            .putLong(LAST_ELAPSED, android.os.SystemClock.elapsedRealtime())
+            .putInt(OFFLINE_DAYS, offlineDays.coerceIn(1, 365))
         if (plan != null) ed.putString(PLAN, plan) else ed.remove(PLAN)
         if (expires != null) ed.putString(EXPIRES, expires) else ed.remove(EXPIRES)
         ed.apply()
@@ -122,43 +117,33 @@ object LicenseStore {
 
     data class Grace(val licensed: Boolean, val hardLock: Boolean)
 
-    /**
-     * Offline grace policy (mirrors desktop):
-     *  - unlimited licenses (no expiry) never lock;
-     *  - time-limited licenses must re-verify online every 30 days;
-     *  - a clock rolled back >26h is untrusted => hard lock until an online check succeeds.
-     */
-    fun evaluateGrace(context: Context): Grace {
+    /** Local clock checks are best-effort; trusted time across reboot requires online verification. */
+    @Synchronized fun evaluateGrace(context: Context): Grace {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        if (p.getLong(MAX_SEEN, 0L) < now) p.edit().putLong(MAX_SEEN, now).apply()
         if (loadKey(context) == null) return Grace(false, false)
-        val expires = loadExpires(context)
-        if (expires.isNullOrEmpty()) return Grace(true, false) // unlimited — never locks
-        var lastOnline = p.getLong(LAST_ONLINE, 0L)
-        if (lastOnline <= 0L) { // legacy install upgrading to v2.16: start the grace window now
-            lastOnline = now
-            p.edit().putLong(LAST_ONLINE, now).apply()
-        }
+        val now = System.currentTimeMillis()
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val lastOnline = p.getLong(LAST_ONLINE, 0L)
         val maxSeen = p.getLong(MAX_SEEN, 0L)
-        val tampered = maxSeen > 0 && now < maxSeen - TAMPER_MS
-        val stale = now - lastOnline > GRACE_MS
-        val expMs = try { java.time.Instant.parse(expires).toEpochMilli() } catch (_: Exception) { 0L }
-        val expired = expMs in 1..now
-        return when {
-            tampered || stale -> Grace(false, true)
-            expired -> Grace(false, false)
-            else -> Grace(true, false)
-        }
+        val lastElapsed = p.getLong(LAST_ELAPSED, 0L)
+        val sameBoot = lastElapsed > 0 && elapsed >= lastElapsed
+        val tampered = (maxSeen > 0 && now < maxSeen - TAMPER_MS) ||
+            (sameBoot && maxSeen > 0 && now + TAMPER_MS < maxSeen + elapsed - lastElapsed)
+        val stale = lastOnline <= 0L || now - lastOnline >= p.getInt(OFFLINE_DAYS, 30).coerceIn(1, 365) * 86400000L
+        val expires = loadExpires(context)
+        val expMs = try { if (expires.isNullOrEmpty()) 0L else java.time.Instant.parse(expires).toEpochMilli() } catch (_: Exception) { 1L }
+        val expired = expMs > 0 && expMs <= now
+        if (!tampered) p.edit().putLong(MAX_SEEN, maxOf(maxSeen, now)).putLong(LAST_ELAPSED, elapsed).apply()
+        // Leave free functionality available; only premium privileges are removed.
+        return Grace(!(tampered || stale || expired || p.getBoolean(SERVER_REJECTED, false)), false)
     }
 
     /** Online re-validation (boot + manual refresh). Never throws. */
     fun revalidate(context: Context) {
-        touchSeen(context)
         val key = loadKey(context) ?: return
         val res = WorkerApi.checkKey(key, getDeviceId(context), getLegacyDeviceId(context), false)
-        if (res.ok) save(context, key, res.plan, res.expires)
-        else if (!res.networkError) clearLicense(context)
+        if (res.ok) save(context, key, res.plan, res.expires, res.offlineDays)
+        else if (!res.networkError) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(SERVER_REJECTED, true).apply()
     }
 
     fun loadKey(context: Context): String? {
@@ -168,7 +153,7 @@ object LicenseStore {
         return if (k.isEmpty()) null else k
     }
 
-    fun isRealLicensed(context: Context): Boolean = loadKey(context) != null
+    fun isRealLicensed(context: Context): Boolean = evaluateGrace(context).licensed
 
     fun loadPlan(context: Context): String {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -186,6 +171,7 @@ object LicenseStore {
             .remove(VALID)
             .remove(PLAN)
             .remove(EXPIRES)
+            .remove(SERVER_REJECTED)
             .apply()
     }
 

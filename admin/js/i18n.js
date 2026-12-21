@@ -32,6 +32,11 @@ export function formatNumber(n, code = currentLang) {
 }
 
 export const DICT = {
+  seatPolicy: ['Device limit', 'محدودیت دستگاه', 'حد الأجهزة'],
+  seatDefault: ['One desktop + one mobile', 'یک رایانه و یک گوشی', 'حاسوب واحد وهاتف واحد'],
+  seatUnlimited: ['Unlimited devices', 'دستگاه نامحدود', 'أجهزة غير محدودة'],
+  offlineDaysLabel: ['Require online check every N days', 'الزام اتصال و بررسی آنلاین هر چند روز', 'التحقق عبر الإنترنت كل عدد من الأيام'],
+  offlineDaysHelp: ['Between 1 and 365 days. Applies even if duration is unlimited; changes reach clients at their next successful check.', 'از ۱ تا ۳۶۵ روز؛ حتی با مدت نامحدود. تغییر پس از بررسی آنلاین بعدی به دستگاه می‌رسد.', 'من ١ إلى ٣٦٥ يوماً، حتى للتراخيص غير محدودة المدة. يصل التغيير عند التحقق التالي.'],
   // Brand & common
   brandSubtitle: ['Admin Panel', 'پنل مدیریت', 'لوحة الإدارة'],
   adminConsole: ['License & Service Management', 'مدیریت لایسنس و سرویس', 'إدارة التراخيص والخدمة'],

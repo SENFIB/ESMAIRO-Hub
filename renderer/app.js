@@ -596,7 +596,7 @@ function trialDaysLeft() {
   const c = trialCfg();
   return Math.max(0, Math.ceil((D.s.firstRunTs + c.days * 864e5 - Date.now()) / 864e5));
 }
-const isLicensed = () => isLicensedRaw() || trialActive();
+const isLicensed = () => isLicensedRaw() || (!(LIC && LIC.keyMasked) && trialActive());
 const freeMaxApps = () => (LIC && Number(LIC.maxFreeApps)) || 5;
 const freeMaxGroups = () => (LIC && Number(LIC.maxFreeGroups)) || 1;
 const userAddedCount = () => D.items.filter(x => x && typeof x.id === 'string' && x.id.startsWith('u:')).length;
@@ -4284,6 +4284,27 @@ if (IS_ANDROID) {
 }
 refreshLauncherInfo();
 setInterval(() => { if (!document.hidden) tickClock(); }, 1000);
+if (IS_ANDROID) {
+  let lastLicenseOnlineAttempt = 0, licenseChecking = false;
+  setInterval(async () => {
+    if (document.hidden || licenseChecking) return;
+    try {
+      let next = await api.licenseStatus(false);
+      if (!next) return;
+      const interval = next.licensed ? 3600000 : 15 * 60000;
+      if (next.keyMasked && Date.now() - lastLicenseOnlineAttempt >= interval) {
+        licenseChecking = true; lastLicenseOnlineAttempt = Date.now();
+        try { next = await api.licenseStatus(true) || next; } finally { licenseChecking = false; }
+      }
+      if (!!next.licensed !== !!LIC.licensed || !!next.hardLock !== !!LIC.hardLock || next.keyMasked !== LIC.keyMasked) {
+        LIC = { ...LIC, ...next };
+        if (!isLicensed() && ((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || tab.startsWith('ct:'))) tab = 'tools';
+        render();
+      }
+    } catch { licenseChecking = false; }
+  }, 60000);
+}
+
 if (!IS_ANDROID && window.ESMAIRO_ALARMS) window.ESMAIRO_ALARMS.startDaemon(showAlarmAlert);
 let _lastFocusSync = 0;
 addEventListener('focus', async () => {

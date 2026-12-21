@@ -3418,7 +3418,7 @@ class HubWebActivity : AppCompatActivity() {
             val res = WorkerApi.checkKey(key, LicenseStore.getDeviceId(ctx), LicenseStore.getLegacyDeviceId(ctx), reclaim)
             return if (res.ok) {
                 LicenseStore.clearLegacyDeviceId(ctx)
-                LicenseStore.save(ctx, key, res.plan, res.expires)
+                LicenseStore.save(ctx, key, res.plan, res.expires, res.offlineDays)
                 JSONObject().put("ok", true).put("status", JSONObject(getLicenseJson())).toString()
             } else {
                 JSONObject()

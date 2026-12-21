@@ -189,7 +189,7 @@ class MainActivity : AppCompatActivity() {
                 if (!res.networkError) {
                     if (res.ok) {
                         LicenseStore.clearLegacyDeviceId(this)
-                        LicenseStore.save(this, key, res.plan, res.expires)
+                        LicenseStore.save(this, key, res.plan, res.expires, res.offlineDays)
                         if (showFeedback) Toast.makeText(this, tr("licensed"), Toast.LENGTH_SHORT).show()
                     } else {
                         LicenseStore.clearLicense(this)

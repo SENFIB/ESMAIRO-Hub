@@ -1191,6 +1191,8 @@ async function checkKey(key, reclaim = false) {
     if (reclaim) q += '&reclaim=1';
     const r = await fetch(LICENSE_URL + '/check?' + q, { signal: ctl.signal, headers: { 'User-Agent': 'ESMAIRO Hub' } });
     const j = await r.json().catch(() => ({ ok: false, error: 'bad response' }));
+    if (r.status >= 500 || r.status === 429) throw new Error('License service temporarily unavailable');
+    if (j.ok && Number.isFinite(j.serverTime) && Math.abs(Date.now() - j.serverTime) > 5 * 60000) throw new Error('Device clock differs from server');
     if (j && j.ok) clearLegacyDeviceId();
     return j;
   } finally { clearTimeout(tm); }
@@ -1210,18 +1212,26 @@ async function deactivateKey(key) {
   } finally { clearTimeout(tm); }
 }
 
-const LIC_GRACE_MS = 30 * 86400000;      // time-limited licenses must re-verify online every 30 days
-const LIC_TAMPER_MS = 26 * 3600000;      // clock rolled back more than 26h => untrusted, force online
+const LIC_TAMPER_MS = 2 * 60000;
 function licenseGrace(lic, now) {
-  if (!lic.expires) return { licensed: true, hardLock: false }; // unlimited (admin) never locks
-  const maxSeen = Number(lic.maxSeen) || 0;
-  const lastOnline = Number(lic.lastOnlineCheck) || now; // legacy files start their grace now
-  const tampered = maxSeen > 0 && now < maxSeen - LIC_TAMPER_MS;
-  const stale = now - lastOnline > LIC_GRACE_MS;
-  const expired = new Date(lic.expires).getTime() <= now;
-  if (tampered || stale) return { licensed: false, hardLock: true };
-  if (expired) return { licensed: false, hardLock: false };
-  return { licensed: true, hardLock: false };
+  const maxSeen = Number(lic.maxSeen) || 0, lastOnline = Number(lic.lastOnlineCheck) || 0;
+  const uptime = os.uptime() * 1000, prevUptime = Number(lic.lastUptime) || 0;
+  const rollback = (maxSeen > 0 && now < maxSeen - LIC_TAMPER_MS) ||
+    (prevUptime > 0 && uptime >= prevUptime && maxSeen > 0 && now + LIC_TAMPER_MS < maxSeen + uptime - prevUptime);
+  const days = Math.max(1, Math.min(365, Number(lic.offlineDays) || 30));
+  const stale = !lastOnline || now - lastOnline >= days * 86400000;
+  const expiry = lic.expires ? Date.parse(lic.expires) : Infinity;
+  const expired = !Number.isFinite(expiry) ? !!lic.expires : expiry <= now;
+  return { licensed: !(rollback || stale || expired || lic.serverRejected), hardLock: false, verificationRequired: rollback || stale || !!lic.serverRejected };
+}
+function refreshLocalLicenseState() {
+  const lic = loadLicense(); if (!lic || !lic.valid || !lic.key) return;
+  const now = Date.now(), g = licenseGrace(lic, now);
+  if (!g.verificationRequired) saveLicense({ ...lic, maxSeen: Math.max(Number(lic.maxSeen) || 0, now), lastUptime: os.uptime() * 1000 });
+  if (licState.licensed !== g.licensed || licState.verificationRequired !== g.verificationRequired) {
+    licState = { ...licState, licensed:g.licensed, hardLock:false, verificationRequired:g.verificationRequired, offline:true, checkedAt:now };
+    broadcastLicense();
+  }
 }
 async function refreshLicenseState() {
   const lic = loadLicense();
@@ -1241,19 +1251,19 @@ async function refreshLicenseState() {
     const res = await checkKey(key);
     if (res && res.ok) {
       const now = Date.now();
-      const updated = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: lic.activatedAt || now, lastOnlineCheck: now, maxSeen: now };
+      const updated = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: lic.activatedAt || now, lastOnlineCheck: now, maxSeen: now, lastUptime: os.uptime() * 1000, offlineDays: Math.max(1, Math.min(365, Number(res.offlineDays) || 30)) };
       saveLicense(updated);
       licState = { licensed: true, plan: updated.plan, expires: updated.expires, keyMasked: maskLicKey(key), checkedAt: now, hardLock: false };
     } else {
-      clearLicenseFile();
-      licState = { licensed: false, plan: null, expires: null, keyMasked: '', checkedAt: Date.now(), hardLock: false };
+      saveLicense({ ...lic, serverRejected: true });
+      licState = { licensed: false, plan: lic.plan || null, expires: lic.expires || null, keyMasked: maskLicKey(key), checkedAt: Date.now(), hardLock: false, verificationRequired: true };
     }
   } catch {
     // Offline: keep working inside the 30-day grace window — hard-lock when stale or clock tampered
     const now = Date.now();
     const g = licenseGrace(lic, now);
-    saveLicense({ ...lic, key, maxSeen: Math.max(Number(lic.maxSeen) || 0, now), lastOnlineCheck: Number(lic.lastOnlineCheck) || now });
-    licState = { licensed: g.licensed, plan: lic.plan || 'pro', expires: lic.expires || null, keyMasked: maskLicKey(key), checkedAt: now, offline: true, hardLock: g.hardLock };
+    if (!g.verificationRequired) saveLicense({ ...lic, key, maxSeen: Math.max(Number(lic.maxSeen) || 0, now), lastUptime: os.uptime() * 1000 });
+    licState = { licensed: g.licensed, plan: lic.plan || 'pro', expires: lic.expires || null, keyMasked: maskLicKey(key), checkedAt: now, offline: true, hardLock: false, verificationRequired: g.verificationRequired };
   }
   broadcastLicense();
   return { ...licState, maxFreeApps: FREE_MAX_APPS };
@@ -1281,7 +1291,7 @@ ipcMain.handle('license:submit', async (_, key, reclaim = false) => {
   try { res = await checkKey(key, Boolean(reclaim)); } catch { return { ok: false, error: 'Cannot reach the license server (offline?). Check your connection and try again.' }; }
   if (res && res.ok) {
     const nowSub = Date.now();
-    const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: nowSub, lastOnlineCheck: nowSub, maxSeen: nowSub };
+    const rec = { key, valid: true, plan: res.plan || 'pro', expires: res.expires || null, activatedAt: nowSub, lastOnlineCheck: nowSub, maxSeen: nowSub, lastUptime: os.uptime() * 1000, offlineDays: Math.max(1, Math.min(365, Number(res.offlineDays) || 30)) };
     saveLicense(rec);
     licState = { licensed: true, plan: rec.plan, expires: rec.expires, keyMasked: maskLicKey(key), checkedAt: nowSub, hardLock: false };
     broadcastLicense();
@@ -1300,7 +1310,8 @@ app.whenReady().then(async () => {
   hook(session.fromPartition('persist:sen-web'));
   hook(session.fromPartition('sen-private'));
   try { await refreshLicenseState(); } catch (e) { log('license check error: ' + e.message); }
-  setInterval(() => { try { refreshLicenseState(); } catch {} }, 24 * 3600000);
+  setInterval(() => { refreshLicenseState().catch(() => {}); }, 3600000);
+  setInterval(refreshLocalLicenseState, 60000);
   refreshBranding().catch(() => {});
   create();
   // Register hardware keyboard media keys (Next/Prev/Play-Pause) reliably

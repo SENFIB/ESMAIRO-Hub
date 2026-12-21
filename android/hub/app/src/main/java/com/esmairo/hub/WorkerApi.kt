@@ -13,6 +13,7 @@ object WorkerApi {
         val ok: Boolean,
         val plan: String? = null,
         val expires: String? = null,
+        val offlineDays: Int = 30,
         val error: String? = null,
         val code: String? = null,
         val canReclaim: Boolean = false,
@@ -42,6 +43,10 @@ object WorkerApi {
             val body = stream?.bufferedReader()?.readText() ?: ""
             conn.disconnect()
             val j = JSONObject(body)
+            if (j.optBoolean("ok", false) && j.has("serverTime") &&
+                kotlin.math.abs(System.currentTimeMillis() - j.optLong("serverTime")) > 5 * 60000L) {
+                return Result(ok = false, error = "Device clock differs from server", networkError = true)
+            }
             val errMsg = if (j.has("error") && !j.isNull("error")) j.optString("error") else null
             val errCode = if (j.has("code") && !j.isNull("code")) j.optString("code") else null
             val lowErr = (errMsg ?: "").lowercase()
@@ -56,10 +61,11 @@ object WorkerApi {
                 ok = j.optBoolean("ok", false),
                 plan = if (j.has("plan") && !j.isNull("plan")) j.optString("plan") else null,
                 expires = if (j.has("expires") && !j.isNull("expires")) j.optString("expires") else null,
+                offlineDays = j.optInt("offlineDays", 30).coerceIn(1, 365),
                 error = errMsg,
                 code = errCode,
                 canReclaim = inferReclaim,
-                networkError = false
+                networkError = code >= 500 || code == 429
             )
         } catch (e: Exception) {
             Result(ok = false, error = e.message ?: "network error", networkError = true)
