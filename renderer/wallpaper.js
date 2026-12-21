@@ -2,6 +2,7 @@
   'use strict';
 
   const PRESETS = [
+    ['signature', "center/cover url('assets/esmairo-signature.jpg')"],
     ['aurora', 'linear-gradient(135deg,#040814,#0b2548 52%,#10b981)'],
     ['obsidian', 'linear-gradient(135deg,#02040a,#081226 65%,#1d4ed8)'],
     ['nebula', 'linear-gradient(135deg,#070513,#3b1d6b 54%,#ec4899)'],
@@ -95,6 +96,7 @@
     next_in: ['Next change', 'تغییر بعدی', 'التغيير القادم'],
     note_8k: ['Tip: On phones, 8K downloads are safely scaled to fit your screen so RAM stays low.', 'نکته: در گوشی، تصاویر 4K/8K متناسب با نمایشگر بهینه‌سازی می‌شوند تا مصرف رم پایین بماند.', 'ملاحظة: في الهاتف يتم تحسين دقة 4K/8K للحفاظ على الذاكرة.'],
     wp_names: {
+      signature: ['ESMAIRO Signature', 'پس‌زمینه اختصاصی ESMAIRO', 'خلفية ESMAIRO المميزة'],
       aurora: ['Sapphire Aurora', 'شفق یاقوتی', 'شفق الياقوت'],
       obsidian: ['Obsidian OLED', 'مشکی ابسیدین', 'أوبسيديان داكن'],
       nebula: ['Violet Nebula', 'سحابی بنفش', 'سديم بنفسجي'],
@@ -125,7 +127,7 @@
     if (!L || typeof L !== 'object') return {};
     if (!L.wpCfg || typeof L.wpCfg !== 'object') {
       L.wpCfg = {
-        mode: 'auto', // 'preset' | 'auto' | 'fixed'  — default: online daily nature wallpaper
+        mode: 'preset', // Keep the built-in signature until the user selects another background
         cats: ['nature'],
         custom: [],
         catIdx: 0,
@@ -498,7 +500,7 @@
           class: 'wp-card' + ((L.wp || 'aurora') === id ? ' on' : ''),
           onclick: () => {
             L.wp = id;
-            if (id === 'frost') D.s.theme = 'light'; else if (D.s.theme === 'light') D.s.theme = 'dark';
+            if (id === 'frost') D.s.theme = 'light';
             save(); apply(L, isAndroid); render();
           }
         }, h('div', { class: 'wp-prev', style: `background:${grad}` }), presetName(id, lang))

@@ -826,10 +826,38 @@ function hook(s) {
 const hooked = new Set(['persist:sen-web', 'sen-private']);
 ipcMain.handle('br:part', (_, p) => { if (!hooked.has(p)) { hooked.add(p); hook(session.fromPartition(p)); } return true; });
 ipcMain.handle('br:shot', (_, du) => { const dir = path.join(app.getPath('pictures'), 'ESMAIRO Hub'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'shot-' + Date.now() + '.png'); fs.writeFileSync(f, Buffer.from(String(du).split(',')[1], 'base64')); return f; });
-ipcMain.handle('fs:list', (_, p) => {
+ipcMain.handle('fs:list', async (_, p) => {
   try {
-    const items = fs.readdirSync(p, { withFileTypes: true }).slice(0, 4000).map(e => { let s = null; try { s = fs.statSync(path.join(p, e.name)); } catch {} return { n: e.name, d: e.isDirectory() || !!(s && s.isDirectory()), s: s && !s.isDirectory() ? s.size : 0, m: s ? s.mtimeMs : 0 }; });
+    if (typeof p !== 'string' || !path.isAbsolute(p)) throw new Error('Invalid path');
+    const entries = (await fs.promises.readdir(p, { withFileTypes: true })).slice(0, 4000), items = [];
+    // Bounded asynchronous batches prevent a large folder from freezing Electron's main process.
+    for (let i = 0; i < entries.length; i += 64) {
+      const batch = await Promise.all(entries.slice(i, i + 64).map(async e => {
+        let stat = null; try { stat = await fs.promises.stat(path.join(p, e.name)); } catch {}
+        return { n: e.name, d: e.isDirectory() || !!(stat && stat.isDirectory()), s: stat && !stat.isDirectory() ? stat.size : 0, m: stat ? stat.mtimeMs : 0 };
+      })); items.push(...batch);
+    }
     return { items };
+  } catch (e) { return { error: e.code || e.message }; }
+});
+ipcMain.handle('fs:action', async (_, action, source, arg) => {
+  try {
+    if (typeof source !== 'string' || !path.isAbsolute(source)) throw new Error('Invalid path');
+    const src = path.resolve(source), root = path.parse(src).root;
+    if (src === root && action !== 'mkdir') throw new Error('Cannot modify a drive root');
+    if (action === 'mkdir' || action === 'rename') {
+      if (typeof arg !== 'string' || !arg.trim() || arg === '.' || arg === '..' || /[\\/<>:"|?*\x00-\x1f]/.test(arg) || /[. ]$/.test(arg)) throw new Error('Invalid name');
+      const target = path.join(action === 'mkdir' ? src : path.dirname(src), arg);
+      if (action === 'mkdir') await fs.promises.mkdir(target);
+      else { try { await fs.promises.lstat(target); throw new Error('Destination already exists'); } catch (e) { if (e.code !== 'ENOENT') throw e; } await fs.promises.rename(src, target); }
+    } else if (action === 'trash') await shell.trashItem(src);
+    else if (action === 'copy') {
+      if (typeof arg !== 'string' || !path.isAbsolute(arg)) throw new Error('Invalid destination');
+      const dest = path.join(path.resolve(arg), path.basename(src));
+      if (dest === src || dest.startsWith(src + path.sep)) throw new Error('Invalid destination');
+      await fs.promises.cp(src, dest, { recursive: true, errorOnExist: true, force: false });
+    } else throw new Error('Invalid operation');
+    return { ok: true };
   } catch (e) { return { error: e.code || e.message }; }
 });
 ipcMain.handle('fs:drives', () => { const o = []; for (let c = 65; c <= 90; c++) { const p = String.fromCharCode(c) + ':\\'; try { if (fs.existsSync(p)) { let t = 0, f = 0; try { const s = fs.statfsSync(p); t = s.blocks * s.bsize; f = s.bavail * s.bsize; } catch {} o.push({ p, t, f }); } } catch {} } return o; });

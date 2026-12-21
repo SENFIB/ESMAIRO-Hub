@@ -116,7 +116,9 @@ jobs:
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
             (cd android/hub && gradle assembleRelease --console=plain) > "$RUNNER_TEMP/hub-gradle.log" 2>&1 || { grep -Ei "(^e:|error:|FAILURE:|Execution failed|What went wrong|exception)" "$RUNNER_TEMP/hub-gradle.log" | tail -n 8 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
             cat "$RUNNER_TEMP/hub-gradle.log"
-            cp android/hub/app/build/outputs/apk/release/app-release.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            cp android/hub/app/build/outputs/apk/release/app-universal-release.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            cp android/hub/app/build/outputs/apk/release/app-arm64-v8a-release.apk android/hub/app/build/outputs/esmairo/esmairo-arm64.apk
+            cp android/hub/app/build/outputs/apk/release/app-armeabi-v7a-release.apk android/hub/app/build/outputs/esmairo/esmairo-armv7.apk
             rm -f "$ANDROID_KEYSTORE_FILE"
           else
             echo "SIGN_MODE=cached-debug"
@@ -126,7 +128,9 @@ jobs:
             fi
             (cd android/hub && gradle assembleDebug --console=plain) > "$RUNNER_TEMP/hub-gradle.log" 2>&1 || { grep -Ei "(^e:|error:|FAILURE:|Execution failed|What went wrong|exception)" "$RUNNER_TEMP/hub-gradle.log" | tail -n 8 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
             cat "$RUNNER_TEMP/hub-gradle.log"
-            cp android/hub/app/build/outputs/apk/debug/app-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            cp android/hub/app/build/outputs/apk/debug/app-universal-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            cp android/hub/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk android/hub/app/build/outputs/esmairo/esmairo-arm64.apk
+            cp android/hub/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk android/hub/app/build/outputs/esmairo/esmairo-armv7.apk
           fi
           keytool -printcert -jarfile android/hub/app/build/outputs/esmairo/esmairo-output.apk | grep -E "Owner:|SHA256:" || true
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs android/hub/app/build/outputs/esmairo/esmairo-output.apk | head -n 30
@@ -137,6 +141,14 @@ jobs:
         with:
           name: ESMAIRO-Hub-Android-APK
           path: android/hub/app/build/outputs/esmairo/esmairo-output.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Android-ARM64
+          path: android/hub/app/build/outputs/esmairo/esmairo-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Android-ARMv7
+          path: android/hub/app/build/outputs/esmairo/esmairo-armv7.apk
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:

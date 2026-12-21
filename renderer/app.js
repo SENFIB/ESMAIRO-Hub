@@ -271,6 +271,7 @@ const UI_ICO = {
   folders: sIcon('<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V6z"/>', 22),
   favs: sIcon('<path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 3z"/>', 22),
   video: sIcon('<rect x="2" y="5" width="15" height="14" rx="2.5"/><path d="M17 10l5-3v10l-5-3z"/>', 22),
+  mail: sIcon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>', 22),
   music: sIcon('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', 22),
   browser: sIcon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', 22),
   downloads: sIcon('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 22),
@@ -338,6 +339,7 @@ const UI_ICO = {
 const uiEl = (key, cls = '') => h('span', { class: 'ui-ic ' + cls, html: UI_ICO[key] || '' });
 
 // New tool translations & categories
+T.mail = ['Mail accounts', 'حساب‌های ایمیل', 'حسابات البريد'];
 T.explorer = ['File Manager', 'مدیریت فایل', 'مدير الملفات'];
 T.alarms = ['Alarms & Reminders', 'هشدار و یادآور', 'المنبهات والتذكيرات'];
 T.loan = ['Loan / EMI Calc', 'محاسبه وام و قسط', 'حاسبة القروض'];
@@ -407,7 +409,7 @@ T.sys_and_date = ['Date & Time', 'تاریخ و ساعت', 'التاريخ وا�
 T.br_prof_add = ['Add Account', 'افزودن اکانت', 'إضافة حساب'];
 T.br_prof_name = ['Account / Profile name (e.g. Work, Google 2)', 'نام اکانت / پروفایل (مثلاً کاری یا گوگل ۲)', 'اسم الحساب / الملف الشخصي'];
 T.br_prof_del = ['Delete profile', 'حذف پروفایل', 'حذف الملف'];
-T.br_android_note = ['Android WebView shares one cookie session globally. Choose a Google account slot below or open in your phone browser:', 'در اندروید هر لینک با اسلات حساب گوگل انتخابی باز می‌شود یا می‌توانید مستقیماً در مرورگر گوشی باز کنید:', 'افتح الرابط بحساب Google المحدد أو في متصفح الهاتف:'];
+T.br_android_note = ['Android WebView shares one sign-in session. Add and switch accounts on the provider’s account page; profile names here do not create separate sessions.', 'در اندروید حساب‌ها یک نشست مشترک دارند؛ افزودن و تعویض حساب را در صفحه خود سرویس انجام دهید. نام پروفایل نشست جداگانه نمی‌سازد.', 'افتح الرابط بحساب Google المحدد أو في متصفح الهاتف:'];
 T.br_open_chrome = ['Open in Browser', 'باز کردن در مرورگر', 'فتح في المتصفح'];
 T.open_phone_player = ['Open in Phone Player', 'پخش در پلیر گوشی', 'فتح في مشغل الهاتف'];
 T.cal_sys = ['Calendar System', 'تقویم برنامه', 'نظام التقويم'];
@@ -498,13 +500,13 @@ const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browse
 const CORE_TOOLS = [
   ['esphone', 'esphone', 'sys'], ['essms', 'essms', 'sys'],
   ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
-  ['downloads', 'downloads', 'web'], ['explorer', 'folderSm', 'sys'], ['weather', 'weather', 'sys'],
+  ['downloads', 'downloads', 'web'], ['mail', 'mail', 'web'], ['explorer', 'folderSm', 'sys'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
   ['eslink', 'eslink', 'sys'],
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
   ['compass', 'compass', 'sys'], ['qibla', 'qibla', 'sys'], ['pray', 'pray', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray']);
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -547,9 +549,9 @@ if (IS_ANDROID) {
 const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16', '#f97316', '#14b8a6'];
 const DEF = () => ({
   v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
-  look: { scheme: 'default', wp: 'verdant', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
+  look: { scheme: 'default', wp: 'signature', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   pray: { lat: 0, lon: 0, name: '', tz: '', method: 'tehran', asr: 1, hdr: false },
-  b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null },
+  b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null, model: 'best' },
   widgets: [
     { id: 'system', kind: 'system', col: 0, view: 's', sort: 'custom', h: 0 },
     { id: 'popular', kind: 'popular', col: 0, view: 's', sort: 'custom', h: 0 },
@@ -1274,10 +1276,62 @@ function dashboardOverview() {
     )
   );
 }
+// Small dashboard widgets reuse local settings and cached forecasts; no background polling.
+let homeMonth = new Date();
+function homePanels() {
+  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const all = ['calendar', 'pray', 'weather'];
+  if (!Array.isArray(D.homePanels)) D.homePanels = ['calendar'];
+  D.homePanels = D.homePanels.filter((x, i, a) => all.includes(x) && a.indexOf(x) === i);
+  const update = () => { save(); render(); };
+  const wrap = (key, body) => {
+    const i = D.homePanels.indexOf(key);
+    return h('section', { class: 'home-panel card', draggable: 'true', ondragstart: e => { e.dataTransfer.setData('text/esmairo-panel', key); }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); e.stopPropagation(); const from = e.dataTransfer.getData('text/esmairo-panel'); const a = D.homePanels.indexOf(from), b = D.homePanels.indexOf(key); if (a >= 0 && b >= 0 && a !== b) { D.homePanels.splice(b, 0, D.homePanels.splice(a, 1)[0]); update(); } } },
+      h('div', { class: 'home-panel-head' }, h('b', {}, '⠿ ' + t(key)), h('div', { class: 'home-panel-actions' },
+        h('button', { disabled: i === 0, title: L('Move up', 'انتقال به بالا', 'نقل لأعلى'), onclick: () => { if (i > 0) { [D.homePanels[i-1], D.homePanels[i]] = [D.homePanels[i], D.homePanels[i-1]]; update(); } } }, '↑'),
+        h('button', { disabled: i === D.homePanels.length-1, title: L('Move down', 'انتقال به پایین', 'نقل لأسفل'), onclick: () => { if (i < D.homePanels.length-1) { [D.homePanels[i+1], D.homePanels[i]] = [D.homePanels[i], D.homePanels[i+1]]; update(); } } }, '↓'),
+        h('button', { title: L('Remove', 'برداشتن', 'إزالة'), onclick: () => { D.homePanels.splice(i, 1); update(); } }, '×'))), body);
+  };
+  const calendar = () => {
+    const cal = ['persian','gregory','hijri'].includes(D.homeCalendar) ? D.homeCalendar : 'persian', locBase = D.s.lang === 'fa' ? 'fa-IR' : D.s.lang === 'ar' ? 'ar-SA' : 'en-US';
+    const locale = locBase + '-u-ca-' + (cal === 'hijri' ? 'islamic' : cal);
+    const monthFormat = new Intl.DateTimeFormat('en-US-u-ca-' + (cal === 'hijri' ? 'islamic' : cal), {year:'numeric',month:'numeric'}), dayFormat = new Intl.DateTimeFormat(locale, {day:'numeric'});
+    const monthKey = d => monthFormat.format(d);
+    const dayNum = d => dayFormat.format(d);
+    let first = new Date(homeMonth.getFullYear(), homeMonth.getMonth(), homeMonth.getDate(), 12);
+    const key = monthKey(first);
+    for (let i = 0; i < 32; i++) { const prev = new Date(first); prev.setDate(prev.getDate()-1); if (monthKey(prev) !== key) break; first = prev; }
+    let last = new Date(first); for (let i = 0; i < 32; i++) { const next = new Date(last); next.setDate(next.getDate()+1); if (monthKey(next) !== key) break; last = next; }
+    const weekStart = D.s.lang === 'fa' ? 6 : 0, offset = (first.getDay()-weekStart+7)%7, start = new Date(first); start.setDate(start.getDate()-offset);
+    const today = new Date();
+    return h('div', { class: 'mini-calendar' },
+      h('div', { class:'mini-cal-nav' }, h('button', {onclick: () => { homeMonth = new Date(first); homeMonth.setDate(homeMonth.getDate()-1); render(); }}, '‹'), h('b', {}, new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(first)), h('button', {onclick: () => { homeMonth = new Date(last); homeMonth.setDate(homeMonth.getDate()+1); render(); }}, '›')),
+      h('select', { 'aria-label': t('cal_sys'), onchange: e => { D.homeCalendar=e.target.value; update(); } }, [['persian',t('cal_persian')],['gregory',t('cal_greg')],['hijri',t('cal_hijri')]].map(([v,n]) => h('option',{value:v,selected:cal===v},n))),
+      h('div',{class:'mini-cal-grid'}, Array.from({length:7}, (_,i)=> { const d=new Date(2023,0,1+(weekStart+i)%7); return h('small',{},new Intl.DateTimeFormat(locBase,{weekday:'short'}).format(d)); }), Array.from({length:42}, (_,i)=> { const d=new Date(start); d.setDate(d.getDate()+i); return h('span',{class:(monthKey(d)!==key?'muted ':'')+(d.toDateString()===today.toDateString()?'today':'')},dayNum(d)); })),
+      h('button', { class:'home-open', onclick: () => openTool('calendar') }, L('Open calendar', 'باز کردن تقویم', 'فتح التقويم'), ' ↗'));
+  };
+  const prayer = () => {
+    const P = D.pray, lib = window.ESMAIRO_TOOLS, calc = lib && lib._prayer;
+    if (!P || !calc || (!P.name && !P.lat && !P.lon)) return h('button', {class:'home-open',onclick:()=>openTool('pray')}, L('Set prayer location', 'تنظیم موقعیت اوقات شرعی', 'تحديد موقع الصلاة'));
+    const now = new Date(), zone = P.tz || undefined, parts = new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now).reduce((a,x)=>(a[x.type]=x.value,a),{});
+    const values = calc.prayCompute(P.lat,P.lon,+parts.year,+parts.month,+parts.day,calc.tzOffsetHours(zone,now),P.method,P.asr||1);
+    const labels = [['fajr',L('Fajr','اذان صبح','الفجر')],['sunrise',L('Sunrise','طلوع آفتاب','الشروق')],['dhuhr',L('Dhuhr','اذان ظهر','الظهر')],['asr',L('Asr','عصر','العصر')],['maghrib',L('Maghrib','اذان مغرب','المغرب')],['isha',L('Isha','عشا','العشاء')]];
+    return h('div',{class:'home-prayers'}, h('small',{class:'mu'},P.name || ''),labels.map(([k,name])=>h('div',{},h('span',{},name),h('b',{dir:'ltr'},lib.prayFmt(values[k],D.s.lang)))),h('small',{class:'mu'},L('Calculated times; verify local guidance.', 'زمان‌ها محاسباتی‌اند؛ با اوقات محلی تطبیق دهید.', 'الأوقات محسوبة؛ تحقق محلياً.')),h('button',{class:'home-open',onclick:()=>openTool('pray')},t('pray')+' ↗'));
+  };
+  const weather = () => {
+    const W=D.weather, d=W && W.cache && W.cache.d;
+    if (!d || !d.current || !d.hourly) { if (W && W.loc && !WX.busy && !WX.err) setTimeout(wxEnter,0); return h('button',{class:'home-open',onclick:()=>openTool('weather')},L('Set weather location', 'تنظیم موقعیت آب‌وهوا', 'تحديد موقع الطقس')); }
+    const c=d.current, times=d.hourly.time||[], index=Math.max(0,times.findIndex(x=>x>=c.time.slice(0,13)));
+    return h('div',{class:'home-weather'},h('div',{class:'home-weather-now'},h('b',{},WC(c.weather_code)[0]+' '+temp(c.temperature_2m)),h('span',{},(W.loc && W.loc.name)||t('weather'))),
+      h('details',{},h('summary',{},L('Next 24 hours','۲۴ ساعت آینده','الساعات ٢٤ القادمة')),h('div',{class:'home-hour-grid'},times.slice(index,index+24).map((x,i)=>h('div',{},h('small',{},x.slice(11,16)),h('span',{},WC((d.hourly.weather_code||[])[index+i] ?? 0)[0]),h('b',{},temp((d.hourly.temperature_2m||[])[index+i])))))),h('button',{class:'home-open',onclick:()=>openTool('weather')},t('weather')+' ↗'));
+  };
+  const makers={calendar,pray:prayer,weather};
+  return h('div',{class:'home-widgets'},h('div',{class:'home-widget-tools'},h('b',{},L('Your day','روز شما','يومك')),all.filter(k=>!D.homePanels.includes(k)).map(k=>h('button',{onclick:()=>{D.homePanels.push(k);update();}},'＋ '+t(k)))),h('div',{class:'home-widget-grid'},D.homePanels.map(k=>wrap(k,makers[k]()))));
+}
 function dashboardShortcuts() {
   const entries = [
     ['browser', 'browser'], ['explorer', 'folderSm'], ['music', 'music'],
-    ['video', 'video'], ['downloads', 'downloads'], ['notes', 'note'], ['todo', 'checklist']
+    ['video', 'video'], ['downloads', 'downloads'], ['mail', 'mail'], ['notes', 'note'], ['todo', 'checklist']
   ];
   return h('section', { class: 'dashboard-shortcuts', 'aria-label': D.s.lang === 'fa' ? 'دسترسی سریع' : D.s.lang === 'ar' ? 'وصول سريع' : 'Quick access' },
     entries.map(([key, icon]) => h('button', { class: 'dashboard-shortcut', onclick: () => key === 'explorer' ? openExplorer() : openTool(key) },
@@ -1299,7 +1353,7 @@ function home() {
     ),
     h('button', { class: 'pr', onclick: () => showLicenseModal(t('lic_free_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
   ) : null;
-  return h('div', { class: 'dashboard' }, dashboardOverview(), dashboardShortcuts(), launcherHero(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
+  return h('div', { class: 'dashboard' }, dashboardOverview(), dashboardShortcuts(), homePanels(), launcherHero(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
     h('button', { onclick: async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, uiEl('tools'), ' ' + t('newgroup')),
     h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
     h('button', { onclick: resetLayout }, t('resetlayout'))), cols);
@@ -2940,14 +2994,8 @@ const partOf = c => c.priv ? 'sen-private' : c.ct ? 'persist:sen-ct-' + c.ct : '
 const profList = () => (Array.isArray(D.b.profiles) && D.b.profiles.length) ? D.b.profiles : [{ id: 'default', name: 'Personal', color: '#3b82f6' }];
 const activeProfObj = () => profList().find(p => p.id === D.b.activeProf) || profList()[0];
 const authUserIdx = () => Math.max(0, profList().findIndex(p => p.id === (D.b.activeProf || 'default')));
-const withGoogleAuth = u => {
-  if (!u || !/google\.com|youtube\.com/i.test(u)) return u;
-  try {
-    const urlObj = new URL(u);
-    if (!urlObj.searchParams.has('authuser')) urlObj.searchParams.set('authuser', String(authUserIdx()));
-    return urlObj.toString();
-  } catch { return u; }
-};
+// The provider, not an ESMAIRO profile index, chooses the signed-in account.
+const withGoogleAuth = u => u;
 const mobileUA = () => 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) ' + ((boot.ua || '').match(/Chrome\/[\d.]+/) || ['Chrome/130.0.0.0'])[0] + ' Mobile Safari/537.36';
 const DARKCSS = 'html{filter:invert(1) hue-rotate(180deg)!important}img,video,canvas,picture{filter:invert(1) hue-rotate(180deg)!important}';
 const READER = `(function(){const a=document.querySelector('article')||document.querySelector('main')||document.body;const ps=[...a.querySelectorAll('h1,h2,h3,p,li,blockquote,img')].filter(e=>e.tagName==='IMG'?e.width>200:/^H/.test(e.tagName)||e.textContent.trim().length>30);const t=document.title;document.body.innerHTML='';document.body.style.cssText='max-width:720px;margin:40px auto;padding:0 20px;font:19px/1.8 Georgia,serif;background:#faf8f3;color:#222';const h=document.createElement('h1');h.textContent=t;document.body.append(h);ps.forEach(e=>{const c=e.cloneNode(true);if(c.tagName==='IMG')c.style.maxWidth='100%';document.body.append(c)})})()`;
@@ -3010,6 +3058,7 @@ function navTo(u) {
 }
 const wvDo = f => { const c = bcur(); if (c && c.kind === 'web' && c.wv && c.ready) { try { return f(c.wv, c); } catch {} } };
 function openWeb(u) { if (IS_ANDROID && typeof api.inlineNavigate === 'function') { tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } render(); navTo(u); return; } if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; } tab = 'browser'; if (!BR.init) { BR.init = 1; initBr(); } newTab({ url: u }); render(); }
+let fsClipboard = '';
 const EXPLORER = { title: '', fsv: 0, fs: { path: '', back: [], fwd: [], items: [], drives: [], known: [], err: '' } };
 function openExplorer(p) {
   if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; }
@@ -3083,7 +3132,9 @@ function fsView(c) {
   const f = c.fs, go = p => fsGo(c, p), rt = D.s.lang !== 'en', nb = (l, fn, ttl) => h('button', { class: 'rb sm', title: ttl, onclick: fn }, l);
   const pin = h('input', { class: 'brurl', value: f.path || t('sys_thispc'), onkeydown: e => { if (e.key === 'Enter') { const v = e.target.value.trim(); go(!v || v === t('sys_thispc') ? '' : v); } } });
   const back = () => { if (f.back.length) { f.fwd.push(f.path); fsGo(c, f.back.pop(), false); } }, fwd = () => { if (f.fwd.length) { f.back.push(f.path); fsGo(c, f.fwd.pop(), false); } };
-  const bar = h('div', { class: 'brbar fsbar' }, nb(rt ? '▶' : '◀', back), nb(rt ? '◀' : '▶', fwd), nb('↑', () => go(parentOf(f.path))), pin, nb('⟳', () => fsGo(c, f.path, false)), nb('↗', () => api.launch({ type: 'folder', id: '', path: f.path || 'C:\\' }), t('ex_win')));
+  const act = async (action, path, arg) => { const r = await api.fsAction(action, path, arg); if (r && r.error) toast('⚠ ' + r.error); else fsGo(c, f.path, false); };
+  const newFolder = async () => { const n = await ask(D.s.lang === 'fa' ? 'نام پوشه جدید' : D.s.lang === 'ar' ? 'اسم المجلد الجديد' : 'New folder name'); if (n) act('mkdir', f.path, n); };
+  const bar = h('div', { class: 'brbar fsbar' }, nb(rt ? '▶' : '◀', back), nb(rt ? '◀' : '▶', fwd), nb('↑', () => go(parentOf(f.path))), pin, nb('⟳', () => fsGo(c, f.path, false)), f.path ? nb('＋ 📁', newFolder, D.s.lang === 'fa' ? 'پوشه جدید' : 'New folder') : null, f.path && fsClipboard ? nb('📋', () => act('copy', fsClipboard, f.path), D.s.lang === 'fa' ? 'چسباندن کپی' : 'Paste copy') : null, nb('↗', () => api.launch({ type: 'folder', id: '', path: f.path || 'C:\\' }), t('ex_win')));
   let body;
   if (!f.path) {
     body = h('div', { class: 'fsb' }, h('h4', {}, t('ex_quick')), h('div', { class: 'fsq' }, f.known.map(([k, p]) => h('div', { class: 'tile', onclick: () => go(p) }, h('span', { class: 'ic', style: '--z:40px' }, '📁'), h('span', { class: 'nm' }, p.split(/[\\/]/).pop())))),
@@ -3092,8 +3143,9 @@ function fsView(c) {
     body = h('div', { class: 'fsb' }, f.err ? h('div', { class: 'empty' }, f.err) : h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('ex_mod')), h('th', {}, t('ex_size')))),
       h('tbody', {}, f.items.map(it => {
         const full = joinP(f.path, it.n), open = () => { if (it.d) go(full); else openFsFile(full); };
-        return h('tr', { onclick: open, oncontextmenu: e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); } },
-          h('td', {}, h('span', { class: 'ic', style: '--z:20px' }, it.d ? '📁' : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), it.n), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)));
+        const menu = e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [D.s.lang === 'fa' ? 'کپی فایل / پوشه' : 'Copy file / folder', () => { fsClipboard = full; toast('✓'); }], [D.s.lang === 'fa' ? 'تغییر نام' : 'Rename', async () => { const n = await ask(t('rename'), it.n); if (n && n !== it.n) act('rename', full, n); }], [D.s.lang === 'fa' ? 'انتقال به سطل بازیافت' : 'Move to recycle bin', async () => { if (await yes((D.s.lang === 'fa' ? 'انتقال به سطل بازیافت؟' : 'Move to recycle bin?') + ' ' + it.n)) act('trash', full); }], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); };
+        return h('tr', { onclick: open, oncontextmenu: menu },
+          h('td', {}, h('span', { class: 'ic', style: '--z:20px' }, it.d ? '📁' : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), it.n), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)), h('td', {}, h('button', { class: 'rb sm', title: 'Actions', 'aria-label': 'Actions', onclick: e => { e.stopPropagation(); menu(e); } }, '⋯')));
       }))));
   }
   return h('div', { class: 'fsw' }, bar, body);
@@ -3117,11 +3169,11 @@ function dialEl() {
 function androidBrowserPane() {
   const ap = activeProfObj(), idx = authUserIdx();
   const quickLinks = [
-    ['Gmail', `https://mail.google.com/mail/u/${idx}/`],
-    ['YouTube', `https://www.youtube.com/?authuser=${idx}`],
-    ['Google Drive', `https://drive.google.com/drive/u/${idx}/`],
-    ['Gemini', `https://gemini.google.com/u/${idx}/app`],
-    ['Google Account', `https://myaccount.google.com/u/${idx}/`],
+    ['Gmail', 'https://mail.google.com/'],
+    ['YouTube', 'https://www.youtube.com/'],
+    ['Google Drive', 'https://drive.google.com/'],
+    ['Gemini', 'https://gemini.google.com/'],
+    ['Google Account', 'https://myaccount.google.com/'],
     ['Add Google Account', 'https://accounts.google.com/AddSession']
   ];
   return h('div', { class: 'card', style: 'margin:12px;display:grid;gap:12px' },
@@ -3374,7 +3426,7 @@ async function wxFetch() {
     }
     d.nmodels = all.length; D.weather.cache = { at: Date.now(), d, aq: aq && aq.data && aq.data.current ? aq.data.current : null }; save();
   } else WX.err = t('w_err');
-  if (activeToolKey() === 'weather') render();
+  if (activeToolKey() === 'weather' || activeToolKey() === 'home') render();
 }
 function wxEnter() {
   const W = D.weather; if (!W.loc || WX.busy) return;
@@ -3429,6 +3481,29 @@ function weatherView() {
       h('div', { class: 'card' }, h('h3', {}, t('w_hour')), h('div', { html: wxChart(t24, p24) }), h('div', { class: 'wxh' }, d.hourly.time.slice(hi, hi + 24).map((x, i) => h('div', { class: 'wxc' }, h('small', {}, x.slice(11, 16)), h('span', {}, WC(d.hourly.weather_code[hi + i])[0]), h('b', {}, temp(d.hourly.temperature_2m[hi + i])), h('small', {}, '💧' + p24[i] + '%'))))),
       h('div', { class: 'card' }, h('h3', {}, t('w_day')), dl.time.map((x, i) => h('div', { class: 'wxd' }, h('span', {}, wd(x)), h('span', {}, WC(dl.weather_code[i])[0]), h('small', {}, '💧' + (dl.precipitation_probability_max[i] || 0) + '%'), h('b', {}, temp(dl.temperature_2m_max[i]) + ' / ' + temp(dl.temperature_2m_min[i]))))),
       h('small', { class: 'mu' }, 'Open-Meteo · ECMWF · GFS · ICON · OpenStreetMap · Windy')));
+}
+
+// Mail shortcuts never collect credentials; authentication stays with the provider.
+function mailView() {
+  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  D.mailAccounts = Array.isArray(D.mailAccounts) ? D.mailAccounts : [];
+  const providers = [['Gmail', 'https://mail.google.com/'], ['Outlook / Hotmail', 'https://outlook.live.com/mail/'], ['Yahoo Mail', 'https://mail.yahoo.com/'], ['Proton Mail', 'https://mail.proton.me/']];
+  const add = async (provider, defaultUrl) => {
+    const name = await ask(L('Account label (no password)', 'نام دلخواه حساب (بدون رمز عبور)', 'اسم الحساب دون كلمة مرور'), provider);
+    if (!name || !name.trim()) return;
+    const url = defaultUrl || await ask(L('Webmail HTTPS address', 'نشانی HTTPS وب‌میل', 'عنوان HTTPS للبريد'), 'https://');
+    try { if (new URL(url).protocol !== 'https:') throw Error('https'); } catch { toast(t('invalid')); return; }
+    D.mailAccounts.push({ id: 'mail:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name.trim().slice(0, 100), url, profile: D.b.activeProf }); save(); render();
+  };
+  const open = a => {
+    if (!IS_ANDROID && D.b.profiles.some(p => p.id === a.profile)) D.b.activeProf = a.profile;
+    openWeb(a.url);
+  };
+  return h('section', { class: 'mail-workspace' },
+    h('div', { class: 'mail-heading card' }, h('div', {}, h('small', {}, 'ESMAIRO HUB'), h('h2', {}, t('mail')), h('p', {}, L('All your webmail, one place. Sign in on the provider’s own page.', 'وب‌میل‌های شما در یک جا؛ ورود در صفحه خود سرویس انجام می‌شود.', 'بريدك في مكان واحد؛ سجّل الدخول لدى مزود الخدمة.'))), uiEl('mail')),
+    h('div', { class: 'mail-providers' }, providers.map(([name, url]) => h('button', { class: 'card', onclick: () => add(name, url) }, h('b', {}, '✉'), h('span', {}, name), h('small', {}, '+ ' + t('add')))), h('button', { class: 'card', onclick: () => add('', '') }, h('b', {}, '＋'), h('span', {}, L('Other webmail', 'وب‌میل دیگر', 'بريد آخر')))),
+    h('section', { class: 'card mail-accounts' }, h('h3', {}, t('mail')), D.mailAccounts.length ? D.mailAccounts.map(a => h('div', { class: 'mail-account' }, h('button', { onclick: () => open(a) }, uiEl('mail'), h('span', {}, h('b', {}, a.name), h('small', {}, hostOf(a.url)))), h('button', { title: t('b_rem'), onclick: async () => { if (await yes(t('b_rem') + '?')) { D.mailAccounts = D.mailAccounts.filter(x => x.id !== a.id); save(); render(); } } }, '✕'))) : h('p', { class: 'mu' }, L('Add an account above to get started.', 'برای شروع یک حساب در بالا اضافه کنید.', 'أضف حساباً للبدء.'))),
+    h('p', { class: 'mu' }, IS_ANDROID ? L('On Android all webmail shares the WebView session; switch accounts on the provider’s page.', 'در اندروید حساب‌ها از نشست مشترک مرورگر استفاده می‌کنند؛ تعویض حساب را در خود سرویس انجام دهید.', 'في أندرويد تشترك الحسابات بجلسة المتصفح؛ بدّل الحساب من المزود.') : L('Accounts use the selected browser profile. Separate accounts of one provider may need separate profiles.', 'حساب با پروفایل مرورگر انتخاب‌شده باز می‌شود؛ برای حساب‌های جداگانه یک سرویس می‌توانید پروفایل جدا بسازید.', 'يستخدم الحساب ملف المتصفح المختار.')));
 }
 
 // ---------- appearance (colour schemes + layout) ----------
@@ -4077,6 +4152,7 @@ function render() {
     : (tab === 'video' || tab === 'music') ? mediaView(tab)
     : tab === 'browser' ? brView()
     : tab === 'explorer' ? explorerView()
+    : tab === 'mail' ? mailView()
     : tab === 'downloads' ? dmView()
     : tab === 'weather' ? weatherView()
     : tab === 'look' ? lookView()

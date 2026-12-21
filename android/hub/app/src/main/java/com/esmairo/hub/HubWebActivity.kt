@@ -71,6 +71,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.CookieManager
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
@@ -173,6 +174,7 @@ class HubWebActivity : AppCompatActivity() {
             val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#111b30")) }
             browser = WebView(this).apply {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                CookieManager.getInstance().setAcceptCookie(true)
                 settings.allowFileAccess = false; settings.allowContentAccess = false
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
@@ -185,6 +187,7 @@ class HubWebActivity : AppCompatActivity() {
                         return true
                     }
                     override fun onPageFinished(view: WebView, url: String) {
+                        CookieManager.getInstance().flush()
                         webView?.evaluateJavascript("window.__esmairoInlineUrl && window.__esmairoInlineUrl(${JSONObject.quote(url)})", null)
                     }
                 }
@@ -1522,6 +1525,7 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        try { CookieManager.getInstance().flush() } catch (_: Exception) { }
         monRunning = false
         mainHandler.removeCallbacks(monRunnable)
         super.onPause()

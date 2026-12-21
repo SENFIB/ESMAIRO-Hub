@@ -60,6 +60,14 @@ const path = require('node:path');
    if (layout.scroll > layout.width + 1) throw Error('shell overflows at '+width+'px');
    if (layout.touch !== 'pan-x') throw Error('navigation does not allow horizontal touch scrolling');
  }
+ await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
+ await shell.locator('.brw.pro').waitFor();
+ for (const width of [320,360,430,768]) {
+   await shell.setViewportSize({width,height:720});
+   const overflowing = await shell.evaluate(() => [...document.querySelectorAll('.brw.pro,.brbar.pro,.br-omni,.br-actgrp,.brtabs.pro,.br-profs')].map(e => ({name:e.className,client:e.clientWidth,scroll:e.scrollWidth})).filter(x => x.scroll > x.client + 2));
+   if (overflowing.length) throw Error('browser control overflow at '+width+': '+JSON.stringify(overflowing));
+ }
+ await shell.setViewportSize({width:320,height:720});
  await shell.evaluate(()=>window.__esmairoOpenTab('settings'));
  await shell.locator('#app main .set').waitFor();
  // Test the actual computed Android surfaces, including photo wallpaper mode.
