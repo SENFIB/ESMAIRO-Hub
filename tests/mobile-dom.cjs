@@ -157,6 +157,15 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     assert.match(w.document.querySelector('#video-play path').getAttribute('d'), /^M8 5v14/);
     w.__esmairoOpenTab('monitor');
     assert.equal(w.document.querySelector('#app main').scrollTop, 0);
+    const audio = w.document.createElement('audio');
+    Object.defineProperty(audio, 'duration', { value: 100, configurable: true });
+    audio.currentTime = 25; w.__testMedia.MP.music.el = audio;
+    w.__esmairoMusicAction('forward'); assert.equal(audio.currentTime, 35);
+    w.__esmairoMusicAction('rewind'); assert.equal(audio.currentTime, 25);
+    audio.currentTime = 4; w.__esmairoMusicAction('rewind'); assert.equal(audio.currentTime, 0);
+    audio.currentTime = 95; w.__esmairoMusicAction('forward'); assert.equal(audio.currentTime, 100);
+    w.__testMedia.MP.music.el = null;
+
     w.dispatchEvent(new w.Event('pagehide'));
     assert.ok(saved > 0, 'pending state should be written before backgrounding');
     await tick(); await tick();

@@ -18,3 +18,14 @@ test('media session seeks with supported playback seek function', () => {
   assert.match(app, /setActionHandler\('seekbackward'/); assert.match(app, /setActionHandler\('seekforward'/);
   assert.match(app, /seekTrue\(ak, e\.seekTime\)/);
 });
+test('Android media notification exposes 10-second seek actions to Android 13 and earlier', () => {
+  const native = read('android/hub/app/src/main/java/com/esmairo/hub/MusicNotification.kt');
+  const app = read('renderer/app.js');
+  assert.match(native, /onCustomAction/);
+  assert.match(native, /CustomAction\.Builder\(BACK_10, backLabel, R\.drawable\.ic_replay_10\)/);
+  assert.match(native, /CustomAction\.Builder\(FORWARD_10, forwardLabel, R\.drawable\.ic_forward_10\)/);
+  assert.match(native, /BACK_10 -> send\("rewind"\)/);
+  assert.match(native, /FORWARD_10 -> send\("forward"\)/);
+  assert.match(app, /action === 'forward'\) seekTrue\('music', trueCur\('music'\) \+ 10\)/);
+  assert.match(app, /action === 'rewind'\) seekTrue\('music', trueCur\('music'\) - 10\)/);
+});
