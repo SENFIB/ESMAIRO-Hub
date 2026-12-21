@@ -1273,7 +1273,8 @@ function dashboardOverview() {
     h('div', { class: 'dash-overview' },
       box(L('Today’s tasks', 'کارهای شما', 'مهامك'), 'todo', tasks.slice(0, 4).map(x => h('button', { class: 'dash-list-item', onclick: () => openTool('todo') }, h('span', { class: 'dash-check' + (x.done ? ' done' : '') }, x.done ? '✓' : ''), h('span', {}, x.t || '—')))),
       box(L('Recent notes', 'یادداشت‌های اخیر', 'الملاحظات الأخيرة'), 'notes', notes.slice(0, 4).map(x => h('button', { class: 'dash-list-item', onclick: () => openTool('notes') }, h('span', { class: 'dash-note-icon' }, '▤'), h('span', {}, x.title || L('Untitled', 'بدون عنوان', 'بدون عنوان')))))
-    )
+    ),
+    homePanels()
   );
 }
 // Small dashboard widgets reuse local settings and cached forecasts; no background polling.
@@ -1353,7 +1354,7 @@ function home() {
     ),
     h('button', { class: 'pr', onclick: () => showLicenseModal(t('lic_free_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
   ) : null;
-  return h('div', { class: 'dashboard' }, dashboardOverview(), dashboardShortcuts(), homePanels(), launcherHero(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
+  return h('div', { class: 'dashboard' }, dashboardOverview(), dashboardShortcuts(), launcherHero(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
     h('button', { onclick: async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, uiEl('tools'), ' ' + t('newgroup')),
     h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
     h('button', { onclick: resetLayout }, t('resetlayout'))), cols);

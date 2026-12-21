@@ -29,6 +29,8 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.match(w.document.querySelector('#dashboard-clock').textContent, /\d/);
     assert.match(w.document.querySelector('.dashboard-stage').textContent, /Finish project/);
     assert.match(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
+    assert.equal(w.document.querySelectorAll('.home-widgets').length, 1);
+    assert.ok(w.document.querySelector('.dashboard-stage .home-widgets .mini-calendar'), 'calendar belongs in the search and notes overview');
     const cal = w.document.querySelector('.mini-calendar select');
     for (const value of ['gregory','hijri','persian']) {
       const select = w.document.querySelector('.mini-calendar select'); select.value = value;
@@ -38,6 +40,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     const addPray = [...w.document.querySelectorAll('.home-widget-tools button')].find(b => /Prayer times/.test(b.textContent));
     assert.ok(addPray); addPray.click();
     assert.equal(w.document.querySelectorAll('.home-panel').length, 2);
+    assert.equal(w.document.querySelectorAll('.dashboard-stage .home-panel').length, 2);
     w.__esmairoOpenTab('mail');
     assert.ok(w.document.querySelector('.mail-workspace'));
     w.__esmairoGoHome();

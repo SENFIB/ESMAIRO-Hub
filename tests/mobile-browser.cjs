@@ -59,6 +59,13 @@ const path = require('node:path');
    const layout = await shell.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,touch:getComputedStyle(document.querySelector('nav .nav-item')).touchAction}));
    if (layout.scroll > layout.width + 1) throw Error('shell overflows at '+width+'px');
    if (layout.touch !== 'pan-x') throw Error('navigation does not allow horizontal touch scrolling');
+   const overview = await shell.evaluate(() => {
+     const stage = document.querySelector('.dashboard-stage'), widgets = stage && stage.querySelector('.home-widgets');
+     if (!stage || !widgets || !widgets.querySelector('.mini-calendar')) return null;
+     const a=stage.getBoundingClientRect(), b=widgets.getBoundingClientRect();
+     return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
+   });
+   if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
  }
  await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
  await shell.locator('.brw.pro').waitFor();

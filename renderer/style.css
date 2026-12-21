@@ -1340,3 +1340,25 @@ html[data-t=light] .media-workspace .fxw .big{color:#347ba5}
 @media(max-width:480px){.home-widget-grid{grid-template-columns:1fr}.mail-heading{padding:16px}.mail-heading>.ui-ic{width:45px;height:45px;flex:none}.brbar.pro .br-actgrp .rb{min-width:36px}}
 :root[data-wp=signature] .dashboard-stage{background:linear-gradient(100deg,rgba(5,20,35,.64),rgba(7,28,43,.25)),url('assets/esmairo-signature.jpg') center/cover}
 :root[data-wp=signature][data-t=light] .dashboard-stage{background:linear-gradient(105deg,rgba(241,249,255,.92),rgba(231,244,252,.76)),url('assets/esmairo-signature.jpg') center/cover}
+
+/* Keep calendar, prayer and weather inside the same overview as search and notes. */
+.dashboard-stage{grid-template-columns:minmax(0,1fr) minmax(195px,250px) minmax(240px,290px);align-items:start}
+.dashboard-stage .dash-center{align-self:center}
+.dashboard-stage .home-widgets{min-width:0;margin:0}
+.dashboard-stage .home-widget-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.dashboard-stage .home-widget-tools{gap:6px}
+.dashboard-stage .home-widget-tools b{flex:1 1 100%}
+.dashboard-stage .home-widget-tools button{white-space:normal;text-align:start}
+.dashboard-stage .home-panel{box-shadow:none}
+@media(max-width:1200px){
+ .dashboard-stage{grid-template-columns:minmax(0,1fr) minmax(195px,260px)}
+ .dashboard-stage .home-widgets{grid-column:1/-1}
+ .dashboard-stage .home-widget-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+ .dashboard-stage .home-widget-tools b{flex:0 1 auto}
+}
+@media(max-width:700px){
+ .dashboard-stage{grid-template-columns:minmax(0,1fr)}
+ .dashboard-stage .home-widgets{grid-column:auto}
+ .dashboard-stage .home-widget-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+}
+@media(max-width:480px){.dashboard-stage .home-widget-grid{grid-template-columns:minmax(0,1fr)}}
