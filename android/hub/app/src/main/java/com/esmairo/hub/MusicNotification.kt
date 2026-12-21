@@ -40,7 +40,7 @@ class MusicNotification(private val activity: HubWebActivity) {
             override fun onRewind() = send("rewind")
             override fun onSeekTo(pos: Long) = send("seek:${pos.coerceAtLeast(0) / 1000.0}")
             override fun onStop() = send("pause")
-            override fun onCustomAction(action: String?, extras: Bundle?) {
+            override fun onCustomAction(action: String, extras: Bundle?) {
                 when (action) { BACK_10 -> send("rewind"); FORWARD_10 -> send("forward") }
             }
         })
