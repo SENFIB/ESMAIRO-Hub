@@ -1727,3 +1727,6 @@ bdi.mono {
 .seat-policy { display:flex; flex-wrap:wrap; width:100%; gap:4px; }
 .seat-policy button { flex:1 1 185px; min-height:44px; white-space:normal; }
 .modal-body { min-height:0; overscroll-behavior:contain; }
+
+/* Pagination arrows follow the reading direction. */
+[dir="rtl"] .icon-chevronLeft, [dir="rtl"] .icon-chevronRight { transform: scaleX(-1); }

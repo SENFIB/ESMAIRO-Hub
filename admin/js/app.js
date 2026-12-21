@@ -143,6 +143,10 @@ function mountShell(initialOpts = null) {
     settings: createSettingsView({
       onUpdated: updateTimestamp,
       onSignedOut: () => showLogin(),
+      getAppearance: () => ({ theme, autoRefresh }),
+      onToggleTheme: toggleTheme,
+      onChangeLang: changeLang,
+      onToggleAuto: () => autoBtn.click(),
     }),
   };
 

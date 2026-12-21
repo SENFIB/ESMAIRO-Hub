@@ -38,3 +38,26 @@ test('old server visibly warns and refuses unsupported unlimited users instead o
   assert.equal(sent.length,0); assert.match(document.querySelector('.alert-danger').textContent,/سرور لایسنس/);
   document.querySelector('.modal-head button').click();
 });
+
+test('settings provide functional local theme, refresh and language controls', async () => {
+  const {createSettingsView}=await import(pathToFileURL(path.join(__dirname,'../admin/js/views/settings.js')).href);
+  const calls=[];
+  const view=createSettingsView({ getAppearance:()=>({theme:'dark',autoRefresh:false}), onToggleTheme:()=>calls.push('theme'), onToggleAuto:()=>calls.push('auto'), onChangeLang:lang=>calls.push(lang) });
+  document.body.appendChild(view.el); await view.load();
+  const card=[...view.el.querySelectorAll('section')].find(x=>x.textContent.includes('اطلاعات عمومی'));
+  assert.ok(card);
+  const switches=card.querySelectorAll('input[type=checkbox]'); assert.equal(switches.length,2);
+  assert.equal(switches[0].checked,true); assert.equal(switches[1].checked,false);
+  switches[0].click(); switches[1].click();
+  const select=card.querySelector('select'); select.value='ar'; select.dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.deepEqual(calls,['theme','auto','ar']); view.el.remove();
+});
+
+test('danger confirmation initially focuses the confirm button and escape cancels', async () => {
+  const {confirmDialog}=await import(pathToFileURL(path.join(__dirname,'../admin/js/ui.js')).href);
+  const result=confirmDialog({title:'حذف',message:'مطمئن هستید؟',confirmLabel:'حذف',danger:true});
+  await new Promise(resolve=>setTimeout(resolve,30));
+  assert.equal(document.activeElement.textContent,'حذف');
+  document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.equal(await result,false);
+});

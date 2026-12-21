@@ -24,7 +24,7 @@ export function formatNumber(n, code = currentLang) {
   const num = Number(n ?? 0);
   if (!Number.isFinite(num)) return localizeDigits(n, code);
   try {
-    const loc = code === 'fa' ? 'fa-IR-u-nu-arabext' : code === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US-u-nu-latn';
+    const loc = code === 'fa' ? 'fa-IR-u-nu-arabext' : code === 'ar' ? 'ar-EG-u-nu-arab' : 'en-GB-u-nu-latn';
     return new Intl.NumberFormat(loc).format(num);
   } catch {
     return localizeDigits(String(num), code);
@@ -32,6 +32,12 @@ export function formatNumber(n, code = currentLang) {
 }
 
 export const DICT = {
+  generalSettings: ['General', 'اطلاعات عمومی', 'معلومات عامة'],
+  generalSettingsSub: ['Theme, language and refresh behavior', 'تم، زبان و رفتار به‌روزرسانی', 'المظهر واللغة والتحديث'],
+  darkMode: ['Dark mode', 'حالت تیره', 'الوضع الداكن'],
+  darkModeDesc: ['Switch between dark and light themes.', 'بین تم‌های تیره و روشن جابه‌جا شوید.', 'التبديل بين المظهر الداكن والفاتح.'],
+  autoRefreshDesc: ['Refresh every 60 seconds while this tab is visible.', 'هر ۶۰ ثانیه داده‌ها را تازه می‌کند (وقتی تب باز است).', 'تحديث البيانات كل ٦٠ ثانية عند ظهور علامة التبويب.'],
+  languageDesc: ['Applies to the entire panel and text direction.', 'برای کل پنل و جهت متن اعمال می‌شود.', 'تطبق على اللوحة كاملة واتجاه النص.'],
   policyServerOld: ['The license server must be updated before these policies can be used.', 'برای استفاده از این تنظیمات، ابتدا سرور لایسنس باید به‌روزرسانی شود.', 'يجب تحديث خادم الترخيص قبل استخدام هذه الإعدادات.'],
   licenseGenerated: ['A license is created on the server and receives an automatic activation key.', 'لایسنس در سرور ساخته می‌شود و یک کلید فعال‌سازی خودکار دارد.', 'يُنشأ الترخيص على الخادم ويُمنح مفتاح تفعيل تلقائياً.'],
   colDevices: ['Devices', 'دستگاه / نفر', 'الأجهزة / الأشخاص'],

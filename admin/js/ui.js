@@ -129,6 +129,7 @@ export function confirmDialog({ title, message, confirmLabel, danger = false }) 
         }
       },
     });
+    setTimeout(() => { if (confirmBtn.isConnected) confirmBtn.focus(); }, 20);
   });
 }
 
