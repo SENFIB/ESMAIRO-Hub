@@ -67,6 +67,12 @@ const path = require('node:path');
      return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
+   const grid = await shell.evaluate(() => {
+     const bounds = selector => { const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,width:r.width}; };
+     return {search:bounds('.slot-search'),cal:bounds('.slot-calendar'),pray:bounds('.slot-pray'),weather:bounds('.slot-weather')};
+   });
+   if (Math.abs(grid.search.width-grid.cal.width)>2 || Math.abs(grid.pray.top-grid.weather.top)>2 || grid.pray.width > grid.search.width*.6 || grid.weather.width > grid.search.width*.6) throw Error('home widgets not aligned at '+width+'px: '+JSON.stringify(grid));
+
  }
  await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
  if (await shell.locator('.home-slot.empty').count() !== 6 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');

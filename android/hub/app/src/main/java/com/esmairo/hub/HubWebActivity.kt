@@ -351,9 +351,23 @@ class HubWebActivity : AppCompatActivity() {
         }
     }
 
+    private fun launcherHideNavigation(): Boolean = getSharedPreferences("launcher_ui", MODE_PRIVATE).getBoolean("hide_navigation", true)
+
+    private fun applyLauncherNavigation() {
+        if (immersiveActive) return
+        runOnUiThread {
+            try {
+                val ctl = WindowInsetsControllerCompat(window, window.decorView)
+                ctl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (isDefaultHomeLauncher() && launcherHideNavigation()) ctl.hide(WindowInsetsCompat.Type.navigationBars())
+                else ctl.show(WindowInsetsCompat.Type.navigationBars())
+            } catch (_: Exception) { }
+        }
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && immersiveActive) applyImmersiveMode(true, immersiveLandscape)
+        if (hasFocus) { if (immersiveActive) applyImmersiveMode(true, immersiveLandscape) else applyLauncherNavigation() }
     }
 
     private fun applyImmersiveMode(on: Boolean, landscape: Boolean) {
@@ -378,6 +392,7 @@ class HubWebActivity : AppCompatActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
                     WindowCompat.setDecorFitsSystemWindows(window, true)
                     WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+                    applyLauncherNavigation()
                 }
             } catch (_: Exception) { }
         }
@@ -1520,6 +1535,7 @@ class HubWebActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyLauncherNavigation()
         try { ReminderScheduler.save(applicationContext, ReminderScheduler.load(applicationContext)) } catch (_: Exception) { }
         monRunning = true
         mainHandler.post(monRunnable)
@@ -2383,7 +2399,8 @@ class HubWebActivity : AppCompatActivity() {
     monStatic: () => okP(parse(B.getMonStaticJson(), {})),
     monLive: () => readMonAsync(),
     monCfg: (ms) => { try { B.setMonInterval(Math.max(5000, Number(ms) || 30000)); } catch {} return okP(true); },
-    launcherGetMode: () => okP({ mode: B.isDefaultHomeLauncher() ? 'shell' : 'app', isDefault: Boolean(B.isDefaultHomeLauncher()), platform: 'android' }),
+    launcherGetMode: () => okP({ mode: B.isDefaultHomeLauncher() ? 'shell' : 'app', isDefault: Boolean(B.isDefaultHomeLauncher()), hideNavigation: Boolean(B.launcherHideNavigation()), platform: 'android' }),
+    launcherSetHideNavigation: on => { B.launcherSetHideNavigation(Boolean(on)); return okP(true); },
     launcherSetMode: () => { try { B.openHomeSettings(); } catch {} return okP({ ok: true }); },
     openNavSettings: () => { try { B.openNavSettings(); } catch {} return okP(true); },
     expandShade: () => { try { B.expandShade(); } catch {} return okP(true); },
@@ -2595,6 +2612,15 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun getMonLiveJson(): String = buildMonLiveJson()
+
+        @JavascriptInterface
+        fun launcherHideNavigation(): Boolean = this@HubWebActivity.launcherHideNavigation()
+
+        @JavascriptInterface
+        fun launcherSetHideNavigation(on: Boolean) {
+            getSharedPreferences("launcher_ui", MODE_PRIVATE).edit().putBoolean("hide_navigation", on).apply()
+            applyLauncherNavigation()
+        }
 
         @JavascriptInterface
         fun isDefaultHomeLauncher(): Boolean = this@HubWebActivity.isDefaultHomeLauncher()

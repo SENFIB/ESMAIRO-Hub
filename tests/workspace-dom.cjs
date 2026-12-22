@@ -23,7 +23,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
       let source = readFileSync(join(__dirname,'../renderer',file),'utf8');
-      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__workspaceTest = { BR, EXPLORER, fsGo, openExplorer, D };\n})();');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__workspaceTest = { BR, EXPLORER, fsGo, openExplorer, D, TOOLS_ITEMS };\n})();');
       w.eval(source);
     }
     await tick(); await tick();
@@ -74,8 +74,18 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
     licenseChanged({licensed:true});
     assert.ok(w.document.querySelector('[data-slot="3"] .mini-calendar'), 'premium layout is restored after reactivation');
+    w.__esmairoOpenTab('tools');
+    for (const key of ['compass','qibla','pray']) assert.equal(w.__workspaceTest.TOOLS_ITEMS.filter(x => x[0] === key).length, 1);
+    let nativeFsCalls = 0; w.document.documentElement.requestFullscreen = () => { nativeFsCalls++; return Promise.resolve(); };
     w.__esmairoOpenTab('mail');
     assert.ok(w.document.querySelector('.mail-workspace'));
+    w.document.querySelector('.tool-full-toggle').click();
+    assert.equal(nativeFsCalls, 0, 'workspace fullscreen must not fullscreen the OS window');
+    w.__esmairoOpenTab('weather');
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
+    w.__esmairoOpenTab('mail');
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'fullscreen preference follows its tool');
+    w.document.querySelector('.tool-full-toggle').click();
     w.__esmairoGoHome();
     w.__esmairoOpenTab('browser'); await tick();
     const originalTabs = w.__workspaceTest.BR.tabs.length;

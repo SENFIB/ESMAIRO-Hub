@@ -523,7 +523,7 @@ const mediaTitleOf = p => {
 };
 const NAV_HIST = [];
 let _lastTab = 'home', _backExitTs = 0;
-const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || [])];
+const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).filter(x => !CORE_TOOLS.some(core => core[0] === x[0]))];
 const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
 const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
 const TOOL_CATS = ['all', 'prod', 'media', 'web', 'dev', 'math', 'sec', 'sys'];
@@ -1228,6 +1228,7 @@ function launcherModeSec() {
       h('p', { style: 'margin:0 0 8px;font-size:12.5px;color:var(--mu);line-height:1.55' }, LAUNCHER_INFO.isDefault ? t('lm_and_active') : t('lm_and_desc')),
       h('p', { style: 'margin:0 0 10px;font-size:11.5px;color:#fbbf24;line-height:1.55;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.32)' }, 'ℹ️ ' + t('lm_gest_oem')),
       h('label', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12.5px;cursor:pointer' }, chk(D.s.gestures !== 0, v => { D.s.gestures = v ? 1 : 0; save(); render(); }), ' ' + t('lm_gest_inapp')),
+      h('label', { class:'launcher-nav-option' }, chk(LAUNCHER_INFO.hideNavigation !== false, v => { LAUNCHER_INFO.hideNavigation = v; if (api.launcherSetHideNavigation) api.launcherSetHideNavigation(v); render(); }), ' ' + (D.s.lang === 'fa' ? 'پنهان کردن نوار ناوبری هنگام لانچر بودن' : D.s.lang === 'ar' ? 'إخفاء شريط التنقل عند استخدام المشغّل' : 'Hide navigation bar when used as launcher')),
       h('div', { class: 'row' },
         h('button', { class: 'pr', onclick: () => { api.launcherSetMode && api.launcherSetMode('shell'); setTimeout(refreshLauncherInfo, 1200); } }, LAUNCHER_INFO.isDefault ? ('↺ ' + t('lm_switch_back')) : ('⌂ ' + t('lm_and_home'))),
         api.openNavSettings ? h('button', { onclick: () => api.openNavSettings() }, '⚙ ' + t('lm_nav_settings')) : null
@@ -1267,7 +1268,7 @@ function dashboardOverview() {
     homePanels());
 }
 // Small dashboard widgets reuse local settings and cached forecasts; no background polling.
-let homeMonth = new Date();
+let homeMonth = new Date(), homeLayoutEditing = false;
 function homePanels() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes'];
@@ -1329,7 +1330,7 @@ function homePanels() {
   const premium = isLicensed();
   const slotView = i => {
     const key = premium ? slots[i] : null;
-    const slot = h('div', { class:'home-slot' + (key ? ' filled' : ' empty'), 'data-slot':String(i),
+    const slot = h('div', { class:'home-slot' + (key ? ' filled slot-' + key : ' empty'), 'data-slot':String(i),
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
       ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from)) swap(from, i); } });
     if (!premium) return slot;
@@ -1344,11 +1345,11 @@ function homePanels() {
         ondragstart:e => { e.dataTransfer.setData('text/esmairo-slot', String(i)); e.dataTransfer.effectAllowed = 'move'; } },
       h('div', { class:'home-panel-head' }, h('b', {}, '⠿ ' + labels[key]), h('div', {class:'home-panel-actions'},
         h('button', { title:closed ? L('Expand','باز کردن','توسيع') : L('Collapse','جمع کردن','طي'), 'aria-expanded':String(!closed), onclick:() => { collapsed[key] = !closed; update(); } }, closed ? '＋' : '−'),
-        h('button', { title:L('Remove','برداشتن','إزالة'), onclick:() => { slots[i] = null; update(); } }, '×'))),
+        h('button', { class:'home-panel-remove', title:L('Remove','برداشتن','إزالة'), onclick:() => { slots[i] = null; update(); } }, '×'))),
       closed ? null : makers[key](), move));
     return slot;
   };
-  return h('div', {class:'home-widgets'}, h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, [0,1].map(slotView)), h('div', {class:'home-slot-column'}, [2,3,4,5].map(slotView))));
+  return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null, h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, [0,1].map(slotView)), h('div', {class:'home-slot-column'}, [2,3,4,5].map(slotView))));
 }
 function dashboardShortcuts() {
   const entries = [
@@ -1405,11 +1406,17 @@ function powerMenu(e) {
     catch (err) { toast(String(err.message || err)); }
   }]));
 }
+function syncToolWorkspace() {
+  const key = activeToolKey();
+  const on = TOOL_KEYS.has(key) && !!(D.s.toolWorkspace && D.s.toolWorkspace[key]);
+  document.documentElement.classList.toggle('tool-workspace-full', on);
+}
 function toggleToolWorkspace() {
-  const root = document.documentElement;
-  const on = root.classList.toggle('tool-workspace-full');
-  if (IS_ANDROID && typeof api.setFullscreenMode === 'function') api.setFullscreenMode(on, false);
-  else if (!IS_ANDROID) { if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement === root) document.exitFullscreen().catch(() => {}); }
+  const key = activeToolKey(); if (!TOOL_KEYS.has(key)) return;
+  if (!D.s.toolWorkspace || typeof D.s.toolWorkspace !== 'object') D.s.toolWorkspace = {};
+  D.s.toolWorkspace[key] = !D.s.toolWorkspace[key];
+  save(); syncToolWorkspace();
+  const on = !!D.s.toolWorkspace[key];
   const button = document.querySelector('.tool-full-toggle');
   if (button) { button.setAttribute('aria-pressed', String(on)); button.textContent = on ? (D.s.lang === 'fa' ? '⤢ خروج از تمام‌صفحه' : D.s.lang === 'ar' ? '⤢ خروج من ملء الشاشة' : '⤢ Exit full screen') : (D.s.lang === 'fa' ? '⛶ تمام‌صفحه' : D.s.lang === 'ar' ? '⛶ ملء الشاشة' : '⛶ Full screen'); }
   requestAnimationFrame(() => { placeBrowser(); positionInlineVideo(); });
@@ -1592,7 +1599,7 @@ function customTabView(ct) {
       : h('div', { class: 'empty' }, '—');
     return h('div', {},
       h('div', { class: 'tool-back-bar' },
-        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); if (document.documentElement.classList.contains('tool-workspace-full')) toggleToolWorkspace(); ctSubTool = null; render(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', ct.name),
+        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); ctSubTool = null; render(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', ct.name),
         h('b', {}, t(tk)), toolFullscreenButton()
       ),
       body
@@ -2709,7 +2716,7 @@ function ctlBar(k) {
       h('span', { class: 'tmx' }, cur, ' / ', tot), h('span', { class: 'sp' }), left, end,
       h('div', { class: 'grp' }, ...right)));
 }
-function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); if (!document.documentElement.classList.contains('native-video-fullscreen') && document.documentElement.classList.contains('tool-workspace-full')) api.setFullscreenMode(true, false); document.getElementById('vw')?.dispatchEvent(new Event('nativefullscreenchange')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement && document.fullscreenElement !== document.documentElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
+function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); document.getElementById('vw')?.dispatchEvent(new Event('nativefullscreenchange')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement && document.fullscreenElement !== document.documentElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 let _autoHideOff = null;
 function autoHide(el) {
   if (_autoHideOff) { try { _autoHideOff(); } catch {} _autoHideOff = null; }
@@ -2776,9 +2783,6 @@ function autoHide(el) {
   document.addEventListener('visibilitychange', onVis);
   _autoHideOff = cleanup;
 }
-document.addEventListener('fullscreenchange', () => {
-  if (!IS_ANDROID && !document.fullscreenElement && document.documentElement.classList.contains('tool-workspace-full')) toggleToolWorkspace();
-});
 let FXSTOP = null, WX_FXSTOP = null;
 const FX_CLASSIC = {
   synth: ['Synthwave Horizon', 'افق سینت‌ویو', 'أفق سينثويف'],
@@ -4215,7 +4219,6 @@ function render() {
     tab = 'tools'; _lastTab = 'tools'; render(); api.openDownloads(); return;
   }
   if (tab !== _lastTab) {
-    if (document.documentElement.classList.contains('tool-workspace-full')) toggleToolWorkspace();
     if (_lastTab) {
       if (NAV_HIST[NAV_HIST.length - 1] !== _lastTab) NAV_HIST.push(_lastTab);
       if (NAV_HIST.length > 30) NAV_HIST.shift();
@@ -4244,6 +4247,7 @@ function render() {
       api.syncTheme(effTheme === 'dark', bg);
     } catch {}
   }
+  syncToolWorkspace();
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => window.__esmairoHandleBack() }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
@@ -4441,7 +4445,6 @@ window.__esmairoHandleBack = () => {
       if (ov._close) ov._close(null); else if (cancelBtn) cancelBtn.click(); else ov.remove();
       return 'handled';
     }
-    if (document.documentElement.classList.contains('tool-workspace-full')) { toggleToolWorkspace(); return 'handled'; }
     if (document.body.classList.contains('mob-nav-open')) { document.body.classList.remove('mob-nav-open'); return 'handled'; }
     if (monOpen) { monOpen = false; render(); return 'handled'; }
     const inner = document.querySelector('main .cm-wrap');
@@ -4512,7 +4515,7 @@ if (IS_ANDROID && typeof api.setFullscreenMode === 'function') {
   document.addEventListener('fullscreenchange', () => {
     const fsOn = !!document.fullscreenElement;
     const isVid = activeToolKey() === 'video' || !!(document.fullscreenElement && document.fullscreenElement.querySelector && document.fullscreenElement.querySelector('video'));
-    api.setFullscreenMode(fsOn || document.documentElement.classList.contains('tool-workspace-full'), fsOn && isVid);
+    api.setFullscreenMode(fsOn, fsOn && isVid);
   });
 }
 if (IS_ANDROID && typeof api.monLive === 'function') {

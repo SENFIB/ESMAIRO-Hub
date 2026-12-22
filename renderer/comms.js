@@ -602,19 +602,25 @@
     const spamManager = async (sender = '', selectedIds = []) => {
       if (!isAndroid() || !window.api.smsSpamState) return;
       const state = await window.api.smsSpamState();
-      if (!state || !state.isDefault) { toast(tr(lang, 'need_def_sms')); if (window.api.setDefaultSms) window.api.setDefaultSms(); return; }
+      if (!state) { toast(spamL('Scheduling unavailable on this version.','زمان‌بندی در این نسخه در دسترس نیست.','الجدولة غير متاحة في هذا الإصدار.')); return; }
       const old = root.querySelector('.cm-spam-overlay'); if (old) old.remove();
       const key = String(sender).trim().toLowerCase(), rules = state.rules || {};
       const duration = h('input', { type:'number', min:'1', max:'43200', step:'1', value:String(rules[key] || 60), 'aria-label':spamL('Delay in minutes','زمان به دقیقه','المدة بالدقائق') });
+      const unit = h('select', {class:'cm-spam-unit', 'aria-label':spamL('Time unit','واحد زمان','وحدة الوقت')},
+        h('option',{value:'1'},spamL('Minutes','دقیقه','دقائق')),
+        h('option',{value:'60'},spamL('Hours','ساعت','ساعات')),
+        h('option',{value:'1440'},spamL('Days','روز','أيام')));
       const overlay = h('div', {class:'cm-spam-overlay', role:'dialog', 'aria-modal':'true'});
       const refresh = () => { overlay.remove(); spamManager(sender, selectedIds); };
       const report = r => { if (r && r.ok) { toast(spamL('Saved','ذخیره شد','تم الحفظ')); refresh(); } else toast(r && r.needDefaultSms ? tr(lang,'need_def_sms') : spamL('Could not save; check SMS access.','ذخیره نشد؛ دسترسی پیامک را بررسی کنید.','تعذر الحفظ؛ تحقق من صلاحية الرسائل.')); };
-      const minutes = () => { const n = Number(duration.value); if (!Number.isInteger(n) || n < 1 || n > 43200) { toast(spamL('Enter 1 to 43200 minutes.','عددی بین ۱ تا ۴۳۲۰۰ دقیقه وارد کنید.','أدخل من ١ إلى ٤٣٢٠٠ دقيقة.')); return null; } return n; };
+      const minutes = () => { const n = Number(duration.value) * Number(unit.value); if (!Number.isInteger(n) || n < 1 || n > 43200) { toast(spamL('Enter 1 to 43200 minutes.','عددی بین ۱ تا ۴۳۲۰۰ دقیقه وارد کنید.','أدخل من ١ إلى ٤٣٢٠٠ دقيقة.')); return null; } return n; };
       const queue = Array.isArray(state.queue) ? state.queue : [];
       const panel = h('div', {class:'cm-spam-panel'},
         h('div',{class:'cm-spam-head'},h('h3',{},spamL('Spam & scheduled deletion','اسپم و حذف زمان‌دار','الرسائل المزعجة والحذف المجدول')),h('button',{onclick:()=>overlay.remove(),'aria-label':spamL('Close','بستن','إغلاق')},'✕')),
         h('p',{},spamL('Only messages you select or future incoming messages from a sender you designate will be deleted permanently. Android may delay the scheduled time.', 'فقط پیام‌های انتخاب‌شده یا پیام‌های ورودی آینده از فرستنده‌ای که مشخص می‌کنید، دائمی حذف می‌شوند. اندروید ممکن است زمان حذف را به تأخیر بیندازد.', 'سيتم حذف الرسائل المحددة أو رسائل المرسل الذي تحدده نهائياً. قد يؤخر أندرويد الموعد.')),
-        h('label',{},spamL('Delay in minutes (1 minute to 30 days)','زمان به دقیقه (از ۱ دقیقه تا ۳۰ روز)','المدة بالدقائق (دقيقة إلى ٣٠ يوماً)'),duration),
+        h('label',{},spamL('Delete after (1 minute to 30 days)','حذف پس از (۱ دقیقه تا ۳۰ روز)','الحذف بعد (دقيقة إلى ٣٠ يوماً)'),h('div',{class:'cm-spam-duration'},duration,unit)),
+        h('div',{class:'cm-spam-presets'},[[1,'1 '+spamL('min','دقیقه','دقيقة')],[60,'1 '+spamL('hour','ساعت','ساعة')],[1440,'1 '+spamL('day','روز','يوم')],[10080,'7 '+spamL('days','روز','أيام')],[43200,'30 '+spamL('days','روز','يوماً')]].map(([n,label])=>h('button',{type:'button',onclick:()=>{ if(n>=1440 && n%1440===0){unit.value='1440';duration.value=String(n/1440);} else if(n>=60 && n%60===0){unit.value='60';duration.value=String(n/60);} else {unit.value='1';duration.value=String(n);} }},label))),
+        !state.isDefault ? h('div',{class:'cm-perm'},h('span',{},tr(lang,'need_def_sms')),h('button',{onclick:()=>{if(window.api.setDefaultSms)window.api.setDefaultSms();}},tr(lang,'set_def_sms'))) : null,
         h('div',{class:'cm-spam-actions'},
           selectedIds.length ? h('button',{class:'pr',onclick:async()=>{const n=minutes();if(n==null)return;if(!window.confirm(spamL('Permanently delete the selected messages after this delay?','پیام‌های انتخاب‌شده پس از این زمان دائمی حذف شوند؟','حذف الرسائل المحددة نهائياً بعد هذه المدة؟')))return;report(await window.api.smsSpamSchedule(selectedIds,n));}},spamL('Schedule selected','زمان‌بندی انتخاب‌شده‌ها','جدولة المحدد')) : null,
           sender ? h('button',{onclick:async()=>{const n=minutes();if(n==null)return;if(!window.confirm(spamL('Future incoming messages from this sender will be permanently deleted. Continue?','پیام‌های ورودی آینده این فرستنده دائمی حذف می‌شوند. ادامه می‌دهید؟','ستحذف رسائل هذا المرسل الواردة مستقبلاً نهائياً. هل تتابع؟')))return;report(await window.api.smsSpamRule(sender,n));}},spamL('Mark sender as spam','ثبت فرستنده به‌عنوان اسپم','تحديد المرسل كمزعج')) : null,
@@ -637,6 +643,7 @@
           h('p', {}, tr(lang, 'sms_sub'))
         ),
         h('div', { class: 'cm-tabs' },
+          isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-tab cm-spam-shortcut',onclick:()=>spamManager()},'◷ '+spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
           h('button', { class: 'cm-tab' + (detectOn ? ' on' : ''), onclick: () => { detectOn = !detectOn; setLs(LS_DETECT, detectOn); draw(); } }, detectOn ? ('✨ ' + tr(lang, 'detect_on')) : tr(lang, 'detect_off')),
           [['inbox', `${tr(lang, 'tab_inbox')} (${smsAll.length})`], ['extract', tr(lang, 'tab_extract')], ['backups', tr(lang, 'tab_backups')]].map(([id, lbl]) =>
             h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), onclick: () => { subTab = id; activeThread = null; composingNew = false; selMsgIds.clear(); draw(); } }, lbl)
@@ -727,7 +734,7 @@
           h('div', { class: 'cm-bar' },
             h('button', { onclick: () => { activeThread = null; selMsgIds.clear(); draw(); } }, tr(lang, 'back_threads')),
             h('b', { style: 'flex:1' }, nameFor(peerAddr)),
-            isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager(peerAddr, [...selMsgIds].map(String).filter(id=>/^\d+$/.test(id)))}, '⚑ '+spamL('Spam','اسپم','مزعج')) : null,
+            isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager(peerAddr, [...selMsgIds].map(String).filter(id=>/^\d+$/.test(id)))}, '◷ '+spamL('Spam & auto-delete','اسپم و حذف زمان‌دار','المزعج والحذف المجدول')) : null,
             window.api.placeCall ? h('button', { class: 'cm-round-sm call', onclick: () => { const cs = getLs(LS_CALL_SIM, -1); window.api.placeCall(peerAddr, cs >= 0 ? cs : -1); } }, '📞') : null,
             h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: () => deleteThread(activeThread, peerAddr) }, '🗑'),
             h('button', { onclick: () => { msgs.forEach(m => selMsgIds.add(m.id)); draw(); } }, tr(lang, 'sel_all')),
@@ -770,7 +777,7 @@
           smsFilter !== -2 && smsAll.some(smsIdentityUnknown) ? h('div', { class: 'cm-perm' }, tr(lang, 'sim_unknown_notice')) : null,
           h('div', { class: 'cm-bar' },
             h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; smsLimit = 100; draw(true); } }),
-            isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager()}, '⚑ '+spamL('Spam','اسپم','مزعج')) : null,
+            isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager()}, '◷ '+spamL('Spam & auto-delete','اسپم و حذف زمان‌دار','المزعج والحذف المجدول')) : null,
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
             selMsgIds.size ? h('button', { class: 'cm-del-btn', onclick: () => deleteMsgs([...selMsgIds]) }, `🗑 (${selMsgIds.size})`) : null,
             hiddenIds.size ? h('button', { onclick: () => { hiddenIds.clear(); saveHidden(); loadAll(); } }, `👁 ${tr(lang, 'show_hidden')} (${hiddenIds.size})`) : null,

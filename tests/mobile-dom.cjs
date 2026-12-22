@@ -146,6 +146,10 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'));
     assert.equal(w.document.querySelector('.tool-full-toggle').getAttribute('aria-pressed'), 'true');
     w.__esmairoHandleBack();
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'), 'another tool does not inherit fullscreen');
+    w.__esmairoOpenTab('essheet');
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'fullscreen preference is restored for the original tool');
+    w.document.querySelector('.tool-full-toggle').click();
     assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
     const tabs = w.document.querySelectorAll('.off-rtab');
     assert.ok(tabs.length > 1);
@@ -295,7 +299,8 @@ test('SMS spam manager schedules only selected messages, manages sender rules an
     const input = panel().querySelector('input[type=number]'); input.value = '1';
     clickText(panel(), 'Schedule selected'); await tick(); await tick();
     assert.deepEqual(Array.from(scheduled.ids), ['0']); assert.equal(scheduled.minutes, 1);
-    panel().querySelector('input[type=number]').value = '43200';
+    panel().querySelector('input[type=number]').value = '30';
+    panel().querySelector('.cm-spam-unit').value = '1440';
     clickText(panel(), 'Mark sender as spam'); await tick(); await tick();
     assert.equal(rule.sender, 'Number 0'); assert.equal(rule.minutes, 43200);
     clickText(panel(), 'Cancel'); await tick(); await tick(); assert.equal(cancelled, '99');
