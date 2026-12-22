@@ -2681,7 +2681,7 @@ function ctlBar(k) {
       h('span', { class: 'tmx' }, cur, ' / ', tot), h('span', { class: 'sp' }), left, end,
       h('div', { class: 'grp' }, ...right)));
 }
-function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
+function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); document.getElementById('vw')?.dispatchEvent(new Event('nativefullscreenchange')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 let _autoHideOff = null;
 function autoHide(el) {
   if (_autoHideOff) { try { _autoHideOff(); } catch {} _autoHideOff = null; }
@@ -2692,26 +2692,30 @@ function autoHide(el) {
     if (v) v.style.cursor = hideOn ? 'none' : '';
     if (hideOn) { try { void el.offsetHeight; } catch {} }
   };
+  const isFullscreen = () => document.fullscreenElement === el || (IS_ANDROID && el.id === 'vw' && document.documentElement.classList.contains('native-video-fullscreen'));
+  const updateNativePosition = () => { if (IS_ANDROID && el.id === 'vw' && MP.video.native) requestAnimationFrame(positionInlineVideo); };
   const menuOpen = () => !!(document.querySelector('.cm') || document.querySelector('.ov'));
   const hide = () => {
-    if (document.fullscreenElement !== el) return;
+    if (!isFullscreen()) return;
     if (menuOpen()) { arm(); return; }
     el.classList.add('idle');
     forceCursor(true);
+    updateNativePosition();
   };
   const arm = () => {
     clearTimeout(t0);
-    if (document.fullscreenElement === el) t0 = setTimeout(hide, 2500);
+    if (isFullscreen()) t0 = setTimeout(hide, 2500);
   };
   const wake = () => {
     el.classList.remove('idle');
     forceCursor(false);
+    updateNativePosition();
     arm();
   };
-  const onBlur = () => { if (document.fullscreenElement === el) wasBlurredFs = true; };
+  const onBlur = () => { if (isFullscreen()) wasBlurredFs = true; };
   const onReturn = () => {
     if (!el.isConnected) { cleanup(); return; }
-    if (document.fullscreenElement === el) {
+    if (isFullscreen()) {
       // Returning via Alt+Tab: immediately hide cursor & controls without requiring mouse movement!
       if (wasBlurredFs || el.classList.contains('idle')) {
         wasBlurredFs = false;
@@ -2722,16 +2726,23 @@ function autoHide(el) {
     }
   };
   const onVis = () => { if (!document.hidden) onReturn(); };
+  const events = ['mousemove', 'mousedown', 'pointermove', 'touchstart', 'keydown', 'wheel'];
+  const onFsChange = () => { if (isFullscreen()) wake(); else { clearTimeout(t0); el.classList.remove('idle'); forceCursor(false); updateNativePosition(); } };
   const cleanup = () => {
     clearTimeout(t0);
+    events.forEach(ev => el.removeEventListener(ev, wake));
+    el.removeEventListener('fullscreenchange', onFsChange);
+    el.removeEventListener('nativefullscreenchange', onFsChange);
     forceCursor(false);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onReturn);
     document.removeEventListener('visibilitychange', onVis);
     if (_autoHideOff === cleanup) _autoHideOff = null;
   };
-  ['mousemove', 'mousedown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach(ev => el.addEventListener(ev, wake, { passive: true }));
-  el.addEventListener('fullscreenchange', () => { if (document.fullscreenElement === el) arm(); else { el.classList.remove('idle'); forceCursor(false); } });
+  events.forEach(ev => el.addEventListener(ev, wake, { passive: true }));
+  el.addEventListener('fullscreenchange', onFsChange);
+  el.addEventListener('nativefullscreenchange', onFsChange);
+  if (isFullscreen()) arm();
   window.addEventListener('blur', onBlur);
   window.addEventListener('focus', onReturn);
   document.addEventListener('visibilitychange', onVis);
@@ -4341,6 +4352,7 @@ function positionInlineVideo() {
   api.inlineVideoPosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r));
 }
 window.__esmairoPositionInlineVideo = positionInlineVideo;
+window.__esmairoInlineVideoTouch = () => { const el = document.getElementById('vw'); if (el && document.documentElement.classList.contains('native-video-fullscreen')) el.dispatchEvent(new Event('touchstart')); };
 window.__esmairoInlineVideoState = state => {
   const s = MP.video; if (!s.native || !state) return;
   s.nativeTime = Math.max(0, Number(state.time) || 0); s.duration = Math.max(0, Number(state.duration) || 0); s.nativePlaying = !!state.playing;

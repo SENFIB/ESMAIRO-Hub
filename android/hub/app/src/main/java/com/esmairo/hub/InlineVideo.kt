@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.view.View
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -33,6 +34,10 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
     fun play(raw: String) {
         release()
         val surface = VLCVideoLayout(activity)
+        surface.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_UP) activity.notifyInlineVideoTouch()
+            true
+        }
         root.addView(surface, FrameLayout.LayoutParams(1, 1)); video = surface
         try {
             val engine = LibVLC(activity, arrayListOf("--file-caching=1000", "--network-caching=1000")); vlc = engine

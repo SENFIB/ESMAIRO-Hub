@@ -1404,3 +1404,21 @@ html.is-android .library-columns .spl{display:none!important}
 .item-actions:hover{color:var(--ac);border-color:var(--bd);background:var(--pn)}
 .tiles:not(.v-s):not(.v-list) .item-actions{position:absolute;inset-inline-end:3px;top:3px;margin:0;background:var(--pn)}
 @media(hover:none){.item-actions{opacity:1}}
+
+/* Compact home: preserve all six configurable slots while reducing visual weight. */
+.home-v2{max-width:1320px;gap:12px}
+.home-intro h1{font-size:clamp(21px,2.2vw,28px);margin:2px 0}.home-intro p{font-size:12px;line-height:1.4}
+.home-v2 .dashboard-stage{min-height:0;padding:16px;gap:12px;border-radius:16px}
+.home-v2 .dashboard-clock{font-size:clamp(36px,4.5vw,56px)}.home-v2 .dashboard-date{margin-top:3px;font-size:12px}
+.dashboard-stage .home-widget-grid.two-columns{gap:9px}.home-slot-column{gap:7px}
+.home-v2 .home-panel{padding:10px;border-radius:12px}.home-v2 .home-panel-head{margin-bottom:7px;gap:4px;font-size:12px}
+.home-v2 .home-panel-actions button{min-width:29px;padding:4px 7px}.home-v2 .home-slot-move{margin-top:6px;padding:5px;font-size:11px}
+.home-v2 .home-slot.empty{min-height:38px;padding:5px;border-radius:10px}.home-v2 .mini-cal-nav button{font-size:16px;padding:2px 9px}
+.home-v2 .mini-calendar select{margin:4px 0;padding:5px}.home-v2 .mini-cal-grid span,.home-v2 .mini-cal-grid small{min-height:23px;font-size:11px}
+.home-v2 .home-open{margin-top:6px;padding:6px}.home-v2 .dashboard-search input{padding:5px 0}.home-v2 .dashboard-search button{width:32px;height:32px;font-size:19px}
+.home-shelves{gap:9px}.home-shelf{padding:12px;border-radius:14px}.home-shelf-head{gap:8px}.home-shelf-icon{width:34px;height:34px;border-radius:10px}.home-shelf-title h2,.home-section-heading h2{font-size:15px}.home-shelf-items{min-height:42px;margin:7px 0}.home-shelf-empty{padding:12px 4px}.home-shelf-actions button{padding:6px 9px;font-size:11px}
+.home-quick-section{gap:7px}.home-v2 .dashboard-shortcuts{gap:7px}.home-v2 .dashboard-shortcut{min-height:62px;padding:8px;gap:5px;border-radius:12px;font-size:12px}.home-v2 .dashboard-shortcut .ui-ic{width:29px;height:29px;border-radius:9px}
+.dashboard.home-v2 .launch-hero{min-height:0;padding:10px 12px}
+@media(max-width:700px){.home-v2{gap:9px}.home-v2 .dashboard-stage{padding:12px;gap:9px}.home-v2 .dashboard-shortcut{min-height:58px;padding:6px 3px;font-size:11px}.home-shelf{padding:10px}.home-intro small,.home-section-heading small{font-size:9px}}
+/* Native VLC is a separate surface; release the control bar's space when idle. */
+html.is-android.native-video-fullscreen #vw.idle .ctl.vc{display:none}

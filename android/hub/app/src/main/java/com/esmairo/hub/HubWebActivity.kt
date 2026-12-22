@@ -159,6 +159,7 @@ class HubWebActivity : AppCompatActivity() {
     }
     private var inlineVideo: InlineVideo? = null
     fun setInlineVideoFullscreen(on: Boolean) { applyImmersiveMode(on, on) }
+    fun notifyInlineVideoTouch() { webView?.evaluateJavascript("window.__esmairoInlineVideoTouch && window.__esmairoInlineVideoTouch()", null) }
     fun notifyInlineVideoEnded() { webView?.evaluateJavascript("window.__esmairoInlineVideoEnded && window.__esmairoInlineVideoEnded()", null) }
     fun notifyInlineVideoState(state: JSONObject) { webView?.evaluateJavascript("window.__esmairoInlineVideoState && window.__esmairoInlineVideoState($state)", null) }
 

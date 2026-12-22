@@ -119,7 +119,7 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
   try {
     for (const file of ['fx.js', 'scenes.js', 'fx3d.js', 'tools.js', 'office.js', 'link.js', 'comms.js', 'app.js']) {
       let src = readFileSync(join(__dirname, '../renderer', file), 'utf8');
-      if (file === 'app.js') src = src.replace(/\}\)\(\);\s*$/, 'window.__testMedia = { MP, render };\n})();');
+      if (file === 'app.js') src = src.replace(/\}\)\(\);\s*$/, 'window.__testMedia = { MP, render, toggleFsEl };\n})();');
       w.eval(src);
     }
     await tick(); await tick();
@@ -149,6 +149,30 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     assert.ok(w.document.querySelector('.off-rtab').classList.contains('on'), 'back restores previous ribbon');
     w.__esmairoHandleBack();
     assert.ok(w.document.querySelector('#app main').textContent.includes('Prayer'), 'back restores previous tool');
+    w.__esmairoOpenTab('video');
+    w.__testMedia.MP.video.native = true; w.__testMedia.render();
+    const originalTimeout = w.setTimeout;
+    w.setTimeout = (fn, ms, ...args) => originalTimeout(fn, ms === 2500 ? 20 : ms, ...args);
+    w.__testMedia.toggleFsEl('vw');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(w.document.querySelector('#vw').classList.contains('idle'), 'native fullscreen controls hide');
+    w.__esmairoInlineVideoTouch();
+    assert.ok(!w.document.querySelector('#vw').classList.contains('idle'), 'native surface tap reveals controls');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(w.document.querySelector('#vw').classList.contains('idle'), 'controls hide again after a tap');
+    w.__testMedia.toggleFsEl('vw');
+    assert.ok(!w.document.querySelector('#vw').classList.contains('idle'), 'exiting fullscreen restores controls');
+    w.__esmairoOpenTab('music');
+    const player = w.document.querySelector('#ap');
+    Object.defineProperty(w.document, 'fullscreenElement', {value: player, configurable:true});
+    player.dispatchEvent(new w.Event('fullscreenchange'));
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(player.classList.contains('idle'), 'music fullscreen controls hide');
+    player.dispatchEvent(new w.Event('touchstart', {bubbles:true}));
+    assert.ok(!player.classList.contains('idle'), 'touch reveals music controls');
+    Object.defineProperty(w.document, 'fullscreenElement', {value:null, configurable:true});
+    player.dispatchEvent(new w.Event('fullscreenchange'));
+    w.setTimeout = originalTimeout;
     w.__esmairoOpenTab('video');
     w.__testMedia.MP.video.native = true; w.__testMedia.render();
     w.__esmairoInlineVideoState({playing:true,time:1,duration:100});
