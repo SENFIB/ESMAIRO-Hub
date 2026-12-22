@@ -1414,6 +1414,11 @@ function toggleToolWorkspace() {
   if (button) { button.setAttribute('aria-pressed', String(on)); button.textContent = on ? (D.s.lang === 'fa' ? '⤢ خروج از تمام‌صفحه' : D.s.lang === 'ar' ? '⤢ خروج من ملء الشاشة' : '⤢ Exit full screen') : (D.s.lang === 'fa' ? '⛶ تمام‌صفحه' : D.s.lang === 'ar' ? '⛶ ملء الشاشة' : '⛶ Full screen'); }
   requestAnimationFrame(() => { placeBrowser(); positionInlineVideo(); });
 }
+function toolFullscreenButton() {
+  const on = document.documentElement.classList.contains('tool-workspace-full');
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('button', {class:'tool-full-toggle', 'aria-pressed':String(on), onclick:toggleToolWorkspace}, on ? L('⤢ Exit full screen','⤢ خروج از تمام‌صفحه','⤢ خروج من ملء الشاشة') : L('⛶ Full screen','⛶ تمام‌صفحه','⛶ ملء الشاشة'));
+}
 function home() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', {class:'dashboard home-v2'},
@@ -1587,8 +1592,8 @@ function customTabView(ct) {
       : h('div', { class: 'empty' }, '—');
     return h('div', {},
       h('div', { class: 'tool-back-bar' },
-        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); ctSubTool = null; render(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', ct.name),
-        h('b', {}, t(tk))
+        h('button', { onclick: () => { if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup(); if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup(); if (window.ESMAIRO_LINK) window.ESMAIRO_LINK.clearCleanup(); if (document.documentElement.classList.contains('tool-workspace-full')) toggleToolWorkspace(); ctSubTool = null; render(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', ct.name),
+        h('b', {}, t(tk)), toolFullscreenButton()
       ),
       body
     );
@@ -4243,7 +4248,7 @@ function render() {
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => window.__esmairoHandleBack() }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
     h('b', {}, t(tab)),
-    h('button', { class:'tool-full-toggle', 'aria-pressed':String(document.documentElement.classList.contains('tool-workspace-full')), onclick:toggleToolWorkspace }, document.documentElement.classList.contains('tool-workspace-full') ? (rtl ? '⤢ خروج از تمام‌صفحه' : '⤢ Exit full screen') : (rtl ? '⛶ تمام‌صفحه' : '⛶ Full screen'))
+    toolFullscreenButton()
   ) : null;
   const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
   const content = tab === 'home' ? home()
