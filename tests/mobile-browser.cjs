@@ -79,12 +79,12 @@ const path = require('node:path');
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
    const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
-   if (grid.length !== 6 || grid.some(r=>Math.abs(r.width-grid[0].width)>1 || Math.abs(r.height-grid[0].height)>1) || grid.slice(0,4).some(r=>Math.abs(r.top-grid[0].top)>1) || grid[4].top <= grid[0].top) throw Error('four equal home slots required at '+width+'px: '+JSON.stringify(grid));
+   if (grid.length !== 8 || grid.some(r=>Math.abs(r.width-grid[0].width)>1 || Math.abs(r.height-grid[0].height)>1) || grid.slice(0,4).some(r=>Math.abs(r.top-grid[0].top)>1) || grid[4].top <= grid[0].top) throw Error('four equal home slots required at '+width+'px: '+JSON.stringify(grid));
    if (new Set(grid.slice(0,4).map(r=>Math.round(r.left))).size !== 4) throw Error('first row slots overlap at '+width+'px');
 
  }
  await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
- if (await shell.locator('.home-slot.empty').count() !== 6 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
+ if (await shell.locator('.home-slot.empty').count() !== 8 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
  await shell.evaluate(() => window.licenseCallback({licensed:true}));
  if (await shell.locator('[data-slot="1"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="0"] [data-widget=calendar]').count() !== 1) throw Error('premium default order');
  await shell.locator('[data-slot="1"] .home-tile-main').click();

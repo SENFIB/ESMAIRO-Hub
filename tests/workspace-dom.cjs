@@ -74,7 +74,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /Finish project|My real note/);
     assert.equal(w.document.querySelectorAll('.home-widgets').length, 1);
     assert.equal(w.document.querySelectorAll('.home-slot-column')[0].children.length, 2);
-    assert.equal(w.document.querySelectorAll('.home-slot-column')[1].children.length, 4);
+    assert.equal(w.document.querySelectorAll('.home-slot-column')[1].children.length, 6);
     assert.ok(w.document.querySelector('[data-slot="0"] [data-widget="calendar"]'));
     assert.ok(w.document.querySelector('[data-slot="1"] [data-widget="search"]'));
     assert.ok(w.document.querySelector('[data-slot="2"] [data-widget="pray"]'));
@@ -93,6 +93,12 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     w.document.querySelector('[data-slot="0"] .home-tile-main').click();
     const move = w.document.querySelector('.home-widget-dialog .home-slot-move'); move.value = '3'; move.dispatchEvent(new w.Event('change', {bubbles:true}));
     assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'));
+    // Move search to the second row, leaving a full row above it, then move it back.
+    w.document.querySelector('[data-slot="1"] .home-tile-main').click();
+    let searchMove = w.document.querySelector('.home-slot-move'); searchMove.value = '5'; searchMove.dispatchEvent(new w.Event('change', {bubbles:true}));
+    assert.ok(w.document.querySelector('[data-slot="5"] [data-widget="search"]'));
+    w.document.querySelector('[data-slot="5"] .home-tile-main').click();
+    searchMove = w.document.querySelector('.home-slot-move'); searchMove.value = '1'; searchMove.dispatchEvent(new w.Event('change', {bubbles:true}));
     w.document.querySelector('[data-slot="4"] .home-empty-tile').click();
     const add = w.document.querySelector('.home-widget-dialog .home-slot-add'); add.value = 'notes'; add.dispatchEvent(new w.Event('change', {bubbles:true}));
     w.document.querySelector('.home-layout-toggle').click();
@@ -100,7 +106,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.match(w.document.querySelector('.home-widget-dialog').textContent, /My real note/);
     w.document.querySelector('.home-widget-close').click();
     licenseChanged({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1});
-    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 6);
+    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 8);
     assert.equal(w.document.querySelectorAll('.home-slot .home-tile, .home-slot select').length, 0);
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
     licenseChanged({licensed:true});
@@ -128,5 +134,48 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.match(w.document.querySelector('#explorer-shell').textContent, /test\.txt/);
     w.__esmairoOpenTab('browser'); await tick();
     assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
+  } finally { dom.window.close(); }
+});
+
+test('Android video keeps its decoder while navigating and persists playback position', async () => {
+  const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
+  const w = dom.window, calls = [];
+  w.EsmairoAndroidHub = {};
+  w.matchMedia = () => ({matches:false, addListener(){}, removeListener(){}});
+  w.api = new Proxy({
+    boot:async()=>({pop:[],license:{licensed:true}}), load:async()=>null,
+    launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
+    dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
+    pricingRefresh:async()=>null, json:async()=>({error:'offline'}),
+    inlineVideoPlay:url=>calls.push(['open',url]), inlineVideoStop:()=>calls.push(['stop']),
+    inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{}
+  }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
+  try {
+    for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
+      let source=readFileSync(join(__dirname,'../renderer',file),'utf8');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx };\n})();');
+      w.eval(source);
+    }
+    await tick(); await tick();
+    const {D,MP,playIdx}=w.__videoTest;
+    D.media.video.list.push('/movie.mp4');
+    w.__esmairoOpenTab('video'); playIdx('video',0);
+    assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    w.__esmairoInlineVideoState({time:120,duration:600,playing:true});
+    w.__esmairoInlineVideoState({time:122,duration:600,playing:false});
+    assert.equal(Object.values(D.media.pos)[0].t,122);
+    w.__esmairoOpenTab('home');
+    assert.equal(MP.video.native,true);
+    assert.equal(calls.filter(c=>c[0]==='stop').length,0);
+    w.__esmairoOpenTab('video');
+    assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    const row=w.document.querySelector('#pl-list-video .pi'); assert.ok(row); row.click();
+    assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    assert.equal(calls.at(-1)[0],'play');
+    playIdx('video',0);
+    assert.ok(w.document.querySelector('#n-video .mnotice'));
+    w.document.querySelector('#n-video .mnotice .pr').click();
+    assert.ok(calls.some(c=>c[0]==='seek' && c[1]===122));
+    assert.equal(calls.at(-1)[0],'play');
   } finally { dom.window.close(); }
 });

@@ -28,7 +28,7 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
             val p = player ?: return
             activity.notifyInlineVideoState(JSONObject().put("time", p.time.coerceAtLeast(0) / 1000.0)
                 .put("duration", p.length.coerceAtLeast(0) / 1000.0).put("playing", p.isPlaying))
-            handler.postDelayed(this, if (p.isPlaying) 500 else 500)
+            if (p.isPlaying) handler.postDelayed(this, 500)
         }
     }
     fun play(raw: String) {
@@ -53,7 +53,11 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
             } else Media(engine, uri)
             mp.setEventListener { event ->
                 if (event.type == MediaPlayer.Event.Playing || event.type == MediaPlayer.Event.Paused) activity.runOnUiThread {
-                    if (player === mp) activity.notifyInlineVideoState(JSONObject().put("time", mp.time.coerceAtLeast(0) / 1000.0).put("duration", mp.length.coerceAtLeast(0) / 1000.0).put("playing", event.type == MediaPlayer.Event.Playing))
+                    if (player === mp) {
+                        activity.notifyInlineVideoState(JSONObject().put("time", mp.time.coerceAtLeast(0) / 1000.0).put("duration", mp.length.coerceAtLeast(0) / 1000.0).put("playing", event.type == MediaPlayer.Event.Playing))
+                        handler.removeCallbacks(ticker)
+                        if (event.type == MediaPlayer.Event.Playing) handler.postDelayed(ticker, 500)
+                    }
                 }
                 if (event.type == MediaPlayer.Event.EncounteredError) activity.runOnUiThread {
                     if (player !== mp) return@runOnUiThread
@@ -74,6 +78,7 @@ class InlineVideo(private val activity: HubWebActivity, private val root: FrameL
         val p = player ?: return
         when (name) {
             "toggle" -> if (p.isPlaying) p.pause() else p.play()
+            "play" -> if (!p.isPlaying) p.play()
             "pause" -> p.pause()
             "seek" -> if (value.isFinite()) p.time = (value.coerceAtLeast(0.0) * 1000).toLong().coerceAtMost(p.length.coerceAtLeast(0))
             "volume" -> if (value.isFinite()) p.volume = (value * 100).toInt().coerceIn(0, 100)

@@ -320,7 +320,7 @@
       const pl = typeof playing === 'function' ? playing() : !!playing;
       if (!pl || document.hidden) {
         if (!st.drawn) { paint(); st.drawn = 1; }
-        if (run && alive) raf = setTimeout(() => { raf = 0; if (alive && run) raf = requestAnimationFrame(frame); }, document.hidden ? 1000 : 260);
+        if (run && alive) raf = setTimeout(() => { raf = 0; if (alive && run) raf = requestAnimationFrame(frame); }, document.hidden ? 3000 : 1000);
         return;
       }
       if (last && now - last < (window.SEN_ECO ? 110 : 50)) {

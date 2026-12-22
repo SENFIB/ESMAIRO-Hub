@@ -236,7 +236,7 @@ function createRoad(canvas, spec, playing) {
   function frame(now) {
     if (!canvas.isConnected) return;
     const pl = playing();
-    if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, document.hidden ? 1000 : 260); return; }
+    if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, document.hidden ? 3000 : 1000); return; }
     if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) {
       raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, Math.max(1, (window.SEN_ECO ? 110 : 50) - (now - last) - 8)); return;
     }
@@ -550,7 +550,7 @@ function createNew(canvas, sc, playing) {
   function frame(now) {
     if (!canvas.isConnected) return;
     const pl = playing();
-    if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, document.hidden ? 1000 : 260); return; }
+    if (document.hidden || (!pl && st.drawn)) { raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, document.hidden ? 3000 : 1000); return; }
     if (now - last < (pl ? (window.SEN_ECO ? 110 : 50) : 0)) {
       raf = setTimeout(() => { raf = requestAnimationFrame(frame); }, Math.max(1, (window.SEN_ECO ? 110 : 50) - (now - last) - 8)); return;
     }
