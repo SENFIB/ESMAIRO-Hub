@@ -28,6 +28,30 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     }
     await tick(); await tick();
     const state = w.__workspaceTest.D;
+    // Opening or cancelling the language picker must never change the language.
+    const languageButton = () => w.document.querySelector('header .lang-pill:not(.mp-pill)');
+    assert.equal(state.s.lang, 'en');
+    languageButton().click();
+    assert.equal(state.s.lang, 'en');
+    assert.equal(w.document.querySelectorAll('.language-choice').length, 3);
+    assert.equal(w.document.querySelector('.language-choice[lang=en]').getAttribute('aria-pressed'), 'true');
+    w.document.querySelector('.ov .ma button').click(); await tick();
+    assert.equal(state.s.lang, 'en');
+    languageButton().click();
+    w.document.querySelector('.language-choice[lang=fa]').click(); await tick();
+    assert.equal(state.s.lang, 'fa');
+    assert.equal(w.document.documentElement.lang, 'fa');
+    assert.equal(w.document.documentElement.dir, 'rtl');
+    assert.match(languageButton().textContent, /فارسی/);
+    languageButton().click();
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape', bubbles:true})); await tick();
+    assert.equal(state.s.lang, 'fa');
+    assert.equal(w.document.querySelector('.language-picker'), null);
+    languageButton().click(); w.document.querySelector('.language-choice[lang=ar]').click(); await tick();
+    assert.equal(state.s.lang, 'ar');
+    languageButton().click(); w.document.querySelector('.language-choice[lang=en]').click(); await tick();
+    assert.equal(state.s.lang, 'en');
+    assert.equal(w.document.documentElement.dir, 'ltr');
     state.items.push({id:'test-game',name:'Test game',title:'Test game',type:'url',url:'https://example.test/game',widget:'web'});
     w.__esmairoGoHome();
     assert.equal(w.document.querySelectorAll('.library-columns').length, 0);

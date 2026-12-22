@@ -55,6 +55,17 @@ const path = require('node:path');
  for (const file of ['style.css','office.css','link.css','comms.css']) await shell.addStyleTag({path:path.join(__dirname,'../renderer',file)});
  for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await shell.addScriptTag({path:path.join(__dirname,'../renderer',file)});
  await shell.locator('#app main').waitFor();
+ const langButton = shell.locator('header .lang-pill:not(.mp-pill)');
+ await langButton.click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'en') throw Error('language changed on opening');
+ if (await shell.locator('.language-choice').count() !== 3) throw Error('language choices missing');
+ await shell.locator('.language-choice[lang=fa]').click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'fa') throw Error('Persian was not selected');
+ await langButton.click();
+ await shell.locator('.ov .ma button').click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'fa') throw Error('language changed on cancel');
+ await langButton.click(); await shell.locator('.language-choice[lang=en]').click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'en') throw Error('English was not selected');
  for (const width of [320,360,430]) {
    await shell.setViewportSize({width,height:720});
    const layout = await shell.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,touch:getComputedStyle(document.querySelector('nav .nav-item')).touchAction}));

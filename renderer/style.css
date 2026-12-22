@@ -1056,7 +1056,7 @@ html.is-android .vw video{
 .plan-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--ac) 55%,var(--bd))}
 .plan-card.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 35%,transparent),var(--sh)}
 
-/* header language pill (label = current language name, click cycles) */
+/* Header language picker. */
 .lang-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.2px;background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);box-shadow:none;backdrop-filter:none;transition:background .15s,transform .15s,border-color .15s,box-shadow .15s}
 .lang-pill:hover{transform:translateY(-1px);background:color-mix(in srgb,var(--ac) 20%,transparent);box-shadow:0 4px 12px color-mix(in srgb,var(--ac) 30%,transparent)}
 .lang-pill:active{transform:scale(.96)}
@@ -1516,3 +1516,11 @@ html .media-workspace .ctl.media-controls .volw .vol{width:68px;flex:0 0 68px;op
 html.is-android .home-tile-main{background:transparent}
 html.is-android .home-tile-main:active{background:color-mix(in srgb,var(--ac) 12%,transparent)}
 html.is-android .home-empty-tile{background:color-mix(in srgb,var(--pn) 22%,transparent)}
+
+/* Language choices stay readable and touch-friendly in both themes. */
+.language-chevron{font-size:12px;line-height:1;opacity:.75}.language-picker{display:grid;gap:7px;min-width:min(280px,75vw)}
+.language-choice{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:9px 12px;text-align:start;color:var(--tx);background:var(--pn);border:1px solid var(--bd);border-radius:12px;box-shadow:none}
+.language-choice:hover,.language-choice:focus-visible{border-color:var(--ac);background:var(--hv);transform:none;box-shadow:none}.language-choice.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,var(--pn))}
+.language-code{display:grid;place-items:center;flex:none;width:34px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--ac) 13%,var(--pn));color:var(--ac);font-size:11px;font-weight:800}
+.language-name{flex:1;font-size:14px;font-weight:650}.language-check{color:var(--ac);font-weight:800}
+html.is-android .language-choice.on{background:color-mix(in srgb,var(--ac) 12%,var(--pn));border-color:var(--ac)}

@@ -4162,13 +4162,22 @@ const LANG_ORDER = ['fa', 'en', 'ar'];
 function langBtn() {
   const cur = D.s.lang;
   return h('button', {
-    class: 'lang-pill', title: t('language'),
-    onclick: () => {
-      const i = LANG_ORDER.indexOf(cur);
-      D.s.lang = LANG_ORDER[(i + 1) % LANG_ORDER.length] || 'en';
-      save(); render(); toast(LANG_NAMES[D.s.lang] || D.s.lang);
+    class: 'lang-pill', title: t('language'), 'aria-label': t('language'), 'aria-haspopup': 'dialog',
+    onclick: async () => {
+      const choice = await modal(t('language'), close => {
+        const list = h('div', {class:'language-picker', role:'group', 'aria-label':t('language')},
+          LANG_ORDER.map(code => h('button', {
+            type:'button', class:'language-choice' + (code === D.s.lang ? ' on' : ''),
+            lang:code, 'aria-pressed':String(code === D.s.lang), onclick:() => close(code)
+          }, h('span',{class:'language-code',dir:'ltr'},code.toUpperCase()), h('span',{class:'language-name'},LANG_NAMES[code]), h('span',{class:'language-check','aria-hidden':'true'},code === D.s.lang ? '✓' : ''))));
+        setTimeout(() => list.querySelector('.language-choice.on')?.focus(), 0);
+        return list;
+      }, [[t('cancel'), null]]);
+      if (!choice || !LANG_ORDER.includes(choice) || choice === D.s.lang) return;
+      D.s.lang = choice;
+      save(); render(); toast(LANG_NAMES[choice]);
     }
-  }, h('span', { class: 'lp-ic', html: _GLOBE_SVG }), h('span', {}, LANG_NAMES[cur] || cur));
+  }, h('span', { class: 'lp-ic', html: _GLOBE_SVG }), h('span', {}, LANG_NAMES[cur] || cur), h('span', {class:'language-chevron','aria-hidden':'true'}, '⌄'));
 }
 function mpPillEl() {
   const M = D && D.media && D.media.music, cur = M && M.i >= 0 ? M.list[M.i] : null;
