@@ -1373,3 +1373,34 @@ html[data-t=light] .media-workspace .fxw .big{color:#347ba5}
 .home-panel-head b{min-width:0;overflow-wrap:anywhere}.home-panel-actions{flex-wrap:wrap}.home-slot-move{width:100%;max-width:100%;margin-top:10px;font-size:12px}.home-panel.collapsed .home-slot-move{margin-top:6px}
 .home-panel .dashboard-search{width:100%;margin:0;padding:4px 7px 4px 12px}.home-list-entry{display:block;width:100%;background:transparent;border:0;box-shadow:none;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:400px){.dashboard-stage .home-widget-grid.two-columns{grid-template-columns:minmax(0,1fr)}}
+
+/* ESMAIRO Home: a personal space and a separate, configurable library. */
+.home-v2{display:grid;gap:18px;min-width:0;max-width:1600px;margin-inline:auto}
+.home-v2 .dashboard-stage,.home-v2 .launch-hero,.home-v2 .dashboard-shortcuts{margin:0}
+.home-intro,.home-section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;min-width:0}
+.home-intro small,.home-section-heading small,.library-hero small{font-size:10px;letter-spacing:.16em;color:var(--ac);font-weight:800}
+.home-intro h1,.library-hero h1{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.035em;margin:5px 0}
+.home-intro p,.library-hero p{color:var(--mu);margin:0;line-height:1.6}
+.home-library-link{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.home-v2 .dashboard-stage{border-radius:22px;box-shadow:0 20px 45px -30px #102b40}
+.home-shelves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.home-shelf{display:flex;flex-direction:column;min-width:0;padding:18px;border:1px solid var(--bd);border-radius:20px;background:color-mix(in srgb,var(--pn) 94%,transparent);box-shadow:var(--sh)}
+.home-shelf-head{display:flex;align-items:center;gap:12px;min-width:0}.home-shelf-title{min-width:0;flex:1}.home-shelf-title h2,.home-section-heading h2{margin:3px 0 0;font-size:17px}.home-shelf-title small{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--mu)}
+.home-shelf-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:color-mix(in srgb,var(--ac) 13%,var(--pn));color:var(--ac);flex:none}.game-shelf .home-shelf-icon{background:rgba(133,94,236,.13);color:#9065dc}.home-shelf-count{padding:4px 10px;border-radius:99px;color:var(--mu);background:color-mix(in srgb,var(--bg) 70%,var(--pn));font-size:12px}
+.home-shelf-items{flex:1;min-height:68px;margin:12px 0}.home-shelf-items .tiles{padding:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}.home-shelf-items .tile{border:1px solid var(--bd);background:color-mix(in srgb,var(--bg) 40%,var(--pn));border-radius:12px;padding:8px;text-align:start}.home-shelf-empty{padding:20px 8px;color:var(--mu);font-size:12px}.home-shelf-actions{display:flex;flex-wrap:wrap;gap:6px}.home-shelf-actions button{font-size:12px;min-width:0}.home-shelf-pick{color:var(--ac)}
+.home-quick-section{display:grid;gap:12px}.home-section-heading{align-items:center}.home-v2 .dashboard-shortcuts{gap:9px}.home-v2 .dashboard-shortcut{border-radius:16px;transition:transform .15s,border-color .15s;min-height:86px}.home-v2 .launch-hero{margin:0}
+.shelf-picker{display:grid;gap:10px}.shelf-picker p{margin:0}.shelf-picker input{width:100%}.shelf-picker-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px;max-height:48vh;overflow:auto}.shelf-picker-item{display:flex;align-items:center;gap:9px;min-width:0;text-align:start}.shelf-picker-item span:not(.ic){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shelf-picker-item.on{border-color:var(--ac);background:var(--hv)}
+.library-page{display:grid;gap:16px;max-width:1800px;margin:auto;min-width:0}.library-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 24px;border:1px solid var(--bd);border-radius:20px;background:linear-gradient(125deg,color-mix(in srgb,var(--ac) 15%,var(--pn)),var(--pn));box-shadow:var(--sh)}.library-hero-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--ac);color:var(--actx);flex:none}.library-hero-icon svg{width:28px;height:28px}
+.library-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.library-columns-picker{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:var(--mu)}.library-column-control{display:flex;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--pn) 90%,transparent);border:1px solid var(--bd)}.library-column-control button{min-width:36px;padding:6px 9px;box-shadow:none}.library-mobile-note{color:var(--mu);font-size:12px;margin-inline-start:auto}
+.library-columns>.col{gap:14px}.library-page .wg{border-radius:16px;overflow:hidden}.library-page .wh{padding:10px 12px}.library-page .wh .ti{font-size:14px}
+/* The phone always presents a single full-width library column, irrespective of saved desktop layout. */
+html.is-android .library-columns[data-columns]{flex-direction:column!important;align-items:stretch!important;gap:12px!important}
+html.is-android .library-columns[data-columns]>.col{flex:none!important;width:100%!important;min-width:0!important;min-height:0!important}
+html.is-android .library-columns .spl{display:none!important}
+@media(max-width:700px){.home-intro{align-items:center}.home-intro p{font-size:12px}.home-shelves{grid-template-columns:1fr}.home-shelf{padding:14px}.home-shelf-items{min-height:48px}.home-quick-section .dashboard-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}.home-v2{gap:12px}.library-hero{padding:16px}.library-toolbar{gap:6px}.library-hero-icon{width:46px;height:46px}}
+@media(max-width:360px){.home-library-link{font-size:11px;padding:7px}.home-shelf-actions button{flex:1 1 auto}.home-intro h1{font-size:23px}}
+.item-actions{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;margin-inline-start:auto;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--mu);box-shadow:none;font-size:18px;opacity:0}
+.tile:hover .item-actions,.tile:focus-within .item-actions,.item-actions:focus-visible,html.is-android .item-actions{opacity:1}
+.item-actions:hover{color:var(--ac);border-color:var(--bd);background:var(--pn)}
+.tiles:not(.v-s):not(.v-list) .item-actions{position:absolute;inset-inline-end:3px;top:3px;margin:0;background:var(--pn)}
+@media(hover:none){.item-actions{opacity:1}}

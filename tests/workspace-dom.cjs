@@ -23,10 +23,28 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
       let source = readFileSync(join(__dirname,'../renderer',file),'utf8');
-      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__workspaceTest = { BR, EXPLORER, fsGo, openExplorer };\n})();');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__workspaceTest = { BR, EXPLORER, fsGo, openExplorer, D };\n})();');
       w.eval(source);
     }
     await tick(); await tick();
+    const state = w.__workspaceTest.D;
+    state.items.push({id:'test-game',name:'Test game',title:'Test game',type:'url',url:'https://example.test/game',widget:'web'});
+    w.__esmairoGoHome();
+    assert.equal(w.document.querySelectorAll('.library-columns').length, 0);
+    w.document.querySelector('.game-shelf .home-shelf-pick').click();
+    const pick = [...w.document.querySelectorAll('.shelf-picker-item')].find(x => x.textContent.includes('Test game'));
+    assert.ok(pick); pick.click();
+    w.document.querySelector('.ov .ma .pr').click(); await tick();
+    assert.match(w.document.querySelector('.game-shelf').textContent, /Test game/);
+    w.document.querySelector('.favorite-shelf .home-shelf-pick').click();
+    [...w.document.querySelectorAll('.shelf-picker-item')].find(x => x.textContent.includes('Test game')).click();
+    w.document.querySelector('.ov .ma .pr').click(); await tick();
+    assert.match(w.document.querySelector('.favorite-shelf').textContent, /Test game/);
+    w.__esmairoOpenTab('library');
+    assert.equal(w.document.querySelectorAll('.library-columns > .col').length, 3);
+    assert.equal(w.document.querySelectorAll('.colbtn').length, 0);
+    assert.ok(w.document.querySelector('.item-actions'));
+    w.__esmairoGoHome();
     assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 8);
     assert.match(w.document.querySelector('#dashboard-clock').textContent, /\d/);
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /Finish project|My real note/);

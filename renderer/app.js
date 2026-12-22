@@ -339,6 +339,8 @@ const UI_ICO = {
 const uiEl = (key, cls = '') => h('span', { class: 'ui-ic ' + cls, html: UI_ICO[key] || '' });
 
 // New tool translations & categories
+T.library = ['My Library', 'کتابخانه من', 'مكتبتي'];
+T.s_games = ['My Games', 'بازی‌های من', 'ألعابي'];
 T.mail = ['Mail accounts', 'حساب‌های ایمیل', 'حسابات البريد'];
 T.explorer = ['File Manager', 'مدیریت فایل', 'مدير الملفات'];
 T.alarms = ['Alarms & Reminders', 'هشدار و یادآور', 'المنبهات والتذكيرات'];
@@ -548,7 +550,7 @@ if (IS_ANDROID) {
 }
 const PROF_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e', '#84cc16', '#f97316', '#14b8a6'];
 const DEF = () => ({
-  v: 1, items: [], customTabs: [], cols: 2, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
+  v: 1, items: [], customTabs: [], cols: 3, widths: [1, 1, 1], tv: {}, media: { pos: {}, video: { list: [], folders: [], i: -1 }, music: { list: [], folders: [], i: -1 } },
   look: { scheme: 'default', wp: 'signature', custom: [], layout: { nav: IS_ANDROID ? 'bottom' : 'side', den: 'cozy', radius: 14, glass: 55, font: 100 } },
   pray: { lat: 0, lon: 0, name: '', tz: '', method: 'tehran', asr: 1, hdr: false },
   b: { dial: null, engine: 'google', bm: [], hist: [], adblock: true, dark: false, vt: false, panel: null, dl: [], sess: [], profiles: [{ id: 'default', name: 'Personal', color: '#3b82f6' }], activeProf: 'default' }, weather: { loc: null, saved: [], cache: null, model: 'best' },
@@ -557,7 +559,8 @@ const DEF = () => ({
     { id: 'popular', kind: 'popular', col: 0, view: 's', sort: 'custom', h: 0 },
     { id: 'frequent', kind: 'frequent', col: 1, view: 's', sort: 'custom', h: 0 },
     { id: 'web', kind: 'web', col: 1, view: 's', sort: 'custom', h: 0 },
-    { id: 'favorites', kind: 'favorites', col: 1, view: 's', sort: 'custom', h: 0 }
+    { id: 'favorites', kind: 'favorites', col: 1, view: 's', sort: 'custom', h: 0 },
+    { id: 'games', kind: 'games', col: 2, view: 's', sort: 'custom', h: 0 }
   ],
   s: { lang: 'en', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: IS_ANDROID ? 0 : 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
 });
@@ -706,7 +709,7 @@ function applyLoaded(o) {
   if (!Array.isArray(D.items)) D.items = []; if (!Array.isArray(D.widgets) || !D.widgets.length) D.widgets = d.widgets;
   D.media = { ...d.media, ...(D.media || {}) };
   ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], folders: [], i: -1 }; if (!Array.isArray(D.media[k].folders)) D.media[k].folders = []; }); D.media.pos = D.media.pos || {};
-  D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(2, Math.max(1, D.cols | 0 || 2));
+  D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(3, Math.max(1, D.cols | 0 || 3));
   if (!D.s.cal) D.s.cal = 'auto';
   seed();
   if (!D.m) { const keep = ['pop:telegram', 'pop:spotify', 'pop:discord', 'pop:youtube', 'pop:chrome']; D.items.forEach(i => { if (i.type === 'popular' && !keep.includes(i.id)) i.hidden = true; }); D.m = 1; }
@@ -740,7 +743,8 @@ function applyLoaded(o) {
     D.items.forEach(i => { if (i.type === 'popular') i.hidden = false; if (i.type === 'url' && /^https?:/i.test(i.path)) i.type = 'web'; }); seed(); D.m = 3;
   }
   if ((D.m | 0) < 4) { D.s.fx = -2; D.m = 4; }
-  D.colc = D.colc || [];
+  for (const kind of ['favorites', 'games']) { if (!D.widgets.some(w => w.kind === kind)) D.widgets.push({ ...d.widgets.find(w => w.kind === kind) }); }
+  D.colc = []; // Obsolete per-column collapse no longer hides the user's layout.
   if ((D.m | 0) < 2) { D.widgets = D.widgets.filter(w => w.kind !== 'frequent'); const pw = D.widgets.find(w => w.kind === 'popular'); if (pw) pw.sort = 'count'; D.m = 2; }
 }
 
@@ -831,7 +835,8 @@ function collection(items, view, opt = {}) {
     h('tbody', {}, items.map(it => h('tr', { class: cls(it).trim(), 'data-iid': it.id, draggable: dr },
       h('td', {}, icon(it, 20), dn(it)), h('td', {}, t('ty_' + it.type)), h('td', { class: 'pth' }, it.path || '—'), h('td', {}, fmtD(it.added)), h('td', {}, fmtD(it.last)), h('td', {}, String(it.count))))));
   return h('div', { class: 'tiles v-' + view }, items.map(it => h('div', { class: 'tile' + cls(it), 'data-iid': it.id, draggable: dr, title: it.path || dn(it) },
-    icon(it, SZ[view]), h('span', { class: 'nm' }, dn(it)), isWeb(it) ? h('i', { class: 'web' }, t('web')) : null)));
+    icon(it, SZ[view]), h('span', { class: 'nm' }, dn(it)), isWeb(it) ? h('i', { class: 'web' }, t('web')) : null,
+    h('button', { class:'item-actions', type:'button', title:D.s.lang === 'fa' ? 'گزینه‌های برنامه' : D.s.lang === 'ar' ? 'خيارات التطبيق' : 'App options', 'aria-label': (D.s.lang === 'fa' ? 'گزینه‌های ' : D.s.lang === 'ar' ? 'خيارات ' : 'Options for ') + dn(it), onclick:e => { e.stopPropagation(); itemMenu(e, it); } }, '⋯'))));
 }
 function openWebItem(u) { openWeb(u); }
 const popWeb = it => { const w = WEBI.find(x => 'pop:' + x[0] === it.id); return w ? w[2] : null; };
@@ -849,10 +854,10 @@ function itemMenu(e, it) {
     [t('rename'), async () => { const n = await ask(t('rename'), dn(it)); if (n) { it.name = n; it.renamed = true; save(); render(); } }],
     [t('icon'), async () => { const u = await api.pick('image'); if (u) { it.icon = u; save(); render(); } }],
     [it.pin ? t('unpin') : t('pin'), () => { it.pin = !it.pin; save(); render(); }],
-    [(it.fav ? '★ ' : '☆ ') + t('fav'), () => { it.fav = !it.fav; if (!it.fav && it.widget === 'favorites') { it.widget = it.type === 'system' ? 'system' : it.type === 'popular' ? 'popular' : it.type === 'web' ? 'web' : null; } save(); render(); toast(t(it.fav ? 'fav_added' : 'fav_removed')); }],
-    [(it.game ? '✓ ' : '') + t('isgame'), () => { it.game = !it.game; save(); render(); }],
+    [(it.fav ? '★ ' : '☆ ') + (D.s.lang === 'fa' ? (it.fav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها') : it.fav ? 'Remove from favorites' : 'Add to favorites'), () => { it.fav = !it.fav; if (!it.fav && it.widget === 'favorites') { it.widget = it.type === 'system' ? 'system' : it.type === 'popular' ? 'popular' : it.type === 'web' ? 'web' : null; } save(); render(); toast(t(it.fav ? 'fav_added' : 'fav_removed')); }],
+    [(it.game ? '✓ ' : '＋ ') + (D.s.lang === 'fa' ? (it.game ? 'حذف از بازی‌ها' : 'افزودن به بازی‌ها') : it.game ? 'Remove from games' : 'Add to games'), () => { it.game = !it.game; save(); render(); }],
     [it.hidden ? t('unhide') : t('hide'), () => { it.hidden = !it.hidden; save(); render(); }],
-    ...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'favorites' && w.id !== it.widget && (it.type === 'system' ? w.kind === 'system' : w.kind !== 'system')).map(w => [t('moveto') + ' ' + wt(w), () => moveItem(it.id, w.id)]),
+    ...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'favorites' && w.kind !== 'games' && w.id !== it.widget && (it.type === 'system' ? w.kind === 'system' : w.kind !== 'system')).map(w => [t('moveto') + ' ' + wt(w), () => moveItem(it.id, w.id)]),
     ...(it.widget && it.type !== 'system' ? [[t('apps_only'), () => { it.widget = null; save(); render(); }]] : [])];
   if (!builtin(it)) A.push([t('remove'), async () => { if (await yes(t('confirm'))) { D.items = D.items.filter(x => x !== it); save(); render(); } }]);
   const m = h('div', { class: 'cm' }, A.map(([l, f]) => h('div', { onclick: () => { closeMenu(); f(); } }, l)));
@@ -1079,8 +1084,8 @@ function guardLimit() {
 }
 function fallbackSection(kind) {
   const prefer = kind === 'url' ? ['web', 'popular'] : ['popular', 'system', 'group'];
-  for (const k of prefer) { const w = D.widgets.find(x => (x.id === k || x.kind === k) && x.kind !== 'frequent' && x.kind !== 'favorites'); if (w) return w.id; }
-  const w = D.widgets.find(x => x.kind !== 'frequent' && x.kind !== 'favorites');
+  for (const k of prefer) { const w = D.widgets.find(x => (x.id === k || x.kind === k) && x.kind !== 'frequent' && x.kind !== 'favorites' && x.kind !== 'games'); if (w) return w.id; }
+  const w = D.widgets.find(x => x.kind !== 'frequent' && x.kind !== 'favorites' && x.kind !== 'games');
   return w ? w.id : null;
 }
 async function addPaths(list, o = {}) {
@@ -1091,7 +1096,7 @@ async function addPaths(list, o = {}) {
     const i = await api.info(p);
     if (!i.kind) { toast(t('invalid') + ': ' + p); continue; }
     if (D.s.dupes && D.items.some(x => x.path && x.path.toLowerCase() === i.path.toLowerCase())) { toast(t('dup') + ': ' + i.name); continue; }
-    const wv = isFavTarget ? null : (w || fallbackSection(i.kind));
+    const wv = w || (isFavTarget ? null : fallbackSection(i.kind));
     D.items.push({ id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: o.name || i.name, type: i.kind === 'url' && /^https?:/i.test(i.path) ? 'web' : i.kind, path: i.path, widget: wv, fav: isFavTarget, game: !!o.game, added: Date.now(), last: 0, count: 0 }); n++;
   }
   if (n) { save(); render(); } return n;
@@ -1101,22 +1106,22 @@ async function pickStore() {
   const q = h('input', { placeholder: t('search') }), box = h('div', { class: 'apl' });
   return modal(t('st_installed'), close => { const draw = () => { const f = q.value.toLowerCase(); box.replaceChildren(...list.filter(a => a.name.toLowerCase().includes(f)).slice(0, 150).map(a => h('div', { class: 'pi', onclick: () => close(a) }, a.name))); }; q.oninput = draw; draw(); return h('div', { class: 'frm' }, q, box); }, [[t('cancel'), null]]);
 }
-async function addStore(a, wid) {
+async function addStore(a, wid, opts = {}) {
   if (!guardLimit()) return;
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
-  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites', added: Date.now(), last: 0, count: 0 }); save(); render();
+  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites' || !!opts.fav, game: !!opts.game, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
-async function addDlg() {
+async function addDlg(opts = {}) {
   if (!guardLimit()) return;
-  const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox' });
-  const defSec = (D.widgets.find(w => w.kind !== 'frequent' && w.kind !== 'system') || {}).id || '';
-  const ws = sel([...D.widgets.filter(w => w.kind !== 'frequent' && w.kind !== 'system').map(w => [w.id, wt(w)]), ['', t('apps_only')]], defSec, () => {});
+  const p = h('input', { placeholder: t('path_ph') }), nm = h('input', { placeholder: t('name') }), g = h('input', { type: 'checkbox', checked: !!opts.game }), fav = h('input', { type: 'checkbox', checked: !!opts.fav });
+  const defSec = (D.widgets.find(w => !['frequent', 'system', 'favorites', 'games'].includes(w.kind)) || {}).id || '';
+  const ws = sel([...D.widgets.filter(w => !['frequent', 'system', 'favorites', 'games'].includes(w.kind)).map(w => [w.id, wt(w)]), ['', t('apps_only')]], defSec, () => {});
   p.onchange = async () => { const i = await api.info(p.value); if (i.kind && !nm.value) nm.value = i.name; };
-  const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked }); close(false); } };
+  const multi = k => async close => { const f = await api.pick(k); if (!f) return; if (f.length === 1) { p.value = f[0]; p.onchange(); } else { await addPaths(f, { widget: ws.value, game: g.checked, fav: fav.checked }); close(false); } };
   const r = await modal(t('add'), close => h('div', { class: 'frm' }, p, nm,
-    h('div', { class: 'row' }, h('button', { onclick: () => multi('files')(close) }, t('browse_f')), h('button', { onclick: () => multi('folder')(close) }, t('browse_d')), h('button', { onclick: async () => { const a = await pickStore(); if (a) { await addStore(a, ws.value); close(false); } } }, t('st_installed'))),
-    h('label', {}, g, ' ', t('isgame')), h('label', {}, t('section') + ': ', ws), h('small', {}, t('droptip'))), [[t('cancel'), null], [t('add'), () => true, 'pr']]);
-  if (r && p.value.trim()) addPaths([p.value], { name: nm.value.trim(), widget: ws.value, game: g.checked || tab === 'games' });
+    h('div', { class: 'row' }, h('button', { onclick: () => multi('files')(close) }, t('browse_f')), h('button', { onclick: () => multi('folder')(close) }, t('browse_d')), h('button', { onclick: async () => { const a = await pickStore(); if (a) { await addStore(a, ws.value, { game: g.checked, fav: fav.checked }); close(false); } } }, t('st_installed'))),
+    h('label', {}, fav, ' ', D.s.lang === 'fa' ? 'افزودن به علاقه‌مندی‌ها' : D.s.lang === 'ar' ? 'إضافة إلى المفضلة' : 'Add to favorites'), h('label', {}, g, ' ', D.s.lang === 'fa' ? 'افزودن به بازی‌ها' : D.s.lang === 'ar' ? 'إضافة إلى الألعاب' : 'Add to games'), h('label', {}, t('section') + ': ', ws), h('small', {}, t('droptip'))), [[t('cancel'), null], [t('add'), () => true, 'pr']]);
+  if (r && p.value.trim()) addPaths([p.value], { name: nm.value.trim(), widget: ws.value, fav: fav.checked, game: g.checked || tab === 'games' });
 }
 
 // ---------- dashboard ----------
@@ -1128,6 +1133,7 @@ function wItems(w) {
   if (w.kind === 'favorites') {
     return sortItems(D.items.filter(i => (i.fav || i.widget === w.id) && (w.showHidden || !i.hidden)), w.sort);
   }
+  if (w.kind === 'games') return sortItems(D.items.filter(i => i.game && (w.showHidden || !i.hidden)), w.sort);
   let a = D.items.filter(i => i.widget === w.id && (w.showHidden || !i.hidden));
   if (w.kind === 'popular' && !w.showHidden) a = a.filter(i => !isWeb(i));
   return sortItems(a, w.sort);
@@ -1161,8 +1167,8 @@ function splitter(i) {
   };
   return s;
 }
-const colBtns = () => h('div', { class: 'row' }, [1, 2].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
-function resetLayout() { const d = DEF(); D.cols = 2; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
+const colBtns = () => h('div', { class: 'library-column-control', role: 'group', 'aria-label': t('cols') }, [1, 2, 3].map(n => h('button', { class: D.cols === n ? 'pr' : '', onclick: () => { D.cols = n; save(); render(); } }, String(n))));
+function resetLayout() { const d = DEF(); D.cols = 3; D.widths = d.widths; D.widgets = d.widgets; D.colc = []; D.items.forEach(i => { if (i.type === 'system') i.widget = 'system'; else if (i.type === 'popular') i.widget = 'popular'; }); save(); render(); }
 const WPS = (window.ESMAIRO_WP && window.ESMAIRO_WP.PRESETS) || [
   ['aurora', 'linear-gradient(135deg,#040814,#0b2548 52%,#10b981)'],
   ['obsidian', 'linear-gradient(135deg,#02040a,#081226 65%,#1d4ed8)'],
@@ -1353,26 +1359,64 @@ function dashboardShortcuts() {
     entries.map(([key, icon]) => h('button', { class: 'dashboard-shortcut', onclick: () => key === 'explorer' ? openExplorer() : openTool(key) },
       uiEl(icon), h('span', {}, t(key)))));
 }
+async function shelfChooser(kind) {
+  const lang = D.s.lang, game = kind === 'games';
+  const title = game ? t('games') : t('favs');
+  const search = h('input', { type:'search', placeholder:t('search') }), list = h('div', { class:'shelf-picker-list' });
+  const draw = () => {
+    const q = search.value.trim().toLocaleLowerCase();
+    const items = D.items.filter(x => x && !x.hidden && (!q || dn(x).toLocaleLowerCase().includes(q))).slice(0, 150);
+    list.replaceChildren(...(items.length ? items.map(it => {
+      const active = game ? !!it.game : !!it.fav;
+      const btn = h('button', { class:'shelf-picker-item' + (active ? ' on' : ''), type:'button', 'aria-pressed':String(active), onclick:() => { if (game) it.game = !it.game; else it.fav = !it.fav; save(); draw(); } }, icon(it,32), h('span',{},dn(it)), h('b',{},active ? '✓' : '＋'));
+      return btn;
+    }) : [h('div', {class:'empty'}, t('empty'))]));
+  };
+  draw(); search.addEventListener('input', draw);
+  await modal(title, h('div', {class:'shelf-picker'}, h('p', {class:'mu'}, lang === 'fa' ? 'برنامه‌ها را برای افزودن یا برداشتن انتخاب کنید.' : lang === 'ar' ? 'اختر التطبيقات لإضافتها أو إزالتها.' : 'Select apps to add or remove.'), search, list), [[t('done'), true, 'pr']]);
+  render();
+}
+function homeCollections() {
+  const lang = D.s.lang;
+  const L = (en, fa, ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+  const shelf = (kind, iconKey, title, desc) => {
+    const games = kind === 'games', items = D.items.filter(it => it && !it.hidden && (games ? it.game : it.fav));
+    return h('section', { class:'home-shelf ' + (games ? 'game-shelf' : 'favorite-shelf') },
+      h('div', {class:'home-shelf-head'}, h('span',{class:'home-shelf-icon'},uiEl(iconKey)), h('div',{class:'home-shelf-title'},h('small',{},desc), h('h2',{},title)), h('span',{class:'home-shelf-count'},locDigits(items.length))),
+      h('div', { class:'home-shelf-items' }, items.length ? collection(items.slice(0,8), 's', { noDrag:true }) : h('div', {class:'home-shelf-empty'}, L('Your collection starts here.', 'مجموعه‌ات را از اینجا بساز.', 'ابدأ مجموعتك من هنا.'))),
+      h('div', {class:'home-shelf-actions'},
+        h('button', {class:'home-shelf-pick', onclick:() => shelfChooser(kind)}, '＋ ' + L('Choose apps','انتخاب برنامه','اختيار التطبيقات')),
+        h('button', {onclick:() => addDlg(games ? {game:true} : {fav:true})}, '＋ ' + L('Add new','افزودن جدید','إضافة جديد')),
+        h('button', {onclick:() => {tab='library'; render();}}, L('Open library','کتابخانه','المكتبة') + ' ↗')));
+  };
+  return h('div', {class:'home-shelves'}, shelf('favorites','favs',t('favs'),L('YOUR PICKS','منتخب‌های شما','مختاراتك')), shelf('games','games',t('games'),L('PLAY SPACE','دنیای بازی','عالم الألعاب')));
+}
 function home() {
-  const cols = h('div', { class: 'cols', 'data-columns': D.cols }), rtl = D.s.lang !== 'en'; D.colc = D.colc || [];
-  for (let c = 0; c < D.cols; c++) {
-    if (c) cols.append(splitter(c - 1));
-    const cc = !!D.colc[c];
-    cols.append(h('div', { class: 'col' + (cc ? ' cc' : ''), 'data-col': c, style: cc ? 'flex:0 0 44px' : `flex:${D.widths[c]} 1 0` },
-      h('button', { class: 'colbtn', onclick: () => { D.colc[c] = !cc; save(); render(); } }, cc ? (rtl ? '«' : '»') : (rtl ? '»' : '«')),
-      cc ? null : D.widgets.filter(w => !w.hidden && Math.min(w.col, D.cols - 1) === c).map(widgetEl)));
+  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('div', {class:'dashboard home-v2'},
+    h('div', {class:'home-intro'}, h('div',{},h('small',{},L('YOUR PERSONAL SPACE','فضای شخصی شما','مساحتك الشخصية')),h('h1',{},t('home')),h('p',{},L('Your day and your favorites, in one place.', 'روز شما و چیزهایی که دوست دارید، یک‌جا.', 'يومك ومفضلاتك في مكان واحد.'))), h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗')),
+    dashboardOverview(), homeCollections(),
+    h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()),
+    launcherHero());
+}
+function libraryView() {
+  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const count = IS_ANDROID ? 1 : D.cols;
+  const cols = h('div', { class:'cols library-columns', 'data-columns':count });
+  for (let c = 0; c < count; c++) {
+    if (c && !IS_ANDROID) cols.append(splitter(c - 1));
+    cols.append(h('div', { class:'col', 'data-col':c, style:`flex:${Number(D.widths[c]) || 1} 1 0` },
+      D.widgets.filter(w => !w.hidden && Math.min(Math.max(0, Number(w.col) || 0), count - 1) === c).map(widgetEl)));
   }
-  const quotaBanner = !isLicensed() ? h('div', { class: 'quota-bar' },
-    h('div', {},
-      h('b', {}, t('free_mode')),
-      h('small', {}, `${userAddedCount()}/${freeMaxApps()} ${t('apps')} · ${userGroupCount()}/${freeMaxGroups()} ${t('newgroup')} · ${t('cmp_tools')}: ${t('cmp_locked')}`)
-    ),
-    h('button', { class: 'pr', onclick: () => showLicenseModal(t('lic_free_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
-  ) : null;
-  return h('div', { class: 'dashboard' }, dashboardOverview(), dashboardShortcuts(), launcherHero(), quotaBanner, h('div', { class: 'bar2 dashboard-actions' }, h('button', { class: 'pr', onclick: addDlg }, '＋ ' + t('add')), h('span', {}, t('cols') + ':'), colBtns(),
-    h('button', { onclick: async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id: 'g:' + Date.now(), kind: 'group', title: n, col: 0, view: D.s.view, sort: 'custom', h: 0 }); save(); render(); } } }, uiEl('tools'), ' ' + t('newgroup')),
-    h('button', { title: '⇕', onclick: () => { const all = D.widgets.every(w => w.collapsed); D.widgets.forEach(w => { w.collapsed = !all; }); save(); render(); } }, '⇕'),
-    h('button', { onclick: resetLayout }, t('resetlayout'))), cols);
+  const quota = !isLicensed() ? h('div', {class:'quota-bar'}, h('div',{},h('b',{},t('free_mode')),h('small',{},`${userAddedCount()}/${freeMaxApps()} ${t('apps')} · ${userGroupCount()}/${freeMaxGroups()} ${t('newgroup')}`)),h('button',{class:'pr',onclick:()=>showLicenseModal(t('lic_free_desc'))},uiEl('key'),' '+t('lic_activate'))) : null;
+  const addGroup = async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id:'g:' + Date.now(), kind:'group', title:n, col:0, view:D.s.view, sort:'custom', h:0 }); save(); render(); } };
+  return h('div', {class:'library-page'},
+    h('div', {class:'library-hero'}, h('div',{},h('small',{},L('ORGANIZE YOUR SPACE','فضای خودت را مرتب کن','نظّم مساحتك')),h('h1',{},t('library')),h('p',{},L('Apps, games and collections — organized your way.','برنامه‌ها، بازی‌ها و مجموعه‌ها؛ با چیدمان دلخواه تو.','تطبيقاتك وألعابك ومجموعاتك كما تريد.'))), h('span',{class:'library-hero-icon'},uiEl('apps'))),
+    quota,
+    h('div', {class:'library-toolbar'},h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
+      IS_ANDROID ? h('span',{class:'library-mobile-note'},L('One column on phone','نمایش تک‌ستونی در گوشی','عمود واحد على الهاتف')) : h('div',{class:'library-columns-picker'},h('span',{},t('cols')),colBtns()),
+      h('button',{onclick:() => {const all=D.widgets.every(w=>w.collapsed);D.widgets.forEach(w=>{w.collapsed=!all;});save();render();},title:L('Expand / collapse sections','باز و بسته کردن بخش‌ها','طي الأقسام')},'⇕'),
+      h('button',{onclick:resetLayout},t('resetlayout'))), cols);
 }
 function moveWidget(id, col, y, colEl) {
   const w = D.widgets.find(x => x.id === id); if (!w) return;
@@ -1384,6 +1428,7 @@ function moveWidget(id, col, y, colEl) {
 function moveItem(id, wid, beforeId) {
   const w = D.widgets.find(x => x.id === wid); if (!w || w.kind === 'frequent') return;
   const it = D.items.find(x => x.id === id); if (!it) return;
+  if (w.kind === 'games') { it.game = true; save(); render(); return; }
   if (w.kind === 'favorites') {
     const wasFav = !!it.fav;
     it.fav = true;
@@ -1436,7 +1481,7 @@ document.addEventListener('drop', async e => {
       save(); render(); return;
     }
     const rawWid = b && b.dataset.wid !== 'frequent' ? b.dataset.wid : '';
-    const n = await addPaths(paths, rawWid === 'favorites' ? { widget: '', fav: true } : { widget: rawWid }); if (n) toast('+' + n);
+    const n = await addPaths(paths, rawWid === 'favorites' ? { widget: '', fav: true } : rawWid === 'games' ? { widget: '', game: true } : { widget: rawWid }); if (n) toast('+' + n);
   }
 });
 document.addEventListener('click', e => {
@@ -3797,7 +3842,7 @@ api.onOpen(r => {
 
 // ---------- shell (strictly 3 tabs: Home, Tools, Settings) ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
-const TABS = [['home', 'home'], ['tools', 'tools'], ['settings', 'settings']];
+const TABS = [['home', 'home'], ['library', 'apps'], ['tools', 'tools'], ['settings', 'settings']];
 const LOGO = '<img src="logo.png" width="32" height="32" class="app-brand-logo" alt="ESMAIRO Hub">';
 function openTool(k) {
   if (k === 'explorer') { openExplorer(); return; }
@@ -3829,6 +3874,7 @@ function getOrderedNavIds() {
   const all = [...builtinIds, ...customIds];
   const saved = Array.isArray(D.s.navOrder) ? [...new Set(D.s.navOrder)] : [];
   const ordered = saved.filter(id => all.includes(id));
+  if (!ordered.includes('library') && ordered.includes('home')) ordered.splice(ordered.indexOf('home') + 1, 0, 'library');
   for (const id of all) if (!ordered.includes(id)) ordered.push(id);
   return ordered;
 }
@@ -4162,6 +4208,7 @@ function render() {
   ) : null;
   const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
   const content = tab === 'home' ? home()
+    : tab === 'library' ? libraryView()
     : tab === 'tools' ? toolsView()
     : tab === 'settings' ? settings()
     : tab === 'monitor' ? h('div', { class: 'mgrid', id: 'mtab' })
@@ -4384,7 +4431,7 @@ window.__esmairoGoHome = () => {
 window.__esmairoOpenTab = (t0) => {
   try {
     const k = String(t0 || '');
-    if (!k || !(k === 'home' || k === 'tools' || k === 'settings' || k === 'monitor' || k === 'look' || TOOL_KEYS.has(k))) return;
+    if (!k || !(k === 'home' || k === 'library' || k === 'tools' || k === 'settings' || k === 'monitor' || k === 'look' || TOOL_KEYS.has(k))) return;
     if (TOOL_KEYS.has(tab) && tab !== k) {
       if (window.ESMAIRO_TOOLS) window.ESMAIRO_TOOLS.clearCleanup();
       if (window.ESMAIRO_OFFICE) window.ESMAIRO_OFFICE.clearCleanup();
@@ -4410,7 +4457,7 @@ if (!saved) save();
 try {
   const qp = new URLSearchParams(location.search);
   const startTab = qp.get('tab') || (location.hash.match(/tab=([a-z0-9_:-]+)/i) || [])[1] || '';
-  if (startTab && (['home', 'tools', 'settings', 'monitor', 'look'].includes(startTab) || TOOL_KEYS.has(startTab))) tab = startTab;
+  if (startTab && (['home', 'library', 'tools', 'settings', 'monitor', 'look'].includes(startTab) || TOOL_KEYS.has(startTab))) tab = startTab;
 } catch {}
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
 api.monStatic().then(i => { monInfo = i || {}; paintMon(); });

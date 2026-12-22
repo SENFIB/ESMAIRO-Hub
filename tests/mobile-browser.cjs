@@ -72,6 +72,14 @@ const path = require('node:path');
  if (await shell.locator('.home-slot.empty').count() !== 6 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
  await shell.evaluate(() => window.licenseCallback({licensed:true}));
  if (await shell.locator('[data-slot="0"] .dashboard-search').count() !== 1 || await shell.locator('[data-slot="1"] .mini-calendar').count() !== 1) throw Error('premium default order');
+ await shell.evaluate(()=>window.__esmairoOpenTab('library'));
+ if (await shell.locator('.library-columns > .col').count() !== 1) throw Error('Android library must have one column');
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const layout = await shell.evaluate(() => ({width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth}));
+   if (layout.scroll > layout.width + 1) throw Error('library overflows at '+width+'px');
+ }
+ await shell.evaluate(()=>window.__esmairoGoHome());
  await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
  await shell.locator('.brw.pro').waitFor();
  for (const width of [320,360,430,768]) {
