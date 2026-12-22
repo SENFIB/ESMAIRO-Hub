@@ -62,22 +62,29 @@ const path = require('node:path');
    if (layout.touch !== 'pan-x') throw Error('navigation does not allow horizontal touch scrolling');
    const overview = await shell.evaluate(() => {
      const stage = document.querySelector('.dashboard-stage'), widgets = stage && stage.querySelector('.home-widgets');
-     if (!stage || !widgets || !widgets.querySelector('.mini-calendar')) return null;
+     if (!stage || !widgets || !widgets.querySelector('[data-widget=calendar]')) return null;
      const a=stage.getBoundingClientRect(), b=widgets.getBoundingClientRect();
      return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
-   const grid = await shell.evaluate(() => {
-     const bounds = selector => { const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,width:r.width}; };
-     return {search:bounds('.slot-search'),cal:bounds('.slot-calendar'),pray:bounds('.slot-pray'),weather:bounds('.slot-weather')};
-   });
-   if (Math.abs(grid.search.width-grid.cal.width)>2 || Math.abs(grid.pray.top-grid.weather.top)>2 || grid.pray.width > grid.search.width*.6 || grid.weather.width > grid.search.width*.6) throw Error('home widgets not aligned at '+width+'px: '+JSON.stringify(grid));
+   const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
+   if (grid.length !== 6 || grid.some(r=>Math.abs(r.width-grid[0].width)>1 || Math.abs(r.height-grid[0].height)>1) || grid.slice(0,4).some(r=>Math.abs(r.top-grid[0].top)>1) || grid[4].top <= grid[0].top) throw Error('four equal home slots required at '+width+'px: '+JSON.stringify(grid));
+   if (new Set(grid.slice(0,4).map(r=>Math.round(r.left))).size !== 4) throw Error('first row slots overlap at '+width+'px');
 
  }
  await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
  if (await shell.locator('.home-slot.empty').count() !== 6 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
  await shell.evaluate(() => window.licenseCallback({licensed:true}));
- if (await shell.locator('[data-slot="0"] .dashboard-search').count() !== 1 || await shell.locator('[data-slot="1"] .mini-calendar').count() !== 1) throw Error('premium default order');
+ if (await shell.locator('[data-slot="1"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="0"] [data-widget=calendar]').count() !== 1) throw Error('premium default order');
+ await shell.locator('[data-slot="1"] .home-tile-main').click();
+ if (await shell.locator('.home-widget-dialog .dashboard-search input').count() !== 1) throw Error('search tile did not open');
+ await shell.locator('.home-widget-close').click();
+ // Moving search must leave a widget on both sides and keep all cards equal.
+ await shell.locator('.home-layout-toggle').click();
+ await shell.locator('[data-slot="1"] .home-tile-main').click();
+ await shell.locator('.home-slot-move').selectOption('2');
+ if (await shell.locator('[data-slot="2"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="1"] [data-widget]').count() !== 1 || await shell.locator('[data-slot="3"] [data-widget]').count() !== 1) throw Error('cannot place widgets on both sides of search');
+ await shell.locator('.home-layout-toggle').click();
  await shell.evaluate(()=>window.__esmairoOpenTab('library'));
  if (await shell.locator('.library-columns > .col').count() !== 1) throw Error('Android library must have one column');
  for (const width of [320,360,430]) {
@@ -156,8 +163,17 @@ const path = require('node:path');
  await shell.locator('.tool-full-toggle').click();
  await shell.evaluate(()=>window.__esmairoOpenTab('esphone'));
  await shell.locator('.cm-dial-shell').waitFor();
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const phone = await shell.evaluate(() => ({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, keys:document.querySelectorAll('.cm-dial-grid .cm-key').length, hero:!!document.querySelector('.cm-phone .cm-hero-mark')}));
+   if (phone.overflow > 1 || phone.keys !== 12 || !phone.hero) throw Error('dialer layout: '+JSON.stringify(phone));
+ }
  await shell.evaluate(()=>window.__esmairoOpenTab('essms'));
  await shell.locator('.cm-wrap').waitFor();
+ for (const theme of ['light','dark']) {
+   const sms = await shell.evaluate(theme => {document.documentElement.dataset.t=theme; const root=document.querySelector('.cm-sms');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, hero:!!root.querySelector('.cm-hero-mark'), tabs:root.querySelectorAll('.cm-tab').length};},theme);
+   if (sms.overflow > 1 || !sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
+ }
  const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
  console.log('Android shell responsive navigation smoke: passed');
  await browser.close();

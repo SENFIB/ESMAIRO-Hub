@@ -250,7 +250,7 @@
   // ===================== 1) ESMAIRO PHONE =====================
   function renderPhone(ctx) {
     const { h, toast, lang } = ctx;
-    const root = h('div', { class: 'cm-wrap' });
+    const root = h('div', { class: 'cm-wrap cm-phone' });
     let phoneLimit = 100;
     let subTab = 'dial', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
     const callWithSim = (num, explicitSub) => {
@@ -283,10 +283,9 @@
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
-          h('h2', {}, '📞 ' + tr(lang, 'ph_title'),
-            isAndroid() && window.api.setDefaultDialer ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, perms.isDefaultDialer ? tr(lang, 'is_def_dialer') : ('⚡ ' + tr(lang, 'set_def_dialer'))) : null
-          ),
-          h('p', {}, tr(lang, 'ph_sub'))
+          h('span',{class:'cm-hero-mark','aria-hidden':'true'},'☎'),
+          h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'ph_title')),h('p', {}, tr(lang, 'ph_sub'))),
+          isAndroid() && window.api.setDefaultDialer ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, perms.isDefaultDialer ? tr(lang, 'is_def_dialer') : tr(lang, 'set_def_dialer')) : null
         ),
         h('div', { class: 'cm-tabs' },
           [['dial', tr(lang, 'tab_dial')], ['calls', `${tr(lang, 'tab_calls')} (${calls.length})`], ['contacts', `${tr(lang, 'tab_contacts')} (${contacts.length})`], ['backups', tr(lang, 'tab_backups')]].map(([id, lbl]) =>
@@ -439,7 +438,7 @@
   // ===================== 2) ESMAIRO SMART SMS =====================
   function renderSms(ctx) {
     const { h, toast, lang } = ctx;
-    const root = h('div', { class: 'cm-wrap' });
+    const root = h('div', { class: 'cm-wrap cm-sms' });
     let smsLimit = 100, sendBusy = false, newRecipient = '', newMessage = '';
     const threadDrafts = new Map();
     let subTab = isAndroid() ? 'inbox' : 'extract';
@@ -637,10 +636,9 @@
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
-          h('h2', {}, '💬 ' + tr(lang, 'sms_title'),
-            isAndroid() && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, perms.isDefaultSms ? tr(lang, 'is_def_sms') : ('⚡ ' + tr(lang, 'set_def_sms'))) : null
-          ),
-          h('p', {}, tr(lang, 'sms_sub'))
+          h('span',{class:'cm-hero-mark','aria-hidden':'true'},'✉'),
+          h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'sms_title')),h('p', {}, tr(lang, 'sms_sub'))),
+          isAndroid() && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, perms.isDefaultSms ? tr(lang, 'is_def_sms') : tr(lang, 'set_def_sms')) : null
         ),
         h('div', { class: 'cm-tabs' },
           isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-tab cm-spam-shortcut',onclick:()=>spamManager()},'◷ '+spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,

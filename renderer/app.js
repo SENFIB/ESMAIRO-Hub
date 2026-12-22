@@ -1268,7 +1268,7 @@ function dashboardOverview() {
     homePanels());
 }
 // Small dashboard widgets reuse local settings and cached forecasts; no background polling.
-let homeMonth = new Date(), homeLayoutEditing = false;
+let homeMonth = new Date(), homeLayoutEditing = false, homeExpanded = null;
 function homePanels() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes'];
@@ -1280,7 +1280,12 @@ function homePanels() {
   const seen = new Set();
   D.homeLayout.slots = Array.from({length: 6}, (_, i) => { const k = D.homeLayout.slots[i]; if (!all.includes(k) || seen.has(k)) return null; seen.add(k); return k; });
   if (!D.homeLayout.collapsed || typeof D.homeLayout.collapsed !== 'object') D.homeLayout.collapsed = {};
-  const slots = D.homeLayout.slots, collapsed = D.homeLayout.collapsed;
+  if (!D.homeLayout.fourTileMigrated) {
+    const original = ['search','calendar','pray','weather',null,null];
+    if (D.homeLayout.slots.every((k,i) => k === original[i])) [D.homeLayout.slots[0], D.homeLayout.slots[1]] = [D.homeLayout.slots[1], D.homeLayout.slots[0]];
+    D.homeLayout.fourTileMigrated = true; save();
+  }
+  const slots = D.homeLayout.slots;
   const swap = (from, to) => { if (from === to || from < 0 || from >= 6 || to < 0 || to >= 6) return; [slots[from], slots[to]] = [slots[to], slots[from]]; update(); };
   const search = () => {
     const input = h('input', { type:'search', placeholder:L('Search the web or enter an address', 'جستجو در وب یا وارد کردن نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label':t('search') });
@@ -1328,28 +1333,54 @@ function homePanels() {
   };
   const makers = { search, calendar, pray:prayer, weather, todo:() => listWidget('todo'), notes:() => listWidget('notes') };
   const premium = isLicensed();
+  if (!premium) homeExpanded = null;
+  const icons = {search:'browser',calendar:'calendar',pray:'pray',weather:'weather',todo:'checklist',notes:'note'};
+  const summary = key => {
+    if (key === 'calendar') return new Intl.DateTimeFormat(D.s.lang === 'fa' ? 'fa-IR' : D.s.lang === 'ar' ? 'ar-SA' : 'en-US', {day:'numeric',month:'short'}).format(new Date());
+    if (key === 'weather') { const c = D.weather && D.weather.cache && D.weather.cache.d && D.weather.cache.d.current; return c && Number.isFinite(Number(c.temperature_2m)) ? temp(c.temperature_2m) : '—'; }
+    if (key === 'search') return L('Search','جست‌وجو','بحث');
+    if (key === 'pray') return D.pray && D.pray.name ? D.pray.name : L('Set up','تنظیم','إعداد');
+    return L('Open','باز کردن','فتح');
+  };
+  const openSlot = (i, edit) => { homeExpanded = {i, edit}; render(); if (!edit && slots[i] === 'search') requestAnimationFrame(() => { if (homeExpanded && homeExpanded.i === i && !homeExpanded.edit) document.querySelector('.home-widget-dialog .dashboard-search input')?.focus(); }); };
   const slotView = i => {
     const key = premium ? slots[i] : null;
     const slot = h('div', { class:'home-slot' + (key ? ' filled slot-' + key : ' empty'), 'data-slot':String(i),
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
       ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from)) swap(from, i); } });
-    if (!premium) return slot;
+    if (!premium) { slot.setAttribute('aria-hidden','true'); return slot; }
     if (!key) {
-      const options = all.filter(k => !slots.includes(k));
-      if (options.length) slot.append(h('select', { class:'home-slot-add', 'aria-label':L('Add widget','افزودن ابزار','إضافة أداة'), onchange:e => { if (options.includes(e.target.value)) { slots[i] = e.target.value; update(); } } }, h('option',{value:'',selected:true},'＋ ' + L('Add widget','افزودن ابزار','إضافة أداة')), options.map(k => h('option',{value:k},labels[k]))));
+      slot.append(h('button', {class:'home-empty-tile', 'aria-label':L('Add widget in position ','افزودن ابزار در جایگاه ','إضافة أداة في الموضع ')+(i+1), onclick:()=>openSlot(i,true)}, h('span',{},'＋')));
       return slot;
     }
-    const closed = !!collapsed[key];
-    const move = h('select', { class:'home-slot-move', 'aria-label':L('Move widget','جابجایی ابزار','نقل الأداة'), value:String(i), onchange:e => swap(i, Number(e.target.value)) }, Array.from({length:6}, (_, j) => h('option', {value:String(j),selected:i===j}, L('Position ', 'جایگاه ', 'الموضع ') + (j+1))));
-    slot.append(h('section', { class:'home-panel card' + (closed ? ' collapsed' : ''), draggable:'true', 'data-widget':key,
-        ondragstart:e => { e.dataTransfer.setData('text/esmairo-slot', String(i)); e.dataTransfer.effectAllowed = 'move'; } },
-      h('div', { class:'home-panel-head' }, h('b', {}, '⠿ ' + labels[key]), h('div', {class:'home-panel-actions'},
-        h('button', { title:closed ? L('Expand','باز کردن','توسيع') : L('Collapse','جمع کردن','طي'), 'aria-expanded':String(!closed), onclick:() => { collapsed[key] = !closed; update(); } }, closed ? '＋' : '−'),
-        h('button', { class:'home-panel-remove', title:L('Remove','برداشتن','إزالة'), onclick:() => { slots[i] = null; update(); } }, '×'))),
-      closed ? null : makers[key](), move));
+    slot.append(h('section', { class:'home-tile', draggable:'true', 'data-widget':key,
+      ondragstart:e => { e.dataTransfer.setData('text/esmairo-slot', String(i)); e.dataTransfer.effectAllowed = 'move'; } },
+      h('button', {class:'home-tile-main', onclick:()=>openSlot(i,homeLayoutEditing), 'aria-label':labels[key]},
+        h('span',{class:'home-tile-icon'},uiEl(icons[key])), h('strong',{class:'home-tile-label'},labels[key]), h('small',{class:'home-tile-summary'},summary(key)))));
     return slot;
   };
-  return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null, h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, [0,1].map(slotView)), h('div', {class:'home-slot-column'}, [2,3,4,5].map(slotView))));
+  let overlay = null;
+  if (premium && homeExpanded && Number.isInteger(homeExpanded.i) && homeExpanded.i >= 0 && homeExpanded.i < slots.length) {
+    const i = homeExpanded.i, key = slots[i];
+    const dismiss = () => { homeExpanded = null; render(); };
+    let body;
+    if (homeExpanded.edit) {
+      if (key) {
+        const move = h('select', { class:'home-slot-move', 'aria-label':L('Move widget','جابجایی ابزار','نقل الأداة'), onchange:e => { const to=Number(e.target.value); homeExpanded=null; swap(i,to); } }, Array.from({length:6}, (_,j)=>h('option',{value:String(j),selected:i===j}, L('Position ','جایگاه ','الموضع ')+(j+1))));
+        body = h('div',{class:'home-widget-edit'}, h('label',{},L('Move to position','انتقال به جایگاه','نقل إلى الموضع'),move), h('button',{class:'home-panel-remove',onclick:()=>{slots[i]=null;homeExpanded=null;update();}},L('Remove widget','حذف ابزار','إزالة الأداة')));
+      } else {
+        const options = all.filter(k => !slots.includes(k));
+        const select = h('select', {class:'home-slot-add', 'aria-label':L('Add widget','افزودن ابزار','إضافة أداة'), onchange:e=>{if(options.includes(e.target.value)){slots[i]=e.target.value;homeExpanded=null;update();}}}, h('option',{value:'',selected:true},L('Choose a widget','انتخاب ابزار','اختر أداة')), options.map(k=>h('option',{value:k},labels[k])));
+        body = h('div',{class:'home-widget-edit'}, options.length ? select : h('small',{},L('All widgets are already placed.','همه ابزارها در چیدمان هستند.','جميع الأدوات موجودة بالفعل.')));
+      }
+    } else if (key) body = makers[key]();
+    if (body) overlay = h('div',{class:'home-widget-overlay',role:'presentation',onmousedown:e=>{if(e.target===e.currentTarget)dismiss();}},
+      h('section',{class:'home-widget-dialog card',role:'dialog','aria-modal':'true','aria-label':key ? labels[key] : L('Add widget','افزودن ابزار','إضافة أداة')},
+        h('div',{class:'home-widget-dialog-head'},h('b',{},key ? labels[key] : L('Add widget','افزودن ابزار','إضافة أداة')),h('button',{class:'home-widget-close','aria-label':L('Close','بستن','إغلاق'),onclick:dismiss},'×')),body));
+  }
+  return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;homeExpanded=null;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null,
+    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, [0,1].map(slotView)), h('div', {class:'home-slot-column'}, [2,3,4,5].map(slotView))), overlay);
+
 }
 function dashboardShortcuts() {
   const entries = [
@@ -1524,7 +1555,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-iid]'); if (el) { const it = D.items.find(x => x.id === el.dataset.iid); if (it) launch(it); }
 });
 document.addEventListener('contextmenu', e => { const el = e.target.closest('[data-iid]'); if (el) { const it = D.items.find(x => x.id === el.dataset.iid); if (it) itemMenu(e, it); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); const o = [...document.querySelectorAll('.ov')].pop(); if (o && o._close) o._close(null); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); const o = [...document.querySelectorAll('.ov')].pop(); if (o && o._close) o._close(null); else if (tab === 'home' && homeExpanded) { homeExpanded = null; render(); } } });
 
 // ---------- custom sidebar tabs (Pro-only, created via "+" below Settings, supports Tools + reorder) ----------
 async function createCustomTabModal(existingCt = null) {
@@ -4215,6 +4246,7 @@ function renderHardLock(root) {
   }, 20000);
 }
 function render() {
+  if (tab !== 'home') homeExpanded = null;
   if (IS_ANDROID && tab !== 'video' && MP.video.native) stopEl('video');
   if (IS_ANDROID && tab === 'downloads' && typeof api.openDownloads === 'function') {
     tab = 'tools'; _lastTab = 'tools'; render(); api.openDownloads(); return;
@@ -4446,6 +4478,7 @@ window.__esmairoHandleBack = () => {
       if (ov._close) ov._close(null); else if (cancelBtn) cancelBtn.click(); else ov.remove();
       return 'handled';
     }
+    if (homeExpanded && tab === 'home') { homeExpanded = null; render(); return 'handled'; }
     if (document.body.classList.contains('mob-nav-open')) { document.body.classList.remove('mob-nav-open'); return 'handled'; }
     if (monOpen) { monOpen = false; render(); return 'handled'; }
     const inner = document.querySelector('main .cm-wrap');
