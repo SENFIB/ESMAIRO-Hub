@@ -142,6 +142,11 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
       await tick(); await tick();
     }
     w.__esmairoOpenTab('essheet');
+    w.document.querySelector('.tool-full-toggle').click();
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'));
+    assert.equal(w.document.querySelector('.tool-full-toggle').getAttribute('aria-pressed'), 'true');
+    w.__esmairoHandleBack();
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
     const tabs = w.document.querySelectorAll('.off-rtab');
     assert.ok(tabs.length > 1);
     tabs[1].click();
@@ -269,4 +274,32 @@ test('unknown SIM messages remain visible with a warning and are not attributed 
     assert.match(main.textContent, /unknown SIM message/); assert.match(main.textContent, /Unknown SIM/);
     assert.doesNotMatch(main.textContent, /SIM 2 only/);
   } finally { close(); }
+});
+
+test('SMS spam manager schedules only selected messages, manages sender rules and cancellation', async () => {
+  const x = setup();
+  try {
+    let scheduled, rule, cancelled;
+    x.w.confirm = () => true;
+    x.w.api.smsSpamState = async () => ({isDefault:true, rules:{'number 0':60}, queue:[{id:99,address:'Other',due:Date.now()+60000}]});
+    x.w.api.smsSpamSchedule = async (ids, minutes) => { scheduled = {ids, minutes}; return {ok:true}; };
+    x.w.api.smsSpamRule = async (sender, minutes) => { rule = {sender, minutes}; return {ok:true}; };
+    x.w.api.smsSpamCancel = async id => {cancelled = id; return {ok:true};};
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    x.main.querySelector('.cm-msg-list input[type=checkbox]').click();
+    x.main.querySelector('.cm-spam-open').click(); await tick();
+    const panel = () => x.main.querySelector('.cm-spam-panel');
+    assert.ok(panel());
+    const input = panel().querySelector('input[type=number]'); input.value = '1';
+    clickText(panel(), 'Schedule selected'); await tick(); await tick();
+    assert.deepEqual(Array.from(scheduled.ids), ['0']); assert.equal(scheduled.minutes, 1);
+    panel().querySelector('input[type=number]').value = '43200';
+    clickText(panel(), 'Mark sender as spam'); await tick(); await tick();
+    assert.equal(rule.sender, 'Number 0'); assert.equal(rule.minutes, 43200);
+    clickText(panel(), 'Cancel'); await tick(); await tick(); assert.equal(cancelled, '99');
+    assert.equal(x.main.querySelector('.cm-wrap')._handleBack(), true);
+    assert.equal(panel(), null);
+  } finally { x.close(); }
 });

@@ -59,7 +59,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
                     if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
                 }
-                context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, cv)
+                val uri = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, cv)
+                val id = uri?.lastPathSegment?.toLongOrNull()
+                if (id != null) SmsSpamScheduler.incoming(context, id, addr)
             } catch (e: Exception) {
                 Log.e("EsmairoSmsDeliver", "inbox insert failed", e)
             }

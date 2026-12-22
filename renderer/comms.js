@@ -449,6 +449,7 @@
     let pendingDel = null;
     let smsAll = [], sims = [], defSmsSim = getLs(LS_SMS_SIM, -1), smsFilter = -2, contactsMap = new Map(), searchQ = '', activeThread = null, composingNew = false, selMsgIds = new Set(), pasteText = '', loaded = false;
     let rootBack = () => {
+      const spam = root.querySelector('.cm-spam-overlay'); if (spam) { spam.remove(); return true; }
       if (composingNew || activeThread) { composingNew = false; activeThread = null; selMsgIds.clear(); draw(); return true; }
       if (subTab !== (isAndroid() ? 'inbox' : 'extract')) { subTab = isAndroid() ? 'inbox' : 'extract'; draw(); return true; }
       return false;
@@ -596,6 +597,37 @@
       await saveBackupFile(`ESMAIRO-SMS-${items.length}-${ts}.json`, JSON.stringify({ app: 'ESMAIRO-Smart-SMS', at: Date.now(), messages: items }, null, 2), 'application/json', toast, lang);
     };
 
+    // Scheduling is deliberately opt-in: the Android provider is permanently modified.
+    const spamL = (en, fa, ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+    const spamManager = async (sender = '', selectedIds = []) => {
+      if (!isAndroid() || !window.api.smsSpamState) return;
+      const state = await window.api.smsSpamState();
+      if (!state || !state.isDefault) { toast(tr(lang, 'need_def_sms')); if (window.api.setDefaultSms) window.api.setDefaultSms(); return; }
+      const old = root.querySelector('.cm-spam-overlay'); if (old) old.remove();
+      const key = String(sender).trim().toLowerCase(), rules = state.rules || {};
+      const duration = h('input', { type:'number', min:'1', max:'43200', step:'1', value:String(rules[key] || 60), 'aria-label':spamL('Delay in minutes','زمان به دقیقه','المدة بالدقائق') });
+      const overlay = h('div', {class:'cm-spam-overlay', role:'dialog', 'aria-modal':'true'});
+      const refresh = () => { overlay.remove(); spamManager(sender, selectedIds); };
+      const report = r => { if (r && r.ok) { toast(spamL('Saved','ذخیره شد','تم الحفظ')); refresh(); } else toast(r && r.needDefaultSms ? tr(lang,'need_def_sms') : spamL('Could not save; check SMS access.','ذخیره نشد؛ دسترسی پیامک را بررسی کنید.','تعذر الحفظ؛ تحقق من صلاحية الرسائل.')); };
+      const minutes = () => { const n = Number(duration.value); if (!Number.isInteger(n) || n < 1 || n > 43200) { toast(spamL('Enter 1 to 43200 minutes.','عددی بین ۱ تا ۴۳۲۰۰ دقیقه وارد کنید.','أدخل من ١ إلى ٤٣٢٠٠ دقيقة.')); return null; } return n; };
+      const queue = Array.isArray(state.queue) ? state.queue : [];
+      const panel = h('div', {class:'cm-spam-panel'},
+        h('div',{class:'cm-spam-head'},h('h3',{},spamL('Spam & scheduled deletion','اسپم و حذف زمان‌دار','الرسائل المزعجة والحذف المجدول')),h('button',{onclick:()=>overlay.remove(),'aria-label':spamL('Close','بستن','إغلاق')},'✕')),
+        h('p',{},spamL('Only messages you select or future incoming messages from a sender you designate will be deleted permanently. Android may delay the scheduled time.', 'فقط پیام‌های انتخاب‌شده یا پیام‌های ورودی آینده از فرستنده‌ای که مشخص می‌کنید، دائمی حذف می‌شوند. اندروید ممکن است زمان حذف را به تأخیر بیندازد.', 'سيتم حذف الرسائل المحددة أو رسائل المرسل الذي تحدده نهائياً. قد يؤخر أندرويد الموعد.')),
+        h('label',{},spamL('Delay in minutes (1 minute to 30 days)','زمان به دقیقه (از ۱ دقیقه تا ۳۰ روز)','المدة بالدقائق (دقيقة إلى ٣٠ يوماً)'),duration),
+        h('div',{class:'cm-spam-actions'},
+          selectedIds.length ? h('button',{class:'pr',onclick:async()=>{const n=minutes();if(n==null)return;if(!window.confirm(spamL('Permanently delete the selected messages after this delay?','پیام‌های انتخاب‌شده پس از این زمان دائمی حذف شوند؟','حذف الرسائل المحددة نهائياً بعد هذه المدة؟')))return;report(await window.api.smsSpamSchedule(selectedIds,n));}},spamL('Schedule selected','زمان‌بندی انتخاب‌شده‌ها','جدولة المحدد')) : null,
+          sender ? h('button',{onclick:async()=>{const n=minutes();if(n==null)return;if(!window.confirm(spamL('Future incoming messages from this sender will be permanently deleted. Continue?','پیام‌های ورودی آینده این فرستنده دائمی حذف می‌شوند. ادامه می‌دهید؟','ستحذف رسائل هذا المرسل الواردة مستقبلاً نهائياً. هل تتابع؟')))return;report(await window.api.smsSpamRule(sender,n));}},spamL('Mark sender as spam','ثبت فرستنده به‌عنوان اسپم','تحديد المرسل كمزعج')) : null,
+          sender && rules[key] ? h('button',{onclick:async()=>report(await window.api.smsSpamRule(sender,0))},spamL('Remove sender rule','حذف قانون فرستنده','إزالة قاعدة المرسل')) : null),
+        sender ? h('small',{},spamL('Sender: ','فرستنده: ','المرسل: ')+sender+(rules[key] ? ' · '+rules[key]+' min' : '')) : null,
+        h('h4',{},spamL('Spam sender rules','قوانین فرستنده‌های اسپم','قواعد المرسلين المزعجين')),
+        h('div',{class:'cm-spam-queue'},Object.keys(rules).length ? Object.entries(rules).map(([who,delay])=>h('div',{class:'cm-spam-entry'},h('span',{},who+' · '+delay+' min'),h('button',{onclick:async()=>report(await window.api.smsSpamRule(who,0))},spamL('Remove','حذف قانون','إزالة')))) : h('small',{},spamL('No sender rules.','قانونی ثبت نشده است.','لا توجد قواعد.'))),
+        h('h4',{},spamL('Scheduled messages','پیام‌های زمان‌بندی‌شده','الرسائل المجدولة')),
+        h('div',{class:'cm-spam-queue'}, queue.length ? queue.map(item=>h('div',{class:'cm-spam-entry'},h('span',{},String(item.address || '')+' · '+fmtDateTime(item.due)),h('button',{onclick:async()=>report(await window.api.smsSpamCancel(String(item.id)))},spamL('Cancel','لغو','إلغاء')))) : h('small',{},spamL('No scheduled deletions.','حذفی زمان‌بندی نشده است.','لا توجد عمليات حذف مجدولة.'))),
+        h('small',{},spamL('Deleting requires ESMAIRO Hub to remain the default SMS app. Turning off a sender rule does not cancel already scheduled messages.','برای حذف، ESMAIRO Hub باید برنامه پیش‌فرض پیامک بماند. حذف قانون فرستنده، زمان‌بندی‌های قبلی را لغو نمی‌کند.','يجب أن يظل ESMAIRO Hub تطبيق الرسائل الافتراضي. إزالة القاعدة لا تلغي الرسائل المجدولة.')));
+      overlay.append(panel); root.append(overlay);
+    };
+
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
@@ -695,6 +727,7 @@
           h('div', { class: 'cm-bar' },
             h('button', { onclick: () => { activeThread = null; selMsgIds.clear(); draw(); } }, tr(lang, 'back_threads')),
             h('b', { style: 'flex:1' }, nameFor(peerAddr)),
+            isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager(peerAddr, [...selMsgIds].map(String).filter(id=>/^\d+$/.test(id)))}, '⚑ '+spamL('Spam','اسپم','مزعج')) : null,
             window.api.placeCall ? h('button', { class: 'cm-round-sm call', onclick: () => { const cs = getLs(LS_CALL_SIM, -1); window.api.placeCall(peerAddr, cs >= 0 ? cs : -1); } }, '📞') : null,
             h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: () => deleteThread(activeThread, peerAddr) }, '🗑'),
             h('button', { onclick: () => { msgs.forEach(m => selMsgIds.add(m.id)); draw(); } }, tr(lang, 'sel_all')),
@@ -737,6 +770,7 @@
           smsFilter !== -2 && smsAll.some(smsIdentityUnknown) ? h('div', { class: 'cm-perm' }, tr(lang, 'sim_unknown_notice')) : null,
           h('div', { class: 'cm-bar' },
             h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; smsLimit = 100; draw(true); } }),
+            isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager()}, '⚑ '+spamL('Spam','اسپم','مزعج')) : null,
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
             selMsgIds.size ? h('button', { class: 'cm-del-btn', onclick: () => deleteMsgs([...selMsgIds]) }, `🗑 (${selMsgIds.size})`) : null,
             hiddenIds.size ? h('button', { onclick: () => { hiddenIds.clear(); saveHidden(); loadAll(); } }, `👁 ${tr(lang, 'show_hidden')} (${hiddenIds.size})`) : null,

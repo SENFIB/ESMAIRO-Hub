@@ -10,6 +10,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val a = intent?.action ?: return
         if (a != Intent.ACTION_BOOT_COMPLETED && a != "android.intent.action.QUICKBOOT_POWERON") return
+        try { SmsSpamScheduler.reschedule(context) } catch (_: Exception) { }
         try { ReminderScheduler.save(context, ReminderScheduler.load(context)) } catch (_: Exception) { }
         try { DownloadScheduler.scheduleAlarms(context, DownloadScheduler.loadCfg(context)) } catch (_: Exception) { }
         try {

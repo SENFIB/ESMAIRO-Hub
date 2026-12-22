@@ -94,3 +94,6 @@
 .cm-dial-search{max-width:348px;margin:0 auto 10px;width:100%;box-sizing:border-box}
 .cm-dial-search input{width:100%;min-height:44px;border-radius:12px}
 @media (max-width:600px){.cm-bar{gap:8px}.cm-bar input[type=search]{flex-basis:100%;min-height:44px}.cm-card{min-height:56px}.cm-tabs{max-width:100%;overflow-x:auto;scrollbar-width:thin}.cm-tab{white-space:nowrap}}
+.cm-spam-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:12px;background:rgba(5,14,26,.7)}
+.cm-spam-panel{width:min(100%,520px);max-height:85dvh;overflow:auto;padding:18px;border:1px solid var(--bd);border-radius:16px;background:var(--pn);color:var(--tx);box-shadow:0 20px 55px #0006;display:grid;gap:10px}
+.cm-spam-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.cm-spam-head h3,.cm-spam-panel h4,.cm-spam-panel p{margin:0}.cm-spam-panel p,.cm-spam-panel small{color:var(--mu);line-height:1.6}.cm-spam-panel label{display:grid;gap:5px}.cm-spam-panel input{width:100%;min-width:0}.cm-spam-actions{display:flex;flex-wrap:wrap;gap:6px}.cm-spam-queue{max-height:24vh;overflow:auto;display:grid;gap:5px}.cm-spam-entry{display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg);border-radius:9px}.cm-spam-entry span{flex:1;min-width:0;overflow-wrap:anywhere}

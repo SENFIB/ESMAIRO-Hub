@@ -1209,6 +1209,7 @@ class HubWebActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SmsSpamScheduler.reschedule(this)
 
         val darkBg = Color.parseColor(DEFAULT_DARK_BG)
         window.statusBarColor = darkBg
@@ -2446,6 +2447,10 @@ class HubWebActivity : AppCompatActivity() {
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
     setDefaultSms: () => { try { B.setDefaultSms(); } catch {} return okP(true); },
+    smsSpamState: () => okP(parse(B.smsSpamState(), {})),
+    smsSpamSchedule: (ids, minutes) => okP(parse(B.smsSpamSchedule(JSON.stringify(ids || []), Number(minutes)), {ok:false})),
+    smsSpamRule: (sender, minutes) => okP(parse(B.smsSpamRule(String(sender || ''), Number(minutes)), {ok:false})),
+    smsSpamCancel: (id) => okP(parse(B.smsSpamCancel(String(id || '')), {ok:false})),
     deleteSms: (ids) => okP(parse(B.deleteSmsJson(JSON.stringify(ids || [])), { ok: false, deleted: 0, needDefaultSms: false })),
     deleteSmsThread: (tid, addr) => okP(parse(B.deleteSmsThread(String(tid || ''), String(addr || '')), { ok: false, deleted: 0, needDefaultSms: false })),
     openAppInfo: () => { try { B.openAppInfo(); } catch {} return okP(true); },
@@ -3091,6 +3096,15 @@ class HubWebActivity : AppCompatActivity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun smsSpamState(): String = try { SmsSpamScheduler.state(this@HubWebActivity).toString() } catch (_: Exception) { "{}" }
+        @JavascriptInterface
+        fun smsSpamSchedule(ids: String, minutes: Long): String = try { SmsSpamScheduler.schedule(this@HubWebActivity, JSONArray(ids), minutes).toString() } catch (_: Exception) { "{\"ok\":false}" }
+        @JavascriptInterface
+        fun smsSpamRule(sender: String, minutes: Long): String = try { SmsSpamScheduler.setRule(this@HubWebActivity, sender, minutes).toString() } catch (_: Exception) { "{\"ok\":false}" }
+        @JavascriptInterface
+        fun smsSpamCancel(id: String): String = try { SmsSpamScheduler.cancel(this@HubWebActivity, id.toLong()).toString() } catch (_: Exception) { "{\"ok\":false}" }
 
         @JavascriptInterface
         fun deleteSmsJson(idsJson: String): String {

@@ -28,6 +28,8 @@ function powerExec(act) {
   if (act === 'shutdown') spawn('shutdown', ['/s', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
   else if (act === 'restart') spawn('shutdown', ['/r', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
   else if (act === 'sleep') spawn('powershell.exe', ['-NoProfile', '-Command', 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0'], { detached: true, stdio: 'ignore' }).unref();
+  else if (act === 'hibernate') spawn('shutdown', ['/h'], { detached: true, stdio: 'ignore' }).unref();
+  else if (act === 'lock') spawn('rundll32.exe', ['user32.dll,LockWorkStation'], { detached: true, stdio: 'ignore' }).unref();
   else throw new Error('unknown action');
   return { ok: true, act };
 }

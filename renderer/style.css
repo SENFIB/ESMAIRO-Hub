@@ -1422,3 +1422,21 @@ html.is-android .library-columns .spl{display:none!important}
 @media(max-width:700px){.home-v2{gap:9px}.home-v2 .dashboard-stage{padding:12px;gap:9px}.home-v2 .dashboard-shortcut{min-height:58px;padding:6px 3px;font-size:11px}.home-shelf{padding:10px}.home-intro small,.home-section-heading small{font-size:9px}}
 /* Native VLC is a separate surface; release the control bar's space when idle. */
 html.is-android.native-video-fullscreen #vw.idle .ctl.vc{display:none}
+/* Focused workspace and readable media in both themes. */
+.home-intro-actions{display:flex;align-items:center;gap:6px}.home-power{width:38px;height:38px;padding:0;border-radius:12px;font-size:20px;color:var(--ac)}
+.home-v2 .home-shelf{box-shadow:0 8px 22px -20px color-mix(in srgb,var(--ac) 45%,transparent);border-color:color-mix(in srgb,var(--ac) 15%,var(--bd))}
+.home-v2 .home-shelf-head{padding-bottom:8px;border-bottom:1px solid var(--bd)}.home-v2 .home-shelf-icon{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 15%,transparent)}
+.home-v2 .dashboard-shortcut{box-shadow:none;border-color:color-mix(in srgb,var(--ac) 12%,var(--bd))}.home-v2 .dashboard-shortcut:hover{box-shadow:0 8px 18px -14px var(--ac)}
+.tool-back-bar .tool-full-toggle{margin-inline-start:auto;white-space:nowrap}
+html.tool-workspace-full #app main{position:fixed!important;inset:0!important;z-index:500!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))!important;background:var(--bg);overflow:auto}
+html.tool-workspace-full #app main.br{display:flex;flex-direction:column}
+html.tool-workspace-full #app main.br .brw{flex:1;min-height:0}
+html[data-t=light] .media-workspace .ctl{background:#f4f8fc;color:#172b41;border-color:#b9c9d8}
+html[data-t=light] .media-workspace .ctl .rb:not(.big),html[data-t=light] .media-workspace .ctl .pillb{color:#1b354d!important;background:#e3ecf5;border-color:#9db2c5;opacity:1}
+html[data-t=light] .media-workspace .ctl .rb.on{color:#075a9e!important;background:#c8e4f7}
+html[data-t=light] .media-workspace .ctl .tmx,html[data-t=light] .media-workspace .ctl small{color:#263f55}
+html[data-t=light] .media-workspace .ctl .grp{background:#e8eff6}
+html[data-t=light] .vw:fullscreen .ctl,html[data-t=light] .ap:fullscreen .ctl{background:linear-gradient(transparent,rgba(4,13,23,.96));color:#fff}
+html[data-t=light] .vw:fullscreen .ctl .rb:not(.big),html[data-t=light] .ap:fullscreen .ctl .rb:not(.big),html[data-t=light] .vw:fullscreen .ctl .pillb{color:#fff!important;background:#263746;border-color:#5c7081}
+html[data-t=light] .vw:fullscreen .ctl .tmx,html[data-t=light] .ap:fullscreen .ctl .tmx,html[data-t=light] .ap:fullscreen .ctl small{color:#fff}
+@media(max-width:400px){.home-intro-actions{gap:4px}.home-power{width:34px;height:34px}.tool-back-bar{flex-wrap:wrap}.tool-back-bar .tool-full-toggle{font-size:11px}}

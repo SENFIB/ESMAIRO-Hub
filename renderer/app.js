@@ -1391,10 +1391,33 @@ function homeCollections() {
   };
   return h('div', {class:'home-shelves'}, shelf('favorites','favs',t('favs'),L('YOUR PICKS','منتخب‌های شما','مختاراتك')), shelf('games','games',t('games'),L('PLAY SPACE','دنیای بازی','عالم الألعاب')));
 }
+function powerMenu(e) {
+  const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const actions = [
+    ['shutdown', L('Shut down', 'خاموش کردن', 'إيقاف التشغيل')],
+    ['restart', L('Restart', 'راه‌اندازی مجدد', 'إعادة التشغيل')],
+    ['sleep', L('Sleep', 'خواب', 'السكون')],
+    ...(!IS_ANDROID ? [['hibernate', L('Hibernate', 'هایبرنیت', 'الإسبات')], ['lock', L('Lock', 'قفل', 'قفل')]] : [])
+  ];
+  popMenu(e, actions.map(([action, label]) => [label, async () => {
+    if (!await yes(L('Confirm: ', 'تأیید: ', 'تأكيد: ') + label + '?')) return;
+    try { const r = await api.powerAct(action); toast(r && r.ok ? L('Command sent', 'دستور ارسال شد', 'تم إرسال الأمر') : r && r.reason === 'need_root' ? L('Android requires root for this action.', 'این عملیات در اندروید به روت نیاز دارد.', 'يتطلب هذا الإجراء صلاحية الروت.') : L('Action unavailable: ', 'عملیات در دسترس نیست: ', 'الإجراء غير متاح: ') + ((r && (r.reason || r.error)) || '')); }
+    catch (err) { toast(String(err.message || err)); }
+  }]));
+}
+function toggleToolWorkspace() {
+  const root = document.documentElement;
+  const on = root.classList.toggle('tool-workspace-full');
+  if (IS_ANDROID && typeof api.setFullscreenMode === 'function') api.setFullscreenMode(on, false);
+  else if (!IS_ANDROID) { if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement === root) document.exitFullscreen().catch(() => {}); }
+  const button = document.querySelector('.tool-full-toggle');
+  if (button) { button.setAttribute('aria-pressed', String(on)); button.textContent = on ? (D.s.lang === 'fa' ? '⤢ خروج از تمام‌صفحه' : D.s.lang === 'ar' ? '⤢ خروج من ملء الشاشة' : '⤢ Exit full screen') : (D.s.lang === 'fa' ? '⛶ تمام‌صفحه' : D.s.lang === 'ar' ? '⛶ ملء الشاشة' : '⛶ Full screen'); }
+  requestAnimationFrame(() => { placeBrowser(); positionInlineVideo(); });
+}
 function home() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', {class:'dashboard home-v2'},
-    h('div', {class:'home-intro'}, h('div',{},h('small',{},L('YOUR PERSONAL SPACE','فضای شخصی شما','مساحتك الشخصية')),h('h1',{},t('home')),h('p',{},L('Your day and your favorites, in one place.', 'روز شما و چیزهایی که دوست دارید، یک‌جا.', 'يومك ومفضلاتك في مكان واحد.'))), h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗')),
+    h('div', {class:'home-intro'}, h('div',{},h('small',{},L('YOUR PERSONAL SPACE','فضای شخصی شما','مساحتك الشخصية')),h('h1',{},t('home')),h('p',{},L('Your day and your favorites, in one place.', 'روز شما و چیزهایی که دوست دارید، یک‌جا.', 'يومك ومفضلاتك في مكان واحد.'))), h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'),h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗'))),
     dashboardOverview(), homeCollections(),
     h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()),
     launcherHero());
@@ -2681,7 +2704,7 @@ function ctlBar(k) {
       h('span', { class: 'tmx' }, cur, ' / ', tot), h('span', { class: 'sp' }), left, end,
       h('div', { class: 'grp' }, ...right)));
 }
-function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); document.getElementById('vw')?.dispatchEvent(new Event('nativefullscreenchange')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
+function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); if (!document.documentElement.classList.contains('native-video-fullscreen') && document.documentElement.classList.contains('tool-workspace-full')) api.setFullscreenMode(true, false); document.getElementById('vw')?.dispatchEvent(new Event('nativefullscreenchange')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement && document.fullscreenElement !== document.documentElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 let _autoHideOff = null;
 function autoHide(el) {
   if (_autoHideOff) { try { _autoHideOff(); } catch {} _autoHideOff = null; }
@@ -2748,6 +2771,9 @@ function autoHide(el) {
   document.addEventListener('visibilitychange', onVis);
   _autoHideOff = cleanup;
 }
+document.addEventListener('fullscreenchange', () => {
+  if (!IS_ANDROID && !document.fullscreenElement && document.documentElement.classList.contains('tool-workspace-full')) toggleToolWorkspace();
+});
 let FXSTOP = null, WX_FXSTOP = null;
 const FX_CLASSIC = {
   synth: ['Synthwave Horizon', 'افق سینت‌ویو', 'أفق سينثويف'],
@@ -4184,6 +4210,7 @@ function render() {
     tab = 'tools'; _lastTab = 'tools'; render(); api.openDownloads(); return;
   }
   if (tab !== _lastTab) {
+    if (document.documentElement.classList.contains('tool-workspace-full')) toggleToolWorkspace();
     if (_lastTab) {
       if (NAV_HIST[NAV_HIST.length - 1] !== _lastTab) NAV_HIST.push(_lastTab);
       if (NAV_HIST.length > 30) NAV_HIST.shift();
@@ -4215,7 +4242,8 @@ function render() {
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => window.__esmairoHandleBack() }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
-    h('b', {}, t(tab))
+    h('b', {}, t(tab)),
+    h('button', { class:'tool-full-toggle', 'aria-pressed':String(document.documentElement.classList.contains('tool-workspace-full')), onclick:toggleToolWorkspace }, document.documentElement.classList.contains('tool-workspace-full') ? (rtl ? '⤢ خروج از تمام‌صفحه' : '⤢ Exit full screen') : (rtl ? '⛶ تمام‌صفحه' : '⛶ Full screen'))
   ) : null;
   const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
   const content = tab === 'home' ? home()
@@ -4408,6 +4436,7 @@ window.__esmairoHandleBack = () => {
       if (ov._close) ov._close(null); else if (cancelBtn) cancelBtn.click(); else ov.remove();
       return 'handled';
     }
+    if (document.documentElement.classList.contains('tool-workspace-full')) { toggleToolWorkspace(); return 'handled'; }
     if (document.body.classList.contains('mob-nav-open')) { document.body.classList.remove('mob-nav-open'); return 'handled'; }
     if (monOpen) { monOpen = false; render(); return 'handled'; }
     const inner = document.querySelector('main .cm-wrap');
@@ -4478,7 +4507,7 @@ if (IS_ANDROID && typeof api.setFullscreenMode === 'function') {
   document.addEventListener('fullscreenchange', () => {
     const fsOn = !!document.fullscreenElement;
     const isVid = activeToolKey() === 'video' || !!(document.fullscreenElement && document.fullscreenElement.querySelector && document.fullscreenElement.querySelector('video'));
-    api.setFullscreenMode(fsOn, isVid);
+    api.setFullscreenMode(fsOn || document.documentElement.classList.contains('tool-workspace-full'), fsOn && isVid);
   });
 }
 if (IS_ANDROID && typeof api.monLive === 'function') {
