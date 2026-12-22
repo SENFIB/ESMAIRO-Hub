@@ -122,8 +122,34 @@ const path = require('node:path');
  if (after !== before) throw Error('settings scroll position lost on refresh');
  await shell.evaluate(()=>window.__esmairoOpenTab('video'));
  await shell.locator('.media-workspace .ctl').waitFor();
- const mediaColors = await shell.evaluate(() => { const el = document.querySelector('.media-workspace .ctl .rb:not(.big)'); return {fg:getComputedStyle(el).color, bg:getComputedStyle(el).backgroundColor}; });
- if (mediaColors.fg !== 'rgb(27, 53, 77)' || mediaColors.bg !== 'rgb(227, 236, 245)') throw Error('light media controls lack readable colors: '+JSON.stringify(mediaColors));
+ // Check the actual rendered foreground, backgrounds and geometry, not just one CSS value.
+ for (const platform of ['android','desktop']) for (const theme of ['light','dark']) for (const width of [320,360,430,780]) {
+   await shell.setViewportSize({width,height:720});
+   const check = await shell.evaluate(({platform,theme}) => {
+     document.documentElement.classList.toggle('is-android', platform === 'android');
+     document.documentElement.dataset.t = theme;
+     const ctl = document.querySelector('.media-controls'), box = ctl.getBoundingClientRect();
+     const buttons = [...ctl.querySelectorAll('button')].filter(e => e.getBoundingClientRect().width);
+     const rgb = color => (color.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
+     const lum = color => {const c=rgb(color).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+     const contrast = (a,b) => {let x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+     const bounds = buttons.map(e=>{const r=e.getBoundingClientRect();const s=getComputedStyle(e);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,contrast:contrast(s.color,s.backgroundColor),title:e.title};});
+     const overlap = bounds.some((a,i)=>bounds.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+     return {bounds,overlap,clipped:bounds.some(r=>r.left<box.left-1||r.right>box.right+1||r.top<box.top-1||r.bottom>box.bottom+1), bar:getComputedStyle(ctl).backgroundColor,seek:document.querySelector('#video-seek').getBoundingClientRect().width};
+   },{platform,theme});
+   if (check.overlap || check.clipped || check.seek < 100 || check.bounds.some(b=>b.contrast < 3)) throw Error('media controls invalid '+platform+' '+theme+' '+width+': '+JSON.stringify(check));
+ }
+ await shell.evaluate(() => {document.documentElement.classList.add('is-android');document.documentElement.dataset.t='light';});
+ await shell.setViewportSize({width:320,height:720});
+ await shell.locator('#video-autonext').click();
+ if (await shell.locator('#video-autonext').evaluate(e=>e.classList.contains('on'))) throw Error('auto next did not toggle off');
+ await shell.locator('#video-autonext').click();
+ if (!await shell.locator('#video-autonext').evaluate(e=>e.classList.contains('on'))) throw Error('auto next did not toggle on');
+ // Native VLC's fullscreen uses a class rather than the browser Fullscreen API.
+ await shell.evaluate(()=>document.documentElement.classList.add('native-video-fullscreen'));
+ const nativeBar = await shell.locator('#vw .media-controls').evaluate(e=>getComputedStyle(e).backgroundColor);
+ if (nativeBar !== 'rgb(17, 29, 43)') throw Error('native fullscreen control surface differs: '+nativeBar);
+ await shell.evaluate(()=>document.documentElement.classList.remove('native-video-fullscreen'));
  await shell.locator('.tool-full-toggle').click();
  const fullBounds = await shell.evaluate(() => { const r=document.querySelector('#app main').getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height, vw:innerWidth,vh:innerHeight}; });
  if (Math.abs(fullBounds.left)>1 || Math.abs(fullBounds.top)>1 || Math.abs(fullBounds.width-fullBounds.vw)>1 || Math.abs(fullBounds.height-fullBounds.vh)>2) throw Error('tool workspace does not fill screen: '+JSON.stringify(fullBounds));

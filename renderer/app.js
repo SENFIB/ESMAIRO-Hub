@@ -2709,12 +2709,13 @@ function ctlBar(k) {
   const right = isV
     ? [audBtn, ib(ICO.cc, subMenu, S.subs.length || S.embSubs.length ? 'on' : '', null, t('sub_l')), spd, ib(ICO.pip, pip, '', null, 'PiP'), autoNextBtn, repBtn(), moonB, fsB]
     : [lyrBtn, spd, shufB, autoNextBtn, repBtn(), moonB, sceneBtn, fsB];
-  return h('div', { class: 'ctl vc' + (isV ? '' : ' mus') }, sw,
-    h('div', { class: 'brow' },
-      h('div', { class: 'grp' }, ib(ICO.prev, step(-1), '', null, 'Prev'), playB, ib(ICO.next, step(1), '', null, 'Next'), ib(ICO.back, skip(-10), '', null, '-10s'), ib(ICO.fwd, skip(10), '', null, '+10s')),
-      h('div', { class: 'grp volw' }, ib(ICO.vol, mute, '', id('mute')), vol),
-      h('span', { class: 'tmx' }, cur, ' / ', tot), h('span', { class: 'sp' }), left, end,
-      h('div', { class: 'grp' }, ...right)));
+  return h('div', { class: 'ctl vc media-controls' + (isV ? '' : ' mus') }, sw,
+    h('div', { class: 'media-control-row media-playback-row' },
+      h('div', { class: 'grp media-transport' }, ib(ICO.prev, step(-1), '', null, 'Prev'), playB, ib(ICO.next, step(1), '', null, 'Next'), ib(ICO.back, skip(-10), '', null, '-10s'), ib(ICO.fwd, skip(10), '', null, '+10s')),
+      h('span', { class: 'tmx' }, cur, ' / ', tot), left, end),
+    h('div', { class: 'media-control-row media-extra-row' },
+      h('div', { class: 'grp volw' }, ib(ICO.vol, mute, '', id('mute'), 'Volume'), vol),
+      h('div', { class: 'grp media-options' }, ...right)));
 }
 function toggleFsEl(id) { if (id === 'vw' && IS_ANDROID && MP.video.native) { document.documentElement.classList.toggle('native-video-fullscreen'); api.inlineVideoFullscreen(document.documentElement.classList.contains('native-video-fullscreen')); document.getElementById('vw')?.dispatchEvent(new Event('nativefullscreenchange')); requestAnimationFrame(positionInlineVideo); return; } const w = document.getElementById(id); if (document.fullscreenElement && document.fullscreenElement !== document.documentElement) document.exitFullscreen(); else if (w) w.requestFullscreen(); }
 let _autoHideOff = null;
