@@ -37,9 +37,12 @@ class InCallActivity : AppCompatActivity() {
     private lateinit var recordBtn: TextView
     private lateinit var recordingStatus: TextView
     private var autoAttemptedCall: Call? = null
+    private var suppressAutoCall: Call? = null
+    private var pendingManualStart = false
     private val policyExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startRecording() else android.widget.Toast.makeText(this, R.string.rec_manual_permission, android.widget.Toast.LENGTH_LONG).show()
+        if (granted) { pendingManualStart = true; h.post { startPendingManualRecording() } }
+        else android.widget.Toast.makeText(this, R.string.rec_manual_permission, android.widget.Toast.LENGTH_LONG).show()
     }
     private val h = Handler(Looper.getMainLooper())
     private var muted = false
@@ -144,6 +147,7 @@ class InCallActivity : AppCompatActivity() {
             }
         }
         recordBtn = roundBtn(getString(R.string.rec_record), "#1e293b", 64) {
+            suppressAutoCall = EsmairoInCallService.currentCall
             if (CallRecordingService.state == "recording" || CallRecordingService.state == "starting") {
                 AlertDialog.Builder(this).setMessage(R.string.rec_stop_confirm).setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.rec_stop) { _, _ -> stopService(Intent(this, CallRecordingService::class.java)); updateUi() }.show()
@@ -203,6 +207,17 @@ class InCallActivity : AppCompatActivity() {
         h.post(tick)
     }
 
+    override fun onResume() {
+        super.onResume()
+        h.post { startPendingManualRecording() }
+    }
+
+    private fun startPendingManualRecording() {
+        if (!pendingManualStart || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        pendingManualStart = false
+        startRecording()
+    }
+
     private fun startRecording() {
         if (EsmairoInCallService.currentCall?.state != Call.STATE_ACTIVE || isFinishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             android.widget.Toast.makeText(this, R.string.rec_not_active, android.widget.Toast.LENGTH_SHORT).show(); return
@@ -220,7 +235,7 @@ class InCallActivity : AppCompatActivity() {
     }
 
     private fun maybeAutoRecord(call: Call) {
-        if (autoAttemptedCall === call || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (autoAttemptedCall === call || suppressAutoCall === call || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         autoAttemptedCall = call
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         val number = call.details?.handle?.schemeSpecificPart ?: ""
@@ -228,7 +243,7 @@ class InCallActivity : AppCompatActivity() {
         policyExecutor.execute {
             val should = CallRecordingPolicy.shouldAutoRecord(app, number)
             if (should) runOnUiThread {
-                if (!isFinishing && EsmairoInCallService.currentCall === call && call.state == Call.STATE_ACTIVE && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) startRecording()
+                if (!isFinishing && suppressAutoCall !== call && EsmairoInCallService.currentCall === call && call.state == Call.STATE_ACTIVE && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) startRecording()
             }
         }
     }
