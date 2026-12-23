@@ -143,7 +143,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
 
 test('Android video keeps its decoder while navigating and persists playback position', async () => {
   const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
-  const w = dom.window, calls = [];
+  const w = dom.window, calls = []; let incoming = null;
   w.EsmairoAndroidHub = {};
   w.matchMedia = () => ({matches:false, addListener(){}, removeListener(){}});
   w.api = new Proxy({
@@ -152,7 +152,10 @@ test('Android video keeps its decoder while navigating and persists playback pos
     dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
     pricingRefresh:async()=>null, json:async()=>({error:'offline'}),
     inlineVideoPlay:url=>calls.push(['open',url]), inlineVideoStop:()=>calls.push(['stop']),
-    inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{}
+    inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{},
+    takeCommsIntent:async()=>{const result=incoming;incoming=null;return result;},
+    placeCall:()=>calls.push(['placeCall']), sendSmsDirect:()=>calls.push(['sendSms']),
+    phonePermStatus:async()=>({contacts:false,callLog:false,callPhone:false,phoneState:false,sms:false,sendSms:false}), getSims:async()=>[]
   }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
@@ -181,5 +184,13 @@ test('Android video keeps its decoder while navigating and persists playback pos
     w.document.querySelector('#n-video .mnotice .pr').click();
     assert.ok(calls.some(c=>c[0]==='seek' && c[1]===122));
     assert.equal(calls.at(-1)[0],'play');
+    incoming={tool:'esphone',number:'+123456789',body:''};
+    await w.__esmairoConsumeCommsIntent(); await tick();
+    assert.equal(w.document.querySelector('.cm-dial-in').value, '+123456789');
+    incoming={tool:'essms',number:'123456789',body:'draft'};
+    await w.__esmairoConsumeCommsIntent(); await tick();
+    assert.equal(w.document.querySelector('.cm-sms input[type=tel]').value, '123456789');
+    assert.equal(w.document.querySelector('.cm-sms textarea').value, 'draft');
+    assert.ok(!calls.some(c=>c[0]==='placeCall' || c[0]==='sendSms'));
   } finally { dom.window.close(); }
 });

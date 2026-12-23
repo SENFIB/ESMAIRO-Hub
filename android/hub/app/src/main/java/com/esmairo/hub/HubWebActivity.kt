@@ -1225,8 +1225,40 @@ class HubWebActivity : AppCompatActivity() {
         }
     }
 
+    // Deliver external requests once, after the web app is ready, without putting
+    // phone numbers or message text in a WebView URL or browser history.
+    private var pendingCommsIntent: String? = null
+    private var pendingShortcutTab: String? = null
+    @Synchronized private fun queueShortcutTab(tab: String) { pendingShortcutTab = tab }
+    @Synchronized private fun takeShortcutTab(): String {
+        val value = pendingShortcutTab ?: ""
+        pendingShortcutTab = null
+        return value
+    }
+    @Synchronized private fun takeCommsIntent(): String {
+        val value = pendingCommsIntent ?: "null"
+        pendingCommsIntent = null
+        return value
+    }
+    @Synchronized private fun queueCommsIntent(input: Intent?): Boolean {
+        if (input == null) return false
+        val action = input.action ?: return false
+        val uri = input.data
+        val scheme = uri?.scheme?.lowercase() ?: ""
+        val isDial = (action == Intent.ACTION_DIAL || action == Intent.ACTION_VIEW) && (scheme == "tel" || action == Intent.ACTION_DIAL && scheme.isEmpty())
+        val isSms = (action == Intent.ACTION_SENDTO || action == Intent.ACTION_SEND) && scheme in listOf("sms", "smsto")
+        if (!isDial && !isSms) return false
+        val number = (uri?.schemeSpecificPart ?: "").substringBefore('?').take(128)
+        val queryBody = runCatching { Uri.parse("?" + (uri?.schemeSpecificPart ?: "").substringAfter('?', "")).getQueryParameter("body") }.getOrNull()
+        val body = if (isSms) (input.getStringExtra("sms_body") ?: queryBody ?: "").take(10000) else ""
+        pendingCommsIntent = JSONObject().put("tool", if (isDial) "esphone" else "essms")
+            .put("number", number).put("body", body).toString()
+        return true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        queueCommsIntent(intent)
         SmsSpamScheduler.reschedule(this)
 
         val darkBg = Color.parseColor(DEFAULT_DARK_BG)
@@ -1558,10 +1590,15 @@ class HubWebActivity : AppCompatActivity() {
         try {
             val extraTab = intent.getStringExtra(EXTRA_TAB)
             intent.removeExtra(EXTRA_TAB)
+            if (queueCommsIntent(intent)) {
+                webView?.post { webView?.evaluateJavascript("window.__esmairoConsumeCommsIntent&&window.__esmairoConsumeCommsIntent();", null) }
+                return
+            }
             val isHome = intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == Intent.ACTION_MAIN
             when {
-                !extraTab.isNullOrBlank() -> webView?.post {
-                    webView?.evaluateJavascript("window.__esmairoOpenTab&&window.__esmairoOpenTab(${JSONObject.quote(extraTab)});", null)
+                !extraTab.isNullOrBlank() -> {
+                    queueShortcutTab(extraTab)
+                    webView?.post { webView?.evaluateJavascript("window.__esmairoConsumeShortcut&&window.__esmairoConsumeShortcut();", null) }
                 }
                 isHome -> webView?.post {
                     webView?.evaluateJavascript("window.__esmairoGoHome&&window.__esmairoGoHome();", null)
@@ -2464,10 +2501,17 @@ class HubWebActivity : AppCompatActivity() {
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
+    takeCommsIntent: () => okP(parse(B.takeCommsIntentJson(), null)),
+    takeShortcutTab: () => okP(String(B.takeShortcutTab() || '')),
     pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
-    setDefaultSms: () => { try { B.setDefaultSms(); } catch {} return okP(true); },
+    setDefaultSms: () => {
+      const lang = document.documentElement.lang;
+      const warning = lang === 'fa' ? 'این برنامه هنوز از پیام چندرسانه‌ای (MMS) پشتیبانی نمی‌کند. اگر آن را پیش‌فرض کنید، ممکن است MMSها را دریافت نکنید. ادامه می‌دهید؟' : lang === 'ar' ? 'لا يدعم هذا التطبيق رسائل MMS بعد. قد لا تتلقى هذه الرسائل إذا جعلته افتراضياً. هل تريد المتابعة؟' : 'MMS is not yet supported. You may not receive MMS messages if you set this as your default. Continue?';
+      if (!window.confirm(warning)) return okP(false);
+      try { B.setDefaultSms(); } catch { return okP(false); } return okP(true);
+    },
     smsSpamState: () => okP(parse(B.smsSpamState(), {})),
     smsSpamSchedule: (ids, minutes) => okP(parse(B.smsSpamSchedule(JSON.stringify(ids || []), Number(minutes)), {ok:false})),
     smsSpamRule: (sender, minutes) => okP(parse(B.smsSpamRule(String(sender || ''), Number(minutes)), {ok:false})),
@@ -3099,6 +3143,12 @@ class HubWebActivity : AppCompatActivity() {
             val ok = doSendSms(clean, body, subId)
             return JSONObject().put("ok", ok).put("error", if (ok) "" else "send_failed").toString()
         }
+
+        @JavascriptInterface
+        fun takeCommsIntentJson(): String = takeCommsIntent()
+
+        @JavascriptInterface
+        fun takeShortcutTab(): String = this@HubWebActivity.takeShortcutTab()
 
         @JavascriptInterface
         fun pinCommsShortcut(tool: String, lang: String): String {

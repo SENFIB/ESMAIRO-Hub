@@ -4537,6 +4537,28 @@ window.__esmairoOpenTab = (t0) => {
     if (tab !== k) { tab = k; render(); }
   } catch {}
 };
+// An external dial or SMS intent is user-initiated; it only prefills fields,
+// never places a call or sends a message without an explicit action.
+let commsIntentReady = false;
+window.__esmairoConsumeShortcut = async () => {
+  if (!commsIntentReady || !IS_ANDROID || typeof api.takeShortcutTab !== 'function') return;
+  try { const target = await api.takeShortcutTab(); if (target) window.__esmairoOpenTab(target); } catch {}
+};
+window.__esmairoConsumeCommsIntent = async () => {
+  if (!commsIntentReady || !IS_ANDROID || typeof api.takeCommsIntent !== 'function') return;
+  try {
+    const data = await api.takeCommsIntent();
+    if (!data || !['esphone','essms'].includes(data.tool)) return;
+    const draft = document.querySelector('.cm-sms textarea, .cm-sms .cm-composer input');
+    if (draft && draft.value.trim()) {
+      const warning = D.s.lang === 'fa' ? 'پیام نوشته‌شده هنوز ارسال نشده است. با باز کردن درخواست جدید، متن فعلی پاک می‌شود. ادامه می‌دهید؟' : D.s.lang === 'ar' ? 'لديك رسالة غير مرسلة. فتح الطلب الجديد سيمسحها. هل تريد المتابعة؟' : 'You have an unsent message. Opening this request will discard it. Continue?';
+      if (!window.confirm(warning)) return;
+    }
+    window.__esmairoCommsDraft = {tool:data.tool, number:String(data.number || '').slice(0,128), body:String(data.body || '').slice(0,10000)};
+    window.__esmairoOpenTab(data.tool);
+    if (tab === data.tool && window.__esmairoCommsDraft) render();
+  } catch {}
+};
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
 api.onPricingChanged(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; });
 api.onMediaKey(act => {
@@ -4641,6 +4663,7 @@ addEventListener('focus', async () => {
   refreshPublicMeta();
 });
 render(); applyEco(); api.appReady();
+commsIntentReady = true; window.__esmairoConsumeShortcut(); window.__esmairoConsumeCommsIntent();
 if (window.ESMAIRO_WP) window.ESMAIRO_WP.start({ h, D, save, api, isAndroid: IS_ANDROID, toast, render });
 api.boot().then(b => {
   if (!b) return;

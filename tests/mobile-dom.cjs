@@ -327,3 +327,20 @@ test('phone and SMS shortcuts ask the Android launcher without changing default 
     assert.match(toasts.at(-1), /does not support/);
   } finally { x.close(); }
 });
+
+test('external call and SMS requests only prefill fields, never send automatically', async () => {
+  const x = setup(); let calls = 0, sends = 0;
+  x.w.api.placeCall = () => { calls++; };
+  x.w.api.sendSmsDirect = async () => { sends++; return {ok:true}; };
+  try {
+    x.w.__esmairoCommsDraft = {tool:'esphone',number:'+989123456789',body:''};
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelector('.cm-dial-in').value, '+989123456789');
+    assert.equal(x.w.__esmairoCommsDraft, null); assert.equal(calls, 0);
+    x.w.__esmairoCommsDraft = {tool:'essms',number:'09123456789',body:'A draft message'};
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelector('input[type=tel]').value, '09123456789');
+    assert.equal(x.main.querySelector('textarea').value, 'A draft message');
+    assert.equal(x.w.__esmairoCommsDraft, null); assert.equal(sends, 0);
+  } finally { x.close(); }
+});

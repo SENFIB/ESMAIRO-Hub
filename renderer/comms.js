@@ -265,6 +265,7 @@
     const root = h('div', { class: 'cm-wrap cm-phone' });
     let phoneLimit = 100;
     let subTab = 'dial', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
+    if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'esphone') { dialNum = window.__esmairoCommsDraft.number; window.__esmairoCommsDraft = null; }
     const callWithSim = (num, explicitSub) => {
       const sub = explicitSub != null ? explicitSub : (defCallSim >= 0 ? defCallSim : (sims[0] ? sims[0].subId : -1));
       if (window.api && window.api.placeCall) window.api.placeCall(num, sub);
@@ -459,6 +460,7 @@
     let hiddenIds = new Set((getLs(LS_HIDDEN_SMS, []) || []).map(String));
     let pendingDel = null;
     let smsAll = [], sims = [], defSmsSim = getLs(LS_SMS_SIM, -1), smsFilter = -2, contactsMap = new Map(), searchQ = '', activeThread = null, composingNew = false, selMsgIds = new Set(), pasteText = '', loaded = false;
+    if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'essms') { newRecipient = window.__esmairoCommsDraft.number; newMessage = window.__esmairoCommsDraft.body; composingNew = true; window.__esmairoCommsDraft = null; }
     let rootBack = () => {
       const spam = root.querySelector('.cm-spam-overlay'); if (spam) { spam.remove(); return true; }
       if (composingNew || activeThread) { composingNew = false; activeThread = null; selMsgIds.clear(); draw(); return true; }
