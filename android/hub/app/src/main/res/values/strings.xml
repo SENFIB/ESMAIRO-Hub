@@ -7,4 +7,50 @@
     <string name="call_unknown">Unknown</string><string name="call_incoming">Incoming call…</string>
     <string name="call_calling">Calling…</string><string name="call_active">Active</string>
     <string name="call_holding">On hold</string><string name="call_ended">Ended</string>
+    <string name="rec_channel">Experimental call recording</string>
+    <string name="rec_notification_title">Recording via microphone</string>
+    <string name="rec_notification_body">Experimental: the other side may be silent. Tap to return.</string>
+    <string name="rec_stop">Stop</string>
+    <string name="rec_failed">Recording failed or was blocked by Android.</string>
+    <string name="rec_settings_title">Call recording</string>
+    <string name="rec_disclaimer">Experimental microphone capture only. Android or the device may block audio or record only one side; recordings can be silent. Check local law and inform all participants before recording.</string>
+    <string name="rec_consent_title">Enable experimental recording?</string>
+    <string name="rec_consent_body">Recording uses your microphone, may capture only one side or silence, and is visible in a system notification. Obtain any required consent from every participant. Continue?</string>
+    <string name="rec_accept">I understand</string>
+    <string name="rec_permission_failed">Required permissions were not granted. Recording mode was not changed.</string>
+    <string name="rec_contact_failed">Could not read this contact number.</string>
+    <string name="rec_mode_off">Off</string>
+    <string name="rec_mode_manual">Manual only</string>
+    <string name="rec_mode_all">All calls</string>
+    <string name="rec_mode_unknown">Unknown callers only</string>
+    <string name="rec_mode_selected">Selected numbers only</string>
+    <string name="rec_mode_unknown_selected">Unknown and selected numbers</string>
+    <string name="rec_mode_title">Recording mode</string>
+    <string name="rec_mode_label">Mode: %1$s</string>
+    <string name="rec_auto_limit">Automatic capture starts only when the in-call screen is visible, the call is active and permissions are granted. It cannot guarantee both voices.</string>
+    <string name="rec_contacts_title">Selected contacts</string>
+    <string name="rec_add_contact">Add contact number</string>
+    <string name="rec_no_contacts">No numbers selected.</string>
+    <string name="rec_remove_contact">Remove %1$s from the selected list?</string>
+    <string name="rec_remove">Remove</string>
+    <string name="rec_files_title">Recordings</string>
+    <string name="rec_files_info">Stored privately on this device; listen to verify audio. Files may contain silence.</string>
+    <string name="rec_no_files">No recordings yet.</string>
+    <string name="rec_play">Play</string>
+    <string name="rec_playing">Playing recording</string>
+    <string name="rec_delete_confirm">Delete this recording permanently?</string>
+    <string name="rec_stop_playback">Stop playback</string>
+    <string name="rec_close">Close</string>
+    <string name="rec_record">Record</string>
+    <string name="rec_recording">Stop rec</string>
+    <string name="rec_starting">Starting</string>
+    <string name="rec_not_active">Recording can start only during an active call.</string>
+    <string name="rec_enable_first">Recording is off. Enable manual recording in settings.</string>
+    <string name="rec_call_warning">Recording uses the microphone and may capture silence or only one side. Inform participants and follow local law.</string>
+    <string name="rec_pending">Starting microphone capture…</string>
+    <string name="rec_active_label">Microphone capture active — audio not guaranteed</string>
+    <string name="rec_error_label">Recording failed or was blocked</string>
+    <string name="rec_manual_permission">Microphone permission is required to record.</string>
+    <string name="rec_settings_button">Recording settings</string>
+    <string name="rec_stop_confirm">Stop recording?</string>
 </resources>

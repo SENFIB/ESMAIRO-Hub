@@ -354,3 +354,13 @@ test('default SMS role warns when MMS receiving is unavailable', async () => {
     assert.match(x.main.querySelector('.cm-mms-warning').textContent, /does not yet receive MMS/);
   } finally { x.close(); }
 });
+
+test('phone exposes the recording settings entry on supported Android bridge', async () => {
+  const x=setup(); let opened=0;
+  x.w.api.openCallRecordingSettings=()=>{opened++;};
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    clickText(x.main, '◉ Call recording');
+    assert.equal(opened,1);
+  } finally { x.close(); }
+});

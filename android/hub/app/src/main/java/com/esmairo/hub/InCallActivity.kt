@@ -1,5 +1,9 @@
 package com.esmairo.hub
 
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -15,6 +19,9 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 
 /**
  * Fullscreen Sapphire In-Call Screen built right into ESMAIRO Hub.
@@ -27,6 +34,13 @@ class InCallActivity : AppCompatActivity() {
     private lateinit var hangBtn: TextView
     private lateinit var muteBtn: TextView
     private lateinit var spkBtn: TextView
+    private lateinit var recordBtn: TextView
+    private lateinit var recordingStatus: TextView
+    private var autoAttemptedCall: Call? = null
+    private val policyExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startRecording() else android.widget.Toast.makeText(this, R.string.rec_manual_permission, android.widget.Toast.LENGTH_LONG).show()
+    }
     private val h = Handler(Looper.getMainLooper())
     private var muted = false
     private var speaker = false
@@ -129,8 +143,29 @@ class InCallActivity : AppCompatActivity() {
                 setColor(Color.parseColor(if (speaker) "#2563eb" else "#1e293b"))
             }
         }
+        recordBtn = roundBtn(getString(R.string.rec_record), "#1e293b", 64) {
+            if (CallRecordingService.state == "recording" || CallRecordingService.state == "starting") {
+                AlertDialog.Builder(this).setMessage(R.string.rec_stop_confirm).setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.rec_stop) { _, _ -> stopService(Intent(this, CallRecordingService::class.java)); updateUi() }.show()
+            } else if (CallRecordingPolicy.mode(this) == CallRecordingPolicy.OFF) {
+                android.widget.Toast.makeText(this, R.string.rec_enable_first, android.widget.Toast.LENGTH_LONG).show()
+            } else if (EsmairoInCallService.currentCall?.state != Call.STATE_ACTIVE) {
+                android.widget.Toast.makeText(this, R.string.rec_not_active, android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                AlertDialog.Builder(this).setTitle(R.string.rec_consent_title).setMessage(R.string.rec_call_warning)
+                    .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.rec_accept) { _, _ ->
+                        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }.show()
+            }
+        }
         utilRow.addView(muteBtn)
         utilRow.addView(spkBtn)
+        utilRow.addView(recordBtn)
+        recordingStatus = TextView(this).apply {
+            setTextColor(Color.parseColor("#fbbf24")); textSize = 12f; gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(12))
+        }
 
         val actRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -141,6 +176,7 @@ class InCallActivity : AppCompatActivity() {
         }
         hangBtn = roundBtn(getString(R.string.call_end), "#ef4444", 72) {
             val c = EsmairoInCallService.currentCall
+            stopService(Intent(this, CallRecordingService::class.java))
             try {
                 if (c?.state == Call.STATE_RINGING) c.reject(false, null) else c?.disconnect()
             } catch (_: Exception) { }
@@ -152,6 +188,7 @@ class InCallActivity : AppCompatActivity() {
         root.addView(avatar)
         root.addView(nameTv)
         root.addView(stateTv)
+        root.addView(recordingStatus)
         root.addView(spacer)
         root.addView(utilRow)
         root.addView(actRow)
@@ -166,6 +203,36 @@ class InCallActivity : AppCompatActivity() {
         h.post(tick)
     }
 
+    private fun startRecording() {
+        if (EsmairoInCallService.currentCall?.state != Call.STATE_ACTIVE || isFinishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            android.widget.Toast.makeText(this, R.string.rec_not_active, android.widget.Toast.LENGTH_SHORT).show(); return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        if (CallRecordingService.state == "recording" || CallRecordingService.state == "starting") return
+        try {
+            CallRecordingService.lastError = false; CallRecordingService.state = "starting"
+            ContextCompat.startForegroundService(this, Intent(this, CallRecordingService::class.java).setAction(CallRecordingService.START))
+            updateUi()
+        } catch (_: Exception) {
+            CallRecordingService.lastError = true; CallRecordingService.state = "error"
+            android.widget.Toast.makeText(this, R.string.rec_failed, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun maybeAutoRecord(call: Call) {
+        if (autoAttemptedCall === call || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        autoAttemptedCall = call
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        val number = call.details?.handle?.schemeSpecificPart ?: ""
+        val app = applicationContext
+        policyExecutor.execute {
+            val should = CallRecordingPolicy.shouldAutoRecord(app, number)
+            if (should) runOnUiThread {
+                if (!isFinishing && EsmairoInCallService.currentCall === call && call.state == Call.STATE_ACTIVE && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) startRecording()
+            }
+        }
+    }
+
     private fun updateUi() {
         val c = EsmairoInCallService.currentCall
         if (c == null) {
@@ -176,6 +243,16 @@ class InCallActivity : AppCompatActivity() {
         val disp = c.details?.callerDisplayName?.takeIf { it.isNotBlank() } ?: num
         nameTv.text = disp
         val st = c.state
+        if (st == Call.STATE_ACTIVE) maybeAutoRecord(c)
+        val recordingState = CallRecordingService.state
+        recordBtn.text = getString(if (recordingState == "recording") R.string.rec_recording else if (recordingState == "starting") R.string.rec_starting else R.string.rec_record)
+        recordBtn.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(if (recordingState == "recording") "#b91c1c" else "#1e293b")) }
+        recordingStatus.text = when (recordingState) {
+            "recording" -> getString(R.string.rec_active_label)
+            "starting" -> getString(R.string.rec_pending)
+            "error" -> getString(R.string.rec_error_label)
+            else -> ""
+        }
         answerBtn.visibility = if (st == Call.STATE_RINGING) View.VISIBLE else View.GONE
         stateTv.text = when (st) {
             Call.STATE_RINGING -> getString(R.string.call_incoming)
@@ -195,6 +272,7 @@ class InCallActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         h.removeCallbacks(tick)
+        policyExecutor.shutdownNow()
         EsmairoInCallService.onCallChanged = null
         super.onDestroy()
     }

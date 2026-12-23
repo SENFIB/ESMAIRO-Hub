@@ -3,4 +3,50 @@
     <string name="call_answer">رد</string><string name="call_end">إنهاء</string><string name="call_unknown">غير معروف</string>
     <string name="call_incoming">مكالمة واردة…</string><string name="call_calling">جارٍ الاتصال…</string><string name="call_active">المكالمة نشطة</string>
     <string name="call_holding">قيد الانتظار</string><string name="call_ended">انتهت المكالمة</string>
+    <string name="rec_channel">تسجيل المكالمة التجريبي</string>
+    <string name="rec_notification_title">التسجيل عبر الميكروفون</string>
+    <string name="rec_notification_body">تجريبي: قد لا يسجل صوت الطرف الآخر. اضغط للعودة.</string>
+    <string name="rec_stop">إيقاف</string>
+    <string name="rec_failed">فشل التسجيل أو حظره أندرويد.</string>
+    <string name="rec_settings_title">تسجيل المكالمات</string>
+    <string name="rec_disclaimer">تسجيل تجريبي عبر الميكروفون فقط. قد يمنع الجهاز الصوت أو يسجل طرفاً واحداً أو صمتاً. اتبع القانون وأبلغ جميع المشاركين.</string>
+    <string name="rec_consent_title">تفعيل التسجيل التجريبي؟</string>
+    <string name="rec_consent_body">يستخدم التسجيل الميكروفون وقد يسجل طرفاً واحداً أو صمتاً، ويظهر إشعار النظام. احصل على موافقة المشاركين المطلوبة. هل تريد المتابعة؟</string>
+    <string name="rec_accept">فهمت</string>
+    <string name="rec_permission_failed">لم تُمنح الأذونات المطلوبة؛ لم يتغير وضع التسجيل.</string>
+    <string name="rec_contact_failed">تعذرت قراءة رقم جهة الاتصال.</string>
+    <string name="rec_mode_off">إيقاف</string>
+    <string name="rec_mode_manual">يدوي فقط</string>
+    <string name="rec_mode_all">كل المكالمات</string>
+    <string name="rec_mode_unknown">الأرقام المجهولة فقط</string>
+    <string name="rec_mode_selected">الأرقام المحددة فقط</string>
+    <string name="rec_mode_unknown_selected">المجهولة والمحددة</string>
+    <string name="rec_mode_title">وضع التسجيل</string>
+    <string name="rec_mode_label">الوضع: %1$s</string>
+    <string name="rec_auto_limit">يبدأ التسجيل التلقائي فقط عند ظهور شاشة المكالمة ونشاط المكالمة ومنح الأذونات. لا يُضمن تسجيل الطرفين.</string>
+    <string name="rec_contacts_title">جهات الاتصال المحددة</string>
+    <string name="rec_add_contact">إضافة رقم جهة اتصال</string>
+    <string name="rec_no_contacts">لم تحدد أرقام بعد.</string>
+    <string name="rec_remove_contact">إزالة %1$s من القائمة؟</string>
+    <string name="rec_remove">إزالة</string>
+    <string name="rec_files_title">التسجيلات</string>
+    <string name="rec_files_info">الملفات خاصة على هذا الجهاز؛ استمع للتحقق من الصوت. قد تحتوي على صمت.</string>
+    <string name="rec_no_files">لا توجد تسجيلات بعد.</string>
+    <string name="rec_play">تشغيل</string>
+    <string name="rec_playing">تشغيل التسجيل</string>
+    <string name="rec_delete_confirm">حذف التسجيل نهائياً؟</string>
+    <string name="rec_stop_playback">إيقاف التشغيل</string>
+    <string name="rec_close">إغلاق</string>
+    <string name="rec_record">تسجيل</string>
+    <string name="rec_recording">إيقاف</string>
+    <string name="rec_starting">جارٍ البدء</string>
+    <string name="rec_not_active">لا يبدأ التسجيل إلا أثناء مكالمة نشطة.</string>
+    <string name="rec_enable_first">التسجيل متوقف؛ فعّل الوضع اليدوي في الإعدادات.</string>
+    <string name="rec_call_warning">يستخدم التسجيل الميكروفون وقد يسجل صمتاً أو طرفاً واحداً. أبلغ المشاركين واتبع القانون.</string>
+    <string name="rec_pending">جارٍ بدء تسجيل الميكروفون…</string>
+    <string name="rec_active_label">تسجيل الميكروفون نشط؛ الصوت غير مضمون</string>
+    <string name="rec_error_label">فشل التسجيل أو حظره أندرويد</string>
+    <string name="rec_manual_permission">يلزم إذن الميكروفون للتسجيل.</string>
+    <string name="rec_settings_button">إعدادات تسجيل المكالمات</string>
+    <string name="rec_stop_confirm">هل تريد إيقاف التسجيل؟</string>
 </resources>

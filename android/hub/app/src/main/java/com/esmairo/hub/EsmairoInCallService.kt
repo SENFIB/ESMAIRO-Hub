@@ -19,7 +19,10 @@ class EsmairoInCallService : InCallService() {
         override fun onStateChanged(call: Call, state: Int) {
             onCallChanged?.invoke(call)
             if (state == Call.STATE_DISCONNECTED) {
-                if (currentCall == call) currentCall = null
+                if (currentCall == call) {
+                    stopService(Intent(this@EsmairoInCallService, CallRecordingService::class.java))
+                    currentCall = null
+                }
                 onCallChanged?.invoke(null)
             }
         }
@@ -31,6 +34,7 @@ class EsmairoInCallService : InCallService() {
     }
 
     override fun onDestroy() {
+        stopService(Intent(this, CallRecordingService::class.java))
         if (instance == this) instance = null
         super.onDestroy()
     }
@@ -52,6 +56,7 @@ class EsmairoInCallService : InCallService() {
         super.onCallRemoved(call)
         call.unregisterCallback(callCallback)
         if (currentCall == call) {
+            stopService(Intent(this, CallRecordingService::class.java))
             currentCall = null
             onCallChanged?.invoke(null)
         }

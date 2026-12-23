@@ -301,6 +301,7 @@
           h('div',{class:'cm-hero-actions'}, shortcutButton(h,toast,lang,'esphone'), isAndroid() && window.api.setDefaultDialer ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, perms.isDefaultDialer ? tr(lang, 'is_def_dialer') : tr(lang, 'set_def_dialer')) : null)
         ),
         h('div', { class: 'cm-tabs' },
+          isAndroid() && window.api && typeof window.api.openCallRecordingSettings === 'function' ? h('button', {class:'cm-tab cm-record-settings', type:'button', onclick:()=>window.api.openCallRecordingSettings()}, lang === 'fa' ? '◉ ضبط مکالمه' : lang === 'ar' ? '◉ تسجيل المكالمات' : '◉ Call recording') : null,
           [['dial', tr(lang, 'tab_dial')], ['calls', `${tr(lang, 'tab_calls')} (${calls.length})`], ['contacts', `${tr(lang, 'tab_contacts')} (${contacts.length})`], ['backups', tr(lang, 'tab_backups')]].map(([id, lbl]) =>
             h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), onclick: () => { subTab = id; draw(); } }, lbl)
           )

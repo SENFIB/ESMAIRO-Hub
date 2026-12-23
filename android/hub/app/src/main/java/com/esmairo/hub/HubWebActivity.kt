@@ -2504,6 +2504,7 @@ class HubWebActivity : AppCompatActivity() {
     takeCommsIntent: () => okP(parse(B.takeCommsIntentJson(), null)),
     takeShortcutTab: () => okP(String(B.takeShortcutTab() || '')),
     pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
+    openCallRecordingSettings: () => { try { B.openCallRecordingSettings(); } catch {} return okP(true); },
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
     setDefaultSms: () => {
@@ -3149,6 +3150,11 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun takeShortcutTab(): String = this@HubWebActivity.takeShortcutTab()
+
+        @JavascriptInterface
+        fun openCallRecordingSettings() {
+            runOnUiThread { try { startActivity(Intent(this@HubWebActivity, CallRecordingSettingsActivity::class.java)) } catch (_: Exception) { } }
+        }
 
         @JavascriptInterface
         fun pinCommsShortcut(tool: String, lang: String): String {
