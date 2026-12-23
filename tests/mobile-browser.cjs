@@ -78,21 +78,22 @@ const path = require('node:path');
      return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
-   const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
-   if (grid.length !== 8 || grid.some(r=>Math.abs(r.width-grid[0].width)>1 || Math.abs(r.height-grid[0].height)>1) || grid.slice(0,4).some(r=>Math.abs(r.top-grid[0].top)>1) || grid[4].top <= grid[0].top) throw Error('four equal home slots required at '+width+'px: '+JSON.stringify(grid));
-   if (new Set(grid.slice(0,4).map(r=>Math.round(r.left))).size !== 4) throw Error('first row slots overlap at '+width+'px');
+   const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {search:el.classList.contains('slot-search'),left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
+   const tiles=grid.filter(r=>!r.search), search=grid.find(r=>r.search);
+   if (grid.length !== 8 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
+   if (search.width < tiles[0].width*3 || search.left < -1 || search.right > width+1) throw Error('search is too small or overflows at '+width+'px: '+JSON.stringify(search));
 
  }
  await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
- if (await shell.locator('.home-slot.empty').count() !== 8 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
+ if (await shell.locator('.home-slot.empty').count() !== 7 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
  await shell.evaluate(() => window.licenseCallback({licensed:true}));
  if (await shell.locator('[data-slot="1"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="0"] [data-widget=calendar]').count() !== 1) throw Error('premium default order');
- await shell.locator('[data-slot="1"] .home-tile-main').click();
- if (await shell.locator('.home-widget-dialog .dashboard-search input').count() !== 1) throw Error('search tile did not open');
- await shell.locator('.home-widget-close').click();
+ if (await shell.locator('[data-slot="1"] .dashboard-search input').count() !== 1) throw Error('search must be directly usable');
+ await shell.locator('[data-slot="1"] .dashboard-search input').fill('browser test');
+ if (await shell.locator('.home-widget-dialog').count()) throw Error('search opened a dialog');
  // Moving search must leave a widget on both sides and keep all cards equal.
  await shell.locator('.home-layout-toggle').click();
- await shell.locator('[data-slot="1"] .home-tile-main').click();
+ await shell.locator('[data-slot="1"] .home-search-edit').click();
  await shell.locator('.home-slot-move').selectOption('2');
  if (await shell.locator('[data-slot="2"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="1"] [data-widget]').count() !== 1 || await shell.locator('[data-slot="3"] [data-widget]').count() !== 1) throw Error('cannot place widgets on both sides of search');
  await shell.locator('.home-layout-toggle').click();

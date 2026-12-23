@@ -79,9 +79,12 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.ok(w.document.querySelector('[data-slot="1"] [data-widget="search"]'));
     assert.ok(w.document.querySelector('[data-slot="2"] [data-widget="pray"]'));
     assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="weather"]'));
-    w.document.querySelector('[data-slot="1"] .home-tile-main').click();
-    assert.ok(w.document.querySelector('.home-widget-dialog .dashboard-search input'));
-    w.document.querySelector('.home-widget-close').click();
+    const homeSearch = w.document.querySelector('[data-slot="1"] .dashboard-search input');
+    assert.ok(homeSearch, 'search is directly usable on the home screen');
+    homeSearch.value = 'example.com';
+    homeSearch.form.dispatchEvent(new w.Event('submit', {bubbles:true, cancelable:true}));
+    assert.ok(w.__workspaceTest.BR.tabs.some(tab => tab.url === 'https://example.com'));
+    w.__esmairoGoHome();
     w.document.querySelector('[data-slot="0"] .home-tile-main').click();
     for (const value of ['gregory','hijri','persian']) {
       const select = w.document.querySelector('.home-widget-dialog .mini-calendar select'); select.value = value;
@@ -94,10 +97,10 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     const move = w.document.querySelector('.home-widget-dialog .home-slot-move'); move.value = '3'; move.dispatchEvent(new w.Event('change', {bubbles:true}));
     assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'));
     // Move search to the second row, leaving a full row above it, then move it back.
-    w.document.querySelector('[data-slot="1"] .home-tile-main').click();
+    w.document.querySelector('[data-slot="1"] .home-search-edit').click();
     let searchMove = w.document.querySelector('.home-slot-move'); searchMove.value = '5'; searchMove.dispatchEvent(new w.Event('change', {bubbles:true}));
     assert.ok(w.document.querySelector('[data-slot="5"] [data-widget="search"]'));
-    w.document.querySelector('[data-slot="5"] .home-tile-main').click();
+    w.document.querySelector('[data-slot="5"] .home-search-edit').click();
     searchMove = w.document.querySelector('.home-slot-move'); searchMove.value = '1'; searchMove.dispatchEvent(new w.Event('change', {bubbles:true}));
     w.document.querySelector('[data-slot="4"] .home-empty-tile').click();
     const add = w.document.querySelector('.home-widget-dialog .home-slot-add'); add.value = 'notes'; add.dispatchEvent(new w.Event('change', {bubbles:true}));
@@ -106,8 +109,9 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.match(w.document.querySelector('.home-widget-dialog').textContent, /My real note/);
     w.document.querySelector('.home-widget-close').click();
     licenseChanged({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1});
-    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 8);
+    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 7);
     assert.equal(w.document.querySelectorAll('.home-slot .home-tile, .home-slot select').length, 0);
+    assert.ok(w.document.querySelector('.slot-search .dashboard-search input'), 'search remains available without premium');
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
     licenseChanged({licensed:true});
     assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'), 'premium layout is restored after reactivation');

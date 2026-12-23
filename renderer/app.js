@@ -1286,12 +1286,17 @@ function homePanels() {
     D.homeLayout.fourTileMigrated = true; save();
   }
   const slots = D.homeLayout.slots;
+  // Search is a primary action, not a removable premium widget. Preserve all
+  // saved positions and restore it only in an unused slot if it was removed.
+  if (!slots.includes('search')) { const empty = slots.indexOf(null); if (empty >= 0) { slots[empty] = 'search'; save(); } }
   const swap = (from, to) => { if (from === to || from < 0 || from >= slots.length || to < 0 || to >= slots.length) return; [slots[from], slots[to]] = [slots[to], slots[from]]; update(); };
   const search = () => {
-    const input = h('input', { type:'search', placeholder:L('Search the web or enter an address', 'جستجو در وب یا وارد کردن نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label':t('search') });
-    const go = () => { const url = toUrl(input.value); if (url) openWeb(url); };
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    return h('div', { class:'dashboard-search' }, uiEl('browser'), input, h('button', { onclick:go, 'aria-label':t('search') }, '⌕'));
+    const input = h('input', { type:'search', dir:'auto', autocomplete:'off', placeholder:L('Search the web or enter an address', 'جست‌وجو در وب یا ورود نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label':t('search') });
+    const go = e => { e.preventDefault(); const url = toUrl(input.value); if (url) openWeb(url); };
+    return h('form', { class:'dashboard-search', role:'search', onsubmit:go },
+      h('span', {class:'dashboard-search-icon','aria-hidden':'true',html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>'}),
+      input, h('button', {type:'submit', class:'dashboard-search-submit', 'aria-label':t('search')}, h('span',{'aria-hidden':'true'},'↗')));
+
   };
   const listWidget = key => {
     let items = []; try { const raw = JSON.parse(localStorage.getItem('eh_tool_' + (key === 'todo' ? 'todos' : 'notes')) || '[]'); if (Array.isArray(raw)) items = raw; } catch {}
@@ -1342,13 +1347,18 @@ function homePanels() {
     if (key === 'pray') return D.pray && D.pray.name ? D.pray.name : L('Set up','تنظیم','إعداد');
     return L('Open','باز کردن','فتح');
   };
-  const openSlot = (i, edit) => { homeExpanded = {i, edit}; render(); if (!edit && slots[i] === 'search') requestAnimationFrame(() => { if (homeExpanded && homeExpanded.i === i && !homeExpanded.edit) document.querySelector('.home-widget-dialog .dashboard-search input')?.focus(); }); };
+  const openSlot = (i, edit) => { homeExpanded = {i, edit}; render(); };
   const slotView = i => {
-    const key = premium ? slots[i] : null;
+    const key = premium ? slots[i] : (i === 1 ? 'search' : null);
     const slot = h('div', { class:'home-slot' + (key ? ' filled slot-' + key : ' empty'), 'data-slot':String(i),
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
       ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from)) swap(from, i); } });
-    if (!premium) { slot.setAttribute('aria-hidden','true'); return slot; }
+    if (!premium && !key) { slot.setAttribute('aria-hidden','true'); return slot; }
+    if (key === 'search') {
+      const panel = h('section',{class:'home-search-area','data-widget':'search'}, search());
+      if (premium && homeLayoutEditing) panel.append(h('button',{type:'button', class:'home-search-edit', draggable:'true', 'aria-label':L('Move search','جابجایی جست‌وجو','نقل البحث'), onclick:()=>openSlot(i,true), ondragstart:e=>{e.dataTransfer.setData('text/esmairo-slot',String(i));e.dataTransfer.effectAllowed='move';}}, '⋮⋮'));
+      slot.append(panel); return slot;
+    }
     if (!key) {
       slot.append(h('button', {class:'home-empty-tile', 'aria-label':L('Add widget in position ','افزودن ابزار در جایگاه ','إضافة أداة في الموضع ')+(i+1), onclick:()=>openSlot(i,true)}, h('span',{},'＋')));
       return slot;
@@ -1367,7 +1377,7 @@ function homePanels() {
     if (homeExpanded.edit) {
       if (key) {
         const move = h('select', { class:'home-slot-move', 'aria-label':L('Move widget','جابجایی ابزار','نقل الأداة'), onchange:e => { const to=Number(e.target.value); homeExpanded=null; swap(i,to); } }, Array.from({length:slots.length}, (_,j)=>h('option',{value:String(j),selected:i===j}, L('Position ','جایگاه ','الموضع ')+(j+1))));
-        body = h('div',{class:'home-widget-edit'}, h('label',{},L('Move to position','انتقال به جایگاه','نقل إلى الموضع'),move), h('button',{class:'home-panel-remove',onclick:()=>{slots[i]=null;homeExpanded=null;update();}},L('Remove widget','حذف ابزار','إزالة الأداة')));
+        body = h('div',{class:'home-widget-edit'}, h('label',{},L('Move to position','انتقال به جایگاه','نقل إلى الموضع'),move), key === 'search' ? null : h('button',{class:'home-panel-remove',onclick:()=>{slots[i]=null;homeExpanded=null;update();}},L('Remove widget','حذف ابزار','إزالة الأداة')));
       } else {
         const options = all.filter(k => !slots.includes(k));
         const select = h('select', {class:'home-slot-add', 'aria-label':L('Add widget','افزودن ابزار','إضافة أداة'), onchange:e=>{if(options.includes(e.target.value)){slots[i]=e.target.value;homeExpanded=null;update();}}}, h('option',{value:'',selected:true},L('Choose a widget','انتخاب ابزار','اختر أداة')), options.map(k=>h('option',{value:k},labels[k])));

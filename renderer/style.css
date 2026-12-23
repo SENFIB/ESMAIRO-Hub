@@ -1524,3 +1524,18 @@ html.is-android .home-empty-tile{background:color-mix(in srgb,var(--pn) 22%,tran
 .language-code{display:grid;place-items:center;flex:none;width:34px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--ac) 13%,var(--pn));color:var(--ac);font-size:11px;font-weight:800}
 .language-name{flex:1;font-size:14px;font-weight:650}.language-check{color:var(--ac);font-weight:800}
 html.is-android .language-choice.on{background:color-mix(in srgb,var(--ac) 12%,var(--pn));border-color:var(--ac)}
+
+/* A real, always available browser search: the other tools remain compact tiles. */
+.dashboard-stage .home-widget-grid.two-columns .home-slot.slot-search{grid-column:span 2;display:flex;align-items:center}
+.home-search-area{display:flex;align-items:center;gap:6px;width:100%;min-width:0}
+.home-v2 .home-search-area .dashboard-search{display:flex;align-items:center;gap:10px;width:100%;min-width:0;margin:0;padding:6px 7px 6px 16px;border:1px solid rgba(100,130,160,.25);border-radius:999px;background:#f8fbff;color:#52677d;box-shadow:0 8px 24px #05182924;transition:border-color .18s,box-shadow .18s}
+.home-v2 .home-search-area .dashboard-search:focus-within{border-color:#73a9ff;box-shadow:0 0 0 3px #4d91f53d,0 8px 24px #05182924}
+.dashboard-search-icon{display:flex;flex:none;width:20px;height:20px}.dashboard-search-icon svg{width:100%;height:100%}
+.home-v2 .home-search-area .dashboard-search input{flex:1;min-width:0;padding:9px 0;border:0;outline:0;background:transparent;box-shadow:none;color:#172b3b;font-size:14px}
+.home-v2 .home-search-area .dashboard-search input::placeholder{color:#64778b;opacity:1}
+.home-v2 .home-search-area .dashboard-search .dashboard-search-submit{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#e8f0fa;color:#315a84;font-size:19px;box-shadow:none}
+.home-v2 .home-search-area .dashboard-search .dashboard-search-submit:hover{background:#d6e6f8;transform:none}
+.home-search-edit{flex:none;width:36px;height:36px;padding:0;border-radius:10px;cursor:grab}
+@media(max-width:600px){.dashboard-stage .home-widget-grid.two-columns .home-slot.slot-search{grid-column:1 / -1;height:70px}.home-v2 .home-search-area .dashboard-search{padding-inline-start:14px}.home-v2 .home-search-area .dashboard-search input{font-size:14px}}
+/* Fill gaps around the wider search without changing the equal tool-card size. */
+.dashboard-stage .home-widget-grid.two-columns{grid-auto-flow:row dense}
