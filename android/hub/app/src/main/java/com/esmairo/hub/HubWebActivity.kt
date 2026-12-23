@@ -13,6 +13,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -2461,6 +2464,7 @@ class HubWebActivity : AppCompatActivity() {
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
+    pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
     setDefaultSms: () => { try { B.setDefaultSms(); } catch {} return okP(true); },
@@ -3094,6 +3098,33 @@ class HubWebActivity : AppCompatActivity() {
             }
             val ok = doSendSms(clean, body, subId)
             return JSONObject().put("ok", ok).put("error", if (ok) "" else "send_failed").toString()
+        }
+
+        @JavascriptInterface
+        fun pinCommsShortcut(tool: String, lang: String): String {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || tool !in listOf("esphone", "essms"))
+                return JSONObject().put("ok", false).put("error", "unsupported").toString()
+            return try {
+                val manager = getSystemService(ShortcutManager::class.java)
+                if (manager == null || !manager.isRequestPinShortcutSupported)
+                    JSONObject().put("ok", false).put("error", "unsupported").toString()
+                else {
+                    val name = when (lang) {
+                        "fa" -> if (tool == "esphone") "تلفن ESMAIRO" else "پیامک ESMAIRO"
+                        "ar" -> if (tool == "esphone") "هاتف ESMAIRO" else "رسائل ESMAIRO"
+                        else -> if (tool == "esphone") "ESMAIRO Phone" else "ESMAIRO Messages"
+                    }
+                    val icon = if (tool == "esphone") R.drawable.ic_shortcut_phone else R.drawable.ic_shortcut_sms
+                    val launch = Intent(this@HubWebActivity, HubWebActivity::class.java).apply {
+                        action = "com.esmairo.hub.OPEN_" + tool.uppercase()
+                        putExtra(EXTRA_TAB, tool)
+                    }
+                    val shortcut = ShortcutInfo.Builder(this@HubWebActivity, "comms_" + tool)
+                        .setShortLabel(name).setIcon(Icon.createWithResource(this@HubWebActivity, icon))
+                        .setIntent(launch).build()
+                    JSONObject().put("ok", manager.requestPinShortcut(shortcut, null)).toString()
+                }
+            } catch (_: Exception) { JSONObject().put("ok", false).put("error", "failed").toString() }
         }
 
         @JavascriptInterface

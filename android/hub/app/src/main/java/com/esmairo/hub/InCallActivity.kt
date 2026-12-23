@@ -30,6 +30,7 @@ class InCallActivity : AppCompatActivity() {
     private val h = Handler(Looper.getMainLooper())
     private var muted = false
     private var speaker = false
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -53,18 +54,18 @@ class InCallActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = bg
-            setPadding(48, 120, 48, 90)
+            setPadding(dp(20), dp(40), dp(20), dp(28))
         }
 
         val avatar = TextView(this).apply {
-            text = "📞"
+            text = "☎"
             textSize = 44f
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#2563eb"))
             }
-            layoutParams = LinearLayout.LayoutParams(220, 220).apply { bottomMargin = 36 }
+            layoutParams = LinearLayout.LayoutParams(dp(88), dp(88)).apply { bottomMargin = dp(20) }
         }
 
         nameTv = TextView(this).apply {
@@ -76,11 +77,11 @@ class InCallActivity : AppCompatActivity() {
         }
 
         stateTv = TextView(this).apply {
-            text = "Connecting…"
+            text = getString(R.string.call_connecting)
             setTextColor(Color.parseColor("#93c5fd"))
             textSize = 15f
             gravity = Gravity.CENTER
-            setPadding(0, 14, 0, 0)
+            setPadding(0, dp(8), 0, 0)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
@@ -88,7 +89,7 @@ class InCallActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
         }
 
-        fun roundBtn(label: String, colorHex: String, sizePx: Int = 180, onClick: () -> Unit): TextView {
+        fun roundBtn(label: String, colorHex: String, sizePx: Int = 64, onClick: () -> Unit): TextView {
             return TextView(this).apply {
                 text = label
                 setTextColor(Color.WHITE)
@@ -98,9 +99,9 @@ class InCallActivity : AppCompatActivity() {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor(colorHex))
                 }
-                layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
-                    marginStart = 20
-                    marginEnd = 20
+                layoutParams = LinearLayout.LayoutParams(dp(sizePx), dp(sizePx)).apply {
+                    marginStart = dp(8)
+                    marginEnd = dp(8)
                 }
                 setOnClickListener { onClick() }
             }
@@ -109,9 +110,9 @@ class InCallActivity : AppCompatActivity() {
         val utilRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 48)
+            setPadding(0, 0, 0, dp(24))
         }
-        muteBtn = roundBtn("Mute", "#1e293b", 170) {
+        muteBtn = roundBtn(getString(R.string.call_mute), "#1e293b", 64) {
             muted = !muted
             try { EsmairoInCallService.instance?.setMuted(muted) } catch (_: Exception) { }
             muteBtn.background = GradientDrawable().apply {
@@ -119,7 +120,7 @@ class InCallActivity : AppCompatActivity() {
                 setColor(Color.parseColor(if (muted) "#2563eb" else "#1e293b"))
             }
         }
-        spkBtn = roundBtn("Speaker", "#1e293b", 170) {
+        spkBtn = roundBtn(getString(R.string.call_speaker), "#1e293b", 64) {
             speaker = !speaker
             val route = if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE
             try { EsmairoInCallService.instance?.setAudioRoute(route) } catch (_: Exception) { }
@@ -135,10 +136,10 @@ class InCallActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        answerBtn = roundBtn("Answer", "#10b981", 190) {
+        answerBtn = roundBtn(getString(R.string.call_answer), "#10b981", 72) {
             try { EsmairoInCallService.currentCall?.answer(VideoProfile.STATE_AUDIO_ONLY) } catch (_: Exception) { }
         }
-        hangBtn = roundBtn("End", "#ef4444", 190) {
+        hangBtn = roundBtn(getString(R.string.call_end), "#ef4444", 72) {
             val c = EsmairoInCallService.currentCall
             try {
                 if (c?.state == Call.STATE_RINGING) c.reject(false, null) else c?.disconnect()
@@ -171,23 +172,23 @@ class InCallActivity : AppCompatActivity() {
             finish()
             return
         }
-        val num = c.details?.handle?.schemeSpecificPart ?: "Unknown"
+        val num = c.details?.handle?.schemeSpecificPart ?: getString(R.string.call_unknown)
         val disp = c.details?.callerDisplayName?.takeIf { it.isNotBlank() } ?: num
         nameTv.text = disp
         val st = c.state
         answerBtn.visibility = if (st == Call.STATE_RINGING) View.VISIBLE else View.GONE
         stateTv.text = when (st) {
-            Call.STATE_RINGING -> "Incoming call…"
-            Call.STATE_DIALING, Call.STATE_CONNECTING -> "Calling…"
+            Call.STATE_RINGING -> getString(R.string.call_incoming)
+            Call.STATE_DIALING, Call.STATE_CONNECTING -> getString(R.string.call_calling)
             Call.STATE_ACTIVE -> {
                 val connMs = c.details?.connectTimeMillis ?: 0L
                 if (connMs > 0L) {
                     val sec = ((System.currentTimeMillis() - connMs) / 1000L).coerceAtLeast(0L)
                     String.format("%02d:%02d", sec / 60, sec % 60)
-                } else "Active"
+                } else getString(R.string.call_active)
             }
-            Call.STATE_HOLDING -> "On hold"
-            Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> "Ended"
+            Call.STATE_HOLDING -> getString(R.string.call_holding)
+            Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> getString(R.string.call_ended)
             else -> ""
         }
     }

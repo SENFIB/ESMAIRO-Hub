@@ -1,0 +1,6 @@
+<resources>
+    <string name="call_connecting">جارٍ الاتصال…</string><string name="call_mute">كتم</string><string name="call_speaker">مكبر الصوت</string>
+    <string name="call_answer">رد</string><string name="call_end">إنهاء</string><string name="call_unknown">غير معروف</string>
+    <string name="call_incoming">مكالمة واردة…</string><string name="call_calling">جارٍ الاتصال…</string><string name="call_active">المكالمة نشطة</string>
+    <string name="call_holding">قيد الانتظار</string><string name="call_ended">انتهت المكالمة</string>
+</resources>

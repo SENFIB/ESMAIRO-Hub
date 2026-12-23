@@ -308,3 +308,22 @@ test('SMS spam manager schedules only selected messages, manages sender rules an
     assert.equal(panel(), null);
   } finally { x.close(); }
 });
+
+test('phone and SMS shortcuts ask the Android launcher without changing default roles', async () => {
+  const x = setup();
+  const requested = [], toasts = [];
+  x.w.api.pinCommsShortcut = async (tool, lang) => { requested.push([tool, lang]); return {ok:true}; };
+  const ctx = {...x.ctx, toast: message => toasts.push(message)};
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(ctx)); await tick(); await tick();
+    clickText(x.main, '＋Add to Home'); await tick();
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
+    clickText(x.main, '＋Add to Home'); await tick();
+    assert.deepEqual(requested, [['esphone','en'],['essms','en']]);
+    assert.equal(toasts.length, 2);
+    assert.ok(toasts.every(s => s.includes('Confirm in your launcher')));
+    x.w.api.pinCommsShortcut = async () => ({ok:false,error:'unsupported'});
+    x.main.querySelector('.cm-shortcut-btn').click(); await tick();
+    assert.match(toasts.at(-1), /does not support/);
+  } finally { x.close(); }
+});

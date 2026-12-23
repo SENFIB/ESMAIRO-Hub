@@ -247,6 +247,18 @@
     return h('div', { class: 'cm-chips' }, chips);
   }
 
+  // Android's launcher decides whether to show a confirmation and whether to pin.
+  function shortcutButton(h, toast, lang, tool) {
+    if (!isAndroid() || !window.api || typeof window.api.pinCommsShortcut !== 'function') return null;
+    const L = (en, fa, ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+    return h('button', {class:'cm-shortcut-btn', type:'button', onclick:async () => {
+      try {
+        const result = await window.api.pinCommsShortcut(tool, lang);
+        toast(result && result.ok ? L('Confirm in your launcher to add the shortcut.', 'برای افزودن میان‌بر، درخواست لانچر را تأیید کنید.', 'أكد الطلب في الشاشة الرئيسية لإضافة الاختصار.') : L('Your launcher does not support adding this shortcut.', 'افزودن میان‌بر توسط لانچر پشتیبانی نشد.', 'لا تدعم الشاشة الرئيسية إضافة هذا الاختصار.'));
+      } catch { toast(L('Could not request a shortcut.', 'درخواست میان‌بر انجام نشد.', 'تعذر طلب الاختصار.')); }
+    }}, h('span',{'aria-hidden':'true'},'＋'), L('Add to Home','افزودن به صفحه اصلی','إضافة إلى الرئيسية'));
+  }
+
   // ===================== 1) ESMAIRO PHONE =====================
   function renderPhone(ctx) {
     const { h, toast, lang } = ctx;
@@ -285,7 +297,7 @@
         h('div', { class: 'cm-hero-t' },
           h('span',{class:'cm-hero-mark','aria-hidden':'true'},'☎'),
           h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'ph_title')),h('p', {}, tr(lang, 'ph_sub'))),
-          isAndroid() && window.api.setDefaultDialer ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, perms.isDefaultDialer ? tr(lang, 'is_def_dialer') : tr(lang, 'set_def_dialer')) : null
+          h('div',{class:'cm-hero-actions'}, shortcutButton(h,toast,lang,'esphone'), isAndroid() && window.api.setDefaultDialer ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, perms.isDefaultDialer ? tr(lang, 'is_def_dialer') : tr(lang, 'set_def_dialer')) : null)
         ),
         h('div', { class: 'cm-tabs' },
           [['dial', tr(lang, 'tab_dial')], ['calls', `${tr(lang, 'tab_calls')} (${calls.length})`], ['contacts', `${tr(lang, 'tab_contacts')} (${contacts.length})`], ['backups', tr(lang, 'tab_backups')]].map(([id, lbl]) =>
@@ -638,7 +650,7 @@
         h('div', { class: 'cm-hero-t' },
           h('span',{class:'cm-hero-mark','aria-hidden':'true'},'✉'),
           h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'sms_title')),h('p', {}, tr(lang, 'sms_sub'))),
-          isAndroid() && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, perms.isDefaultSms ? tr(lang, 'is_def_sms') : tr(lang, 'set_def_sms')) : null
+          h('div',{class:'cm-hero-actions'}, shortcutButton(h,toast,lang,'essms'), isAndroid() && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, perms.isDefaultSms ? tr(lang, 'is_def_sms') : tr(lang, 'set_def_sms')) : null)
         ),
         h('div', { class: 'cm-tabs' },
           isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-tab cm-spam-shortcut',onclick:()=>spamManager()},'◷ '+spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
