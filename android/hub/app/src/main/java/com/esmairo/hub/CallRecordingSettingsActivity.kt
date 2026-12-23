@@ -51,7 +51,9 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
     }
     private fun selectMode(mode: String) {
         if (mode in setOf(CallRecordingPolicy.OFF, CallRecordingPolicy.MANUAL)) {
-            CallRecordingPolicy.setMode(this, mode); draw(); return
+            CallRecordingPolicy.setMode(this, mode)
+            if (mode == CallRecordingPolicy.OFF) stopService(Intent(this, CallRecordingService::class.java))
+            draw(); return
         }
         AlertDialog.Builder(this).setTitle(R.string.rec_consent_title).setMessage(R.string.rec_consent_body)
             .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.rec_accept) { _, _ ->
