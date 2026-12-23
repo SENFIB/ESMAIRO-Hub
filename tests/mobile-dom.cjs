@@ -344,3 +344,13 @@ test('external call and SMS requests only prefill fields, never send automatical
     assert.equal(x.w.__esmairoCommsDraft, null); assert.equal(sends, 0);
   } finally { x.close(); }
 });
+
+test('default SMS role warns when MMS receiving is unavailable', async () => {
+  const x=setup();
+  try {
+    const perms=x.w.api.phonePermStatus;
+    x.w.api.phonePermStatus=async()=>({...await perms(),isDefaultSms:true});
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    assert.match(x.main.querySelector('.cm-mms-warning').textContent, /does not yet receive MMS/);
+  } finally { x.close(); }
+});

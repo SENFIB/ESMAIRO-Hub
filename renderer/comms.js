@@ -669,6 +669,7 @@
         h('button', { class: 'cm-sim-pill' + (smsFilter === -2 ? ' on' : ''), onclick: () => { smsFilter = -2; draw(); } }, tr(lang, 'sim_all')),
         ...sims.map((s, si) => h('button', { class: 'cm-sim-pill' + (si > 0 ? ' s2' : '') + (smsFilter === s.subId ? ' on' : ''), onclick: () => { smsFilter = s.subId; draw(); } }, s.label))
       ) : null;
+      const mmsWarning = isAndroid() && perms.isDefaultSms ? h('div', {class:'cm-perm cm-mms-warning', role:'alert'}, lang === 'fa' ? 'هشدار: این برنامه هنوز پیام چندرسانه‌ای (MMS) را دریافت نمی‌کند. برای جلوگیری از دست‌رفتن MMS، برنامه پیامک پشتیبانی‌شده را در تنظیمات اندروید پیش‌فرض کنید.' : lang === 'ar' ? 'تنبيه: هذا التطبيق لا يستقبل رسائل MMS بعد. لتجنب فقدانها، اختر تطبيق رسائل يدعم MMS كتطبيق افتراضي في إعدادات أندرويد.' : 'Warning: this app does not yet receive MMS. To avoid missing MMS, choose an MMS-capable default messaging app in Android settings.') : null;
       const defSmsBanner = pendingDel ? h('div', { class: 'cm-del-bar' },
         h('span', {}, '⚠️ ' + tr(lang, 'need_def_sms')),
         h('div', { class: 'acts' },
@@ -830,7 +831,7 @@
         const next = body && body.querySelector('.cm-list');
         if (current && next) { current.replaceWith(next); return; }
       }
-      root.replaceChildren(...[hero, simStrip, deskNote, permBanner, defSmsBanner, body].filter(Boolean));
+      root.replaceChildren(...[hero, simStrip, deskNote, permBanner, mmsWarning, defSmsBanner, body].filter(Boolean));
     };
 
     draw();
