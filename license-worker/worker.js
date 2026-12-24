@@ -2019,7 +2019,7 @@ async function handleOrderFa(request, env, cors) {
 
   const amountToman = settings.pricesToman[String(months)];
   const fromAddr = (env.RESEND_FROM && String(env.RESEND_FROM).trim()) || "ESMAIRO Hub <onboarding@resend.dev>";
-  const subject = `خرید اشتراک برنامه ESMAIRO Hub - ${months} ماهه`;
+  const subject = 'خرید برنامه اسمایرو هاب';
   const userNote = cleanMultilineText(body.note, 400);
   const textBody = [
     "درخواست جدید خرید لایسنس پرو ESMAIRO Hub",

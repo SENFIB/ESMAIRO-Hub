@@ -594,7 +594,8 @@ describe('ESMAIRO Hub License Worker v2', () => {
       assert.ok(!JSON.stringify(fa1.json).includes('private-admin@example.com'));
       assert.equal(sentPayloads.length, 1);
       assert.deepEqual(sentPayloads[0].to, ['private-admin@example.com']);
-      assert.ok(sentPayloads[0].subject.includes('3 ماهه'));
+      assert.equal(sentPayloads[0].subject, 'خرید برنامه اسمایرو هاب');
+      assert.equal(fa1.json.subject, sentPayloads[0].subject);
 
       // 2) Second FA email within 24h is blocked (429)
       const fa2 = await call(testEnv, '/order/fa', {

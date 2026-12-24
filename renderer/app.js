@@ -874,7 +874,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
   const monthLabel = m => m === 1 ? t('buy_month_1') : t('buy_months').replace('{m}', locDigits(m));
   const fmtToman = v => Number(v || 0).toLocaleString('fa-IR') + ' ' + t('buy_toman');
   const fmtUsdt = v => locDigits(Number(v || 0).toFixed(Number(v) % 1 ? 2 : 0)) + ' USDT';
-  const faSubject = m => `خرید اشتراک برنامه ESMAIRO Hub - ${locDigits(m)} ماهه`;
+  const faSubject = () => 'خرید برنامه اسمایرو هاب';
   const faMsg = m => `سلام،\nدرخواست خرید اشتراک پرو ESMAIRO Hub به مدت ${locDigits(m)} ماه (مبلغ ${fmtToman(PRICING.toman && PRICING.toman[String(m)])}) را دارم.\nلطفاً راهنمای پرداخت و فعال‌سازی را به ایمیل من ارسال کنید.`;
 
   const keyInp = h('input', { class: 'lic-key-input', placeholder: t('lic_ph'), autocomplete: 'off', spellcheck: 'false' });
