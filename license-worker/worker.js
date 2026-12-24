@@ -1,5 +1,6 @@
 // ESMAIRO Hub — License Worker (v2.1.0)
 // Secure, Cloudflare KV-backed license & subscription backend.
+// Deployed from this repository by Cloudflare Workers Builds.
 //
 // Public endpoints:
 //   GET  /                                → health status
