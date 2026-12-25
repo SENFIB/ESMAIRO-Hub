@@ -149,6 +149,7 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPickId: String? = null
     private var pendingPickKind: String = "files"
     private var pendingFolderPickId: String? = null
+    private var pendingFolderWrite = false
     private var pendingPermKey: String = ""
     private var pendingGeo: Boolean = false
     private var pendingCallNumber: String = ""
@@ -692,7 +693,9 @@ class HubWebActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val pid = pendingFolderPickId
+        val write = pendingFolderWrite
         pendingFolderPickId = null
+        pendingFolderWrite = false
         if (pid == null) return@registerForActivityResult
         val treeUri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
         if (treeUri == null) {
@@ -702,9 +705,9 @@ class HubWebActivity : AppCompatActivity() {
         try {
             contentResolver.takePersistableUriPermission(
                 treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or (if (write) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
             )
-        } catch (_: Exception) { }
+        } catch (_: Exception) { if (write) { resolvePick(pid, "null"); return@registerForActivityResult } }
         resolvePick(pid, JSONArray(listOf(treeUri.toString())).toString())
     }
 
@@ -2465,6 +2468,14 @@ class HubWebActivity : AppCompatActivity() {
         else B.startPick(id, k);
       } catch { delete pickWaiters[id]; resolve(null); }
     }),
+    backupFolder: () => new Promise(resolve => {
+      const id = 'bf' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      pickWaiters[id] = resolve;
+      try { B.startBackupFolderPick(id); } catch { delete pickWaiters[id]; resolve(null); }
+    }),
+    commsBackupState: kind => okP(parse(B.commsBackupState(String(kind)), {})),
+    commsBackupConfigure: (kind, folder, amount, unit) => okP(parse(B.commsBackupConfigure(String(kind), String(folder), Number(amount), String(unit)), {ok:false})),
+    commsBackupStop: kind => okP(parse(B.commsBackupStop(String(kind)), {ok:false})),
     scan: (dir, kind) => new Promise(resolve => {
       const d = String(dir || '');
       if (!d || !d.includes('/tree/')) { resolve([]); return; }
@@ -2747,6 +2758,7 @@ class HubWebActivity : AppCompatActivity() {
         fun startFolderPick(id: String) {
             runOnUiThread {
                 pendingFolderPickId = id
+                pendingFolderWrite = false
                 try {
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -2758,6 +2770,22 @@ class HubWebActivity : AppCompatActivity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun startBackupFolderPick(id: String) {
+            runOnUiThread {
+                pendingFolderPickId = id
+                pendingFolderWrite = true
+                try {
+                    folderPickLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    })
+                } catch (_: Exception) { pendingFolderPickId = null; pendingFolderWrite = false; resolvePick(id, "null") }
+            }
+        }
+        @JavascriptInterface fun commsBackupState(kind: String): String = try { CommsBackupScheduler.state(this@HubWebActivity, kind).toString() } catch (_: Exception) { "{}" }
+        @JavascriptInterface fun commsBackupConfigure(kind: String, folder: String, amount: Int, unit: String): String = try { CommsBackupScheduler.configure(this@HubWebActivity, kind, folder, amount, unit).toString() } catch (_: Exception) { "{\"ok\":false}" }
+        @JavascriptInterface fun commsBackupStop(kind: String): String = try { CommsBackupScheduler.stop(this@HubWebActivity, kind).toString() } catch (_: Exception) { "{\"ok\":false}" }
 
         @JavascriptInterface
         fun folderName(treeUriStr: String): String = resolveFolderName(treeUriStr)

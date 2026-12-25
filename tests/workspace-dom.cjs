@@ -74,7 +74,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /Finish project|My real note/);
     assert.equal(w.document.querySelectorAll('.home-widgets').length, 1);
     assert.equal(w.document.querySelectorAll('.home-slot-column')[0].children.length, 2);
-    assert.equal(w.document.querySelectorAll('.home-slot-column')[1].children.length, 6);
+    assert.equal(w.document.querySelectorAll('.home-slot-column')[1].children.length, 9);
     assert.ok(w.document.querySelector('[data-slot="0"] [data-widget="calendar"]'));
     assert.ok(w.document.querySelector('[data-slot="1"] [data-widget="search"]'));
     assert.ok(w.document.querySelector('[data-slot="2"] [data-widget="pray"]'));
@@ -99,7 +99,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     // The search remains in the center while tools can occupy either side.
     const centeredSearch = w.document.querySelector('[data-slot="1"].slot-search');
     assert.equal(centeredSearch.style.gridRow, '2');
-    assert.equal(centeredSearch.style.gridColumn, '2 / span 2');
+    assert.equal(centeredSearch.style.gridColumn, '2 / 4');
     const tiles = [...w.document.querySelectorAll('.home-slot:not(.slot-search)')];
     assert.ok(tiles.some(el => el.style.gridRow === '2' && el.style.gridColumn === '1'));
     assert.ok(tiles.some(el => el.style.gridRow === '2' && el.style.gridColumn === '4'));
@@ -112,7 +112,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.match(w.document.querySelector('.home-widget-dialog').textContent, /My real note/);
     w.document.querySelector('.home-widget-close').click();
     licenseChanged({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1});
-    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 7);
+    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 10);
     assert.equal(w.document.querySelectorAll('.home-slot .home-tile, .home-slot select').length, 0);
     assert.ok(w.document.querySelector('.slot-search .dashboard-search input'), 'search remains available without premium');
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);

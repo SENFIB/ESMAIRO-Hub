@@ -1293,7 +1293,7 @@ function homePanels() {
   if (!D.homeLayout || typeof D.homeLayout !== 'object') D.homeLayout = { slots: ['search', 'calendar', 'pray', 'weather', null, null], collapsed: {} };
   if (!Array.isArray(D.homeLayout.slots)) D.homeLayout.slots = ['search', 'calendar', 'pray', 'weather', null, null];
   const seen = new Set();
-  D.homeLayout.slots = Array.from({length: Math.max(8, D.homeLayout.slots.length)}, (_, i) => { const k = D.homeLayout.slots[i]; if (!all.includes(k) || seen.has(k)) return null; seen.add(k); return k; });
+  D.homeLayout.slots = Array.from({length: Math.max(11, D.homeLayout.slots.length)}, (_, i) => { const k = D.homeLayout.slots[i]; if (!all.includes(k) || seen.has(k)) return null; seen.add(k); return k; });
   if (!D.homeLayout.collapsed || typeof D.homeLayout.collapsed !== 'object') D.homeLayout.collapsed = {};
   if (!D.homeLayout.fourTileMigrated) {
     const original = ['search','calendar','pray','weather',null,null];
@@ -1303,7 +1303,7 @@ function homePanels() {
   const slots = D.homeLayout.slots;
   // Search is a primary action, not a removable premium widget. Preserve all
   // saved positions and restore it only in an unused slot if it was removed.
-  if (!slots.includes('search')) { const empty = slots.indexOf(null); if (empty >= 0) { slots[empty] = 'search'; save(); } }
+  if (!slots.includes('search')) { const empty = slots.indexOf(null); if (empty >= 0) slots[empty] = 'search'; else slots.push('search'); save(); }
   const swap = (from, to) => { if (from === to || from < 0 || from >= slots.length || to < 0 || to >= slots.length) return; [slots[from], slots[to]] = [slots[to], slots[from]]; update(); };
   const search = () => {
     const input = h('input', { type:'search', dir:'auto', autocomplete:'off', placeholder:L('Search the web or enter an address', 'جست‌وجو در وب یا ورود نشانی', 'ابحث في الويب أو أدخل عنواناً'), 'aria-label':t('search') });
@@ -1359,9 +1359,9 @@ function homePanels() {
   for (const item of D.items) if (item) icons['app:' + item.id] = 'apps';
   const summary = key => {
     if (key === 'calendar') return new Intl.DateTimeFormat(D.s.lang === 'fa' ? 'fa-IR' : D.s.lang === 'ar' ? 'ar-SA' : 'en-US', {day:'numeric',month:'short'}).format(new Date());
-    if (key === 'weather') { const c = D.weather && D.weather.cache && D.weather.cache.d && D.weather.cache.d.current; return c && Number.isFinite(Number(c.temperature_2m)) ? temp(c.temperature_2m) : '—'; }
+    if (key === 'weather') { const w = D.weather, c = w && w.cache && w.cache.d && w.cache.d.current; if (!c && w && w.loc && !WX.busy && !WX.err) setTimeout(wxEnter,0); return c && Number.isFinite(Number(c.temperature_2m)) ? temp(c.temperature_2m) : '—'; }
     if (key === 'search') return L('Search','جست‌وجو','بحث');
-    if (key === 'pray') return D.pray && D.pray.name ? D.pray.name : L('Set up','تنظیم','إعداد');
+    if (key === 'pray') { try { const lib=window.ESMAIRO_TOOLS, next=lib && lib.prayNext(D); return next ? ((({fa:{fajr:'صبح',dhuhr:'ظهر',asr:'عصر',maghrib:'مغرب',isha:'عشا'},ar:{fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'},en:{fajr:'Fajr',dhuhr:'Dhuhr',asr:'Asr',maghrib:'Maghrib',isha:'Isha'}}[D.s.lang] || {})[next.key] || next.key) + ' ' + lib.prayFmt(next.hour,D.s.lang)).trim() : L('Set location','تنظیم موقعیت','تحديد الموقع'); } catch { return L('Set location','تنظیم موقعیت','تحديد الموقع'); } }
     return L('Open','باز کردن','فتح');
   };
   const openSlot = (i, edit) => { homeExpanded = {i, edit}; render(); };
@@ -1371,7 +1371,7 @@ function homePanels() {
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
       ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from) && key !== 'search' && slots[from] !== 'search') swap(from, i); } });
     const searchIndex = premium ? slots.indexOf('search') : 1;
-    if (key === 'search') { slot.style.gridRow = '2'; slot.style.gridColumn = '2 / span 2'; }
+    if (key === 'search') { const others = slots.filter(x => x !== 'search'); const left = homeLayoutEditing || (premium && !!others[4]); const right = homeLayoutEditing || (premium && !!others[5]); slot.style.gridRow = '2'; slot.style.gridColumn = (left ? 2 : 1) + ' / ' + (right ? 4 : 5); }
     else {
       const order = i < searchIndex ? i : i - 1;
       const row = order < 4 ? 1 : order < 6 ? 2 : 3 + Math.floor((order - 6) / 4);
@@ -1390,7 +1390,7 @@ function homePanels() {
     slot.append(h('section', { class:'home-tile', draggable:'true', 'data-widget':key,
       ondragstart:e => { e.dataTransfer.setData('text/esmairo-slot', String(i)); e.dataTransfer.effectAllowed = 'move'; } },
       h('button', {class:'home-tile-main', onclick:()=>{ if (homeLayoutEditing) return openSlot(i,true); if (key.startsWith('tool:')) return key === 'tool:explorer' ? openExplorer() : openTool(key.slice(5)); if (key.startsWith('app:')) { const item = D.items.find(x=>x.id===key.slice(4)); if (item) launch(item); return; } openSlot(i,false); }, 'aria-label':labels[key]},
-        h('span',{class:'home-tile-icon'},uiEl(icons[key])), h('strong',{class:'home-tile-label'},labels[key]), h('small',{class:'home-tile-summary'},summary(key)))));
+        h('span',{class:'home-tile-icon'},uiEl(icons[key])), h('strong',{class:'home-tile-label'},['calendar','weather','pray'].includes(key) ? summary(key) : labels[key]), h('small',{class:'home-tile-summary'},['calendar','weather','pray'].includes(key) ? (key === 'weather' && D.weather && D.weather.loc ? D.weather.loc.name || '' : key === 'pray' ? (D.pray && D.pray.name || '') : new Intl.DateTimeFormat(D.s.lang === 'fa' ? 'fa-IR' : D.s.lang === 'ar' ? 'ar-SA' : 'en-US', {weekday:'long'}).format(new Date())) : summary(key)))));
     return slot;
   };
   let overlay = null;
@@ -1413,7 +1413,7 @@ function homePanels() {
         h('div',{class:'home-widget-dialog-head'},h('b',{},key ? labels[key] : L('Add widget','افزودن ابزار','إضافة أداة')),h('button',{class:'home-widget-close','aria-label':L('Close','بستن','إغلاق'),onclick:dismiss},'×')),body));
   }
   return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;homeExpanded=null;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null,
-    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, slots.slice(0,2).map((_,i)=>slotView(i))), h('div', {class:'home-slot-column'}, slots.slice(2).map((_,i)=>slotView(i+2)))), premium && homeLayoutEditing ? h('button',{type:'button',onclick:()=>{slots.push(null,null,null,null);update();}},L('Add row','افزودن ردیف','إضافة صف')) : null, overlay);
+    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, slots.slice(0,2).map((_,i)=>slotView(i))), h('div', {class:'home-slot-column'}, slots.slice(2).map((_,i)=>slotView(i+2)))), null, overlay);
 
 }
 function dashboardShortcuts() {
@@ -4318,7 +4318,9 @@ function render() {
   }
   syncToolWorkspace();
   const inSubTool = TOOL_KEYS.has(tab);
-  const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
+  const standaloneComms = IS_ANDROID && window.__esmairoShortcutRoot === tab && ['esphone','essms'].includes(tab);
+  root.classList.toggle('comms-standalone', standaloneComms);
+  const backBar = inSubTool && !standaloneComms ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
     h('b', {}, t(tab)),
     toolFullscreenButton()
@@ -4422,7 +4424,7 @@ function render() {
     addTabBtn
   );
   const mobBackdrop = h('div', { class: 'mob-nav-backdrop', onclick: () => document.body.classList.remove('mob-nav-open') });
-  $('#app').replaceChildren(...[
+  $('#app').replaceChildren(...(standaloneComms ? [main] : [
     h('header', {},
       h('button', { class: 'mob-menu-btn', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('mob-nav-open') }, uiEl('menu')),
       IS_ANDROID ? null : h('div', { class: 'logo', html: LOGO + '<b>ESMAIRO Hub</b>' }),
@@ -4438,7 +4440,7 @@ function render() {
     mobBackdrop,
     navEl, main,
     (IS_ANDROID && LAUNCHER_INFO.isDefault && D.s.gestures !== 0) ? h('div', { class: 'mob-gest-bar' }) : null
-  ].filter(Boolean));
+  ].filter(Boolean)));
   main.scrollTop = mainScroll;
   navEl.scrollLeft = navScroll;
   if (vs) { if (activeToolKey() !== 'video') { if (!vs.paused) vs.pause(); } else if (was && vs.paused) vs.play().catch(() => {}); }
@@ -4570,7 +4572,7 @@ window.__esmairoOpenTab = (t0) => {
 let commsIntentReady = false;
 window.__esmairoConsumeShortcut = async () => {
   if (!commsIntentReady || !IS_ANDROID || typeof api.takeShortcutTab !== 'function') return;
-  try { const target = await api.takeShortcutTab(); if (target) window.__esmairoOpenTab(target); } catch {}
+  try { const target = await api.takeShortcutTab(); if (target) { const same = tab === target; window.__esmairoOpenTab(target); if (same) render(); } } catch {}
 };
 window.__esmairoConsumeCommsIntent = async () => {
   if (!commsIntentReady || !IS_ANDROID || typeof api.takeCommsIntent !== 'function') return;

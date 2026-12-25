@@ -259,6 +259,27 @@
     }}, h('span',{'aria-hidden':'true'},'＋'), L('Add to Home','افزودن به صفحه اصلی','إضافة إلى الرئيسية'));
   }
 
+  function backupSchedulePanel(ctx, kind) {
+    const {h, toast, lang} = ctx;
+    const api = window.api;
+    if (!isAndroid() || !api || !api.commsBackupState || !api.backupFolder) return null;
+    const L = (en,fa,ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+    let folder = '';
+    const status = h('small', {class:'mu'}, L('Loading…','در حال بارگذاری…','جار التحميل…'));
+    const amount = h('input', {type:'text', inputmode:'numeric', value:'1', 'aria-label':L('Interval','فاصله','الفترة')});
+    const unit = h('select', {'aria-label':L('Unit','واحد','الوحدة')}, [['minute',L('Minutes','دقیقه','دقائق')],['hour',L('Hours','ساعت','ساعات')],['day',L('Days','روز','أيام')],['month',L('Months','ماه','أشهر')]].map(([v,label])=>h('option',{value:v},label)));
+    const folderStatus = h('small',{class:'mu'}, L('No folder selected','پوشه انتخاب نشده','لم يتم اختيار مجلد'));
+    const panel = h('section', {class:'cm-backup-schedule'}, h('h3',{},L('Automatic backup','بکاپ خودکار','نسخ احتياطي تلقائي')),
+      h('p',{},kind === 'sms' ? L('Backs up SMS to the selected folder.','از پیامک‌ها در پوشه انتخابی بکاپ می‌گیرد.','ينسخ الرسائل إلى المجلد المحدد.') : L('Backs up contacts and call history to the selected folder.','از مخاطبان و تاریخچه تماس در پوشه انتخابی بکاپ می‌گیرد.','ينسخ جهات الاتصال وسجل المكالمات إلى المجلد المحدد.')),
+      h('small',{},L('JSON files are not encrypted. Choose a private folder. Up to three snapshots are kept. Android may delay scheduled runs, especially at one-minute intervals.','فایل‌های JSON رمزگذاری نشده‌اند؛ پوشه امن انتخاب کنید. حداکثر سه نسخه نگهداری می‌شود. اندروید ممکن است اجرا را به‌ویژه در فاصله یک دقیقه به تأخیر بیندازد.','ملفات JSON غير مشفرة؛ اختر مجلداً خاصاً. تُحفظ ثلاث نسخ وقد يؤخر أندرويد التنفيذ.')),
+      h('small',{},L('These snapshots do not yet have an in-app restore option.','بازیابی این نسخه‌ها در برنامه هنوز فراهم نیست.','استعادة هذه النسخ داخل التطبيق غير متاحة بعد.')),
+      h('div',{class:'cm-backup-controls'},amount,unit,h('button',{type:'button',onclick:async()=>{const selected=await api.backupFolder(); const v=Array.isArray(selected)?selected[0]:selected; if(v){folder=String(v);folderStatus.textContent=L('Folder selected','پوشه انتخاب شد','تم اختيار المجلد');}}},L('Choose folder','انتخاب پوشه','اختيار مجلد'))),folderStatus,
+      h('div',{class:'cm-backup-controls'},h('button',{class:'pr',type:'button',onclick:async()=>{const n=Number(toEnDigits(amount.value).trim()); if(!Number.isInteger(n)||n<1||n>10000){toast(L('Enter a valid interval.','فاصله معتبر وارد کنید.','أدخل فترة صالحة.'));return;} if(!folder){toast(L('Choose a folder first.','ابتدا پوشه را انتخاب کنید.','اختر مجلداً أولاً.'));return;} const r=await api.commsBackupConfigure(kind,folder,n,unit.value); if(r&&r.ok){toast(L('Schedule saved.','زمان‌بندی ذخیره شد.','تم حفظ الجدول.'));refresh();} else toast(r&&r.error==='permission'?L('Grant the required SMS or phone permissions first.','ابتدا دسترسی پیامک یا تلفن و مخاطبان را بدهید.','امنح أذونات الرسائل أو الهاتف وجهات الاتصال أولاً.'):L('Could not save schedule or folder access.','زمان‌بندی یا دسترسی پوشه ذخیره نشد.','تعذر حفظ الجدول أو إذن المجلد.'));}},L('Save schedule','ذخیره زمان‌بندی','حفظ الجدول')),
+      h('button',{type:'button',onclick:async()=>{const r=await api.commsBackupStop(kind);if(r&&r.ok){toast(L('Schedule disabled.','زمان‌بندی خاموش شد.','تم إيقاف الجدول.'));refresh();}else toast(L('Could not disable.','خاموش نشد.','تعذر الإيقاف.'));}},L('Disable','خاموش','إيقاف'))),status);
+    async function refresh(){try{const s=await api.commsBackupState(kind);if(!s)return;folder=s.folder||folder; if(folder)folderStatus.textContent=L('Folder selected','پوشه انتخاب شد','تم اختيار المجلد'); if(s.amount)amount.value=String(s.amount);if(s.unit)unit.value=s.unit;status.textContent=s.enabled ? L('Enabled','فعال','مفعّل')+' · '+L('Next','بعدی','التالي')+': '+fmtDateTime(s.next)+(s.last?' · '+L('Last','آخرین','آخر')+': '+fmtDateTime(s.last):'')+(s.error?' · '+L('Last run failed; check permissions and folder.','آخرین اجرا ناموفق بود؛ دسترسی‌ها و پوشه را بررسی کنید.','فشل التنفيذ الأخير؛ تحقق من الأذونات والمجلد.'):'') : L('Disabled','خاموش','متوقف');}catch{status.textContent=L('Status unavailable','وضعیت در دسترس نیست','الحالة غير متاحة');}}
+    refresh(); return panel;
+  }
+
   // ===================== 1) ESMAIRO PHONE =====================
   function renderPhone(ctx) {
     const { h, toast, lang } = ctx;
@@ -425,6 +446,7 @@
       } else {
         const bks = getLs(LS_PH_BK, []);
         body = h('div', { class: 'cm-backup-drawer' },
+          backupSchedulePanel(ctx, 'phone'),
           bks.length ? bks.map((b, bi) => h('div', { class: 'cm-card' },
             h('div', { class: 'cm-info' }, h('b', {}, `${b.kind === 'contacts' ? '👤' : '📞'} ${b.label}`), h('small', {}, fmtDateTime(b.at))),
             h('div', { class: 'cm-acts' },
@@ -710,6 +732,7 @@
       } else if (subTab === 'backups') {
         const bks = getLs(LS_SMS_BK, []);
         body = h('div', { class: 'cm-backup-drawer' },
+          backupSchedulePanel(ctx, 'sms'),
           bks.length ? bks.map((b, bi) => h('div', { class: 'cm-card' },
             h('div', { class: 'cm-info' }, h('b', {}, '💬 ' + b.label), h('small', {}, fmtDateTime(b.at))),
             h('div', { class: 'cm-acts' },

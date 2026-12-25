@@ -66,6 +66,7 @@ const path = require('node:path');
  if (await shell.evaluate(()=>document.documentElement.lang) !== 'fa') throw Error('language changed on cancel');
  await langButton.click(); await shell.locator('.language-choice[lang=en]').click();
  if (await shell.evaluate(()=>document.documentElement.lang) !== 'en') throw Error('English was not selected');
+ await shell.locator('.home-layout-toggle').click();
  for (const width of [320,360,430]) {
    await shell.setViewportSize({width,height:720});
    const layout = await shell.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,touch:getComputedStyle(document.querySelector('nav .nav-item')).touchAction}));
@@ -80,12 +81,13 @@ const path = require('node:path');
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
    const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {search:el.classList.contains('slot-search'),left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
    const tiles=grid.filter(r=>!r.search), search=grid.find(r=>r.search);
-   if (grid.length !== 8 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
+   if (grid.length !== 11 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
    if (search.width < tiles[0].width*1.9 || search.left < -1 || search.right > width+1 || Math.abs((search.left+search.right)-(Math.min(...tiles.map(t=>t.left))+Math.max(...tiles.map(t=>t.right))))>3 || !tiles.some(t=>t.top < search.top) || !tiles.some(t=>t.top > search.top) || tiles.filter(t=>Math.abs(t.top-search.top)<2).length !== 2) throw Error('search must be centered with room on all sides at '+width+'px: '+JSON.stringify(grid));
 
  }
+ await shell.locator('.home-layout-toggle').click();
  await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
- if (await shell.locator('.home-slot.empty').count() !== 7 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
+ if (await shell.locator('.home-slot.empty').count() !== 10 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
  await shell.evaluate(() => window.licenseCallback({licensed:true}));
  if (await shell.locator('[data-slot="1"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="0"] [data-widget=calendar]').count() !== 1) throw Error('premium default order');
  if (await shell.locator('[data-slot="1"] .dashboard-search input').count() !== 1) throw Error('search must be directly usable');

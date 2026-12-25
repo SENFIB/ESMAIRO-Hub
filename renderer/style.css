@@ -1542,3 +1542,9 @@ html.is-android .language-choice.on{background:color-mix(in srgb,var(--ac) 12%,v
 /* Keep the web search alongside equal-sized cards on phones. */
 @media(max-width:600px){.dashboard-stage .home-widget-grid.two-columns .home-slot.slot-search{grid-column:span 2}}
 .library-toolbar input[type=search]{min-width:0;max-width:260px;flex:1 1 150px}
+/* Standalone pinned phone/SMS shortcuts never show launcher chrome. */
+html.comms-standalone #app,html.comms-standalone[data-nav] #app{display:block!important;height:100dvh!important;overflow:hidden!important}
+html.comms-standalone #app main,html.comms-standalone[data-nav] #app main{display:block!important;width:100%!important;height:100dvh!important;max-height:100dvh!important;overflow:auto!important;padding:12px max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))!important}
+html.comms-standalone .cm-hero-copy p,html.comms-standalone .cm-shortcut-btn{display:none!important}
+/* Empty slots are editable placeholders, not visible tiles in normal use. */
+.dashboard-stage .home-widgets:not(.is-editing) .home-widget-grid .home-slot.empty{display:none}
