@@ -73,7 +73,7 @@ test('message drafts survive SIM switching and concurrent send is suppressed', a
     clickText(x.main, '＋ New SMS');
     input(x.w, x.main.querySelector('input[type=tel]'), '09123456789');
     input(x.w, x.main.querySelector('textarea'), 'Hello from phone');
-    clickText(x.main, 'SIM 1');
+    clickText(x.main, 'SIM 2');
     assert.equal(x.main.querySelector('input[type=tel]').value, '09123456789');
     assert.equal(x.main.querySelector('textarea').value, 'Hello from phone');
     clickText(x.main, '➤ Send');
@@ -92,7 +92,7 @@ test('chat input retains a draft when changing SIM and after selecting messages'
     await tick(); await tick();
     main.querySelector('.cm-list > .cm-msg').click();
     input(w, main.querySelector('.cm-composer input'), 'Unsent draft');
-    clickText(main, 'S1');
+    clickText(main, 'SIM 2');
     assert.equal(main.querySelector('.cm-composer input').value, 'Unsent draft');
     main.querySelector('.cm-msg-list input[type=checkbox]').click();
     assert.equal(main.querySelector('.cm-composer input').value, 'Unsent draft');
@@ -129,6 +129,11 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     const pin = [...w.document.querySelectorAll('.tool-pin')].find(el => /Date Converter/i.test(el.getAttribute('aria-label')));
     assert.ok(pin, 'calendar has a shortcut action'); pin.click(); await tick();
     assert.equal(pinnedTool[0], 'calendar');
+    w.__esmairoOpenTab('calendar');
+    assert.ok(w.document.querySelector('.tool-add-shortcut'), 'shortcut is available inside the tool');
+    w.document.querySelector('.tool-add-shortcut').click(); await tick();
+    assert.equal(pinnedTool[0], 'calendar');
+    w.__esmairoOpenTab('tools');
     pinUnsupported = true;
     const fallback = [...w.document.querySelectorAll('.tool-pin')].find(el => /Weather/i.test(el.getAttribute('aria-label')));
     assert.ok(fallback); fallback.click(); await tick();
@@ -466,5 +471,39 @@ test('fortune has working symbolic readings and religious disclaimer', () => {
     clickText(x.main, 'استخاره نمادین');
     assert.match(x.main.textContent, /نه استخاره شرعی/); clickText(x.main, 'نیت و تأمل');
     assert.ok(x.main.querySelector('.fortune-result p'));
+  } finally { x.close(); }
+});
+
+test('both SIMs are visible and the selected subscription is used for SMS', async () => {
+  const x = setup(); let sent;
+  try {
+    x.w.api.sendSmsDirect = async (number, body, sub) => { sent = {number,body,sub}; return {ok:true}; };
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    clickText(x.main, '＋ New SMS');
+    input(x.w, x.main.querySelector('input[type=tel]'), '09121234567');
+    input(x.w, x.main.querySelector('textarea'), 'Hello');
+    assert.equal(x.main.querySelectorAll('.cm-sms-sim-select button').length, 2);
+    clickText(x.main, 'SIM 2');
+    assert.equal(x.main.querySelector('textarea').value, 'Hello');
+    clickText(x.main, '➤ Send'); await tick();
+    assert.equal(sent.sub, 2);
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    assert.deepEqual([...x.main.querySelectorAll('.cm-sms-sim-select button')].map(b=>b.textContent), ['SIM 1','SIM 2']);
+    assert.equal(x.main.querySelector('.cm-sms-sim-select button[aria-pressed=true]').textContent, 'SIM 2');
+  } finally { x.close(); }
+});
+
+test('calls from contacts and SMS ask for a SIM instead of silently using SIM 1', async () => {
+  const x=setup(); const calls=[];
+  x.w.api.placeCall=(n,s)=>calls.push([n,s]);
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    clickText(x.main,'Contacts (250)'); x.main.querySelector('.cm-card .call').click();
+    assert.equal(calls.length,0); assert.equal(x.main.querySelectorAll('.cm-choice-sim').length,2);
+    x.main.querySelectorAll('.cm-choice-sim')[1].click(); assert.equal(calls[0][1],2);
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click(); x.main.querySelector('.cm-thread-wrap .call').click();
+    assert.equal(x.main.querySelectorAll('.cm-choice-sim').length,2);
+    x.main.querySelectorAll('.cm-choice-sim')[1].click(); assert.equal(calls[1][1],2);
   } finally { x.close(); }
 });

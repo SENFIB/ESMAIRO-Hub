@@ -70,4 +70,6 @@
     <string name="mms_alert_channel">تنبيهات رسائل الوسائط</string>
     <string name="mms_alert_title">تعذر تنزيل رسالة الوسائط</string>
     <string name="mms_alert_body">لا يستقبل هذا التطبيق رسائل الوسائط بعد. اختر تطبيق رسائل يدعم MMS كتطبيق افتراضي. قد تكون هذه الرسالة قد فُقدت بالفعل.</string>
+    <string name="call_choose_sim_system">اختر الشريحة وأجرِ الاتصال من تطبيق الهاتف.</string>
+    <string name="call_no_sim_account">تعذر تحديد الشريحة المختارة. اختر تطبيق هاتف آخر كتطبيق افتراضي وحاول مجدداً.</string>
 </resources>

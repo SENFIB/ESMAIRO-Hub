@@ -70,4 +70,6 @@
     <string name="mms_alert_channel">هشدار پیام چندرسانه‌ای</string>
     <string name="mms_alert_title">امکان دریافت MMS وجود ندارد</string>
     <string name="mms_alert_body">این برنامه هنوز MMS دریافت نمی‌کند. برنامه پیش‌فرض پیامک را به برنامه‌ای با پشتیبانی MMS تغییر دهید. ممکن است این پیام از دست رفته باشد.</string>
+    <string name="call_choose_sim_system">برای انتخاب سیم‌کارت و برقراری تماس از شماره‌گیر گوشی استفاده کنید.</string>
+    <string name="call_no_sim_account">سیم‌کارت انتخابی شناسایی نشد. برنامه تلفن دیگری را پیش‌فرض کنید و دوباره امتحان کنید.</string>
 </resources>

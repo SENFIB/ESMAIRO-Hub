@@ -228,7 +228,27 @@
   const avatarColors = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#ea580c'];
   const avColor = s => { let x = 0; for (const ch of String(s || '?')) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return avatarColors[x % avatarColors.length]; };
 
-  function entityChipsEl(h, text, lang, toast, allowCall = true) {
+  function placeWithSimChoice(h, root, sims, number, preferred, lang, forceChoice = false) {
+    if (!window.api || !window.api.placeCall) return;
+    const active = sims.filter(s => Number(s.subId) >= 0);
+    const selected = active.find(s => Number(s.subId) === Number(preferred));
+    if (active.length < 2 || (!forceChoice && selected)) {
+      window.api.placeCall(number, selected ? selected.subId : (active.length === 1 ? active[0].subId : -1));
+      return;
+    }
+    const L = (en,fa,ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+    root.querySelector('.cm-sim-choice-overlay')?.remove();
+    const overlay = h('div',{class:'cm-spam-overlay cm-sim-choice-overlay',role:'dialog','aria-modal':'true','aria-label':L('Choose a SIM','انتخاب سیم‌کارت','اختيار الشريحة')});
+    const close = () => overlay.remove();
+    overlay.append(h('div',{class:'cm-spam-panel cm-sim-choice'},
+      h('div',{class:'cm-spam-head'},h('h3',{},L('Call with','تماس با','اتصال عبر')),h('button',{type:'button',onclick:close,'aria-label':L('Close','بستن','إغلاق')},'✕')),
+      h('div',{dir:'ltr',class:'cm-choice-number'},number),
+      h('div',{class:'cm-choice-list'},active.map(s=>h('button',{type:'button',class:'cm-choice-sim',onclick:()=>{close();window.api.placeCall(number,s.subId);}},h('span',{'aria-hidden':'true'},'☎'),h('b',{},s.label))))));
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    root.append(overlay);
+  }
+
+  function entityChipsEl(h, text, lang, toast, allowCall = true, onCall = null) {
     const ent = extractEntities(text);
     if (!hasAnyEntity(ent)) return null;
     const chips = [];
@@ -249,7 +269,7 @@
       chips.push(h('span', { class: 'cm-ent phone' },
         h('span', {}, '📞 ' + tr(lang, 'phone_lbl') + ':'), h('code', {}, p.digitsOnly),
         h('button', { onclick: e => { e.stopPropagation(); copyVal(p.digitsOnly, toast, lang); } }, tr(lang, 'copy_digits')),
-        allowCall && window.api && window.api.placeCall ? h('button', { onclick: e => { e.stopPropagation(); window.api.placeCall(p.digitsOnly); } }, tr(lang, 'call')) : null
+        allowCall && window.api && window.api.placeCall ? h('button', { onclick: e => { e.stopPropagation(); onCall ? onCall(p.digitsOnly) : window.api.placeCall(p.digitsOnly, -1); } }, tr(lang, 'call')) : null
       ));
     }
     for (const o of ent.otps) {
@@ -310,14 +330,15 @@
     let phoneLimit = 100;
     let subTab = 'calls', callType = 'all', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
     if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'esphone') { subTab = 'dial'; dialNum = window.__esmairoCommsDraft.number; window.__esmairoCommsDraft = null; }
+    root._handleBack = () => { const popup = root.querySelector('.cm-sim-choice-overlay'); if (popup) { popup.remove(); return true; } return false; };
     const contactExact = new Map(), contactTail = new Map();
     const numberKey = v => toEnDigits(v).replace(/\D/g, '');
     const indexContact = (map, key, c) => { if (!key) return; if (!map.has(key)) map.set(key,c); else if (map.get(key) && map.get(key).id !== c.id) map.set(key,null); };
     const rebuildContactIndex = () => { contactExact.clear(); contactTail.clear(); contacts.forEach(c => { const n=numberKey(c.number); indexContact(contactExact,n,c); if(n.length>=9) indexContact(contactTail,n.slice(-9),c); }); };
     const contactFor = number => { const n=numberKey(number); return contactExact.get(n) || (n.length>=9 ? contactTail.get(n.slice(-9)) : null) || null; };
     const callWithSim = (num, explicitSub) => {
-      const sub = explicitSub != null ? explicitSub : (defCallSim >= 0 ? defCallSim : (sims[0] ? sims[0].subId : -1));
-      if (window.api && window.api.placeCall) window.api.placeCall(num, sub);
+      if (explicitSub != null) { if (window.api && window.api.placeCall) window.api.placeCall(num, explicitSub); return; }
+      placeWithSimChoice(h, root, sims, num, defCallSim, lang, true);
     };
 
     const loadAll = async () => {
@@ -334,6 +355,7 @@
 
     if (window.__esmairoPhoneFocusRefresh) window.removeEventListener('focus', window.__esmairoPhoneFocusRefresh);
     window.__esmairoPhoneFocusRefresh = () => { if (root.isConnected) loadAll(); };
+    window.__esmairoPhoneChanged = window.__esmairoPhoneFocusRefresh;
     window.addEventListener('focus', window.__esmairoPhoneFocusRefresh);
 
     const backupItems = async (kind, items, tag = '') => {
@@ -392,10 +414,7 @@
         body = h('div', {},
           h('div', { class: 'cm-bar cm-dial-search' }, h('input', { type: 'search', dir: 'auto', placeholder: tr(lang, 'search'), value: dialSearch, oninput: e => { dialSearch = e.target.value; drawMatches(); } })),
           h('div', { class: 'cm-dial-shell', dir: 'ltr' },
-            sims.length > 1 ? h('div', { class: 'cm-sim-bar' },
-              h('button', { class: 'cm-sim-pill' + (defCallSim === -1 ? ' on' : ''), onclick: () => { defCallSim = -1; setLs(LS_CALL_SIM, -1); draw(); } }, lang === 'fa' ? 'انتخاب موقع تماس' : 'Both SIMs'),
-              ...sims.map((s, si) => h('button', { class: 'cm-sim-pill' + (si > 0 ? ' s2' : '') + (defCallSim === s.subId ? ' on' : ''), onclick: () => { defCallSim = s.subId; setLs(LS_CALL_SIM, s.subId); draw(); } }, s.label))
-            ) : (sims.length === 1 ? h('div', { class: 'cm-sim-bar' }, h('span', { class: 'cm-sim-pill on' }, sims[0].label)) : null),
+            sims.length > 1 ? h('div',{class:'cm-sim-hint'}, lang === 'fa' ? 'برای تماس، سیم‌کارت را انتخاب کنید' : lang === 'ar' ? 'اختر شريحة للاتصال' : 'Choose a SIM to call') : (sims.length === 1 ? h('div', {class:'cm-sim-bar'}, h('span', {class:'cm-sim-pill on'}, sims[0].label)) : null),
             h('div', { class: 'cm-dial-screen', dir: 'ltr' }, hitLbl, disp),
             h('div', { class: 'cm-dial-grid', dir: 'ltr' }, keys.map(([k, sub]) => h('button', {
               class: 'cm-key',
@@ -404,8 +423,8 @@
             }, k, sub ? h('small', {}, sub) : null))),
             h('div', { class: 'cm-dial-foot', dir: 'ltr' },
               h('button', { class: 'cm-util-orb', title: tr(lang, 'add_contact'), onclick: () => { if (dialNum.trim() && window.api.addContactNative) window.api.addContactNative('', dialNum.trim()); } }, '＋'),
-              ...(sims.length > 1 && defCallSim === -1
-                ? sims.map((s, si) => h('button', { class: 'cm-call-orb' + (si > 0 ? ' sim2' : ''), title: s.label, onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim(), s.subId); } }, icon(h,'phone'), ' ' + s.slotNum))
+              ...(sims.length > 1
+                ? sims.map((s, si) => h('button', { class: 'cm-call-orb' + (si > 0 ? ' sim2' : ''), title: s.label, 'aria-label': tr(lang, 'call') + ' · ' + s.label, onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim(), s.subId); } }, icon(h,'phone'), ' ' + s.slotNum))
                 : [h('button', { class: 'cm-call-orb', title: tr(lang, 'call'), onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim()); } }, icon(h, 'phone'))]),
               h('button', { class: 'cm-util-orb', title: '⌫', onclick: () => { dialNum = dialNum.slice(0, -1); disp.value = dialNum; drawMatches(); }, oncontextmenu: e => { e.preventDefault(); dialNum = ''; disp.value = ''; drawMatches(); } }, '⌫')
             )
@@ -617,7 +636,7 @@
       if (!isAndroid() || !window.api || !window.api.phonePermStatus) { loaded = true; draw(); return; }
       perms = await window.api.phonePermStatus();
       const tasks = [];
-      if (window.api.getSims) tasks.push(window.api.getSims().then(r => { sims = Array.isArray(r) ? r : []; if (defSmsSim === -1 && sims[0]) { defSmsSim = sims[0].subId; setLs(LS_SMS_SIM, defSmsSim); } }));
+      if (window.api.getSims) tasks.push(window.api.getSims().then(r => { sims = Array.isArray(r) ? r : []; if (!sims.some(s => Number(s.subId) === Number(defSmsSim))) { defSmsSim = sims.length ? sims[0].subId : -1; setLs(LS_SMS_SIM, defSmsSim); } }));
       if (perms.sms) tasks.push(window.api.getSmsList().then(r => { smsAll = (Array.isArray(r) ? r : []).filter(m => !hiddenIds.has(String(m.id))); }));
       if (perms.contacts) tasks.push(window.api.getContacts().then(list => {
         contactsMap = new Map();
@@ -663,6 +682,10 @@
       const tail = toEnDigits(addr).replace(/\D/g, '').slice(-9);
       return (tail.length >= 7 && contactsMap.get(tail)) || addr || 'Unknown';
     };
+
+    const smsSimButtons = compact => sims.length > 1 ? h('div', {class:'cm-sms-sim-select', role:'group', 'aria-label':lang === 'fa' ? 'سیم‌کارت ارسال' : lang === 'ar' ? 'شريحة الإرسال' : 'Sending SIM'},
+      sims.map((s, i) => h('button', {type:'button',class:'cm-sim-pill' + (i > 0 ? ' s2' : '') + (Number(s.subId) === Number(defSmsSim) ? ' on' : ''), 'aria-pressed':String(Number(s.subId) === Number(defSmsSim)), title:s.label, onclick:()=>{ defSmsSim = s.subId; setLs(LS_SMS_SIM, defSmsSim); draw(); }}, compact ? 'SIM ' + s.slotNum : s.label))) : null;
+    const callFromSms = number => placeWithSimChoice(h, root, sims, number, getLs(LS_CALL_SIM, -1), lang, true);
 
     const sendDirect = async (toNum, text) => {
       const clean = String(toNum || '').trim();
@@ -785,7 +808,7 @@
           style: 'width:100%;padding:12px;border-radius:14px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);font:inherit;resize:vertical',
           oninput: e => { pasteText = e.target.value; paintExt(); }
         }, pasteText);
-        const paintExt = () => { const ch = entityChipsEl(h, pasteText, lang, toast, true); resHost.replaceChildren(ch || h('small', { style: 'color:var(--mu)' }, tr(lang, 'no_entities'))); };
+        const paintExt = () => { const ch = entityChipsEl(h, pasteText, lang, toast, true, callFromSms); resHost.replaceChildren(ch || h('small', { style: 'color:var(--mu)' }, tr(lang, 'no_entities'))); };
         paintExt();
         body = h('div', { class: 'cm-msg full' },
           ta,
@@ -818,7 +841,7 @@
           ),
           toIn, msgIn,
           h('div', { class: 'row' },
-            sims.length > 1 ? h('button', { class: 'cm-sim-pill on' + (sims.findIndex(x => x.subId === defSmsSim) > 0 ? ' s2' : ''), onclick: () => { const idx = sims.findIndex(x => x.subId === defSmsSim); const nx = sims[(idx + 1) % sims.length]; defSmsSim = nx.subId; setLs(LS_SMS_SIM, defSmsSim); draw(); } }, (sims.find(x => x.subId === defSmsSim) || sims[0]).label) : null,
+            smsSimButtons(false),
             h('button', { class: 'pr', onclick: async () => { const to = toIn.value, message = msgIn.value; if (await sendDirect(to, message)) { if (newRecipient === to && newMessage === message) { newRecipient = ''; newMessage = ''; composingNew = false; } draw(); } } }, '➤ ' + tr(lang, 'send'))
           )
         );
@@ -840,7 +863,7 @@
             h('button', { onclick: () => { activeThread = null; selMsgIds.clear(); draw(); } }, tr(lang, 'back_threads')),
             h('b', { style: 'flex:1' }, nameFor(peerAddr)),
             isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager(peerAddr, [...selMsgIds].map(String).filter(id=>/^\d+$/.test(id)))}, '◷ '+spamL('Spam & auto-delete','اسپم و حذف زمان‌دار','المزعج والحذف المجدول')) : null,
-            window.api.placeCall ? h('button', { class: 'cm-round-sm call', 'aria-label': tr(lang, 'call'), onclick: () => { const cs = getLs(LS_CALL_SIM, -1); window.api.placeCall(peerAddr, cs >= 0 ? cs : -1); } }, icon(h, 'phone')) : null,
+            window.api.placeCall ? h('button', { class: 'cm-round-sm call', 'aria-label': tr(lang, 'call'), onclick: () => callFromSms(peerAddr) }, icon(h, 'phone')) : null,
             h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: () => deleteThread(activeThread, peerAddr) }, icon(h, 'trash')),
             h('button', { onclick: () => { msgs.forEach(m => selMsgIds.add(m.id)); draw(); } }, tr(lang, 'sel_all')),
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
@@ -848,7 +871,7 @@
           ),
           h('div', { class: 'cm-msg-list' }, msgs.map(m => {
             const on = selMsgIds.has(m.id);
-            const chips = detectOn ? entityChipsEl(h, m.body, lang, toast, true) : null;
+            const chips = detectOn ? entityChipsEl(h, m.body, lang, toast, true, callFromSms) : null;
             return h('div', { class: 'cm-msg' + (m.type === 2 ? ' sent' : '') + (on ? ' sel' : '') },
               h('div', { class: 'cm-msg-top' },
                 h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selMsgIds.add(m.id); else selMsgIds.delete(m.id); draw(); } }),
@@ -862,7 +885,7 @@
             );
           })),
           h('div', { class: 'cm-composer' },
-            sims.length > 1 ? h('button', { class: 'cm-sim-pill on' + (sims.findIndex(x => x.subId === defSmsSim) > 0 ? ' s2' : ''), onclick: () => { const idx = sims.findIndex(x => x.subId === defSmsSim); const nx = sims[(idx + 1) % sims.length]; defSmsSim = nx.subId; setLs(LS_SMS_SIM, defSmsSim); draw(); } }, 'S' + ((sims.find(x => x.subId === defSmsSim) || sims[0]).slotNum)) : null,
+            smsSimButtons(true),
             msgIn,
             h('button', { class: 'cm-send-btn', 'aria-label': tr(lang, 'send'), onclick: doSend }, icon(h, 'send'))
           )
@@ -895,7 +918,7 @@
           ),
           h('div', { class: 'cm-list' }, sorted.slice(0, smsLimit).map(g => {
             const dispName = nameFor(g.address);
-            const chips = detectOn ? entityChipsEl(h, g.latest.body, lang, toast, true) : null;
+            const chips = detectOn ? entityChipsEl(h, g.latest.body, lang, toast, true, callFromSms) : null;
             return h('div', { class: 'cm-msg full', style: 'cursor:pointer', onclick: () => { activeThread = g.key; draw(); } },
               h('div', { class: 'cm-card', style: 'border:0;padding:0;background:transparent' },
                 h('div', { class: 'cm-av', style: `background:${avColor(dispName)}` }, (dispName || '?')[0].toUpperCase()),

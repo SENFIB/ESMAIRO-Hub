@@ -74,4 +74,6 @@
     <string name="mms_alert_channel">MMS alerts</string>
     <string name="mms_alert_title">MMS could not be downloaded</string>
     <string name="mms_alert_body">This app cannot receive MMS yet. Switch to an MMS-capable default messaging app. This message may already be lost.</string>
+    <string name="call_choose_sim_system">Choose the SIM in your phone app to place the call.</string>
+    <string name="call_no_sim_account">Cannot identify the selected SIM. Choose another phone app as your default and try again.</string>
 </resources>

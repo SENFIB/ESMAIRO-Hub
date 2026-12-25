@@ -445,12 +445,12 @@ class HubWebActivity : AppCompatActivity() {
             val tm = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return null
             val sm = getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
             val subInfo = sm?.activeSubscriptionInfoList?.firstOrNull { it.subscriptionId == subId }
-            val slotIdx = subInfo?.simSlotIndex ?: -1
             val accounts = tm.callCapablePhoneAccounts ?: return null
-            // Direct match by subscriptionId or iccId contained in PhoneAccountHandle.id
-            accounts.firstOrNull { h ->
-                h.id == subId.toString() || (subInfo?.iccId?.isNotBlank() == true && h.id.contains(subInfo.iccId))
-            } ?: if (slotIdx in accounts.indices) accounts[slotIdx] else null
+            // Account ordering is not guaranteed to match SIM slot ordering. Never guess.
+            val iccId = runCatching { subInfo?.iccId }.getOrNull()
+            accounts.singleOrNull { h ->
+                h.id == subId.toString() || (!iccId.isNullOrBlank() && h.id.contains(iccId))
+            }
         } catch (_: Exception) { null }
     }
 
@@ -466,18 +466,24 @@ class HubWebActivity : AppCompatActivity() {
                 tm.placeCall(uri, extras)
                 return
             }
-            val i = Intent(Intent.ACTION_CALL, uri)
             if (subId >= 0) {
-                val sm = getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
-                val slot = sm?.activeSubscriptionInfoList?.firstOrNull { it.subscriptionId == subId }?.simSlotIndex ?: -1
-                if (slot >= 0) {
-                    i.putExtra("com.android.phone.extra.slot", slot)
-                    i.putExtra("simSlot", slot)
-                    i.putExtra("slot", slot)
-                    i.putExtra("subscription", subId)
+                // If the platform does not expose a reliable account mapping, hand off
+                // without placing the call; the user can choose the SIM in the dialer.
+                val dial = Intent(Intent.ACTION_DIAL, uri)
+                @Suppress("DEPRECATION")
+                val candidates = packageManager.queryIntentActivities(dial, 0)
+                    .filter { it.activityInfo.packageName != packageName }
+                    .map { info -> Intent(dial).setClassName(info.activityInfo.packageName, info.activityInfo.name) }
+                if (candidates.isNotEmpty()) {
+                    val chooser = Intent.createChooser(candidates.first(), getString(R.string.call_choose_sim_system))
+                    if (candidates.size > 1) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, candidates.drop(1).toTypedArray())
+                    startActivity(chooser)
+                } else {
+                    Toast.makeText(this, getString(R.string.call_no_sim_account), Toast.LENGTH_LONG).show()
                 }
+                return
             }
-            startActivity(i)
+            startActivity(Intent(Intent.ACTION_CALL, uri))
         } catch (e: Exception) {
             Toast.makeText(this@HubWebActivity, "Cannot place call: ${e.message}", Toast.LENGTH_SHORT).show()
         }
@@ -1612,6 +1618,7 @@ class HubWebActivity : AppCompatActivity() {
         applyLauncherNavigation()
         registerSmsObserver()
         mainHandler.post(smsChanged)
+        webView?.post { webView?.evaluateJavascript("window.__esmairoPhoneChanged && window.__esmairoPhoneChanged();", null) }
         try { ReminderScheduler.save(applicationContext, ReminderScheduler.load(applicationContext)) } catch (_: Exception) { }
         monRunning = true
         mainHandler.post(monRunnable)

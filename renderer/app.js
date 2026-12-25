@@ -4361,11 +4361,13 @@ function render() {
   }
   syncToolWorkspace();
   const inSubTool = TOOL_KEYS.has(tab);
-  const standaloneComms = IS_ANDROID && window.__esmairoShortcutRoot === tab && ['esphone','essms'].includes(tab);
+  const standaloneTool = IS_ANDROID && window.__esmairoShortcutRoot === tab && inSubTool;
+  const standaloneComms = standaloneTool && ['esphone','essms'].includes(tab);
   root.classList.toggle('comms-standalone', standaloneComms);
-  const backBar = inSubTool && !standaloneComms ? h('div', { class: 'tool-back-bar' },
+  const backBar = inSubTool && !standaloneTool ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
     h('b', {}, t(tab)),
+    IS_ANDROID && api.pinToolShortcut ? h('button', {class:'tool-add-shortcut', type:'button', onclick:()=>pinToolShortcut(tab)}, h('span',{'aria-hidden':'true'},'＋'), D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut') : null,
     toolFullscreenButton()
   ) : null;
   const secDescKey = tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
