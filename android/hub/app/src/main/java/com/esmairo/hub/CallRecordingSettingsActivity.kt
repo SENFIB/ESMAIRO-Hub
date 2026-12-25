@@ -70,11 +70,17 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
                 }
             }.show()
     }
+    private fun shape(fill: String, stroke: String, radius: Int = 18): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.parseColor(fill)); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), Color.parseColor(stroke))
+    }
     private fun text(s: String, size: Float = 14f, muted: Boolean = false): TextView = TextView(this).apply {
-        text = s; textSize = size; setTextColor(Color.parseColor(if (muted) "#b6c9dc" else "#f1f7ff")); setPadding(0, dp(8), 0, dp(8))
+        text = s; textSize = size; setTextColor(Color.parseColor(if (muted) "#b5c5d9" else "#f3f7ff"))
+        setLineSpacing(dp(3).toFloat(), 1f); setPadding(0, dp(5), 0, dp(5))
     }
     private fun button(label: String, action: () -> Unit): Button = Button(this).apply {
-        text = label; isAllCaps = false; setOnClickListener { action() }
+        text = label; isAllCaps = false; textSize = 13f; minHeight = dp(48); minimumWidth = 0
+        setTextColor(Color.parseColor("#e5f2ff")); background = shape("#1a304a", "#395571", 13)
+        setPadding(dp(12), dp(8), dp(12), dp(8)); setOnClickListener { action() }
     }
     private fun stopPlayback() { try { player?.stop(); player?.release() } catch (_: Exception) { }; player = null }
     private fun play(file: java.io.File) {
@@ -94,65 +100,102 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
             }.show()
     }
     private fun draw() {
+        val oldScroll = ((findViewById<android.view.View>(android.R.id.content) as? ViewGroup)?.getChildAt(0) as? ScrollView)?.scrollY ?: 0
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(28))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#081321"), Color.parseColor("#142b42")))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(20), dp(16), dp(32))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#080f1d"), Color.parseColor("#13243a")))
         }
-        fun add(view: android.view.View) { root.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
-        add(text(getString(R.string.rec_settings_title), 22f))
-        add(text(getString(R.string.rec_disclaimer), 14f, true))
-        val selectedMode = modes.indexOf(CallRecordingPolicy.mode(this)).coerceAtLeast(0)
-        add(button(getString(R.string.rec_mode_label, getString(labels[selectedMode]))) {
-            AlertDialog.Builder(this).setTitle(R.string.rec_mode_title)
-                .setSingleChoiceItems(labels.map { getString(it) }.toTypedArray(), selectedMode) { dialog, which -> dialog.dismiss(); selectMode(modes[which]) }
-                .setNegativeButton(android.R.string.cancel, null).show()
-        })
-        add(text(getString(R.string.rec_auto_limit), 13f, true))
-        add(text(getString(R.string.rec_contacts_title), 18f))
-        add(button(getString(R.string.rec_add_contact)) {
-            pickingExcluded = false
+        fun addTo(parent: LinearLayout, view: android.view.View, gap: Int = 0) {
+            parent.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(gap) })
+        }
+        fun panel(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16))
+            background = shape("#142238", "#30445e", 21)
+        }
+        fun heading(title: String, subtitle: String? = null): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addTo(this, text(title, 17f).apply { setTypeface(null, android.graphics.Typeface.BOLD) })
+            if (subtitle != null) addTo(this, text(subtitle, 12.5f, true))
+        }
+        fun chooseContact(excluded: Boolean) {
+            pickingExcluded = excluded
             try { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
             catch (_: Exception) { Toast.makeText(this, R.string.rec_contact_failed, Toast.LENGTH_SHORT).show() }
-        })
+        }
+        val selectedMode = modes.indexOf(CallRecordingPolicy.mode(this)).coerceAtLeast(0)
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#244469"), Color.parseColor("#16283e"))).apply { cornerRadius = dp(23).toFloat(); setStroke(dp(1), Color.parseColor("#426387")) }
+        }
+        addTo(hero, text("◉  " + getString(R.string.rec_settings_title), 23f).apply { setTypeface(null, android.graphics.Typeface.BOLD) })
+        addTo(hero, text(getString(R.string.rec_mode_label, getString(labels[selectedMode])), 14f).apply { setTextColor(Color.parseColor("#9dd8ff")) })
+        addTo(root, hero)
+
+        val warning = panel().apply { background = shape("#332719", "#765735", 20) }
+        addTo(warning, text(getString(R.string.rec_disclaimer), 13f).apply { setTextColor(Color.parseColor("#f7dfb9")) })
+        addTo(root, warning, 12)
+
+        val modeCard = panel()
+        addTo(modeCard, heading(getString(R.string.rec_mode_title), getString(R.string.rec_auto_limit)))
+        modes.forEachIndexed { index, mode ->
+            val chosen = index == selectedMode
+            val option = TextView(this).apply {
+                text = (if (chosen) "●   " else "○   ") + getString(labels[index])
+                textSize = 14f; setTextColor(Color.parseColor(if (chosen) "#cceaff" else "#e2ebf7"))
+                minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(9), dp(14), dp(9)); isClickable = true; isFocusable = true; isSelected = chosen
+                background = shape(if (chosen) "#203e5c" else "#192b40", if (chosen) "#63bafa" else "#30445b", 13)
+                setOnClickListener { if (!chosen) selectMode(mode) }
+            }
+            addTo(modeCard, option, 7)
+        }
+        addTo(root, modeCard, 12)
+
+        val contactsCard = panel()
+        addTo(contactsCard, heading(getString(R.string.rec_contacts_title)))
+        addTo(contactsCard, button("＋  " + getString(R.string.rec_add_contact)) { chooseContact(false) }, 6)
+        addTo(contactsCard, button("＋  " + getString(R.string.rec_add_number)) { addNumberDialog(false) }, 7)
         val numbers = CallRecordingPolicy.selected(this)
-        if (numbers.isEmpty()) add(text(getString(R.string.rec_no_contacts), 13f, true))
-        numbers.forEach { number -> add(button("$number   ×") {
+        if (numbers.isEmpty()) addTo(contactsCard, text(getString(R.string.rec_no_contacts), 13f, true), 5)
+        numbers.forEach { number -> addTo(contactsCard, button("$number   ×") {
             AlertDialog.Builder(this).setMessage(getString(R.string.rec_remove_contact, number)).setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.rec_remove) { _, _ -> CallRecordingPolicy.removeNumber(this, number); draw() }.show()
-        }) }
-        add(text(getString(R.string.rec_files_title), 18f))
-        add(text(getString(R.string.rec_files_info), 13f, true))
-        add(button(getString(R.string.rec_add_number)) { addNumberDialog(false) })
-        add(text(getString(R.string.rec_excluded_title), 18f))
-        add(text(getString(R.string.rec_excluded_desc), 13f, true))
-        add(button(getString(R.string.rec_add_excluded)) {
-            pickingExcluded = true
-            try { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
-            catch (_: Exception) { Toast.makeText(this, R.string.rec_contact_failed, Toast.LENGTH_SHORT).show() }
-        })
-        add(button(getString(R.string.rec_add_number)) { addNumberDialog(true) })
+        }, 7) }
+        addTo(root, contactsCard, 12)
+
+        val excludedCard = panel()
+        addTo(excludedCard, heading(getString(R.string.rec_excluded_title), getString(R.string.rec_excluded_desc)))
+        addTo(excludedCard, button("＋  " + getString(R.string.rec_add_excluded)) { chooseContact(true) }, 6)
+        addTo(excludedCard, button("＋  " + getString(R.string.rec_add_number)) { addNumberDialog(true) }, 7)
         val excluded = CallRecordingPolicy.excluded(this)
-        if (excluded.isEmpty()) add(text(getString(R.string.rec_no_excluded), 13f, true))
-        excluded.forEach { number -> add(button("$number   ×") {
+        if (excluded.isEmpty()) addTo(excludedCard, text(getString(R.string.rec_no_excluded), 13f, true), 5)
+        excluded.forEach { number -> addTo(excludedCard, button("$number   ×") {
             AlertDialog.Builder(this).setMessage(getString(R.string.rec_remove_contact, number)).setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.rec_remove) { _, _ -> CallRecordingPolicy.removeExcluded(this, number); draw() }.show()
-        }) }
+        }, 7) }
+        addTo(root, excludedCard, 12)
 
+        val filesCard = panel()
+        addTo(filesCard, heading(getString(R.string.rec_files_title), getString(R.string.rec_files_info)))
         val files = CallRecordingService.directory(this).listFiles()?.filter { it.isFile && it.extension == "m4a" && it.name != CallRecordingService.activeFilename }?.sortedByDescending { it.lastModified() } ?: emptyList()
-        if (files.isEmpty()) add(text(getString(R.string.rec_no_files), 13f, true))
+        if (files.isEmpty()) addTo(filesCard, text(getString(R.string.rec_no_files), 13f, true), 5)
         files.forEach { file ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            row.addView(text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(file.lastModified())), 13f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(button(getString(R.string.rec_play)) { play(file) })
-            row.addView(button(getString(R.string.rec_remove)) {
+            val item = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(12)); background = shape("#192b40", "#30445b", 14) }
+            addTo(item, text("♫   " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(file.lastModified())), 13f))
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            actions.addView(button(getString(R.string.rec_play)) { play(file) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            actions.addView(button(getString(R.string.rec_remove)) {
                 AlertDialog.Builder(this).setMessage(R.string.rec_delete_confirm).setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.rec_remove) { _, _ -> stopPlayback(); if (!file.delete()) Toast.makeText(this, R.string.rec_failed, Toast.LENGTH_SHORT).show(); draw() }.show()
-            })
-            add(row)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+            addTo(item, actions, 5); addTo(filesCard, item, 8)
         }
-        add(button(getString(R.string.rec_stop_playback)) { stopPlayback() })
-        add(button(getString(R.string.rec_close)) { finish() })
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        if (files.isNotEmpty()) addTo(filesCard, button(getString(R.string.rec_stop_playback)) { stopPlayback() }, 8)
+        addTo(root, filesCard, 12)
+        addTo(root, button(getString(R.string.rec_close)) { finish() }, 14)
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        setContentView(scroll)
+        scroll.post { scroll.scrollTo(0, oldScroll) }
     }
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); draw() }
     override fun onStop() { stopPlayback(); super.onStop() }

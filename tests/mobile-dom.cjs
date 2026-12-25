@@ -507,3 +507,32 @@ test('calls from contacts and SMS ask for a SIM instead of silently using SIM 1'
     x.main.querySelectorAll('.cm-choice-sim')[1].click(); assert.equal(calls[1][1],2);
   } finally { x.close(); }
 });
+
+test('management shows both SIM backup options even when one has no identified records', async () => {
+  const x = setup(); let saved = [], messages = [];
+  const ctx = {...x.ctx, toast: msg => messages.push(msg)};
+  try {
+    x.w.api.saveTextFile = async (name, content) => { saved.push(JSON.parse(content)); return {ok:true}; };
+    x.w.api.getCallLogs = async () => [
+      {id:'a',number:'111',sim:1,slot:0,type:1,date:1},
+      {id:'b',number:'222',sim:-1,slot:1,type:1,date:2},
+      {id:'c',number:'333',sim:-1,slot:-1,type:1,date:3}
+    ];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(ctx)); await tick(); await tick();
+    let options = x.main.querySelectorAll('.cm-actions-menu .cm-sim-backup');
+    assert.equal(options.length,2); assert.match(options[0].textContent,/SIM 1/); assert.match(options[1].textContent,/SIM 2/);
+    options[1].click(); await tick(); assert.deepEqual(saved[0].items.map(i=>i.id), ['b']);
+    x.messages.splice(0,x.messages.length,
+      {id:'a',threadId:'a',address:'111',body:'one',sim:1,slot:0,date:1,type:1},
+      {id:'b',threadId:'b',address:'222',body:'two',sim:-1,slot:1,date:2,type:1},
+      {id:'c',threadId:'c',address:'333',body:'unknown',sim:-1,slot:-1,date:3,type:1});
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
+    options = x.main.querySelectorAll('.cm-actions-menu .cm-sim-backup');
+    assert.equal(options.length,2); options[1].click(); await tick();
+    assert.deepEqual(saved[1].messages.map(i=>i.id), ['b']);
+    x.messages.splice(1,1); await x.w.__esmairoCommsChanged('sms'); await new Promise(r=>setTimeout(r,180));
+    options = x.main.querySelectorAll('.cm-actions-menu .cm-sim-backup');
+    assert.equal(options.length,2); options[1].click(); await tick();
+    assert.equal(saved.length,2); assert.match(messages.at(-1), /No identified messages/);
+  } finally { x.close(); }
+});

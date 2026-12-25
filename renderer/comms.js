@@ -217,6 +217,14 @@
   }
   const fmtDateTime = ts => { try { return new Date(Number(ts) || 0).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
   const simOf = m => (m && m.sim != null ? Number(m.sim) : -1);
+  // Providers can report a subscription ID, a slot, or neither. Never assign unknown records to a SIM.
+  function recordMatchesSim(record, selected, sims) {
+    const sub = simOf(record);
+    if (sub >= 0 && sims.some(s => Number(s.subId) === sub)) return sub === Number(selected.subId);
+    const slot = record && record.slot != null ? Number(record.slot) : -1;
+    const target = selected.slot != null ? Number(selected.slot) : Number(selected.slotNum) - 1;
+    return Number.isInteger(slot) && slot >= 0 && Number.isInteger(target) && slot === target;
+  }
   function makeSimLabel(sims, sim, slot) {
     const s = (sims || []).find(x => Number(x.subId) === Number(sim));
     if (s) return s.label;
@@ -488,9 +496,11 @@
             selCalls.size ? h('button', { class: 'pr', onclick: () => backupItems('calls', calls.filter(c => selCalls.has(c.id))) }, `💾 ${tr(lang, 'bk_sel')} (${selCalls.size})`) : null,
             selCalls.size ? h('button', {onclick:()=>removeCalls([...selCalls])}, L('Delete selected','حذف انتخاب‌شده‌ها','حذف المحدد')) : null,
             filtered.length ? h('button', {onclick:()=>removeCalls(currentCalls().map(c=>c.id))}, L('Delete shown','حذف این بخش','حذف المعروض')) : null,
-            ...(sims.length > 1 ? sims.map(s => calls.some(c => (c.sim == null ? -1 : Number(c.sim)) === s.subId)
-              ? h('button', { onclick: () => backupItems('calls', calls.filter(c => (c.sim == null ? -1 : Number(c.sim)) === s.subId), s.label) }, `💾 ${s.label}`)
-              : null) : []),
+            ...sims.map(s => {
+              const records = calls.filter(c => recordMatchesSim(c, s, sims));
+              return h('button', {class:'cm-sim-backup', type:'button', onclick: () => records.length ? backupItems('calls', records, s.label) : toast(L('No identified call records for this SIM.','تماسی با سیم‌کارت مشخص برای این سیم پیدا نشد.','لا توجد مكالمات محددة لهذه الشريحة.'))},
+                h('span',{class:'cm-action-icon','aria-hidden':'true'},'↥'),h('span',{class:'cm-action-copy'},h('b',{},s.label),h('small',{},L('Back up calls','پشتیبان تماس‌ها','نسخ المكالمات') + ' · ' + records.length)));
+            }),
             calls.length ? h('button', { onclick: () => backupItems('calls', calls) }, tr(lang, 'bk_all')) : null))
           ),
           h('div', { class: 'cm-list' }, filtered.slice(0, phoneLimit).map(c => {
@@ -911,9 +921,11 @@
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
             selMsgIds.size ? h('button', { class: 'cm-del-btn', onclick: () => deleteMsgs([...selMsgIds]) }, `🗑 (${selMsgIds.size})`) : null,
             hiddenIds.size ? h('button', { onclick: () => { hiddenIds.clear(); saveHidden(); loadAll(); } }, `👁 ${tr(lang, 'show_hidden')} (${hiddenIds.size})`) : null,
-            ...(sims.length > 1 ? sims.map(s => smsAll.some(m => simOf(m) === s.subId)
-              ? h('button', { onclick: () => backupMsgs(smsAll.filter(m => simOf(m) === s.subId), s.label) }, `💾 ${s.label}`)
-              : null) : []),
+            ...sims.map(s => {
+              const records = smsAll.filter(m => recordMatchesSim(m, s, sims));
+              return h('button', {class:'cm-sim-backup', type:'button', onclick: () => records.length ? backupMsgs(records, s.label) : toast(spamL('No identified messages for this SIM.','پیامی با سیم‌کارت مشخص برای این سیم پیدا نشد.','لا توجد رسائل محددة لهذه الشريحة.'))},
+                h('span',{class:'cm-action-icon','aria-hidden':'true'},'↥'),h('span',{class:'cm-action-copy'},h('b',{},s.label),h('small',{},spamL('Back up messages','پشتیبان پیام‌ها','نسخ الرسائل') + ' · ' + records.length)));
+            }),
             smsAll.length ? h('button', { onclick: () => backupMsgs(smsAll, 'all') }, tr(lang, 'bk_all')) : null))
           ),
           h('div', { class: 'cm-list' }, sorted.slice(0, smsLimit).map(g => {
