@@ -359,7 +359,7 @@
 
   // ---------- tool catalog metadata + concise EN/FA/AR descriptions ----------
   const META = [
-    ['fortune', 'fortune', 'prod'], ['quran', 'quran', 'prod'], ['supplications', 'supplications', 'prod'], ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
+    ['fortune', 'fortune', 'prod'], ['salavat', 'salavat', 'prod'], ['quran', 'quran', 'prod'], ['supplications', 'supplications', 'prod'], ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
     ['fin', 'percent', 'math'], ['loan', 'percent', 'math'], ['bmi', 'heart', 'prod'], ['calendar', 'calendar', 'math'],
     ['clock', 'clock', 'prod'], ['timer', 'timer', 'prod'], ['notes', 'note', 'prod'], ['todo', 'checklist', 'prod'],
     ['clip', 'clipboard', 'prod'], ['text', 'textTool', 'dev'], ['textops', 'textTool', 'dev'], ['json', 'braces', 'dev'],
@@ -972,6 +972,35 @@
         ].filter(Boolean));
       };
       paint(); return root;
+    }
+
+    if (k === 'salavat') {
+      const ld = ctx.locDigits || (v=>String(v));
+      const saved = storeGet('salavat_counter_v1', {});
+      let count = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(saved && saved.count) || 0)));
+      let goal = Math.max(1, Math.min(100000, Math.floor(Number(saved && saved.goal) || 100)));
+      const save = () => storeSet('salavat_counter_v1',{count,goal});
+      const root = h('section',{class:'salavat-room'});
+      const countEl = h('strong',{class:'salavat-number','aria-live':'polite'});
+      const goalEl = h('span',{class:'salavat-status'});
+      const ring = h('div',{class:'salavat-ring'});
+      const update = () => {
+        countEl.textContent = ld(count);
+        goalEl.textContent = L('Goal: ','هدف: ','الهدف: ') + ld(goal) + ' · ' + L('Remaining: ','باقی‌مانده: ','المتبقي: ') + ld(Math.max(0,goal-count));
+        ring.style.setProperty('--salavat-progress',Math.min(100,Math.round(count/goal*100))+'%');
+        save();
+      };
+      const countButton = h('button',{type:'button',class:'salavat-tap','aria-label':L('Count one salawat','ثبت یک صلوات','إضافة صلاة واحدة'),onclick:()=>{count=Math.min(Number.MAX_SAFE_INTEGER,count+1);update();}},h('span',{'aria-hidden':'true'},'✦'),h('b',{},L('Tap to count','برای شمارش لمس کنید','اضغط للعد')));
+      ring.append(h('div',{class:'salavat-ring-inner'},h('small',{},L('COUNT','تعداد صلوات','العدد')),countEl,goalEl));
+      const goalInput = h('input',{type:'number',min:'1',max:'100000',step:'1',value:String(goal),inputmode:'numeric','aria-label':L('Counting goal','هدف شمارش','هدف العد'),onchange:e=>{const n=Number(e.target.value);if(!Number.isInteger(n)||n<1||n>100000){e.target.value=String(goal);toast(L('Choose a goal between 1 and 100000.','هدف باید عددی بین ۱ تا ۱۰۰۰۰۰ باشد.','اختر هدفاً بين ١ و١٠٠٠٠٠.'));return;}goal=n;update();}});
+      const presets = h('div',{class:'salavat-presets'},[33,100,1000].map(n=>h('button',{type:'button',onclick:()=>{goal=n;goalInput.value=String(n);update();}},ld(n))));
+      root.replaceChildren(
+        h('div',{class:'salavat-heading'},h('small',{},L('A MOMENT OF REMEMBRANCE','لحظه‌ای برای ذکر','لحظة للذكر')),h('h2',{},L('Salawat Counter','صلوات‌شمار','عداد الصلاة على النبي')),h('p',{dir:'rtl',lang:'ar'},'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ')),
+        ring,countButton,
+        h('div',{class:'salavat-tools'},h('label',{},L('Custom goal','هدف دلخواه','هدف مخصص'),goalInput),presets,
+          h('div',{class:'salavat-actions'},h('button',{type:'button',onclick:()=>{count=Math.max(0,count-1);update();}},L('Undo one','یک عدد کم کن','تراجع عن واحدة')),h('button',{type:'button',onclick:()=>{if(count && !window.confirm(L('Reset the counter to zero?','شمارنده صفر شود؟','إعادة العداد إلى الصفر؟')))return;count=0;update();}},L('Reset','صفر کردن','إعادة التعيين')))),
+        h('p',{class:'salavat-note'},L('Your count and goal are saved on this device.','تعداد و هدف روی همین دستگاه ذخیره می‌شود.','يُحفظ العدد والهدف على هذا الجهاز.')));
+      update(); return root;
     }
 
     if (k === 'quran') {

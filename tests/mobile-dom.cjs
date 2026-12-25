@@ -599,3 +599,18 @@ test('offline reader loads bundled Quran script through a local file URL', async
     assert.equal(main.querySelectorAll('.quran-verse').length,7);
   } finally {dom.window.close();}
 });
+
+test('salawat counter saves count and goal and confirms reset', () => {
+  const x=setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname,'../renderer/tools.js'),'utf8'));
+    const ctx={...x.ctx,lang:'fa'};
+    const render=()=>x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('salavat',ctx));
+    render(); x.main.querySelector('.salavat-tap').click(); x.main.querySelector('.salavat-tap').click();
+    clickText(x.main,'33'); render();
+    assert.equal(x.main.querySelector('.salavat-number').textContent,'2');
+    assert.match(x.main.querySelector('.salavat-status').textContent,/33/);
+    x.w.confirm=()=>false; clickText(x.main,'صفر کردن'); assert.equal(x.main.querySelector('.salavat-number').textContent,'2');
+    x.w.confirm=()=>true; clickText(x.main,'صفر کردن'); render(); assert.equal(x.main.querySelector('.salavat-number').textContent,'0');
+  } finally {x.close();}
+});

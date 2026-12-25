@@ -306,6 +306,7 @@ const UI_ICO = {
   esslide: sIcon('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 13h10"/>', 22),
   esbase: sIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>', 22),
   eslink: sIcon('<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 17h5M8.5 14v3"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M19 17h.01M10 9l5 3"/>', 22),
+  salavat: sIcon('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M12 2v2M12 20v2"/>', 22),
   quran: sIcon('<path d="M12 5c-2-2-5-2-9-2v15c4 0 7 0 9 2 2-2 5-2 9-2V3c-4 0-7 0-9 2zM12 5v15"/>', 22),
   supplications: sIcon('<path d="M12 3l2 4 4 .5-3 3 .8 4L12 12.7 8.2 14.5l.8-4-3-3L10 7zM5 18c2 2 4 3 7 3s5-1 7-3"/>', 22),
   fortune: sIcon('<path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/>', 22),
@@ -360,6 +361,7 @@ T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
 T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
+T.salavat = ['Salawat Counter', 'صلوات‌شمار', 'عداد الصلاة على النبي'];
 T.quran = ['Quran', 'قرآن کریم', 'القرآن الكريم'];
 T.supplications = ['Supplications', 'دعا و مناجات', 'الأدعية والمناجاة'];
 T.fortune = ['Fortune & Reflection', 'فال و نیت', 'التأمل والفأل'];
@@ -514,7 +516,8 @@ const CORE_TOOLS = [
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
   ['compass', 'compass', 'sys'], ['qibla', 'qibla', 'sys'], ['pray', 'pray', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather', 'fortune', 'quran', 'supplications']);
+// Phone and SMS remain accessible: Android may use them as default system apps.
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -4328,7 +4331,9 @@ function renderHardLock(root) {
 function render() {
   if (tab !== 'home') homeExpanded = null;
   if (IS_ANDROID && tab === 'downloads' && typeof api.openDownloads === 'function') {
-    tab = 'tools'; _lastTab = 'tools'; render(); api.openDownloads(); return;
+    const allowed = isLicensed(); tab = 'tools'; _lastTab = 'tools'; render();
+    if (allowed) api.openDownloads(); else showLicenseModal(t('tools_locked_desc'));
+    return;
   }
   if (tab !== _lastTab) {
     if (_lastTab) {

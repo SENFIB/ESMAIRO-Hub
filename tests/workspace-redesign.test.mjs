@@ -23,5 +23,5 @@ test('Android download queue remains direct with schedule controls available', (
   assert.match(android, /card\.visibility = View\.GONE/);
   assert.match(android, /card\.visibility == View\.VISIBLE/);
   assert.match(android, /renderJobs\(\)/);
-  assert.match(app, /api\.openDownloads\(\); return/);
+  assert.match(app, /if \(allowed\) api\.openDownloads\(\); else showLicenseModal/);
 });
