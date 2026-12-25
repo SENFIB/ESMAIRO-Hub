@@ -996,6 +996,7 @@
       const pick = a => fortunePick(mode, a);
       loadBundledData('hafez','ESMAIRO_HAFEZ').catch(() => {});
       const paint = () => {
+        root.dataset.mode = mode;
         const intro = mode === 'daily' ? L('Set an intention. Your daily Hafez reading stays available until tomorrow.','نیت کن؛ فال روز حافظ تا فردا برایت محفوظ می‌ماند.','انوِ؛ يبقى فأل حافظ اليومي حتى الغد.') : mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
         const choose = i => {
           if ((mode === 'hafez' || mode === 'daily') && !Array.isArray(window.ESMAIRO_HAFEZ)) {

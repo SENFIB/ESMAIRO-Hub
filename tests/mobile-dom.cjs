@@ -498,6 +498,7 @@ test('fortune guides follow the selected mode and accurately describe symbolic r
         clickText(x.main,c.tabs[i]);
         const guide=x.main.querySelector('.fortune-guide');
         assert.ok(guide); assert.match(guide.textContent,c.expected[i]);
+        assert.equal(x.main.querySelector('.fortune-room').dataset.mode, ['daily','hafez','tarot','coffee','intention'][i]);
         assert.ok(guide.querySelectorAll('ol li').length >= 3);
         assert.equal(x.main.querySelector('.fortune-tab.on').getAttribute('aria-pressed'),'true');
         assert.ok(!x.main.querySelector('.fortune-result'), 'changing mode does not draw a result');
