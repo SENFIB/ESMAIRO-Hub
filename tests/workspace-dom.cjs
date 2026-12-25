@@ -145,9 +145,13 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     w.document.querySelector('.tool-full-toggle').click();
     w.__esmairoGoHome();
     w.__esmairoOpenTab('browser'); await tick();
+    assert.ok(w.document.querySelector('#brurl').getAttribute('aria-label'));
     const originalTabs = w.__workspaceTest.BR.tabs.length;
     w.__workspaceTest.openExplorer(); await tick(); await tick();
     assert.ok(w.document.querySelector('#explorer-shell'));
+    assert.ok(w.document.querySelector('.explorer-workspace .workspace-page-header'));
+    assert.ok(w.document.querySelector('.explorer-shell .fsbar input').getAttribute('aria-label'));
+    assert.ok(w.document.querySelector('.explorer-shell button.fsd'));
     assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
     assert.match(w.document.querySelector('#explorer-shell').textContent, /C:/);
     await w.__workspaceTest.fsGo(w.__workspaceTest.EXPLORER, 'C:\\Documents');
@@ -184,6 +188,14 @@ test('Android video keeps its decoder while navigating and persists playback pos
     D.media.video.list.push('/movie.mp4');
     w.__esmairoOpenTab('video'); playIdx('video',0);
     assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    assert.ok(w.document.querySelector('.media-toolbar-heading'));
+    assert.ok(w.document.querySelector('.pl-search').getAttribute('aria-label'));
+    w.document.querySelector('.media-more summary').click();
+    const clear = [...w.document.querySelectorAll('.media-more button')].find(b => /Clear list/.test(b.textContent));
+    assert.ok(clear); clear.click();
+    assert.equal(D.media.video.list.length,1, 'playlist remains until deletion is confirmed');
+    w.document.querySelector('.ov .ma button').click(); await tick();
+    assert.equal(D.media.video.list.length,1, 'cancelling keeps playlist');
     w.__esmairoInlineVideoState({time:120,duration:600,playing:true});
     w.__esmairoInlineVideoState({time:122,duration:600,playing:false});
     assert.equal(Object.values(D.media.pos)[0].t,122);

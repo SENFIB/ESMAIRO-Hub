@@ -3035,6 +3035,7 @@ function plView(k) {
   const srch = h('input', {
     class: 'pl-search',
     type: 'search',
+    'aria-label': t('mp_search'),
     placeholder: t('mp_search'),
     value: S.q || '',
     oninput: e => { S.q = e.target.value; refreshPl(k); }
@@ -3068,15 +3069,20 @@ function autoFx(p) {
 function mediaView(k) {
   const S = MP[k], M = D.media[k], cur = M.i >= 0 ? M.list[M.i] : null;
   const pl = plView(k);
-  const top = h('div', { class: 'bar2' },
-    h('button', { class: 'pr', onclick: async () => { const f = await api.pick(k === 'video' ? 'video' : 'audio'); if (f) addMedia(k, f); } }, '＋ ' + t('mp_files')),
-    h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) addMedia(k, f); } }, uiEl('folderSm'), ' ', t('mp_folder')),
-    h('button', { title: t('mp_refresh'), onclick: () => rescanMedia(k) }, uiEl('refresh'), ' ', t('mp_refresh')),
-    h('button', { onclick: () => { S.col.clear(); refreshPl(k); } }, uiEl('expandAll'), ' ', t('mp_expand_all')),
-    h('button', { onclick: () => { const keys = S._dirKeys || buildMediaTree(M.list, '').allDirKeys; keys.forEach(x => S.col.add(x)); refreshPl(k); } }, uiEl('collapseAll'), ' ', t('mp_collapse_all')),
-    k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
-    k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
-    h('button', { onclick: () => { savePos(k, true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear')));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const top = h('div', { class: 'bar2 media-toolbar' },
+    h('div',{class:'media-toolbar-heading'},h('small',{},'ESMAIRO MEDIA'),h('strong',{},t(k)),h('span',{},locDigits(M.list.length) + ' · ' + L('items','فایل','ملفات'))),
+    h('div',{class:'media-toolbar-actions'},
+      h('button', { class: 'pr', onclick: async () => { const f = await api.pick(k === 'video' ? 'video' : 'audio'); if (f) addMedia(k, f); } }, '＋ ' + t('mp_files')),
+      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) addMedia(k, f); } }, uiEl('folderSm'), ' ', t('mp_folder')),
+      h('button', { title: t('mp_refresh'), onclick: () => rescanMedia(k) }, uiEl('refresh'), ' ', t('mp_refresh'))),
+    h('details',{class:'media-more'},h('summary',{},L('More options','گزینه‌های بیشتر','خيارات إضافية')),
+      h('div',{class:'media-more-actions'},
+        h('button', { onclick: () => { S.col.clear(); refreshPl(k); } }, uiEl('expandAll'), ' ', t('mp_expand_all')),
+        h('button', { onclick: () => { const keys = S._dirKeys || buildMediaTree(M.list, '').allDirKeys; keys.forEach(x => S.col.add(x)); refreshPl(k); } }, uiEl('collapseAll'), ' ', t('mp_collapse_all')),
+        k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
+        k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
+        h('button', { onclick: async () => { if (M.list.length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست پخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة التشغيل؟ لن تُحذف الملفات الأصلية.'))) return; savePos(k, true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear')))));
   const err = S.err && !S.switching ? h('div', { class: 'card row', style: 'justify-content:space-between;align-items:center' },
     h('span', {}, t('nofmt')),
     h('button', { class: 'pr', onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, IS_ANDROID ? ('▶ ' + t('open_phone_player')) : t('opendef'))
@@ -3267,7 +3273,10 @@ function openExplorer(p) {
 function explorerView() {
   if (IS_ANDROID) return h('div', { class: 'card explorer-mobile' }, h('h3', {}, t('explorer')), h('button', { class: 'pr', onclick: () => api.pick('folder') }, t('mp_folder')));
   if (!EXPLORER.loaded) { EXPLORER.loaded = true; setTimeout(() => fsGo(EXPLORER, EXPLORER.fs.path, false), 0); }
-  return h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, explorerContent(EXPLORER));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('div',{class:'explorer-workspace'},
+    workspacePageHeader(t('explorer'),L('Browse folders and manage your files.','پوشه‌ها و فایل‌هایتان را مدیریت کنید.','تصفح المجلدات وأدر ملفاتك.'),'folderSm'),
+    h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, explorerContent(EXPLORER)));
 }
 function explorerContent(c) {
   const f = c.fs;
@@ -3329,15 +3338,16 @@ function openFsFile(p) {
 }
 function fsView(c) {
   const f = c.fs, go = p => fsGo(c, p), rt = D.s.lang !== 'en', nb = (l, fn, ttl) => h('button', { class: 'rb sm', title: ttl, onclick: fn }, l);
-  const pin = h('input', { class: 'brurl', value: f.path || t('sys_thispc'), onkeydown: e => { if (e.key === 'Enter') { const v = e.target.value.trim(); go(!v || v === t('sys_thispc') ? '' : v); } } });
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const pin = h('input', { class: 'brurl', 'aria-label':L('Folder path','مسیر پوشه','مسار المجلد'), value: f.path || t('sys_thispc'), onkeydown: e => { if (e.key === 'Enter') { const v = e.target.value.trim(); go(!v || v === t('sys_thispc') ? '' : v); } } });
   const back = () => { if (f.back.length) { f.fwd.push(f.path); fsGo(c, f.back.pop(), false); } }, fwd = () => { if (f.fwd.length) { f.back.push(f.path); fsGo(c, f.fwd.pop(), false); } };
   const act = async (action, path, arg) => { const r = await api.fsAction(action, path, arg); if (r && r.error) toast('⚠ ' + r.error); else fsGo(c, f.path, false); };
   const newFolder = async () => { const n = await ask(D.s.lang === 'fa' ? 'نام پوشه جدید' : D.s.lang === 'ar' ? 'اسم المجلد الجديد' : 'New folder name'); if (n) act('mkdir', f.path, n); };
-  const bar = h('div', { class: 'brbar fsbar' }, nb(rt ? '▶' : '◀', back), nb(rt ? '◀' : '▶', fwd), nb('↑', () => go(parentOf(f.path))), pin, nb('⟳', () => fsGo(c, f.path, false)), f.path ? nb('＋ 📁', newFolder, D.s.lang === 'fa' ? 'پوشه جدید' : 'New folder') : null, f.path && fsClipboard ? nb('📋', () => act('copy', fsClipboard, f.path), D.s.lang === 'fa' ? 'چسباندن کپی' : 'Paste copy') : null, nb('↗', () => api.launch({ type: 'folder', id: '', path: f.path || 'C:\\' }), t('ex_win')));
+  const bar = h('div', { class: 'brbar fsbar' }, nb(rt ? '▶' : '◀', back, L('Back','قبلی','السابق')), nb(rt ? '◀' : '▶', fwd, L('Forward','بعدی','التالي')), nb('↑', () => go(parentOf(f.path)), L('Parent folder','پوشه بالاتر','المجلد الأعلى')), pin, nb('⟳', () => fsGo(c, f.path, false), L('Refresh','تازه‌سازی','تحديث')), f.path ? nb('＋ 📁', newFolder, D.s.lang === 'fa' ? 'پوشه جدید' : 'New folder') : null, f.path && fsClipboard ? nb('📋', () => act('copy', fsClipboard, f.path), D.s.lang === 'fa' ? 'چسباندن کپی' : 'Paste copy') : null, nb('↗', () => api.launch({ type: 'folder', id: '', path: f.path || 'C:\\' }), t('ex_win')));
   let body;
   if (!f.path) {
-    body = h('div', { class: 'fsb' }, h('h4', {}, t('ex_quick')), h('div', { class: 'fsq' }, f.known.map(([k, p]) => h('div', { class: 'tile', onclick: () => go(p) }, h('span', { class: 'ic', style: '--z:40px' }, '📁'), h('span', { class: 'nm' }, p.split(/[\\/]/).pop())))),
-      h('h4', {}, t('sys_thispc')), f.drives.map(d => h('div', { class: 'fsd', onclick: () => go(d.p) }, h('span', { class: 'ic', style: '--z:34px' }, '💽'), h('div', { class: 'dmb' }, h('b', {}, d.p), h('div', { class: 'bar' }, h('i', { style: `width:${d.t ? (d.t - d.f) / d.t * 100 : 0}%` })), h('small', {}, d.t ? `${B(d.f)} ${t('free')} / ${B(d.t)}` : '')))));
+    body = h('div', { class: 'fsb' }, h('h4', {}, t('ex_quick')), h('div', { class: 'fsq' }, f.known.map(([k, p]) => h('button', { type:'button', class: 'tile', title:p, onclick: () => go(p) }, h('span', { class: 'ic', style: '--z:40px' }, '📁'), h('span', { class: 'nm' }, p.split(/[\\/]/).pop())))),
+      h('h4', {}, t('sys_thispc')), f.drives.map(d => h('button', { type:'button', class: 'fsd', onclick: () => go(d.p) }, h('span', { class: 'ic', style: '--z:34px' }, '💽'), h('div', { class: 'dmb' }, h('b', {}, d.p), h('div', { class: 'bar' }, h('i', { style: `width:${d.t ? (d.t - d.f) / d.t * 100 : 0}%` })), h('small', {}, d.t ? `${B(d.f)} ${t('free')} / ${B(d.t)}` : '')))));
   } else {
     body = h('div', { class: 'fsb' }, f.err ? h('div', { class: 'empty' }, f.err) : h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('ex_mod')), h('th', {}, t('ex_size')))),
       h('tbody', {}, f.items.map(it => {
@@ -3496,7 +3506,7 @@ function brPanel() {
 function brView() {
   const B2 = D.b, rt = D.s.lang !== 'en', nb = (l, fn, ttl, cls) => h('button', { class: 'rb sm ' + (cls || ''), title: ttl, onclick: fn }, l);
   const panel = k => () => { B2.panel = B2.panel === k ? null : k; save(); render(); };
-  const url = h('input', { id: 'brurl', class: 'brurl', placeholder: t('b_ph'), onkeydown: e => { if (e.key === 'Enter') { const c = bcur(), v = e.target.value; if (c && c.kind === 'fs') fsGo(c, v.trim() === t('sys_thispc') ? '' : v.trim()); else { const u2 = toUrl(v); if (u2) navTo(u2); } e.target.blur(); } } });
+  const url = h('input', { id: 'brurl', class: 'brurl', 'aria-label': t('b_ph'), placeholder: t('b_ph'), onkeydown: e => { if (e.key === 'Enter') { const c = bcur(), v = e.target.value; if (c && c.kind === 'fs') fsGo(c, v.trim() === t('sys_thispc') ? '' : v.trim()); else { const u2 = toUrl(v); if (u2) navTo(u2); } e.target.blur(); } } });
   url.addEventListener('focus', () => url.select());
   const curTab = bcur(), isSec = curTab && curTab.url && /^https:/i.test(curTab.url);
   const omni = h('div', { class: 'br-omni' },
