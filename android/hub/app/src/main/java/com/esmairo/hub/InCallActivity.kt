@@ -76,7 +76,7 @@ class InCallActivity : AppCompatActivity() {
         )
         val bg = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#040814"), Color.parseColor("#0a1c3a"), Color.parseColor("#040b18"))
+            intArrayOf(Color.parseColor("#161c24"), Color.parseColor("#202b38"), Color.parseColor("#131922"))
         )
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -97,14 +97,14 @@ class InCallActivity : AppCompatActivity() {
         nameTv = TextView(this).apply {
             text = "…"
             setTextColor(Color.WHITE)
-            textSize = 26f
+            textSize = 28f
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
         stateTv = TextView(this).apply {
             text = getString(R.string.call_connecting)
-            setTextColor(Color.parseColor("#93c5fd"))
+            setTextColor(Color.parseColor("#b8c9de"))
             textSize = 15f
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
@@ -119,10 +119,24 @@ class InCallActivity : AppCompatActivity() {
             return TextView(this).apply {
                 text = label
                 setTextColor(Color.WHITE)
-                textSize = 15f
+                textSize = 10f
                 gravity = Gravity.CENTER
+                maxLines = 1
+                val iconRes = when (label) {
+                    getString(R.string.call_mute) -> R.drawable.ic_call_mute
+                    getString(R.string.call_speaker) -> R.drawable.ic_call_speaker
+                    getString(R.string.rec_record) -> R.drawable.ic_call_record
+                    getString(R.string.call_hold_action) -> R.drawable.ic_call_hold
+                    getString(R.string.call_keypad) -> R.drawable.ic_call_keypad
+                    getString(R.string.call_answer) -> R.drawable.ic_call_answer
+                    else -> R.drawable.ic_call_end
+                }
+                setCompoundDrawablesWithIntrinsicBounds(0, iconRes, 0, 0)
+                compoundDrawablePadding = dp(3)
+                setPadding(dp(3), dp(11), dp(3), dp(9))
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(24).toFloat()
                     setColor(Color.parseColor(colorHex))
                 }
                 layoutParams = LinearLayout.LayoutParams(dp(sizePx), dp(sizePx)).apply {
@@ -142,7 +156,8 @@ class InCallActivity : AppCompatActivity() {
             muted = !muted
             try { EsmairoInCallService.instance?.setMuted(muted) } catch (_: Exception) { }
             muteBtn.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(24).toFloat()
                 setColor(Color.parseColor(if (muted) "#2563eb" else "#1e293b"))
             }
         }
@@ -151,7 +166,8 @@ class InCallActivity : AppCompatActivity() {
             val route = if (speaker) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_WIRED_OR_EARPIECE
             try { EsmairoInCallService.instance?.setAudioRoute(route) } catch (_: Exception) { }
             spkBtn.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(24).toFloat()
                 setColor(Color.parseColor(if (speaker) "#2563eb" else "#1e293b"))
             }
         }
@@ -330,7 +346,7 @@ class InCallActivity : AppCompatActivity() {
         if (st == Call.STATE_ACTIVE) maybeAutoRecord(c)
         val recordingState = CallRecordingService.state
         recordBtn.text = getString(if (recordingState == "recording") R.string.rec_recording else if (recordingState == "starting") R.string.rec_starting else R.string.rec_record)
-        recordBtn.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(if (recordingState == "recording") "#b91c1c" else "#1e293b")) }
+        recordBtn.background = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(24).toFloat(); setColor(Color.parseColor(if (recordingState == "recording") "#b91c1c" else "#1e293b")) }
         recordingStatus.text = when (recordingState) {
             "recording" -> getString(R.string.rec_active_label)
             "starting" -> getString(R.string.rec_pending)

@@ -320,6 +320,7 @@ test('phone and SMS shortcuts ask the Android launcher without changing default 
     clickText(x.main, 'Backups');
     clickText(x.main, '＋Add to Home'); await tick();
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
+    clickText(x.main, 'Backups');
     clickText(x.main, '＋Add to Home'); await tick();
     assert.deepEqual(requested, [['esphone','en'],['essms','en']]);
     assert.equal(toasts.length, 2);
@@ -381,5 +382,22 @@ test('call history filters and deletes only the chosen category', async () => {
     clickText(x.main,'Delete shown'); await tick(); await tick();
     assert.deepEqual(removed,['3']); assert.equal(calls.length,2);
     clickText(x.main,'All'); assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,2);
+  } finally { x.close(); }
+});
+
+test('communication navigation is clear and management remains reachable', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    let nav = x.main.querySelector('.cm-primary-tabs');
+    assert.deepEqual([...nav.querySelectorAll('.cm-tab')].map(b => b.textContent.trim()), ['Recents (0)', 'Keypad', 'Contacts (250)', 'Backups']);
+    assert.equal(nav.querySelector('[aria-pressed="true"]').textContent.trim(), 'Recents (0)');
+    clickText(x.main, 'Contacts (250)');
+    assert.ok(x.main.querySelector('.cm-actions-menu summary'));
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    nav = x.main.querySelector('.cm-primary-tabs');
+    assert.equal(nav.querySelector('[aria-pressed="true"]').textContent.trim(), 'Chats (150)');
+    assert.ok(x.main.querySelector('.cm-compose-new'));
+    assert.ok(x.main.querySelector('.cm-actions-menu summary'));
   } finally { x.close(); }
 });
