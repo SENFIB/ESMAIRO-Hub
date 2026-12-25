@@ -1,0 +1,509 @@
+// DOM-level phone regression tests. Run with jsdom@26 in NODE_PATH.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { JSDOM } = require('jsdom');
+const source = readFileSync(join(__dirname, '../renderer/comms.js'), 'utf8');
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function setup() {
+  const dom = new JSDOM('<!doctype html><html class="is-android"><body><main></main></body></html>', { url: 'https://example.test/', runScripts: 'outside-only' });
+  const { window: w } = dom;
+  w.EsmairoAndroidHub = {};
+  w.h = (tag, attrs = {}, ...children) => {
+    const el = w.document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === 'class') el.className = value;
+      else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
+      else if (value !== false && value != null) el.setAttribute(key, value === true ? '' : value);
+    }
+    for (const child of children.flat()) if (child != null && child !== false) el.append(child.nodeType ? child : w.document.createTextNode(child));
+    return el;
+  };
+  const contacts = Array.from({ length: 250 }, (_, i) => ({ id: String(i), name: `Person ${i}`, number: `0912${String(i).padStart(7, '0')}` }));
+  const messages = Array.from({ length: 150 }, (_, i) => ({ id: String(i), threadId: String(i), address: `Number ${i}`, body: `message ${i}`, date: Date.now() - i, type: 1 }));
+  let resolveSend, sends = 0;
+  w.api = {
+    phonePermStatus: async () => ({ contacts: true, callLog: true, callPhone: true, phoneState: true, sms: true, sendSms: true }),
+    getSims: async () => [{ subId: 1, slotNum: 1, label: 'SIM 1' }, { subId: 2, slotNum: 2, label: 'SIM 2' }],
+    getContacts: async () => contacts, getCallLogs: async () => [], getSmsList: async () => messages,
+    placeCall() {}, sendSmsDirect: () => { sends++; return new Promise(resolve => { resolveSend = resolve; }); }
+  };
+  w.eval(source);
+  const ctx = { h: w.h, toast() {}, lang: 'en' };
+  return { w, ctx, messages, main: w.document.querySelector('main'), resolveSend: value => resolveSend(value), sends: () => sends, close: () => dom.window.close() };
+}
+function clickText(root, text) {
+  const button = [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text);
+  assert.ok(button, `button not found: ${text}`);
+  button.click();
+}
+function input(w, el, value) {
+  el.value = value;
+  el.dispatchEvent(new w.Event('input', { bubbles: true }));
+}
+
+test('contact list pages and search keeps the input focused', async () => {
+  const { w, ctx, main, close } = setup();
+  try {
+    main.replaceChildren(w.ESMAIRO_COMMS.renderPhone(ctx));
+    await tick(); await tick();
+    clickText(main, 'Contacts (250)');
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 100);
+    clickText(main, 'Show more (100/250)');
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 200);
+    const search = main.querySelector('input[type=search]'); search.focus();
+    input(w, search, 'Person 23');
+    assert.equal(w.document.activeElement, search);
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 11);
+    input(w, search, 'Person 234');
+    assert.equal(main.querySelectorAll('.cm-list .cm-card').length, 1);
+  } finally { close(); }
+});
+
+test('message drafts survive SIM switching and concurrent send is suppressed', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 100);
+    clickText(x.main, 'Show more (100/150)');
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 150);
+    clickText(x.main, '＋ New SMS');
+    input(x.w, x.main.querySelector('input[type=tel]'), '09123456789');
+    input(x.w, x.main.querySelector('textarea'), 'Hello from phone');
+    clickText(x.main, 'SIM 2');
+    assert.equal(x.main.querySelector('input[type=tel]').value, '09123456789');
+    assert.equal(x.main.querySelector('textarea').value, 'Hello from phone');
+    clickText(x.main, '➤ Send');
+    clickText(x.main, '➤ Send');
+    assert.equal(x.sends(), 1);
+    x.resolveSend({ ok: true });
+    await tick();
+    assert.ok(x.main.querySelector('input[type=search]'));
+  } finally { x.close(); }
+});
+
+test('chat input retains a draft when changing SIM and after selecting messages', async () => {
+  const { w, ctx, main, close } = setup();
+  try {
+    main.replaceChildren(w.ESMAIRO_COMMS.renderSms(ctx));
+    await tick(); await tick();
+    main.querySelector('.cm-list > .cm-msg').click();
+    input(w, main.querySelector('.cm-composer input'), 'Unsent draft');
+    clickText(main, 'SIM 2');
+    assert.equal(main.querySelector('.cm-composer input').value, 'Unsent draft');
+    main.querySelector('.cm-msg-list input[type=checkbox]').click();
+    assert.equal(main.querySelector('.cm-composer input').value, 'Unsent draft');
+  } finally { close(); }
+});
+
+test('Android shell preserves scroll on refresh and flushes pending changes on background', async () => {
+  const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', { url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  let saved = 0, branding, pinnedTool, pinUnsupported = false;
+  w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  w.EsmairoAndroidHub = {};
+  w.api = new Proxy({
+    onBrandingChanged: fn => { branding = fn; },
+    pinToolShortcut: async (key, label) => { pinnedTool = [key, label]; return pinUnsupported ? {ok:false,error:'unsupported'} : {ok:true}; },
+    saveNow: async () => { saved++; },
+    save: async () => { saved++; },
+    boot: async () => ({ pop: [], license: { licensed: true }, appVersion: '2.17.0' }),
+    load: async () => null,
+    launcherGetMode: async () => ({ mode: 'app', isDefault: false, platform: 'android' }),
+    dmList: async () => ({ jobs: [], cfg: {}, speedHist: [] }),
+    monStatic: async () => ({}), monLive: async () => null, pricingRefresh: async () => null,
+    json: async () => ({ error: 'offline' })
+  }, { get(target, key) { if (key in target) return target[key]; return key.startsWith('on') ? () => {} : async () => null; } });
+  try {
+    for (const file of ['fx.js', 'scenes.js', 'fx3d.js', 'tools.js', 'office.js', 'link.js', 'comms.js', 'app.js']) {
+      let src = readFileSync(join(__dirname, '../renderer', file), 'utf8');
+      if (file === 'app.js') src = src.replace(/\}\)\(\);\s*$/, 'window.__testMedia = { MP, render, toggleFsEl };\n})();');
+      w.eval(src);
+    }
+    await tick(); await tick();
+    assert.ok(w.document.querySelector('#app main'), 'shell should render');
+    w.__esmairoOpenTab('tools');
+    const pin = [...w.document.querySelectorAll('.tool-pin')].find(el => /Date Converter/i.test(el.getAttribute('aria-label')));
+    assert.ok(pin, 'calendar has a shortcut action'); pin.click(); await tick();
+    assert.equal(pinnedTool[0], 'calendar');
+    w.__esmairoOpenTab('calendar');
+    assert.ok(w.document.querySelector('.tool-add-shortcut'), 'shortcut is available inside the tool');
+    w.document.querySelector('.tool-add-shortcut').click(); await tick();
+    assert.equal(pinnedTool[0], 'calendar');
+    w.__esmairoOpenTab('tools');
+    pinUnsupported = true;
+    const fallback = [...w.document.querySelectorAll('.tool-pin')].find(el => /Weather/i.test(el.getAttribute('aria-label')));
+    assert.ok(fallback); fallback.click(); await tick();
+    w.__esmairoGoHome();
+    assert.ok(w.document.querySelector('[data-widget="tool:weather"]'), 'unsupported launcher falls back to Hub home');
+    w.__esmairoOpenTab('settings');
+    let main = w.document.querySelector('#app main');
+    main.scrollTop = 180;
+    w.document.querySelector('#app nav').scrollLeft = 70;
+    branding({ en: 'Test', fa: 'تست', ar: 'اختبار' });
+    main = w.document.querySelector('#app main');
+    assert.equal(main.scrollTop, 180);
+    assert.equal(w.document.querySelector('#app nav').scrollLeft, 70);
+    const theme = [...main.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'auto') && [...x.options].some(o => o.value === 'dark'));
+    assert.ok(theme);
+    theme.value = 'auto'; theme.dispatchEvent(new w.Event('change', { bubbles: true }));
+    assert.equal(w.document.querySelector('#app main').scrollTop, 180, 'settings change retains scroll');
+    for (const key of ['compass', 'qibla', 'pray']) {
+      w.__esmairoOpenTab(key);
+      assert.ok(w.document.querySelector('#app main').textContent.length > 20, key + ' opens');
+      await tick(); await tick();
+    }
+    w.__esmairoOpenTab('essheet');
+    w.document.querySelector('.tool-full-toggle').click();
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'));
+    assert.equal(w.document.querySelector('.tool-full-toggle').getAttribute('aria-pressed'), 'true');
+    w.__esmairoHandleBack();
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'), 'another tool does not inherit fullscreen');
+    w.__esmairoOpenTab('essheet');
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'fullscreen preference is restored for the original tool');
+    w.document.querySelector('.tool-full-toggle').click();
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
+    const tabs = w.document.querySelectorAll('.off-rtab');
+    assert.ok(tabs.length > 1);
+    tabs[1].click();
+    w.__esmairoHandleBack();
+    assert.ok(w.document.querySelector('.off-rtab').classList.contains('on'), 'back restores previous ribbon');
+    w.__esmairoHandleBack();
+    assert.ok(w.document.querySelector('#app main').textContent.includes('Prayer'), 'back restores previous tool');
+    w.__esmairoOpenTab('video');
+    w.__testMedia.MP.video.native = true; w.__testMedia.render();
+    const originalTimeout = w.setTimeout;
+    w.setTimeout = (fn, ms, ...args) => originalTimeout(fn, ms === 2500 ? 20 : ms, ...args);
+    w.__testMedia.toggleFsEl('vw');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(w.document.querySelector('#vw').classList.contains('idle'), 'native fullscreen controls hide');
+    w.__esmairoInlineVideoTouch();
+    assert.ok(!w.document.querySelector('#vw').classList.contains('idle'), 'native surface tap reveals controls');
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(w.document.querySelector('#vw').classList.contains('idle'), 'controls hide again after a tap');
+    w.__testMedia.toggleFsEl('vw');
+    assert.ok(!w.document.querySelector('#vw').classList.contains('idle'), 'exiting fullscreen restores controls');
+    w.__esmairoOpenTab('music');
+    const player = w.document.querySelector('#ap');
+    Object.defineProperty(w.document, 'fullscreenElement', {value: player, configurable:true});
+    player.dispatchEvent(new w.Event('fullscreenchange'));
+    await new Promise(r => setTimeout(r, 40));
+    assert.ok(player.classList.contains('idle'), 'music fullscreen controls hide');
+    player.dispatchEvent(new w.Event('touchstart', {bubbles:true}));
+    assert.ok(!player.classList.contains('idle'), 'touch reveals music controls');
+    Object.defineProperty(w.document, 'fullscreenElement', {value:null, configurable:true});
+    player.dispatchEvent(new w.Event('fullscreenchange'));
+    w.setTimeout = originalTimeout;
+    w.__esmairoOpenTab('video');
+    w.__testMedia.MP.video.native = true; w.__testMedia.render();
+    w.__esmairoInlineVideoState({playing:true,time:1,duration:100});
+    assert.match(w.document.querySelector('#video-play path').getAttribute('d'), /^M6 5h4/);
+    w.__esmairoInlineVideoState({playing:false,time:1,duration:100});
+    assert.match(w.document.querySelector('#video-play path').getAttribute('d'), /^M8 5v14/);
+    w.__esmairoOpenTab('monitor');
+    assert.equal(w.document.querySelector('#app main').scrollTop, 0);
+    const audio = w.document.createElement('audio');
+    Object.defineProperty(audio, 'duration', { value: 100, configurable: true });
+    audio.currentTime = 25; w.__testMedia.MP.music.el = audio;
+    w.__esmairoMusicAction('forward'); assert.equal(audio.currentTime, 35);
+    w.__esmairoMusicAction('rewind'); assert.equal(audio.currentTime, 25);
+    audio.currentTime = 4; w.__esmairoMusicAction('rewind'); assert.equal(audio.currentTime, 0);
+    audio.currentTime = 95; w.__esmairoMusicAction('forward'); assert.equal(audio.currentTime, 100);
+    w.__testMedia.MP.music.el = null;
+
+    w.dispatchEvent(new w.Event('pagehide'));
+    assert.ok(saved > 0, 'pending state should be written before backgrounding');
+    await tick(); await tick();
+  } finally { dom.window.close(); }
+});
+
+test('offline country/city picker and true-north Qibla dial use the selected coordinates', async () => {
+  const x = setup();
+  try {
+    const data = JSON.parse(readFileSync(join(__dirname, '../renderer/cities-lite.json'), 'utf8'));
+    x.w.fetch = async () => ({ ok: true, json: async () => data });
+    let stopped = false;
+    x.w.EsmairoAndroidHub.startCompass = () => true;
+    x.w.EsmairoAndroidHub.stopCompass = () => { stopped = true; };
+    x.w.eval(readFileSync(join(__dirname, '../renderer/tools.js'), 'utf8'));
+    const ctx = { ...x.ctx, D: {}, save() {} };
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('pray', ctx));
+    await tick(); await tick();
+    const cascade = x.main.querySelector('.pray-cascade');
+    const country = cascade.querySelector('select');
+    assert.ok([...country.options].some(o => o.value === 'IR'), 'Iran is available offline');
+    country.value = 'IR'; country.dispatchEvent(new x.w.Event('change'));
+    const search = cascade.querySelectorAll('input')[1]; input(x.w, search, 'تهران');
+    const city = cascade.querySelectorAll('select')[1];
+    assert.ok(city.options.length > 1, 'Persian city search finds Tehran');
+    city.selectedIndex = 1; city.dispatchEvent(new x.w.Event('change'));
+    assert.ok(ctx.D.pray.lat > 35 && ctx.D.pray.lat < 36);
+    assert.ok(ctx.D.pray.lon > 51 && ctx.D.pray.lon < 52);
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('qibla', ctx));
+    const bearing = Number(x.main.textContent.match(/Qibla bearing:\s*(\d+)/)[1]);
+    assert.ok(bearing >= 217 && bearing <= 220, `Tehran bearing: ${bearing}`);
+    clickText(x.main, '🧭 Start compass');
+    x.w.__esmairoCompass(180, 1);
+    const angle = Number(x.main.querySelector('.pray-qneedle').style.transform.match(/rotate\(([-.\d]+)/)[1]);
+    assert.ok(Math.abs(angle - (bearing - 180)) < 1);
+    x.w.ESMAIRO_TOOLS.clearCleanup();
+    assert.ok(stopped);
+    await tick();
+  } finally { x.close(); }
+});
+
+
+test('dialer searches contacts by name without hiding the keyboard', async () => {
+  const { w, ctx, main, close } = setup();
+  try {
+    main.replaceChildren(w.ESMAIRO_COMMS.renderPhone(ctx));
+    await tick(); await tick();
+    clickText(main, 'Keypad');
+    const search = main.querySelector('.cm-dial-search input'); search.focus();
+    input(w, search, 'Person 234');
+    assert.equal(w.document.activeElement, search);
+    assert.match(main.querySelector('.cm-list').textContent, /Person 234/);
+  } finally { close(); }
+});
+
+test('SIM filter applies inside a mixed-SIM conversation', async () => {
+  const { w, ctx, main, messages, close } = setup();
+  try {
+    messages.splice(0, messages.length,
+      {id:'a',threadId:'same',address:'123',body:'first SIM',date:2,type:1,sim:1},
+      {id:'b',threadId:'same',address:'123',body:'second SIM',date:1,type:1,sim:2});
+    main.replaceChildren(w.ESMAIRO_COMMS.renderSms(ctx));
+    await tick(); await tick();
+    clickText(main, 'SIM 1'); main.querySelector('.cm-list > .cm-msg').click();
+    const text = main.querySelector('.cm-msg-list').textContent;
+    assert.match(text, /first SIM/); assert.doesNotMatch(text, /second SIM/);
+  } finally { close(); }
+});
+
+test('unknown SIM messages remain visible with a warning and are not attributed to a SIM', async () => {
+  const { w, ctx, main, messages, close } = setup();
+  try {
+    messages.splice(0, messages.length,
+      {id:'a',threadId:'a',address:'123',body:'unknown SIM message',date:2,type:1,sim:-1,slot:-1},
+      {id:'b',threadId:'b',address:'456',body:'SIM 2 only',date:1,type:1,sim:2,slot:1});
+    main.replaceChildren(w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
+    clickText(main, 'SIM 1');
+    assert.match(main.textContent, /unknown SIM message/); assert.match(main.textContent, /Unknown SIM/);
+    assert.doesNotMatch(main.textContent, /SIM 2 only/);
+  } finally { close(); }
+});
+
+test('SMS spam manager schedules only selected messages, manages sender rules and cancellation', async () => {
+  const x = setup();
+  try {
+    let scheduled, rule, cancelled;
+    x.w.confirm = () => true;
+    x.w.api.smsSpamState = async () => ({isDefault:true, rules:{'number 0':60}, queue:[{id:99,address:'Other',due:Date.now()+60000}]});
+    x.w.api.smsSpamSchedule = async (ids, minutes) => { scheduled = {ids, minutes}; return {ok:true}; };
+    x.w.api.smsSpamRule = async (sender, minutes) => { rule = {sender, minutes}; return {ok:true}; };
+    x.w.api.smsSpamCancel = async id => {cancelled = id; return {ok:true};};
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    x.main.querySelector('.cm-msg-list input[type=checkbox]').click();
+    x.main.querySelector('.cm-spam-open').click(); await tick();
+    const panel = () => x.main.querySelector('.cm-spam-panel');
+    assert.ok(panel());
+    const input = panel().querySelector('input[inputmode=numeric]'); input.value = '۱';
+    clickText(panel(), 'Schedule selected'); await tick(); await tick();
+    assert.deepEqual(Array.from(scheduled.ids), ['0']); assert.equal(scheduled.minutes, 1);
+    panel().querySelector('input[inputmode=numeric]').value = '۳۰';
+    panel().querySelector('.cm-spam-unit').value = '1440';
+    clickText(panel(), 'Mark sender as spam'); await tick(); await tick();
+    assert.equal(rule.sender, 'Number 0'); assert.equal(rule.minutes, 43200);
+    clickText(panel(), 'Cancel'); await tick(); await tick(); assert.equal(cancelled, '99');
+    assert.equal(x.main.querySelector('.cm-wrap')._handleBack(), true);
+    assert.equal(panel(), null);
+  } finally { x.close(); }
+});
+
+test('phone and SMS shortcuts ask the Android launcher without changing default roles', async () => {
+  const x = setup();
+  const requested = [], toasts = [];
+  x.w.api.pinCommsShortcut = async (tool, lang) => { requested.push([tool, lang]); return {ok:true}; };
+  const ctx = {...x.ctx, toast: message => toasts.push(message)};
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(ctx)); await tick(); await tick();
+    clickText(x.main, 'Backups');
+    clickText(x.main, '＋Add to Home'); await tick();
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
+    clickText(x.main, 'Backups');
+    clickText(x.main, '＋Add to Home'); await tick();
+    assert.deepEqual(requested, [['esphone','en'],['essms','en']]);
+    assert.equal(toasts.length, 2);
+    assert.ok(toasts.every(s => s.includes('Confirm in your launcher')));
+    x.w.api.pinCommsShortcut = async () => ({ok:false,error:'unsupported'});
+    x.main.querySelector('.cm-shortcut-btn').click(); await tick();
+    assert.match(toasts.at(-1), /does not support/);
+  } finally { x.close(); }
+});
+
+test('external call and SMS requests only prefill fields, never send automatically', async () => {
+  const x = setup(); let calls = 0, sends = 0;
+  x.w.api.placeCall = () => { calls++; };
+  x.w.api.sendSmsDirect = async () => { sends++; return {ok:true}; };
+  try {
+    x.w.__esmairoCommsDraft = {tool:'esphone',number:'+989123456789',body:''};
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelector('.cm-dial-in').value, '+989123456789');
+    assert.equal(x.w.__esmairoCommsDraft, null); assert.equal(calls, 0);
+    x.w.__esmairoCommsDraft = {tool:'essms',number:'09123456789',body:'A draft message'};
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelector('input[type=tel]').value, '09123456789');
+    assert.equal(x.main.querySelector('textarea').value, 'A draft message');
+    assert.equal(x.w.__esmairoCommsDraft, null); assert.equal(sends, 0);
+  } finally { x.close(); }
+});
+
+test('default SMS role warns when MMS receiving is unavailable', async () => {
+  const x=setup();
+  try {
+    const perms=x.w.api.phonePermStatus;
+    x.w.api.phonePermStatus=async()=>({...await perms(),isDefaultSms:true});
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    assert.match(x.main.querySelector('.cm-mms-warning').textContent, /does not yet receive MMS/);
+  } finally { x.close(); }
+});
+
+test('phone exposes the recording settings entry on supported Android bridge', async () => {
+  const x=setup(); let opened=0;
+  x.w.api.openCallRecordingSettings=()=>{opened++;};
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    clickText(x.main, '◉ Call recording');
+    assert.equal(opened,1);
+  } finally { x.close(); }
+});
+
+test('call history filters and deletes only the chosen category', async () => {
+  const x = setup(); let removed = null;
+  try {
+    let calls = [{id:'1',number:'111',type:1,date:1},{id:'2',number:'222',type:2,date:2},{id:'3',number:'333',type:3,date:3}];
+    x.w.confirm = () => true;
+    x.w.api.getCallLogs = async () => calls;
+    x.w.api.requestCommsPerm = async () => ({contacts:true,callLog:true,callPhone:true,phoneState:true,writeCallLog:true});
+    x.w.api.deleteCallLogs = async ids => { removed = Array.from(ids); calls = calls.filter(c => !removed.includes(c.id)); return {ok:true}; };
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,3);
+    clickText(x.main,'Missed'); assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,1);
+    clickText(x.main,'Delete shown'); await tick(); await tick();
+    assert.deepEqual(removed,['3']); assert.equal(calls.length,2);
+    clickText(x.main,'All'); assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,2);
+  } finally { x.close(); }
+});
+
+test('communication navigation is clear and management remains reachable', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    let nav = x.main.querySelector('.cm-primary-tabs');
+    assert.deepEqual([...nav.querySelectorAll('.cm-tab')].map(b => b.textContent.trim()), ['Recents (0)', 'Keypad', 'Contacts (250)', 'Backups']);
+    assert.equal(nav.querySelector('[aria-pressed="true"]').textContent.trim(), 'Recents (0)');
+    clickText(x.main, 'Contacts (250)');
+    assert.ok(x.main.querySelector('.cm-actions-menu summary'));
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    nav = x.main.querySelector('.cm-primary-tabs');
+    assert.equal(nav.querySelector('[aria-pressed="true"]').textContent.trim(), 'Chats (150)');
+    assert.ok(x.main.querySelector('.cm-compose-new'));
+    assert.ok(x.main.querySelector('.cm-actions-menu summary'));
+  } finally { x.close(); }
+});
+
+test('call history resolves current contact name and thumbnail without guessing ambiguous matches', async () => {
+  const x = setup();
+  try {
+    x.w.api.getContacts = async () => [
+      {id:'12', name:'Maryam', number:'09121234567', hasPhoto:true},
+      {id:'14', name:'Other', number:'09135555555', hasPhoto:false},
+      {id:'15', name:'Different', number:'00135555555', hasPhoto:true}
+    ];
+    x.w.api.getCallLogs = async () => [
+      {id:'7', number:'+989121234567', name:'', type:1, date:1},
+      {id:'8', number:'+99135555555', name:'', type:3, date:2}
+    ];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    const rows = x.main.querySelectorAll('.cm-list .cm-card');
+    assert.equal(rows[0].querySelector('.cm-info b').textContent,'Maryam');
+    assert.match(rows[0].querySelector('img').getAttribute('src'), /__esmairo_contact_photo\?id=12$/);
+    assert.equal(rows[1].querySelector('.cm-info b').textContent,'+99135555555');
+    assert.equal(rows[1].querySelector('img'),null);
+    input(x.w, x.main.querySelector('input[type=search]'), 'Maryam');
+    assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,1);
+  } finally { x.close(); }
+});
+
+test('incoming SMS refreshes an open conversation without losing the draft or focus', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    const draft = x.main.querySelector('.cm-composer input');
+    input(x.w, draft, 'Writing a reply'); draft.focus();
+    x.messages.unshift({id:'new',threadId:'0',address:'Number 0',body:'Live arrival',date:Date.now()+1,type:1});
+    x.w.__esmairoCommsChanged('sms'); x.w.__esmairoCommsChanged('sms');
+    await new Promise(resolve => setTimeout(resolve, 180)); await tick();
+    assert.match(x.main.querySelector('.cm-msg-list').textContent, /Live arrival/);
+    assert.equal(x.main.querySelector('.cm-composer input'), draft);
+    assert.equal(draft.value, 'Writing a reply'); assert.equal(x.w.document.activeElement, draft);
+  } finally { x.close(); }
+});
+
+test('fortune has working symbolic readings and religious disclaimer', () => {
+  const x = setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname, '../renderer/tools.js'), 'utf8'));
+    const ctx = {...x.ctx, lang:'fa'};
+    assert.ok(x.w.ESMAIRO_TOOLS.META.some(m => m[0] === 'fortune'));
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('fortune', ctx));
+    assert.match(x.main.textContent, /سرگرمی/);
+    clickText(x.main, 'گشودن فال حافظ');
+    assert.ok(x.main.querySelector('.fortune-verse')); assert.match(x.main.textContent, /برداشت/);
+    clickText(x.main, 'تاروت'); x.main.querySelector('.fortune-card').click();
+    assert.ok(x.main.querySelector('.fortune-result h3'));
+    clickText(x.main, 'استخاره نمادین');
+    assert.match(x.main.textContent, /نه استخاره شرعی/); clickText(x.main, 'نیت و تأمل');
+    assert.ok(x.main.querySelector('.fortune-result p'));
+  } finally { x.close(); }
+});
+
+test('both SIMs are visible and the selected subscription is used for SMS', async () => {
+  const x = setup(); let sent;
+  try {
+    x.w.api.sendSmsDirect = async (number, body, sub) => { sent = {number,body,sub}; return {ok:true}; };
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    clickText(x.main, '＋ New SMS');
+    input(x.w, x.main.querySelector('input[type=tel]'), '09121234567');
+    input(x.w, x.main.querySelector('textarea'), 'Hello');
+    assert.equal(x.main.querySelectorAll('.cm-sms-sim-select button').length, 2);
+    clickText(x.main, 'SIM 2');
+    assert.equal(x.main.querySelector('textarea').value, 'Hello');
+    clickText(x.main, '➤ Send'); await tick();
+    assert.equal(sent.sub, 2);
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    assert.deepEqual([...x.main.querySelectorAll('.cm-sms-sim-select button')].map(b=>b.textContent), ['SIM 1','SIM 2']);
+    assert.equal(x.main.querySelector('.cm-sms-sim-select button[aria-pressed=true]').textContent, 'SIM 2');
+  } finally { x.close(); }
+});
+
+test('calls from contacts and SMS ask for a SIM instead of silently using SIM 1', async () => {
+  const x=setup(); const calls=[];
+  x.w.api.placeCall=(n,s)=>calls.push([n,s]);
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    clickText(x.main,'Contacts (250)'); x.main.querySelector('.cm-card .call').click();
+    assert.equal(calls.length,0); assert.equal(x.main.querySelectorAll('.cm-choice-sim').length,2);
+    x.main.querySelectorAll('.cm-choice-sim')[1].click(); assert.equal(calls[0][1],2);
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click(); x.main.querySelector('.cm-thread-wrap .call').click();
+    assert.equal(x.main.querySelectorAll('.cm-choice-sim').length,2);
+    x.main.querySelectorAll('.cm-choice-sim')[1].click(); assert.equal(calls[1][1],2);
+  } finally { x.close(); }
+});

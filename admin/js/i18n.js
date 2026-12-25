@@ -24,7 +24,7 @@ export function formatNumber(n, code = currentLang) {
   const num = Number(n ?? 0);
   if (!Number.isFinite(num)) return localizeDigits(n, code);
   try {
-    const loc = code === 'fa' ? 'fa-IR-u-nu-arabext' : code === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US-u-nu-latn';
+    const loc = code === 'fa' ? 'fa-IR-u-nu-arabext' : code === 'ar' ? 'ar-EG-u-nu-arab' : 'en-GB-u-nu-latn';
     return new Intl.NumberFormat(loc).format(num);
   } catch {
     return localizeDigits(String(num), code);
@@ -32,6 +32,21 @@ export function formatNumber(n, code = currentLang) {
 }
 
 export const DICT = {
+  generalSettings: ['General', 'اطلاعات عمومی', 'معلومات عامة'],
+  generalSettingsSub: ['Theme, language and refresh behavior', 'تم، زبان و رفتار به‌روزرسانی', 'المظهر واللغة والتحديث'],
+  darkMode: ['Dark mode', 'حالت تیره', 'الوضع الداكن'],
+  darkModeDesc: ['Switch between dark and light themes.', 'بین تم‌های تیره و روشن جابه‌جا شوید.', 'التبديل بين المظهر الداكن والفاتح.'],
+  autoRefreshDesc: ['Refresh every 60 seconds while this tab is visible.', 'هر ۶۰ ثانیه داده‌ها را تازه می‌کند (وقتی تب باز است).', 'تحديث البيانات كل ٦٠ ثانية عند ظهور علامة التبويب.'],
+  languageDesc: ['Applies to the entire panel and text direction.', 'برای کل پنل و جهت متن اعمال می‌شود.', 'تطبق على اللوحة كاملة واتجاه النص.'],
+  policyServerOld: ['The license server must be updated before these policies can be used.', 'برای استفاده از این تنظیمات، ابتدا سرور لایسنس باید به‌روزرسانی شود.', 'يجب تحديث خادم الترخيص قبل استخدام هذه الإعدادات.'],
+  licenseGenerated: ['A license is created on the server and receives an automatic activation key.', 'لایسنس در سرور ساخته می‌شود و یک کلید فعال‌سازی خودکار دارد.', 'يُنشأ الترخيص على الخادم ويُمنح مفتاح تفعيل تلقائياً.'],
+  colDevices: ['Devices', 'دستگاه / نفر', 'الأجهزة / الأشخاص'],
+  colOffline: ['Offline check', 'چک آفلاین', 'التحقق دون اتصال'],
+  seatPolicy: ['Number of users / devices', 'تعداد کاربران / دستگاه‌ها', 'عدد المستخدمين / الأجهزة'],
+  seatDefault: ['Limited: 1 desktop + 1 phone', 'محدود: ۱ رایانه و ۱ گوشی', 'محدود: حاسوب واحد وهاتف واحد'],
+  seatUnlimited: ['Unlimited users / devices', 'کاربر / دستگاه نامحدود', 'مستخدمون / أجهزة بلا حد'],
+  offlineDaysLabel: ['Require online check every N days', 'الزام اتصال و بررسی آنلاین هر چند روز', 'التحقق عبر الإنترنت كل عدد من الأيام'],
+  offlineDaysHelp: ['Between 1 and 365 days. Applies even if duration is unlimited; changes reach clients at their next successful check.', 'از ۱ تا ۳۶۵ روز؛ حتی با مدت نامحدود. تغییر پس از بررسی آنلاین بعدی به دستگاه می‌رسد.', 'من ١ إلى ٣٦٥ يوماً، حتى للتراخيص غير محدودة المدة. يصل التغيير عند التحقق التالي.'],
   // Brand & common
   brandSubtitle: ['Admin Panel', 'پنل مدیریت', 'لوحة الإدارة'],
   adminConsole: ['License & Service Management', 'مدیریت لایسنس و سرویس', 'إدارة التراخيص والخدمة'],
@@ -112,7 +127,7 @@ export const DICT = {
   signedOut: ['Signed out securely.', 'با موفقیت و به‌صورت امن خارج شدید.', 'تم تسجيل الخروج بأمان.'],
 
   // Overview
-  overviewDesc: ['Live metrics read directly from the license server.', 'آمار زنده و واقعی خوانده‌شده از سرور لایسنس.', 'إحصائيات حقيقية مباشرة من خادم التراخيص.'],
+  overviewDesc: ['Live metrics read directly from the license server.', 'لایسنس‌ها، پلن‌ها و فعالیت زنده در یک نگاه', 'إحصائيات حقيقية مباشرة من خادم التراخيص.'],
   kpiTotal: ['Total licenses', 'کل لایسنس‌ها', 'إجمالي التراخيص'],
   kpiTotalSub: ['All stored license keys', 'کل کلیدهای ذخیره‌شده', 'كل المفاتيح المحفوظة'],
   kpiActive: ['Active', 'فعال', 'نشط'],
@@ -145,7 +160,7 @@ export const DICT = {
   maintenanceBanner: ['Maintenance mode is currently enabled. Desktop and Android clients receive HTTP 503 during license checks.', 'حالت نگهداری فعال است. اپلیکیشن‌های ویندوز و اندروید هنگام بررسی لایسنس پاسخ \u2066503\u2069 دریافت می‌کنند.', 'وضع الصيانة مفعّل حالياً. تتلقى تطبيقات ويندوز وأندرويد رمز \u2066503\u2069 عند فحص الترخيص.'],
 
   // Licenses view
-  licensesDesc: ['Create, search, inspect, update, extend, suspend, and revoke ESMAIRO Hub licenses.', 'ایجاد، جست‌وجو، مشاهده جزئیات، ویرایش، تمدید، تعلیق و حذف لایسنس‌های ESMAIRO Hub.', 'إنشاء والبحث وعرض التفاصيل وتعديل وتمديد وتعليق وحذف تراخيص ESMAIRO Hub.'],
+  licensesDesc: ['Create, search, inspect, update, extend, suspend, and revoke ESMAIRO Hub licenses.', 'صدور، تمدید و لغو کلیدهای لایسنس', 'إنشاء والبحث وعرض التفاصيل وتعديل وتمديد وتعليق وحذف تراخيص ESMAIRO Hub.'],
   createLicense: ['Create license', 'ساخت لایسنس جدید', 'إنشاء ترخيص'],
   searchPh: ['Search key, holder, plan, or note…', 'جست‌وجوی کلید، نام، پلن یا یادداشت…', 'ابحث عن مفتاح أو مالك أو خطة أو ملاحظة…'],
   filterStatus: ['Status', 'وضعیت', 'الحالة'],
@@ -266,7 +281,7 @@ export const DICT = {
   cannotSuspendExpired: ['Expired licenses cannot be suspended.', 'لایسنس منقضی‌شده قابل تعلیق نیست.', 'لا يمكن تعليق ترخيص منتهٍ.'],
 
   // Audit view
-  auditDesc: ['Persistent server-side trail of sensitive administrative events.', 'ثبت دائمی رویدادهای حساس مدیریتی در سمت سرور.', 'سجل دائم للعمليات الإدارية الحساسة على الخادم.'],
+  auditDesc: ['Persistent server-side trail of sensitive administrative events.', 'همهٔ رویدادهای لایسنس و پرداخت', 'سجل دائم للعمليات الإدارية الحساسة على الخادم.'],
   auditSearchPh: ['Search action, key, details, or IP hash…', 'جست‌وجوی نوع عملیات، کلید یا جزئیات…', 'ابحث في الإجراء أو المفتاح أو التفاصيل…'],
   filterAction: ['Action', 'عملیات', 'الإجراء'],
   filterOutcome: ['Outcome', 'نتیجه', 'النتيجة'],
@@ -297,7 +312,7 @@ export const DICT = {
   act_settings_update: ['Settings updated', 'تغییر تنظیمات', 'تحديث الإعدادات'],
 
   // Settings view
-  settingsDesc: ['Configure real Cloudflare Worker behavior, security limits, and active admin sessions.', 'تنظیمات واقعی سرور Cloudflare Worker، محدودیت‌های امنیتی و نشست‌های فعال.', 'إعدادات خادم Cloudflare Worker الفعلية وحدود الأمان والجلسات النشطة.'],
+  settingsDesc: ['Configure real Cloudflare Worker behavior, security limits, and active admin sessions.', 'برندینگ، متن‌ها، امنیت و نصب', 'إعدادات خادم Cloudflare Worker الفعلية وحدود الأمان والجلسات النشطة.'],
   setPublicTitle: ['Public access & service status', 'دسترسی عمومی و وضعیت سرویس', 'الوصول العام وحالة الخدمة'],
   setMaintTitle: ['Maintenance mode', 'حالت نگهداری (\u2066Maintenance\u2069)', 'وضع الصيانة'],
   setMaintDesc: ['Pause public /check validations (returns HTTP 503). Admin access remains online.', 'توقف موقت اعتبارسنجی عمومی (کد \u2066503\u2069). دسترسی پنل مدیریت فعال می‌ماند.', 'إيقاف التحقق العام مؤقتاً (رمز \u2066503\u2069). تبقى لوحة الإدارة متصلة.'],
@@ -361,18 +376,7 @@ function detectInitialLang() {
   } catch {
     // ignore storage errors
   }
-  try {
-    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
-      ? navigator.languages
-      : (navigator.language ? [navigator.language] : []);
-    for (const raw of candidates) {
-      const code = String(raw || '').toLowerCase().split('-')[0];
-      if (code === 'fa' || code === 'ar' || code === 'en') return code;
-    }
-  } catch {
-    // ignore navigator errors (e.g. Node tests)
-  }
-  return 'en';
+  return 'fa';
 }
 
 const STORAGE_KEY = 'esmairo_hub_admin_lang';

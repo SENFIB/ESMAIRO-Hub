@@ -50,7 +50,7 @@ class LicenseActivity : AppCompatActivity() {
                     activateBtn.isEnabled = true
                     if (res.ok) {
                         LicenseStore.clearLegacyDeviceId(this)
-                        LicenseStore.save(this, key, res.plan, res.expires)
+                        LicenseStore.save(this, key, res.plan, res.expires, res.offlineDays)
                         setResult(RESULT_OK)
                         finish()
                     } else if (res.canReclaim && !reclaim) {

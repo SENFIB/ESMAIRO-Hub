@@ -78,7 +78,7 @@ describe('ESMAIRO Hub Admin Panel static & security checks', () => {
 
   it('verifies admin/index.html references valid local assets and ESMAIRO Hub name', () => {
     const html = fs.readFileSync(path.join(ROOT, 'admin/index.html'), 'utf8');
-    assert.ok(html.includes('<title>ESMAIRO Hub — Admin Panel</title>'));
+    assert.ok(html.includes('<title>ESMAIRO Hub · مدیریت</title>'));
     assert.ok(html.includes('Content-Security-Policy'));
     const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
     assert.ok(refs.length >= 4);

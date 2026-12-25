@@ -1,0 +1,75 @@
+<resources>
+    <string name="call_connecting">در حال اتصال…</string><string name="call_mute">بی‌صدا</string><string name="call_speaker">بلندگو</string>
+    <string name="call_answer">پاسخ</string><string name="call_end">پایان</string><string name="call_unknown">ناشناس</string>
+    <string name="call_incoming">تماس ورودی…</string><string name="call_calling">در حال تماس…</string><string name="call_active">در حال مکالمه</string>
+    <string name="call_holding">در انتظار</string><string name="call_ended">پایان تماس</string>
+    <string name="rec_channel">ضبط آزمایشی مکالمه</string>
+    <string name="rec_notification_title">در حال ضبط با میکروفون</string>
+    <string name="rec_notification_body">آزمایشی: ممکن است صدای طرف مقابل ضبط نشود. برای بازگشت بزنید.</string>
+    <string name="rec_stop">توقف</string>
+    <string name="rec_failed">ضبط ناموفق بود یا اندروید آن را مسدود کرد.</string>
+    <string name="rec_settings_title">ضبط مکالمه</string>
+    <string name="rec_disclaimer">فقط ضبط آزمایشی با میکروفون است. اندروید یا گوشی ممکن است صدا را مسدود کند یا فقط یک طرف را ضبط کند؛ فایل ممکن است بی‌صدا باشد. قوانین محل را رعایت و همه طرف‌های مکالمه را مطلع کنید.</string>
+    <string name="rec_consent_title">فعال‌سازی ضبط آزمایشی؟</string>
+    <string name="rec_consent_body">ضبط از میکروفون استفاده می‌کند، ممکن است تنها یک طرف یا سکوت را ضبط کند و اعلان سیستم نشان داده می‌شود. رضایت لازم همه طرف‌ها را بگیرید. ادامه می‌دهید؟</string>
+    <string name="rec_accept">متوجه شدم</string>
+    <string name="rec_permission_failed">دسترسی لازم داده نشد؛ حالت ضبط تغییر نکرد.</string>
+    <string name="rec_contact_failed">شماره مخاطب خوانده نشد.</string>
+    <string name="rec_mode_off">خاموش</string>
+    <string name="rec_mode_manual">فقط دستی</string>
+    <string name="rec_mode_all">همه تماس‌ها</string>
+    <string name="rec_mode_unknown">فقط شماره‌های ناشناس</string>
+    <string name="rec_mode_selected">فقط شماره‌های انتخابی</string>
+    <string name="rec_mode_unknown_selected">ناشناس و شماره‌های انتخابی</string>
+    <string name="rec_mode_title">حالت ضبط</string>
+    <string name="rec_mode_label">حالت: %1$s</string>
+    <string name="rec_auto_limit">ضبط خودکار فقط با صفحه تماس قابل مشاهده، تماس فعال و دسترسی‌های لازم شروع می‌شود. ضبط صدای هر دو طرف تضمین نمی‌شود.</string>
+    <string name="rec_contacts_title">مخاطبان انتخاب‌شده</string>
+    <string name="rec_add_contact">افزودن شماره مخاطب</string>
+    <string name="rec_no_contacts">شماره‌ای انتخاب نشده است.</string>
+    <string name="rec_remove_contact">شماره %1$s از فهرست حذف شود؟</string>
+    <string name="rec_remove">حذف</string>
+    <string name="rec_files_title">فایل‌های ضبط</string>
+    <string name="rec_files_info">فایل‌ها خصوصی روی همین گوشی هستند؛ برای اطمینان گوش کنید. ممکن است بی‌صدا باشند.</string>
+    <string name="rec_no_files">هنوز فایلی ضبط نشده است.</string>
+    <string name="rec_play">پخش</string>
+    <string name="rec_playing">در حال پخش فایل</string>
+    <string name="rec_delete_confirm">این فایل برای همیشه حذف شود؟</string>
+    <string name="rec_stop_playback">توقف پخش</string>
+    <string name="rec_close">بستن</string>
+    <string name="rec_record">ضبط</string>
+    <string name="rec_recording">توقف ضبط</string>
+    <string name="rec_starting">شروع…</string>
+    <string name="rec_not_active">ضبط فقط هنگام مکالمه فعال شروع می‌شود.</string>
+    <string name="rec_enable_first">ضبط خاموش است؛ ابتدا ضبط دستی را در تنظیمات فعال کنید.</string>
+    <string name="rec_call_warning">ضبط با میکروفون است و ممکن است سکوت یا فقط یک طرف را ضبط کند. طرف‌های مکالمه را مطلع و قانون را رعایت کنید.</string>
+    <string name="rec_pending">در حال شروع ضبط میکروفون…</string>
+    <string name="rec_active_label">ضبط میکروفون فعال است؛ صدا تضمین نمی‌شود</string>
+    <string name="rec_error_label">ضبط ناموفق یا توسط اندروید مسدود شد</string>
+    <string name="rec_manual_permission">برای ضبط، دسترسی میکروفون لازم است.</string>
+    <string name="rec_settings_button">تنظیمات ضبط مکالمه</string>
+    <string name="rec_stop_confirm">ضبط متوقف شود؟</string>
+    <string name="sms_notify_reply">پاسخ</string>
+    <string name="sms_notify_reply_hint">پاسخ خود را بنویسید</string>
+    <string name="sms_notify_read">خوانده شد</string>
+    <string name="sms_notify_delete">حذف</string>
+    <string name="sms_notify_permission">برای پاسخ، دسترسی ارسال پیامک لازم است. برنامه را باز کنید.</string>
+    <string name="sms_notify_failed">عملیات انجام نشد؛ برنامه پیامک را باز کرده و دوباره تلاش کنید.</string>
+    <string name="sms_notify_sent">پاسخ ارسال شد.</string>
+    <string name="sms_notify_saved_failed">پاسخ ارسال شد، اما ذخیره آن در تاریخچه ناموفق بود.</string>
+    <string name="sms_notify_default">ابتدا اسمایرو هاب را برنامه پیش‌فرض پیامک قرار دهید.</string>
+    <string name="call_contact_photo">عکس مخاطب</string>
+    <string name="call_hold_action">نگه‌داشتن</string>
+    <string name="call_resume_action">ادامه</string>
+    <string name="call_keypad">شماره‌گیر</string>
+    <string name="rec_add_number">افزودن دستی شماره</string>
+    <string name="rec_excluded_title">این شماره‌ها هرگز خودکار ضبط نشوند</string>
+    <string name="rec_excluded_desc">استثناها در همه حالت‌های خودکار اولویت دارند؛ ضبط دستی همچنان ممکن است.</string>
+    <string name="rec_add_excluded">انتخاب مخاطب مستثنی</string>
+    <string name="rec_no_excluded">شماره مستثنی وجود ندارد.</string>
+    <string name="mms_alert_channel">هشدار پیام چندرسانه‌ای</string>
+    <string name="mms_alert_title">امکان دریافت MMS وجود ندارد</string>
+    <string name="mms_alert_body">این برنامه هنوز MMS دریافت نمی‌کند. برنامه پیش‌فرض پیامک را به برنامه‌ای با پشتیبانی MMS تغییر دهید. ممکن است این پیام از دست رفته باشد.</string>
+    <string name="call_choose_sim_system">برای انتخاب سیم‌کارت و برقراری تماس از شماره‌گیر گوشی استفاده کنید.</string>
+    <string name="call_no_sim_account">سیم‌کارت انتخابی شناسایی نشد. برنامه تلفن دیگری را پیش‌فرض کنید و دوباره امتحان کنید.</string>
+</resources>

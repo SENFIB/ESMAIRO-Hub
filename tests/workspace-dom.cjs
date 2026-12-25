@@ -1,0 +1,199 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { JSDOM } = require('jsdom');
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+test('dashboard opens a separate desktop file manager and preserves browser tabs', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
+  const w = dom.window;
+  w.localStorage.setItem('eh_tool_todos', JSON.stringify([{t:'Finish project',done:false}]));
+  w.localStorage.setItem('eh_tool_notes', JSON.stringify([{title:'My real note',at:10}]));
+  w.matchMedia = () => ({ matches:false, addListener(){}, removeListener(){} });
+  let licenseChanged;
+  w.api = new Proxy({
+    onLicenseChanged: fn => { licenseChanged = fn; },
+    boot: async () => ({ pop:[], license:{licensed:true}, appVersion:'2.17.0' }), load: async () => null,
+    launcherGetMode: async () => ({mode:'app',isDefault:false,platform:'win32'}),
+    dmList: async () => ({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
+    fsDrives:async()=>[{p:'C:\\',t:100,f:50}], fsKnown:async()=>[['Documents','C:\\Documents']],
+    fsList:async()=>({items:[{n:'test.txt',d:false,s:42}]}), pricingRefresh:async()=>null, json:async()=>({error:'offline'})
+  }, {get(target,key){ if(key in target) return target[key]; return key.startsWith('on') ? ()=>{} : async()=>null; }});
+  try {
+    for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
+      let source = readFileSync(join(__dirname,'../renderer',file),'utf8');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__workspaceTest = { BR, EXPLORER, fsGo, openExplorer, D, TOOLS_ITEMS };\n})();');
+      w.eval(source);
+    }
+    await tick(); await tick();
+    const state = w.__workspaceTest.D;
+    // Opening or cancelling the language picker must never change the language.
+    const languageButton = () => w.document.querySelector('header .lang-pill:not(.mp-pill)');
+    assert.equal(state.s.lang, 'en');
+    languageButton().click();
+    assert.equal(state.s.lang, 'en');
+    assert.equal(w.document.querySelectorAll('.language-choice').length, 3);
+    assert.equal(w.document.querySelector('.language-choice[lang=en]').getAttribute('aria-pressed'), 'true');
+    w.document.querySelector('.ov .ma button').click(); await tick();
+    assert.equal(state.s.lang, 'en');
+    languageButton().click();
+    w.document.querySelector('.language-choice[lang=fa]').click(); await tick();
+    assert.equal(state.s.lang, 'fa');
+    assert.equal(w.document.documentElement.lang, 'fa');
+    assert.equal(w.document.documentElement.dir, 'rtl');
+    assert.match(languageButton().textContent, /فارسی/);
+    languageButton().click();
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape', bubbles:true})); await tick();
+    assert.equal(state.s.lang, 'fa');
+    assert.equal(w.document.querySelector('.language-picker'), null);
+    languageButton().click(); w.document.querySelector('.language-choice[lang=ar]').click(); await tick();
+    assert.equal(state.s.lang, 'ar');
+    languageButton().click(); w.document.querySelector('.language-choice[lang=en]').click(); await tick();
+    assert.equal(state.s.lang, 'en');
+    assert.equal(w.document.documentElement.dir, 'ltr');
+    state.items.push({id:'test-game',name:'Test game',title:'Test game',type:'url',url:'https://example.test/game',widget:'web'});
+    w.__esmairoGoHome();
+    assert.equal(w.document.querySelectorAll('.library-columns').length, 0);
+    w.document.querySelector('.game-shelf .home-shelf-pick').click();
+    const pick = [...w.document.querySelectorAll('.shelf-picker-item')].find(x => x.textContent.includes('Test game'));
+    assert.ok(pick); pick.click();
+    w.document.querySelector('.ov .ma .pr').click(); await tick();
+    assert.match(w.document.querySelector('.game-shelf').textContent, /Test game/);
+    w.document.querySelector('.favorite-shelf .home-shelf-pick').click();
+    [...w.document.querySelectorAll('.shelf-picker-item')].find(x => x.textContent.includes('Test game')).click();
+    w.document.querySelector('.ov .ma .pr').click(); await tick();
+    assert.match(w.document.querySelector('.favorite-shelf').textContent, /Test game/);
+    w.__esmairoOpenTab('library');
+    assert.equal(w.document.querySelectorAll('.library-columns > .col').length, 3);
+    assert.equal(w.document.querySelectorAll('.colbtn').length, 0);
+    assert.ok(w.document.querySelector('.item-actions'));
+    w.__esmairoGoHome();
+    assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 8);
+    assert.match(w.document.querySelector('#dashboard-clock').textContent, /\d/);
+    assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /Finish project|My real note/);
+    assert.equal(w.document.querySelectorAll('.home-widgets').length, 1);
+    assert.equal(w.document.querySelectorAll('.home-slot-column')[0].children.length, 2);
+    assert.equal(w.document.querySelectorAll('.home-slot-column')[1].children.length, 9);
+    assert.ok(w.document.querySelector('[data-slot="0"] [data-widget="calendar"]'));
+    assert.ok(w.document.querySelector('[data-slot="1"] [data-widget="search"]'));
+    assert.ok(w.document.querySelector('[data-slot="2"] [data-widget="pray"]'));
+    assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="weather"]'));
+    const homeSearch = w.document.querySelector('[data-slot="1"] .dashboard-search input');
+    assert.ok(homeSearch, 'search is directly usable on the home screen');
+    homeSearch.value = 'example.com';
+    homeSearch.form.dispatchEvent(new w.Event('submit', {bubbles:true, cancelable:true}));
+    assert.ok(w.__workspaceTest.BR.tabs.some(tab => tab.url === 'https://example.com'));
+    w.__esmairoGoHome();
+    w.document.querySelector('[data-slot="0"] .home-tile-main').click();
+    for (const value of ['gregory','hijri','persian']) {
+      const select = w.document.querySelector('.home-widget-dialog .mini-calendar select'); select.value = value;
+      select.dispatchEvent(new w.Event('change', {bubbles:true}));
+      assert.equal(w.document.querySelectorAll('.home-widget-dialog .mini-cal-grid span').length, 42);
+    }
+    w.document.querySelector('.home-widget-close').click();
+    w.document.querySelector('.home-layout-toggle').click();
+    w.document.querySelector('[data-slot="0"] .home-tile-main').click();
+    const move = w.document.querySelector('.home-widget-dialog .home-slot-move'); move.value = '3'; move.dispatchEvent(new w.Event('change', {bubbles:true}));
+    assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'));
+    // The search remains in the center while tools can occupy either side.
+    const centeredSearch = w.document.querySelector('[data-slot="1"].slot-search');
+    assert.equal(centeredSearch.style.gridRow, '2');
+    assert.equal(centeredSearch.style.gridColumn, '2 / 4');
+    const tiles = [...w.document.querySelectorAll('.home-slot:not(.slot-search)')];
+    assert.ok(tiles.some(el => el.style.gridRow === '2' && el.style.gridColumn === '1'));
+    assert.ok(tiles.some(el => el.style.gridRow === '2' && el.style.gridColumn === '4'));
+    assert.ok(tiles.some(el => el.style.gridRow === '1'));
+    assert.ok(tiles.some(el => el.style.gridRow === '3'));
+    w.document.querySelector('[data-slot="4"] .home-empty-tile').click();
+    const add = w.document.querySelector('.home-widget-dialog .home-slot-add'); add.value = 'notes'; add.dispatchEvent(new w.Event('change', {bubbles:true}));
+    w.document.querySelector('.home-layout-toggle').click();
+    w.document.querySelector('[data-slot="4"] .home-tile-main').click();
+    assert.match(w.document.querySelector('.home-widget-dialog').textContent, /My real note/);
+    w.document.querySelector('.home-widget-close').click();
+    licenseChanged({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1});
+    assert.equal(w.document.querySelectorAll('.home-slot.empty').length, 10);
+    assert.equal(w.document.querySelectorAll('.home-slot .home-tile, .home-slot select').length, 0);
+    assert.ok(w.document.querySelector('.slot-search .dashboard-search input'), 'search remains available without premium');
+    assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
+    licenseChanged({licensed:true});
+    assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'), 'premium layout is restored after reactivation');
+    w.__esmairoOpenTab('tools');
+    for (const key of ['compass','qibla','pray']) assert.equal(w.__workspaceTest.TOOLS_ITEMS.filter(x => x[0] === key).length, 1);
+    let nativeFsCalls = 0; w.document.documentElement.requestFullscreen = () => { nativeFsCalls++; return Promise.resolve(); };
+    w.__esmairoOpenTab('mail');
+    assert.ok(w.document.querySelector('.mail-workspace'));
+    w.document.querySelector('.tool-full-toggle').click();
+    assert.equal(nativeFsCalls, 0, 'workspace fullscreen must not fullscreen the OS window');
+    w.__esmairoOpenTab('weather');
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
+    w.__esmairoOpenTab('mail');
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'fullscreen preference follows its tool');
+    w.document.querySelector('.tool-full-toggle').click();
+    w.__esmairoGoHome();
+    w.__esmairoOpenTab('browser'); await tick();
+    const originalTabs = w.__workspaceTest.BR.tabs.length;
+    w.__workspaceTest.openExplorer(); await tick(); await tick();
+    assert.ok(w.document.querySelector('#explorer-shell'));
+    assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
+    assert.match(w.document.querySelector('#explorer-shell').textContent, /C:/);
+    await w.__workspaceTest.fsGo(w.__workspaceTest.EXPLORER, 'C:\\Documents');
+    assert.match(w.document.querySelector('#explorer-shell').textContent, /test\.txt/);
+    w.__esmairoOpenTab('browser'); await tick();
+    assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
+  } finally { dom.window.close(); }
+});
+
+test('Android video keeps its decoder while navigating and persists playback position', async () => {
+  const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
+  const w = dom.window, calls = []; let incoming = null;
+  w.EsmairoAndroidHub = {};
+  w.matchMedia = () => ({matches:false, addListener(){}, removeListener(){}});
+  w.api = new Proxy({
+    boot:async()=>({pop:[],license:{licensed:true}}), load:async()=>null,
+    launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
+    dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
+    pricingRefresh:async()=>null, json:async()=>({error:'offline'}),
+    inlineVideoPlay:url=>calls.push(['open',url]), inlineVideoStop:()=>calls.push(['stop']),
+    inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{},
+    takeCommsIntent:async()=>{const result=incoming;incoming=null;return result;},
+    placeCall:()=>calls.push(['placeCall']), sendSmsDirect:()=>calls.push(['sendSms']),
+    phonePermStatus:async()=>({contacts:false,callLog:false,callPhone:false,phoneState:false,sms:false,sendSms:false}), getSims:async()=>[]
+  }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
+  try {
+    for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
+      let source=readFileSync(join(__dirname,'../renderer',file),'utf8');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx };\n})();');
+      w.eval(source);
+    }
+    await tick(); await tick();
+    const {D,MP,playIdx}=w.__videoTest;
+    D.media.video.list.push('/movie.mp4');
+    w.__esmairoOpenTab('video'); playIdx('video',0);
+    assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    w.__esmairoInlineVideoState({time:120,duration:600,playing:true});
+    w.__esmairoInlineVideoState({time:122,duration:600,playing:false});
+    assert.equal(Object.values(D.media.pos)[0].t,122);
+    w.__esmairoOpenTab('home');
+    assert.equal(MP.video.native,true);
+    assert.equal(calls.filter(c=>c[0]==='stop').length,0);
+    w.__esmairoOpenTab('video');
+    assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    const row=w.document.querySelector('#pl-list-video .pi'); assert.ok(row); row.click();
+    assert.equal(calls.filter(c=>c[0]==='open').length,1);
+    assert.equal(calls.at(-1)[0],'play');
+    playIdx('video',0);
+    assert.ok(w.document.querySelector('#n-video .mnotice'));
+    w.document.querySelector('#n-video .mnotice .pr').click();
+    assert.ok(calls.some(c=>c[0]==='seek' && c[1]===122));
+    assert.equal(calls.at(-1)[0],'play');
+    incoming={tool:'esphone',number:'+123456789',body:''};
+    await w.__esmairoConsumeCommsIntent(); await tick();
+    assert.equal(w.document.querySelector('.cm-dial-in').value, '+123456789');
+    incoming={tool:'essms',number:'123456789',body:'draft'};
+    await w.__esmairoConsumeCommsIntent(); await tick();
+    assert.equal(w.document.querySelector('.cm-sms input[type=tel]').value, '123456789');
+    assert.equal(w.document.querySelector('.cm-sms textarea').value, 'draft');
+    assert.ok(!calls.some(c=>c[0]==='placeCall' || c[0]==='sendSms'));
+  } finally { dom.window.close(); }
+});

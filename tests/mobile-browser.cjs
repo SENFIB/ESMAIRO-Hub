@@ -1,0 +1,193 @@
+const { chromium: pw } = require('playwright-core');
+const path = require('node:path');
+(async () => {
+ const browser = await pw.launch({args: ['--no-sandbox'], executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true});
+ const page = await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+ await page.setContent('<!doctype html><html class="is-android"><body><main></main></body></html>');
+ await page.evaluate(() => {
+   window.errors=[]; addEventListener('error',e=>errors.push(e.message));
+   window.EsmairoAndroidHub={};
+   const contacts=Array.from({length:250},(_,i)=>({id:String(i),name:'Person '+i,number:'0912'+String(i).padStart(7,'0')}));
+   window.api={phonePermStatus:async()=>({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),getSims:async()=>[],getContacts:async()=>contacts,getCallLogs:async()=>[],getSmsList:async()=>Array.from({length:150},(_,i)=>({id:String(i),threadId:String(i),address:'Number '+i,body:'message '+i,date:Date.now()-i,type:1})), placeCall(){}};
+   window.h=(tag,a={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(a)){ if(k==='class')e.className=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const k of kids.flat())if(k!=null&&k!==false)e.append(k.nodeType?k:document.createTextNode(k));return e};
+ });
+ await page.addStyleTag({path:path.join(__dirname, '../renderer/comms.css')});
+ await page.addScriptTag({path:path.join(__dirname, '../renderer/comms.js')});
+ await page.evaluate(()=>document.querySelector('main').replaceChildren(ESMAIRO_COMMS.renderPhone({h,toast:()=>{},lang:'en'})));
+ await page.getByRole('button',{name:'Contacts (250)'}).waitFor();
+ await page.getByRole('button',{name:'Contacts (250)'}).click();
+ if(await page.locator('.cm-list .cm-card').count()!==100)throw Error('contact pagination');
+ await page.getByRole('button',{name:'Show more (100/250)'}).click();
+ if(await page.locator('.cm-list .cm-card').count()!==200)throw Error('more contacts');
+ const search=page.locator('input[type=search]'); await search.focus(); await search.fill('Person 23');
+ if(!(await search.evaluate(e=>e===document.activeElement)))throw Error('lost focus');
+ if(await page.locator('.cm-list .cm-card').count()!==11)throw Error('contact filter');
+ await search.pressSequentially('4');
+ if(await page.locator('.cm-list .cm-card').count()!==1)throw Error('continued typing');
+ await page.evaluate(()=>document.querySelector('main').replaceChildren(ESMAIRO_COMMS.renderSms({h,toast:()=>{},lang:'en'})));
+ await page.getByRole('button',{name:'Chats (150)'}).waitFor();
+ if(await page.locator('.cm-list > .cm-msg').count()!==100)throw Error('sms pagination');
+ await page.getByRole('button',{name:'Show more (100/150)'}).click();
+ if(await page.locator('.cm-list > .cm-msg').count()!==150)throw Error('more messages');
+ const s=page.locator('input[type=search]');await s.focus();await s.fill('message 14');
+ if(!(await s.evaluate(e=>e===document.activeElement)))throw Error('sms lost focus');
+ if(await page.locator('.cm-list > .cm-msg').count()!==11)throw Error('sms filter');
+ const errors=await page.evaluate(()=>window.errors);if(errors.length)throw Error(errors.join('\n'));
+ console.log('Phone contacts/SMS real-browser touch smoke: passed');
+ // Exercise the real shell, layout and navigation with a mocked Android bridge.
+ const shell = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+ await shell.setContent('<!doctype html><html class="is-android"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body><div id="wp-bg"></div><div id="wp-dim"></div><div id="wp-vig"></div><div id="app"></div></body></html>');
+ await shell.evaluate(() => {
+   window.shellErrors=[]; addEventListener('error', e=>shellErrors.push(e.message));
+   window.EsmairoAndroidHub={};
+   const base={
+     onBrandingChanged: fn => { window.brandingCallback=fn; },
+     onLicenseChanged: fn => { window.licenseCallback=fn; },
+     boot:async()=>({pop:[],license:{licensed:true},appVersion:'2.17.0'}), load:async()=>null,
+     launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
+     dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}),monLive:async()=>null,
+     pricingRefresh:async()=>null,json:async()=>({error:'offline'}),
+     phonePermStatus:async()=>({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),
+     getSims:async()=>[],getContacts:async()=>[],getCallLogs:async()=>[],getSmsList:async()=>[]
+   };
+   window.api=new Proxy(base,{get(o,k){if(k in o)return o[k];return String(k).startsWith('on')?()=>{}:async()=>null;}});
+ });
+ for (const file of ['style.css','office.css','link.css','comms.css']) await shell.addStyleTag({path:path.join(__dirname,'../renderer',file)});
+ for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await shell.addScriptTag({path:path.join(__dirname,'../renderer',file)});
+ await shell.locator('#app main').waitFor();
+ const langButton = shell.locator('header .lang-pill:not(.mp-pill)');
+ await langButton.click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'en') throw Error('language changed on opening');
+ if (await shell.locator('.language-choice').count() !== 3) throw Error('language choices missing');
+ await shell.locator('.language-choice[lang=fa]').click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'fa') throw Error('Persian was not selected');
+ await langButton.click();
+ await shell.locator('.ov .ma button').click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'fa') throw Error('language changed on cancel');
+ await langButton.click(); await shell.locator('.language-choice[lang=en]').click();
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'en') throw Error('English was not selected');
+ await shell.locator('.home-layout-toggle').click();
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const layout = await shell.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,touch:getComputedStyle(document.querySelector('nav .nav-item')).touchAction}));
+   if (layout.scroll > layout.width + 1) throw Error('shell overflows at '+width+'px');
+   if (layout.touch !== 'pan-x') throw Error('navigation does not allow horizontal touch scrolling');
+   const overview = await shell.evaluate(() => {
+     const stage = document.querySelector('.dashboard-stage'), widgets = stage && stage.querySelector('.home-widgets');
+     if (!stage || !widgets || !widgets.querySelector('[data-widget=calendar]')) return null;
+     const a=stage.getBoundingClientRect(), b=widgets.getBoundingClientRect();
+     return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
+   });
+   if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
+   const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {search:el.classList.contains('slot-search'),left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
+   const tiles=grid.filter(r=>!r.search), search=grid.find(r=>r.search);
+   if (grid.length !== 11 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
+   if (search.width < tiles[0].width*1.9 || search.left < -1 || search.right > width+1 || Math.abs((search.left+search.right)-(Math.min(...tiles.map(t=>t.left))+Math.max(...tiles.map(t=>t.right))))>3 || !tiles.some(t=>t.top < search.top) || !tiles.some(t=>t.top > search.top) || tiles.filter(t=>Math.abs(t.top-search.top)<2).length !== 2) throw Error('search must be centered with room on all sides at '+width+'px: '+JSON.stringify(grid));
+
+ }
+ await shell.locator('.home-layout-toggle').click();
+ await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
+ if (await shell.locator('.home-slot.empty').count() !== 10 || await shell.locator('.home-slot .home-panel, .home-slot select').count() !== 0) throw Error('free dashboard slots must be empty');
+ await shell.evaluate(() => window.licenseCallback({licensed:true}));
+ if (await shell.locator('[data-slot="1"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="0"] [data-widget=calendar]').count() !== 1) throw Error('premium default order');
+ if (await shell.locator('[data-slot="1"] .dashboard-search input').count() !== 1) throw Error('search must be directly usable');
+ await shell.locator('[data-slot="1"] .dashboard-search input').fill('browser test');
+ if (await shell.locator('.home-widget-dialog').count()) throw Error('search opened a dialog');
+ // Search is fixed in the center; other slots can be edited around it.
+ await shell.locator('.home-layout-toggle').click();
+ if (await shell.locator('[data-slot="1"] .dashboard-search input').count() !== 1) throw Error('search missing while editing');
+ await shell.locator('.home-layout-toggle').click();
+ await shell.evaluate(()=>window.__esmairoOpenTab('library'));
+ if (await shell.locator('.library-columns > .col').count() !== 1) throw Error('Android library must have one column');
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const layout = await shell.evaluate(() => ({width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth}));
+   if (layout.scroll > layout.width + 1) throw Error('library overflows at '+width+'px');
+ }
+ await shell.evaluate(()=>window.__esmairoGoHome());
+ await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
+ await shell.locator('.brw.pro').waitFor();
+ for (const width of [320,360,430,768]) {
+   await shell.setViewportSize({width,height:720});
+   const overflowing = await shell.evaluate(() => [...document.querySelectorAll('.brw.pro,.brbar.pro,.br-omni,.br-actgrp,.brtabs.pro,.br-profs')].map(e => ({name:e.className,client:e.clientWidth,scroll:e.scrollWidth})).filter(x => x.scroll > x.client + 2));
+   if (overflowing.length) throw Error('browser control overflow at '+width+': '+JSON.stringify(overflowing));
+ }
+ await shell.setViewportSize({width:320,height:720});
+ await shell.evaluate(()=>window.__esmairoOpenTab('settings'));
+ await shell.locator('#app main .set').waitFor();
+ // Test the actual computed Android surfaces, including photo wallpaper mode.
+ for (const theme of ['light','dark','light']) {
+   await shell.evaluate(theme => {
+     const select = [...document.querySelectorAll('main select')].find(x => [...x.options].some(o => o.value === 'system') && [...x.options].some(o => o.value === 'light'));
+     if (!select) throw Error('theme selector missing');
+     select.value = theme; select.dispatchEvent(new Event('change', {bubbles:true}));
+     document.documentElement.classList.add('has-photo-wp');
+   }, theme);
+   const colors = await shell.evaluate(() => {
+     const rgb = el => (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || []).slice(0,3).map(Number);
+     return {theme:document.documentElement.dataset.t, card:rgb(document.querySelector('main .card')), header:rgb(document.querySelector('header'))};
+   });
+   if (colors.theme !== theme) throw Error('theme was not applied: '+JSON.stringify(colors));
+   for (const key of ['card','header']) {
+     const average = colors[key].reduce((a,b)=>a+b,0)/3;
+     if (theme === 'light' ? average < 190 : average > 100) throw Error('incorrect '+theme+' '+key+' surface: '+JSON.stringify(colors));
+   }
+ }
+ await shell.evaluate(() => document.documentElement.classList.remove('has-photo-wp'));
+ const before = await shell.evaluate(()=>{const m=document.querySelector('#app main');m.scrollTop=180;return m.scrollTop});
+ if (before < 1) throw Error('settings not scrollable on phone');
+ await shell.evaluate(()=>window.brandingCallback({en:'Test',fa:'تست',ar:'اختبار'}));
+ const after = await shell.evaluate(()=>document.querySelector('#app main').scrollTop);
+ if (after !== before) throw Error('settings scroll position lost on refresh');
+ await shell.evaluate(()=>window.__esmairoOpenTab('video'));
+ await shell.locator('.media-workspace .ctl').waitFor();
+ // Check the actual rendered foreground, backgrounds and geometry, not just one CSS value.
+ for (const platform of ['android','desktop']) for (const theme of ['light','dark']) for (const width of [320,360,430,780]) {
+   await shell.setViewportSize({width,height:720});
+   const check = await shell.evaluate(({platform,theme}) => {
+     document.documentElement.classList.toggle('is-android', platform === 'android');
+     document.documentElement.dataset.t = theme;
+     const ctl = document.querySelector('.media-controls'), box = ctl.getBoundingClientRect();
+     const buttons = [...ctl.querySelectorAll('button')].filter(e => e.getBoundingClientRect().width);
+     const rgb = color => (color.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
+     const lum = color => {const c=rgb(color).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+     const contrast = (a,b) => {let x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+     const bounds = buttons.map(e=>{const r=e.getBoundingClientRect();const s=getComputedStyle(e);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,contrast:contrast(s.color,s.backgroundColor),title:e.title};});
+     const overlap = bounds.some((a,i)=>bounds.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+     return {bounds,overlap,clipped:bounds.some(r=>r.left<box.left-1||r.right>box.right+1||r.top<box.top-1||r.bottom>box.bottom+1), bar:getComputedStyle(ctl).backgroundColor,seek:document.querySelector('#video-seek').getBoundingClientRect().width};
+   },{platform,theme});
+   if (check.overlap || check.clipped || check.seek < 100 || check.bounds.some(b=>b.contrast < 3)) throw Error('media controls invalid '+platform+' '+theme+' '+width+': '+JSON.stringify(check));
+ }
+ await shell.evaluate(() => {document.documentElement.classList.add('is-android');document.documentElement.dataset.t='light';});
+ await shell.setViewportSize({width:320,height:720});
+ await shell.locator('#video-autonext').click();
+ if (await shell.locator('#video-autonext').evaluate(e=>e.classList.contains('on'))) throw Error('auto next did not toggle off');
+ await shell.locator('#video-autonext').click();
+ if (!await shell.locator('#video-autonext').evaluate(e=>e.classList.contains('on'))) throw Error('auto next did not toggle on');
+ // Native VLC's fullscreen uses a class rather than the browser Fullscreen API.
+ await shell.evaluate(()=>document.documentElement.classList.add('native-video-fullscreen'));
+ const nativeBar = await shell.locator('#vw .media-controls').evaluate(e=>getComputedStyle(e).backgroundColor);
+ if (nativeBar !== 'rgb(17, 29, 43)') throw Error('native fullscreen control surface differs: '+nativeBar);
+ await shell.evaluate(()=>document.documentElement.classList.remove('native-video-fullscreen'));
+ await shell.locator('.tool-full-toggle').click();
+ const fullBounds = await shell.evaluate(() => { const r=document.querySelector('#app main').getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height, vw:innerWidth,vh:innerHeight}; });
+ if (Math.abs(fullBounds.left)>1 || Math.abs(fullBounds.top)>1 || Math.abs(fullBounds.width-fullBounds.vw)>1 || Math.abs(fullBounds.height-fullBounds.vh)>2) throw Error('tool workspace does not fill screen: '+JSON.stringify(fullBounds));
+ await shell.locator('.tool-full-toggle').click();
+ await shell.evaluate(()=>window.__esmairoOpenTab('esphone'));
+ await shell.locator('.cm-phone .cm-tab').filter({hasText:'Keypad'}).click();
+ await shell.locator('.cm-dial-shell').waitFor();
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const phone = await shell.evaluate(() => ({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, keys:document.querySelectorAll('.cm-dial-grid .cm-key').length, hero:!!document.querySelector('.cm-phone .cm-hero-mark')}));
+   if (phone.overflow > 1 || phone.keys !== 12 || phone.hero) throw Error('dialer layout: '+JSON.stringify(phone));
+ }
+ await shell.evaluate(()=>window.__esmairoOpenTab('essms'));
+ await shell.locator('.cm-wrap').waitFor();
+ for (const theme of ['light','dark']) {
+   const sms = await shell.evaluate(theme => {document.documentElement.dataset.t=theme; const root=document.querySelector('.cm-sms');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, hero:!!root.querySelector('.cm-hero-mark'), tabs:root.querySelectorAll('.cm-tab').length};},theme);
+   if (sms.overflow > 1 || !sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
+ }
+ const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
+ console.log('Android shell responsive navigation smoke: passed');
+ await browser.close();
+})().catch(e=>{console.error('::error::' + String(e.message || e).replace(/\n/g, ' '));process.exit(1)});

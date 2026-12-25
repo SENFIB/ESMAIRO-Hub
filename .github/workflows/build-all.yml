@@ -1,6 +1,11 @@
 name: Build all (App + Admin, Windows + Android)
 on:
   workflow_dispatch:
+    inputs:
+      publish_android_preview:
+        description: 'Publish a separate Android test build'
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -13,6 +18,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node --test tests/*.test.mjs
+
+  # ---------------- Android-oriented DOM regression tests ----------------
+  mobile-dom-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install isolated DOM test dependency
+        run: npm install --prefix "$RUNNER_TEMP/mobile-tests" --no-package-lock --no-save jsdom@26 playwright-core@1.66.1
+      - name: Test phone UI interactions
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/mobile-dom.cjs
+      - name: Test license creation controls
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/admin-license-dom.cjs
+      - name: Test workspace navigation
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/workspace-dom.cjs
+      - name: Test phone UI in Chrome touch emulation
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" CHROME_PATH="$(command -v google-chrome)" node tests/mobile-browser.cjs
 
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
@@ -56,6 +79,8 @@ jobs:
 
   # ---------------- Android app (native Kotlin) ----------------
   app-android:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -96,8 +121,11 @@ jobs:
             echo "SIGN_MODE=release"
             export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/esmairo-release.jks"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
-            (cd android/hub && gradle assembleRelease --console=plain)
-            cp android/hub/app/build/outputs/apk/release/app-release.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            (cd android/hub && gradle assembleRelease --console=plain) > "$RUNNER_TEMP/hub-gradle.log" 2>&1 || { grep -Ei "(^e:|error:|FAILURE:|Execution failed|What went wrong|exception)" "$RUNNER_TEMP/hub-gradle.log" | tail -n 8 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+            cat "$RUNNER_TEMP/hub-gradle.log"
+            cp android/hub/app/build/outputs/apk/release/app-universal-release.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            cp android/hub/app/build/outputs/apk/release/app-arm64-v8a-release.apk android/hub/app/build/outputs/esmairo/esmairo-arm64.apk
+            cp android/hub/app/build/outputs/apk/release/app-armeabi-v7a-release.apk android/hub/app/build/outputs/esmairo/esmairo-armv7.apk
             rm -f "$ANDROID_KEYSTORE_FILE"
           else
             echo "SIGN_MODE=cached-debug"
@@ -105,18 +133,36 @@ jobs:
             if [ ! -f "$HOME/.android/debug.keystore" ]; then
               keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ESMAIRO Hub,O=ESMAIRO,C=IR"
             fi
-            (cd android/hub && gradle assembleDebug --console=plain)
-            cp android/hub/app/build/outputs/apk/debug/app-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            (cd android/hub && gradle assembleDebug --console=plain) > "$RUNNER_TEMP/hub-gradle.log" 2>&1 || { grep -Ei "(^e:|error:|FAILURE:|Execution failed|What went wrong|exception)" "$RUNNER_TEMP/hub-gradle.log" | tail -n 8 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+            cat "$RUNNER_TEMP/hub-gradle.log"
+            cp android/hub/app/build/outputs/apk/debug/app-universal-debug.apk android/hub/app/build/outputs/esmairo/esmairo-output.apk
+            cp android/hub/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk android/hub/app/build/outputs/esmairo/esmairo-arm64.apk
+            cp android/hub/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk android/hub/app/build/outputs/esmairo/esmairo-armv7.apk
           fi
           keytool -printcert -jarfile android/hub/app/build/outputs/esmairo/esmairo-output.apk | grep -E "Owner:|SHA256:" || true
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs android/hub/app/build/outputs/esmairo/esmairo-output.apk | head -n 30
       - name: Cleanup temp keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/esmairo-release.jks"
+      - name: Publish separate Android preview
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_android_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-preview-${GITHUB_RUN_ID}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Android preview ${GITHUB_RUN_ID}" --notes "Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role." android/hub/app/build/outputs/esmairo/esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Android-APK
           path: android/hub/app/build/outputs/esmairo/esmairo-output.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Android-ARM64
+          path: android/hub/app/build/outputs/esmairo/esmairo-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESMAIRO-Hub-Android-ARMv7
+          path: android/hub/app/build/outputs/esmairo/esmairo-armv7.apk
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:

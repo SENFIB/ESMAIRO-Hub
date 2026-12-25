@@ -48,6 +48,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         for ((addr, pair) in grouped) {
             val (ts, sb) = pair
             val text = sb.toString()
+            var id: Long? = null
             try {
                 val cv = ContentValues().apply {
                     put(Telephony.Sms.ADDRESS, addr)
@@ -59,49 +60,14 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
                     if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
                 }
-                context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, cv)
+                val uri = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, cv)
+                id = uri?.lastPathSegment?.toLongOrNull()
+                if (id != null) SmsSpamScheduler.incoming(context, id, addr)
             } catch (e: Exception) {
                 Log.e("EsmairoSmsDeliver", "inbox insert failed", e)
             }
-            postNotification(context, addr, text)
+            SmsNotification.post(context, id, addr, text)
         }
     }
 
-    private fun postNotification(context: Context, sender: String, body: String) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                return
-            }
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            val chId = "esmairo_sms"
-            if (nm.getNotificationChannel(chId) == null) {
-                nm.createNotificationChannel(
-                    NotificationChannel(chId, "ESMAIRO SMS", NotificationManager.IMPORTANCE_HIGH)
-                )
-            }
-            val openIntent = Intent(context, HubWebActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(HubWebActivity.EXTRA_TAB, "essms")
-            }
-            val pi = PendingIntent.getActivity(
-                context,
-                sender.hashCode(),
-                openIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val notif = Notification.Builder(context, chId)
-                .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(sender)
-                .setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(body))
-                .setAutoCancel(true)
-                .setContentIntent(pi)
-                .build()
-            nm.notify((System.currentTimeMillis() and 0x7fffffff).toInt(), notif)
-        } catch (e: Exception) {
-            Log.e("EsmairoSmsDeliver", "notify failed", e)
-        }
-    }
 }

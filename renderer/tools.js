@@ -2,8 +2,9 @@
 // Zero eval(), zero remote JS, zero untrusted innerHTML. Uses safe DOM creation.
 (function () {
   const esc = s => String(s ?? '');
-  const storeGet = (k, def) => { try { const v = localStorage.getItem('eh_tool_' + k); return v ? JSON.parse(v) : def; } catch { return def; } };
-  const storeSet = (k, v) => { try { localStorage.setItem('eh_tool_' + k, JSON.stringify(v)); } catch {} };
+  const storeGet = (k, def) => { try { if (k === 'alarms' && window.EsmairoAndroidHub?.loadReminders) return JSON.parse(window.EsmairoAndroidHub.loadReminders()); const v = localStorage.getItem('eh_tool_' + k); return v ? JSON.parse(v) : def; } catch { return def; } };
+  const storeSet = (k, v) => { try { const raw = JSON.stringify(v); localStorage.setItem('eh_tool_' + k, raw); if (k === 'alarms' && window.EsmairoAndroidHub?.saveReminders) window.EsmairoAndroidHub.saveReminders(raw); } catch {} };
+  if (window.EsmairoAndroidHub?.loadReminders) { try { const remote = JSON.parse(window.EsmairoAndroidHub.loadReminders()); const local = JSON.parse(localStorage.getItem('eh_tool_alarms') || '[]'); if (remote.length) localStorage.setItem('eh_tool_alarms', JSON.stringify(remote)); else if (local.length) window.EsmairoAndroidHub.saveReminders(JSON.stringify(local)); } catch {} }
   const cp = (txt, toast) => {
     const s = String(txt ?? '');
     if (window.api && window.api.clipWrite) window.api.clipWrite(s);
@@ -329,7 +330,7 @@
 
   // ---------- tool catalog metadata + concise EN/FA/AR descriptions ----------
   const META = [
-    ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
+    ['fortune', 'fortune', 'prod'], ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
     ['fin', 'percent', 'math'], ['loan', 'percent', 'math'], ['bmi', 'heart', 'prod'], ['calendar', 'calendar', 'math'],
     ['clock', 'clock', 'prod'], ['timer', 'timer', 'prod'], ['notes', 'note', 'prod'], ['todo', 'checklist', 'prod'],
     ['clip', 'clipboard', 'prod'], ['text', 'textTool', 'dev'], ['textops', 'textTool', 'dev'], ['json', 'braces', 'dev'],
@@ -343,7 +344,7 @@
   const DESC = {
     compass: ['Digital compass with live heading, smooth rotating rose and calibration hints (works on phones with sensors).', 'قطب‌نما دیجیتال با زندهٔ جهت‌نما، گردش نرم رز و راهنمای کالیبراسیون (روی گوشی‌های مجهز به سنسور).', 'بوصلة رقمية مع اتجاه مباشر ووردة دوارة وإرشادات معايرة.'],
     qibla: ['Find the Qibla direction from your location: live compass needle toward the Kaaba plus distance in km.', 'جهت قبله را از موقعیت خود پیدا کنید: عقربهٔ زنده به سمت کعبه به‌همراه فاصله تا مکه بر حسب کیلومتر.', 'تحديد اتجاه القبلة من موقعك مع سهم مباشر و المسافة إلى مكة بالكيلومتر.'],
-    pray: ['Prayer times (Fajr → Isha) with offline astronomical calculation, country/province/city picker, GPS, method & Asr madhhab selection, next-prayer banner and a header widget.', 'اوقات نماز (فجر تا عشاء) با محاسبهٔ نجومی آفلاین، انتخاب کشور/استان/شهر، GPS، انتخاب روش محاسبه و مذهب (شافعی/حنفی)، بنر نماز بعدی و نمایش در هدر.', 'مواقيت الصلاة (الفجر → العشاء) بحساب فلكي دون اتصال، واختيار الدولة/المدينة/المدينة، GPS، طريقة الحساب والمذهب، وعرض الصلاة القادمة في الرأس.'],
+    pray: ['Prayer times (Fajr → Isha) with offline astronomical calculation, country/province/city picker, GPS, method & Asr madhhab selection, next-prayer banner and a header widget.', 'اوقات نماز (صبح تا شب) با محاسبهٔ نجومی آفلاین، انتخاب کشور/استان/شهر، GPS، انتخاب روش محاسبه و مذهب (شافعی/حنفی)، بنر نماز بعدی و نمایش در هدر.', 'مواقيت الصلاة (الفجر → العشاء) بحساب فلكي دون اتصال، واختيار الدولة/المدينة/المدينة، GPS، طريقة الحساب والمذهب، وعرض الصلاة القادمة في الرأس.'],
     alarms: ['Create event reminders (e.g. birthdays) with lead time (days/weeks/months early), 3 alert levels (toast, persistent banner, full-screen cover) and built-in or custom sounds.', 'یادآور رویداد (مثل تولد) با هشدار زودهنگام (روز/هفته/ماه قبل)، ۳ سطح هشدار (ساده، بنر بالا، تمام‌صفحه) و انتخاب آهنگ پیش‌فرض یا فایل دلخواه.', 'منبهات وتذكيرات مسبقة مع ٣ مستويات تنبيه وأصوات مدمجة أو ملفات صوتية خاصة.'],
     calc: ['Pro scientific calculator with DEG/RAD, memory (MC/MR/M+/M-), ANS, constants (π, e, φ), live preview & clickable history tape.', 'ماشین‌حساب علمی حرفه‌ای با حالت DEG/RAD، حافظه (MC/MR/M+/M-)، مقدار ANS، ثابت‌های π/e/φ، پیش‌نمایش زنده و تاریخچهٔ قابل کلیک.', 'آلة حاسبة علمية احترافية مع الذاكرة والسجل والتقييم المباشر.'],
     units: ['Instant localized converter for Length, Weight, Data, Speed, Area, Volume, Time, Pressure, Energy & Temperature.', 'تبدیل سریع و کاملاً فارسی/انگلیسی/عربی واحدهای طول، وزن، حجم داده، سرعت، مساحت، حجم، زمان، فشار، انرژی و دما.', 'تحويل فوري لوحدات الطول والوزن والبيانات والسرعة والمساحة والحرارة.'],
@@ -467,7 +468,7 @@
   const PRAY_KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
   const PRAY_NAMES = {
     en: { fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' },
-    fa: { fajr: 'فجر', sunrise: 'شروق', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'مغرب', isha: 'عشاء' },
+    fa: { fajr: 'صبح', sunrise: 'طلوع خورشید', dhuhr: 'ظهر', asr: 'عصر', maghrib: 'غروب', isha: 'شب' },
     ar: { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }
   };
   const jdFrom = (y, m, d) => {
@@ -483,7 +484,7 @@
 
   function prayCompute(lat, lon, y, m, d, tzHours, methodKey, asrFactor) {
     const M = PRAY_METHODS.find(x => x[0] === methodKey) || PRAY_METHODS[0];
-    const jDate = jdFrom(y, m, d) - lon / (15 * 24);
+    const jDate = jdFrom(y, m, d) - 0.5 - lon / (15 * 24);
     const sunPos = (jd) => {
       const D = jd - 2451545.0;
       const g = fixAngle(357.529 + 0.98560028 * D);
@@ -510,21 +511,22 @@
     const dhuhr = midDay(12 / 24) + 1 / 60;
     const asrT = asrTime(asrFactor || 1, 13 / 24);
     const sunset = sunAngleTime(0.833, 18 / 24, false);
-    let isha = M[3] === 1 ? sunset + M[2] / 60 : sunAngleTime(M[2], 18 / 24, false);
-    const toLocal = t => (isNaN(t) ? NaN : fixHour(t + tzHours));
-    return { fajr: toLocal(fajr), sunrise: toLocal(sunrise), dhuhr: toLocal(dhuhr), asr: toLocal(asrT), maghrib: toLocal(sunset), isha: toLocal(isha) };
+    const maghrib = methodKey === 'tehran' ? sunAngleTime(4.5, 18 / 24, false) : sunset;
+    const isha = M[3] === 1 ? maghrib + M[2] / 60 : sunAngleTime(M[2], 18 / 24, false);
+    const toLocal = t => (isNaN(t) ? NaN : fixHour(t + tzHours - lon / 15));
+    return { fajr: toLocal(fajr), sunrise: toLocal(sunrise), dhuhr: toLocal(dhuhr), asr: toLocal(asrT), maghrib: toLocal(maghrib), isha: toLocal(isha) };
   }
 
-  function tzOffsetHours(tzName) {
-    if (!tzName) return -new Date().getTimezoneOffset() / 60;
+  function tzOffsetHours(tzName, date = new Date()) {
+    if (!tzName) return -date.getTimezoneOffset() / 60;
     try {
-      const now = new Date();
-      const dtf = new Intl.DateTimeFormat('en-US', { timeZone: tzName, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      const now = date;
+      const dtf = new Intl.DateTimeFormat('en-US', { timeZone: tzName, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
       const p = {};
       dtf.formatToParts(now).forEach(x => { p[x.type] = x.value; });
       const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +(p.hour === '24' ? 0 : p.hour), +p.minute, +p.second);
       return Math.round((asUTC - now.getTime()) / 60000) / 60;
-    } catch { return -new Date().getTimezoneOffset() / 60; }
+    } catch { return -date.getTimezoneOffset() / 60; }
   }
 
   const prayFmt = (t, lang) => {
@@ -537,27 +539,26 @@
     return out;
   };
 
+  function locationTimezone(P) {
+    if (P.tz) return P.tz;
+    try { return typeof window.tzlookup === 'function' ? window.tzlookup(P.lat, P.lon) : ''; } catch { return ''; }
+  }
   function prayNext(D) {
     try {
       const P = D && D.pray;
-      if (!P || !P.lat || !P.lon) return null;
-      const now = new Date();
-      const tz = tzOffsetHours(P.tz);
-      const calc = (dt) => prayCompute(P.lat, P.lon, dt.getFullYear(), dt.getMonth() + 1, dt.getDate(), tz, P.method, P.asr || 1);
-      const nowH = now.getHours() + now.getMinutes() / 60;
-      const t0 = calc(now);
-      for (const k of PRAY_KEYS) {
-        if (k === 'sunrise') continue;
-        const t = t0[k];
-        if (!isNaN(t) && t > nowH + 0.001) {
-          const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(t), Math.round((t - Math.floor(t)) * 60));
-          return { key: k, hour: t, at };
+      if (!P || !Number.isFinite(P.lat) || !Number.isFinite(P.lon) || (!P.name && !P.lat && !P.lon)) return null;
+      const now = new Date(), zone = locationTimezone(P);
+      const parts = zone ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(now).reduce((o,x) => (o[x.type] = x.value, o), {}) : { year: now.getFullYear(), month: now.getMonth()+1, day: now.getDate() };
+      const base = Date.UTC(+parts.year, +parts.month - 1, +parts.day, 12);
+      for (let i = 0; i < 2; i++) {
+        const day = new Date(base + i * 86400000), y = day.getUTCFullYear(), m = day.getUTCMonth() + 1, d = day.getUTCDate();
+        const tz = tzOffsetHours(zone, day);
+        const t0 = prayCompute(P.lat, P.lon, y, m, d, tz, P.method, P.asr || 1);
+        for (const k of PRAY_KEYS) {
+          if (k === 'sunrise' || !Number.isFinite(t0[k])) continue;
+          const at = new Date(Date.UTC(y, m - 1, d) + (t0[k] - tz) * 3600000);
+          if (at > now) return { key: k, hour: t0[k], at, tomorrow: i > 0 };
         }
-      }
-      const t1 = calc(new Date(now.getTime() + 86400000));
-      if (!isNaN(t1.fajr)) {
-        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, Math.floor(t1.fajr), Math.round((t1.fajr - Math.floor(t1.fajr)) * 60));
-        return { key: 'fajr', hour: t1.fajr, at, tomorrow: true };
       }
       return null;
     } catch { return null; }
@@ -575,32 +576,32 @@
     return Math.round(2 * R * Math.asin(Math.sqrt(a)));
   };
 
-  function startHeading(cb) {
+  function startHeading(cb, lat, lon) {
+    if (window.EsmairoAndroidHub && window.EsmairoAndroidHub.startCompass) {
+      window.__esmairoCompass = (heading, accuracy) => cb(heading, accuracy > 0);
+      const ok = window.EsmairoAndroidHub.startCompass(Number(lat) || 0, Number(lon) || 0);
+      activeCleanup = () => { window.EsmairoAndroidHub.stopCompass(); window.__esmairoCompass = null; };
+      return Boolean(ok);
+    }
+    const attach = () => {
+      const handler = e => {
+        if (e.webkitCompassHeading != null) cb(e.webkitCompassHeading, true);
+        else if (e.absolute && e.alpha != null) cb((360 - e.alpha + (screen.orientation?.angle || 0)) % 360, true);
+      };
+      window.addEventListener('deviceorientationabsolute', handler, true);
+      window.addEventListener('deviceorientation', handler, true);
+      activeCleanup = () => { window.removeEventListener('deviceorientationabsolute', handler, true); window.removeEventListener('deviceorientation', handler, true); };
+    };
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') attach(); }).catch(() => {});
-        return true; // iOS async permission
+        DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') attach(); }).catch(() => {}); return true;
       }
-    } catch {}
-    return attach();
-    function attach() {
-      const handler = (e) => {
-        if (!e) return;
-        let hd = null;
-        if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading;
-        else if (e.alpha != null) hd = (360 - e.alpha) % 360;
-        if (hd == null) return;
-        const so = (window.screen && screen.orientation && screen.orientation.angle) || window.orientation || 0;
-        hd = (((hd + so) % 360) + 360) % 360;
-        cb(hd, Boolean(e.absolute));
-      };
-      window.addEventListener('deviceorientation', handler, true);
-      activeCleanup = () => window.removeEventListener('deviceorientation', handler, true);
-      return true;
-    }
+      attach(); return true;
+    } catch { return false; }
   }
 
   function renderPrayTool(k, ctx, ui) {
+    const { h, toast } = ctx;
     const { L, wrap, card, row, btn, sel } = ui;
     const lang = ctx.lang;
     const D = ctx.D || {};
@@ -615,8 +616,8 @@
       try {
         const g = await (window.api && window.api.geo ? window.api.geo() : null);
         if (!g || g.lat == null) { toast(L('Location unavailable — allow location permission', 'موقعیت در دسترس نبود — مجوز موقعیت را بدهید', 'تعذّر تحديد الموقع — اسمح بصلاحية الموقع')); return; }
-        P.lat = +g.lat; P.lon = +g.lon; P.name = P.name || L('Current location', 'موقعیت فعلی', 'الموقع الحالي');
-        await fillTz();
+        P.lat = +g.lat; P.lon = +g.lon; P.name = L('Current location', 'موقعیت فعلی', 'الموقع الحالي');
+        P.tz = typeof window.tzlookup === 'function' ? window.tzlookup(P.lat, P.lon) : '';
         save(); renderSelf();
       } catch { toast('✗ GPS'); }
     };
@@ -634,9 +635,11 @@
 
     // ---------- PRAY view ----------
     const prayView = () => {
-      const tz = tzOffsetHours(P.tz);
-      const now = new Date();
-      const times = (P.lat && P.lon) ? prayCompute(P.lat, P.lon, now.getFullYear(), now.getMonth() + 1, now.getDate(), tz, P.method, P.asr || 1) : null;
+      const now = new Date(), zone = locationTimezone(P);
+      const tz = tzOffsetHours(zone, now);
+      const cityParts = zone ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(now).reduce((o,x) => (o[x.type] = x.value, o), {}) : null;
+      const cy = cityParts ? +cityParts.year : now.getFullYear(), cm = cityParts ? +cityParts.month : now.getMonth() + 1, cd = cityParts ? +cityParts.day : now.getDate();
+      const times = (P.lat && P.lon) ? prayCompute(P.lat, P.lon, cy, cm, cd, tz, P.method, P.asr || 1) : null;
       const nx = prayNext(D);
 
       const locCard = card('🌍 ' + L('Location', 'موقعیت مکان', 'الموقع'),
@@ -678,8 +681,8 @@
       // 7-day strip
       const week = h('div', { class: 'pray-week' },
         Array.from({ length: 7 }, (_, i) => {
-          const dt = new Date(now.getTime() + i * 86400000);
-          const t = prayCompute(P.lat, P.lon, dt.getFullYear(), dt.getMonth() + 1, dt.getDate(), tz, P.method, P.asr || 1);
+          const dt = new Date(Date.UTC(cy, cm - 1, cd + i, 12));
+          const t = prayCompute(P.lat, P.lon, dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), tzOffsetHours(zone, dt), P.method, P.asr || 1);
           const wd = new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : lang === 'ar' ? 'ar' : 'en', { weekday: 'short' }).format(dt);
           return h('div', { class: 'pray-daycol' + (i === 0 ? ' on' : '') },
             h('small', {}, wd),
@@ -698,106 +701,44 @@
       );
     };
 
-    // country → state → city cascade (aladhan API, with GPS/manual fallback)
-    let _countries = null;
+    // Offline GeoNames-based place list; no dependency on an unreliable country API.
     const locationCascade = () => {
       const box = h('div', { class: 'pray-cascade' });
-      const search = h('input', { placeholder: L('Filter countries…', 'جستجوی کشور…', 'بحث عن دولة…'), style: 'flex:1;min-width:150px' });
-      const cSel = h('select', {}, [h('option', { value: '' }, L('Select country…', 'کشور…', 'الدولة…'))]);
-      const sSel = h('select', {}, [h('option', { value: '' }, L('Select state…', 'استان/ولایت…', 'المحافظة…'))]);
-      const ciSel = h('select', {}, [h('option', { value: '' }, L('Select city…', 'شهر…', 'المدينة…'))]);
-      let states = [], cities = [];
-
-      const loadCountries = async () => {
-        if (_countries) return _countries;
-        try {
-          const r = await window.api.json('https://api.aladhan.com/v1/countries');
-          const obj = (r && r.data) || {};
-          _countries = Object.keys(obj).map(c => ({ code: c, name: String(obj[c]) })).sort((a, b) => a.name.localeCompare(b.name));
-        } catch { _countries = []; }
-        return _countries;
+      const countrySearch = h('input', { placeholder: L('Search countries…', 'جستجوی کشور…', 'بحث عن دولة…') });
+      const citySearch = h('input', { placeholder: L('Search cities…', 'جستجوی شهر (نام لاتین)…', 'بحث عن مدينة…') });
+      const country = h('select', {}), city = h('select', {});
+      let data = {}, selected = '';
+      const cityAliases = {tehran:'تهران',mashhad:'مشهد',isfahan:'اصفهان',shiraz:'شیراز',tabriz:'تبریز',karaj:'کرج',qom:'قم',ahvaz:'اهواز',kermanshah:'کرمانشاه',urmia:'ارومیه',rasht:'رشت',kerman:'کرمان',yazd:'یزد',ardabil:'اردبیل',hamadan:'همدان',arak:'اراک',zanjan:'زنجان',qazvin:'قزوین',sanandaj:'سنندج',gorgan:'گرگان',sari:'ساری',bushehr:'بوشهر',bandarabbas:'بندرعباس',zahedan:'زاهدان',khorramabad:'خرم آباد',birjand:'بیرجند',bojnurd:'بجنورد',shahrkord:'شهرکرد',yasuj:'یاسوج',ilam:'ایلام',semnan:'سمنان'};
+      const alias = x => cityAliases[x[0].toLowerCase().replace(/[^a-z]/g, '')] || '';
+      const names = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([lang === 'fa' ? 'fa' : lang === 'ar' ? 'ar' : 'en'], { type: 'region' }) : null;
+      const fillCities = () => {
+        const q = citySearch.value.trim().toLocaleLowerCase();
+        const list = (data[selected] || []).filter(x => !q || (x[0] + ' ' + alias(x)).toLocaleLowerCase().includes(q)).slice(0, 200);
+        city.replaceChildren(h('option', { value: '' }, L('Choose city (search to narrow)', 'شهر را انتخاب یا جستجو کنید', 'اختر المدينة أو ابحث عنها')), ...list.map((x, i) => h('option', { value: String(i + 1) }, (alias(x) ? alias(x) + ' · ' : '') + x[0] + ' · ' + x[1] + ', ' + x[2])));
+        city.onchange = () => { const x = list[Number(city.value) - 1]; if (!x) return; P.lat = x[1]; P.lon = x[2]; P.name = x[0]; P.tz = typeof window.tzlookup === 'function' ? window.tzlookup(P.lat, P.lon) : ''; save(); renderSelf(); };
       };
-      const fillSel = (el, items, placeholder) => {
-        el.replaceChildren(h('option', { value: '' }, placeholder), ...items.map(it => h('option', { value: it.v }, it.l)));
+      const fillCountries = () => {
+        const q = countrySearch.value.trim().toLocaleLowerCase();
+        const list = Object.keys(data).map(code => ({ code, name: names ? names.of(code) : code })).filter(x => !q || (x.name + ' ' + x.code).toLocaleLowerCase().includes(q)).sort((a,b) => a.name.localeCompare(b.name, lang));
+        country.replaceChildren(h('option', { value: '' }, L('Select country…', 'کشور…', 'الدولة…')), ...list.map(x => h('option', { value:x.code }, x.name)));
       };
-      const refreshCountries = async () => {
-        const list = await loadCountries();
-        const q = search.value.trim().toLowerCase();
-        fillSel(cSel, list.filter(c => !q || c.name.toLowerCase().includes(q)).map(c => ({ v: c.code, l: c.name })), L('Select country…', 'کشور…', 'الدولة…'));
-      };
-      search.addEventListener('input', () => { refreshCountries(); });
-      cSel.addEventListener('change', async () => {
-        const code = cSel.value;
-        fillSel(sSel, [], L('Select state…', 'استان/ولایت…', 'المحافظة…'));
-        fillSel(ciSel, [], L('Select city…', 'شهر…', 'المدينة…'));
-        if (!code) return;
-        sSel.replaceChildren(h('option', { value: '' }, '…'));
-        try {
-          const r = await window.api.json('https://api.aladhan.com/v1/countries/' + encodeURIComponent(code));
-          const d = (r && r.data) || {};
-          if (Array.isArray(d.states)) states = d.states.map(x => ({ id: x.id, name: x.name || String(x) }));
-          else if (d.states && typeof d.states === 'object') states = Object.keys(d.states).map(n => ({ id: n, name: n }));
-          else states = [];
-        } catch { states = []; }
-        fillSel(sSel, states.map(x => ({ v: x.name, l: x.name })), states.length ? L('Select state…', 'استان/ولایت…', 'المحافظة…') : L('No states — pick city directly', 'بدون استان — شهر را بزنید', 'بدون محافظات — اختر المدينة'));
-      });
-      sSel.addEventListener('change', async () => {
-        const code = cSel.value, st = sSel.value;
-        fillSel(ciSel, [], L('Select city…', 'شهر…', 'المدينة…'));
-        if (!code) return;
-        ciSel.replaceChildren(h('option', { value: '' }, '…'));
-        try {
-          const r = await window.api.json('https://api.aladhan.com/v1/countries/' + encodeURIComponent(code) + '/' + encodeURIComponent(st || '_'));
-          const d = (r && r.data) || {};
-          if (Array.isArray(d.cities)) cities = d.cities.map(x => x.name || String(x));
-          else if (!st && d.states && typeof d.states === 'object') {
-            const flat = [];
-            Object.values(d.states).forEach(arr => { if (Array.isArray(arr)) arr.forEach(x => flat.push(x.name || String(x))); });
-            cities = flat;
-          } else if (d.states && typeof d.states === 'object' && Array.isArray(d.states[st])) cities = d.states[st].map(x => x.name || String(x));
-          else cities = [];
-        } catch { cities = []; }
-        fillSel(ciSel, cities.map(n => ({ v: n, l: n })), L('Select city…', 'شهر…', 'المدينة…'));
-      });
-      ciSel.addEventListener('change', async () => {
-        const code = cSel.value, st = sSel.value, city = ciSel.value;
-        if (!code || !city) return;
-        ciSel.replaceChildren(h('option', { value: '' }, '…'));
-        try {
-          const u = `https://api.aladhan.com/v1/coordinates?country=${encodeURIComponent(code)}&region=${encodeURIComponent(st || '')}&city=${encodeURIComponent(city)}`;
-          const r = await window.api.json(u);
-          const d = r && r.data;
-          if (d && d.latitude != null && d.longitude != null) {
-            P.lat = +d.latitude; P.lon = +d.longitude;
-            const names = [city, st, cSel.options[cSel.selectedIndex] && cSel.options[cSel.selectedIndex].text].filter(Boolean);
-            P.name = names.join('، ');
-            await fillTz();
-            save(); renderSelf();
-            toast('✓ ' + P.name);
-            return;
-          }
-        } catch {}
-        toast(L('City coordinates failed — use GPS or manual lat/lon', 'مختصات شهر پیدا نشد — از GPS یا دستی استفاده کنید', 'تعذّر إحداثيات المدينة — استخدم GPS أو الإدخال اليدوي'));
-      });
-
+      countrySearch.addEventListener('input', fillCountries);
+      citySearch.addEventListener('input', fillCities);
+      country.addEventListener('change', () => { selected = country.value; citySearch.value = ''; fillCities(); });
       const manual = h('div', { class: 'row', style: 'gap:6px;margin-top:6px;flex-wrap:wrap' },
         h('input', { placeholder: 'lat', dir: 'ltr', style: 'width:90px', id: 'pray-lat', value: P.lat || '' }),
         h('input', { placeholder: 'lon', dir: 'ltr', style: 'width:90px', id: 'pray-lon', value: P.lon || '' }),
         btn('💾 ' + L('Save', 'ثبت', 'حفظ'), () => {
           const la = parseFloat((document.getElementById('pray-lat') || {}).value);
           const lo = parseFloat((document.getElementById('pray-lon') || {}).value);
-          if (isNaN(la) || isNaN(lo)) { toast('lat / lon'); return; }
-          P.lat = la; P.lon = lo; P.name = P.name || `${la.toFixed(3)}, ${lo.toFixed(3)}`;
-          fillTz().then(() => { save(); renderSelf(); });
+          if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) { toast('lat / lon'); return; }
+          P.lat = la; P.lon = lo; P.name = `${la.toFixed(3)}, ${lo.toFixed(3)}`; P.tz = typeof window.tzlookup === 'function' ? window.tzlookup(la, lo) : ''; save(); renderSelf();
         })
       );
-
-      refreshCountries();
-      box.replaceChildren(
-        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, search, cSel),
-        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, sSel, ciSel),
-        manual
-      );
+      box.append(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, countrySearch, country), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, citySearch, city), manual,
+        h('small', { class: 'mu' }, L('Offline city data: GeoNames · Times use the location timezone.', 'دادهٔ شهرها: GeoNames، آفلاین · اوقات با منطقهٔ زمانی شهر محاسبه می‌شود.', 'بيانات المدن من GeoNames دون اتصال · الأوقات حسب المنطقة الزمنية للمدينة.')));
+      if (typeof fetch !== 'function') { country.append(h('option', {}, L('Use GPS', 'از GPS استفاده کنید', 'استخدم GPS'))); return box; }
+      fetch('cities-lite.json').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(d => { data = d; fillCountries(); fillCities(); }).catch(() => { country.replaceChildren(h('option', {}, L('City database unavailable; use GPS', 'فهرست شهرها در دسترس نیست؛ از GPS استفاده کنید', 'بيانات المدن غير متاحة؛ استخدم GPS'))); });
       return box;
     };
 
@@ -810,7 +751,7 @@
         h('span', { class: 'r-s' }, 'S'), h('span', { class: 'r-w' }, 'W')
       );
       const qiblaNeedle = kind === 'qibla'
-        ? h('div', { class: 'pray-qneedle' }, h('i', {}, '🕋')) : null;
+        ? h('div', { class: 'pray-qneedle', style: 'visibility:hidden' }, h('i', {}, '🕋')) : null;
       const dial = h('div', { class: 'pray-dial' },
         rose,
         qiblaNeedle,
@@ -823,19 +764,23 @@
         started = true;
         startBtn.disabled = true;
         const qbNow = (kind === 'qibla' && P.lat && P.lon) ? qiblaBearing(P.lat, P.lon) : 0;
-        const ok = startHeading((hd) => {
+        let received = false;
+        subEl.textContent = L('Waiting for compass…', 'در انتظار قطب‌نما…', 'بانتظار البوصلة…');
+        const ok = startHeading((hd, accurate) => {
+          received = true; startBtn.style.display = 'none';
           headingEl.textContent = (lang === 'fa' ? Math.round(hd).toLocaleString('fa-IR') : Math.round(hd)) + '°';
           rose.style.transform = `rotate(${-hd}deg)`;
-          if (qiblaNeedle) qiblaNeedle.style.transform = `rotate(${qbNow - hd}deg)`;
+          if (qiblaNeedle) { qiblaNeedle.style.visibility = 'visible'; qiblaNeedle.style.transform = `rotate(${qbNow - hd}deg)`; }
           subEl.textContent = kind === 'qibla'
-            ? ''
+            ? (accurate === false ? L('Low compass accuracy; calibrate away from metal.', 'دقت قطب‌نما کم است؛ دور از فلز گوشی را به شکل ۸ حرکت دهید.', 'دقة البوصلة منخفضة؛ عاير الهاتف بعيداً عن المعادن.') : L('Keep flat and away from metal; recalibrate with a figure-8.', 'گوشی را صاف و دور از فلز نگه دارید؛ برای کالیبراسیون آن را به شکل ۸ حرکت دهید.', 'أبق الهاتف مستوياً وبعيداً عن المعادن.'))
             : L('Calibrate by moving your phone in a figure-8', 'کالیبراسیون: گوشی را به شکل ۸ حرکت دهید', 'عايرة الهاتف على شكل 8');
-        });
+        }, P.lat, P.lon);
         if (!ok) {
+          started = false; startBtn.disabled = false;
           subEl.textContent = L('Waiting for sensors…', 'در انتظار سنسورها…', 'في انتظار المستشعرات…');
           setTimeout(() => { if (subEl.textContent.includes('Waiting') || subEl.textContent.includes('انتظار') || subEl.textContent.includes('انتظار')) subEl.textContent = L('No sensor data — is this a phone with a magnetometer?', 'داده‌ای از سنسور نرسید — آیا گوشی مجهز به مغناطیس‌سنج است؟', 'لا بيانات من المستشعر — هل هذا هاتف ببوصلة؟'); }, 4000);
         }
-        setTimeout(() => { startBtn.style.display = 'none'; }, 600);
+        if (ok) setTimeout(() => { if (!received && startBtn.isConnected) { started = false; startBtn.disabled = false; subEl.textContent = L('No compass data. Check your sensor and try again.', 'داده‌ای از قطب‌نما نرسید؛ حسگر را بررسی و دوباره تلاش کنید.', 'لا توجد بيانات للبوصلة؛ تحقق من المستشعر.'); clearCleanup(); } }, 6000);
       }, 'pr');
 
       if (kind === 'qibla') {
@@ -853,7 +798,7 @@
           card('🕋 ' + L('Qibla Finder', 'یابندهٔ قبله', 'تحديد القبلة'),
             h('div', { class: 'row', style: 'justify-content:center' }, subEl0),
             dial,
-            h('div', { class: 'row', style: 'justify-content:center' }, startBtn),
+            h('div', { class: 'row', style: 'justify-content:center;gap:10px' }, headingEl, startBtn),
             subEl,
             h('small', { class: 'mu', style: 'display:block;text-align:center' }, L('Turn until the 🕋 arrow aligns with the index (top)', 'بچرخید تا فلش 🕋 با نشانگر بالا هم‌راستا شود', 'دور حتى يتطابق سهم 🕋 مع المؤشر الأعلى'))
           )
@@ -897,6 +842,69 @@
       const s = h('select', { onchange: e => fn(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(val) }, l)));
       return s;
     };
+
+    if (k === 'fortune') {
+      const modes = [
+        ['hafez', L('Hafez', 'حافظ', 'حافظ')],
+        ['tarot', L('Tarot', 'تاروت', 'تاروت')],
+        ['coffee', L('Coffee', 'قهوه', 'القهوة')],
+        ['intention', L('Intention', 'استخاره نمادین', 'نية رمزية')]
+      ];
+      const verses = [
+        ['الا یا ایها الساقی ادر کأساً و ناولها', 'که عشق آسان نمود اول ولی افتاد مشکل‌ها', 'هر شروعی به صبر و شناخت نیاز دارد؛ با آرامش قدم بعدی را انتخاب کن.'],
+        ['دوش وقت سحر از غصه نجاتم دادند', 'اندر آن ظلمت شب آب حیاتم دادند', 'این بیت یادآور امید در روزهای دشوار است؛ به امکان تغییر فرصت بده.'],
+        ['رسید مژده که ایام غم نخواهد ماند', 'چنان نماند و چنین نیز هم نخواهد ماند', 'شرایط همیشگی نیست؛ برای عبور از نگرانی به کارهای کوچک و عملی تکیه کن.'],
+        ['صلاح کار کجا و من خراب کجا', 'ببین تفاوت ره کز کجاست تا به کجا', 'با خودت صادق باش و پیش از تصمیم، فاصله آرزو و واقعیت را ببین.'],
+        ['دلا دیدی که آن فرزانه فرزند', 'چه دید اندر خم این طاق رنگین', 'پیش از قضاوت عجله نکن؛ شرایط را از زاویه‌ای دیگر هم بررسی کن.'],
+        ['صبا به لطف بگو آن غزال رعنا را', 'که سر به کوه و بیابان تو داده‌ای ما را', 'گفت‌وگوی مهربانانه می‌تواند راهی برای روشن‌تر شدن یک رابطه باشد.']
+      ];
+      const tarot = [
+        ['The Star','ستاره','النجمة','✦','Hope and renewal; take a small step toward what matters.','امید و تجدید قوا؛ قدمی کوچک به سوی چیزی که برایت مهم است بردار.','الأمل والتجدد؛ اتخذ خطوة صغيرة نحو ما يهمك.'],
+        ['The Sun','خورشید','الشمس','☼','Clarity and warmth; notice the progress you have already made.','روشنی و انرژی؛ پیشرفتی را که تا اینجا داشته‌ای ببین.','الوضوح والدفء؛ لاحظ التقدم الذي أحرزته.'],
+        ['The Moon','ماه','القمر','☾','Uncertainty invites patience; check the facts before deciding.','ابهام به صبر دعوت می‌کند؛ پیش از تصمیم واقعیت‌ها را بررسی کن.','الغموض يدعو إلى الصبر؛ تحقق من الحقائق قبل القرار.'],
+        ['Strength','قدرت','القوة','❋','Gentle courage and self-control can be stronger than haste.','شجاعت آرام و خویشتن‌داری از شتاب‌زدگی نیرومندتر است.','الشجاعة الهادئة وضبط النفس أقوى من التسرع.'],
+        ['The Hermit','گوشه‌نشین','الناسك','✧','Make room for quiet thought before choosing a direction.','پیش از انتخاب مسیر، زمانی برای فکر کردن در سکوت بگذار.','امنح نفسك وقتاً للتفكير الهادئ قبل اختيار الطريق.'],
+        ['The World','جهان','العالم','◎','A chapter may be ending; acknowledge what you have learned.','شاید فصلی رو به پایان باشد؛ آنچه آموخته‌ای را قدر بدان.','قد يقترب فصل من نهايته؛ قدّر ما تعلمته.']
+      ];
+      const coffee = [
+        ['☁', 'Cloud','ابر','سحابة','Give an unclear situation time to settle.','به موضوعی که مبهم است کمی زمان بده تا روشن‌تر شود.','امنح الموقف الغامض وقتاً ليتضح.'],
+        ['✿', 'Flower','گل','زهرة','Nurture a relationship or a new idea.','به یک رابطه یا ایده تازه با توجه و مهربانی رسیدگی کن.','اعتنِ بعلاقة أو فكرة جديدة.'],
+        ['➝', 'Path','راه','طريق','Consider the next practical step, not just the destination.','به جای تمرکز بر مقصد، قدم عملی بعدی را مشخص کن.','حدد خطوتك العملية التالية بدلاً من التركيز على النهاية.'],
+        ['✧', 'Star','ستاره','نجمة','Make room for a hopeful possibility.','برای یک امکان امیدوارکننده جا باز کن.','اترك مساحة لاحتمال يحمل الأمل.']
+      ];
+      const intentions = [
+        [L('Pause and reflect','درنگ و تأمل','تروٍ وتأمل'), L('Do not rush. Gather information and seek advice before choosing.','عجله نکن؛ اطلاعات جمع کن و پیش از انتخاب مشورت بگیر.','لا تتعجل؛ اجمع المعلومات واستشر قبل الاختيار.')],
+        [L('Proceed thoughtfully','با سنجیدگی پیش برو','تقدم بتأنٍ'), L('If the practical conditions are right, move forward with care.','اگر شرایط عملی مناسب است، با دقت و مسئولیت پیش برو.','إذا كانت الظروف مناسبة، تقدم بحذر ومسؤولية.')],
+        [L('Review your options','بازنگری در گزینه‌ها','راجع خياراتك'), L('Look at alternatives and the possible consequences.','گزینه‌های دیگر و پیامدهای احتمالی را هم بررسی کن.','انظر في البدائل والنتائج المحتملة.')]
+      ];
+      let mode = 'hafez', result = null;
+      const root = h('section', {class:'fortune-room'});
+      const pick = a => a[Math.floor(Math.random() * a.length)];
+      const paint = () => {
+        const intro = mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
+        const choose = i => {
+          if (mode === 'hafez') result = {icon:'✧', label:L('Hafez','حافظ','حافظ'), verse:pick(verses)};
+          else if (mode === 'tarot') result = {icon:'✦', card:pick(tarot), choice:i};
+          else if (mode === 'coffee') result = {icon:'☕', cup:pick(coffee), choice:i};
+          else result = {icon:'✧', intention:pick(intentions)};
+          paint();
+        };
+        let reveal = null;
+        if (result && result.verse) reveal = h('div',{class:'fortune-result'},h('small',{},result.label),h('div',{class:'fortune-verse',dir:'rtl'},result.verse[0],h('br'),result.verse[1]),h('b',{},L('Reflection','برداشت','تأمل')),h('p',{},lang === 'fa' ? result.verse[2] : L('Consider the verse as an invitation to pause and reflect.','', 'تأمل البيت وامنح نفسك لحظة للتفكير.')));
+        else if (result && result.card) { const c=result.card; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[3]),h('h3',{},c[li]),h('p',{},c[4+li])); }
+        else if (result && result.cup) { const c=result.cup; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[0]),h('h3',{},c[1+li]),h('p',{},c[4+li])); }
+        else if (result && result.intention) reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},'✧'),h('h3',{},result.intention[0]),h('p',{},result.intention[1]));
+        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':L('Choose card ','انتخاب کارت ','اختر البطاقة ')+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
+        root.replaceChildren(
+          h('div',{class:'fortune-heading'},h('small',{},L('A MOMENT FOR YOURSELF','لحظه‌ای برای خودت','لحظة لنفسك')),h('h2',{},L('Fortune & reflection','فال و نیت','الفأل والتأمل')),h('p',{},intro)),
+          h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=null;paint();}},label))),
+          reveal || choices,
+          reveal ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
+          h('p',{class:'fortune-disclaimer'},L('Symbolic entertainment, not a prediction or a substitute for professional or religious advice.','برداشت‌ها نمادین و برای سرگرمی‌اند؛ پیشگویی یا جایگزین مشورت تخصصی و دینی نیستند.','للتسلية والتأمل فقط؛ ليست تنبؤاً أو بديلاً عن المشورة المتخصصة أو الدينية.'))
+        );
+      };
+      paint(); return root;
+    }
 
     if (k === 'compass' || k === 'qibla' || k === 'pray') return renderPrayTool(k, ctx, { L, li, wrap, card, row, btn, sel });
 
@@ -2140,5 +2148,5 @@
     return wrap(card(k, h('div', { class: 'empty' }, '—')));
   }
 
-  window.ESMAIRO_TOOLS = { META, DESC, renderTool, clearCleanup, prayNext, prayFmt };
+  window.ESMAIRO_TOOLS = { META, DESC, renderTool, clearCleanup, prayNext, prayFmt, _prayer: { prayCompute, qiblaBearing, tzOffsetHours } };
 })();

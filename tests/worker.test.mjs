@@ -594,7 +594,8 @@ describe('ESMAIRO Hub License Worker v2', () => {
       assert.ok(!JSON.stringify(fa1.json).includes('private-admin@example.com'));
       assert.equal(sentPayloads.length, 1);
       assert.deepEqual(sentPayloads[0].to, ['private-admin@example.com']);
-      assert.ok(sentPayloads[0].subject.includes('3 ماهه'));
+      assert.equal(sentPayloads[0].subject, 'خرید برنامه اسمایرو هاب');
+      assert.equal(fa1.json.subject, sentPayloads[0].subject);
 
       // 2) Second FA email within 24h is blocked (429)
       const fa2 = await call(testEnv, '/order/fa', {
@@ -694,6 +695,28 @@ describe('ESMAIRO Hub License Worker v2', () => {
     const pc2After = await call(env, `/check?key=${encodeURIComponent(key)}&deviceId=win-pc-gamma-002&platform=windows`);
     assert.equal(pc2After.status, 200);
     assert.equal(pc2After.json.ok, true);
+  });
+
+  it('supports independent unlimited duration, unlimited devices and online interval; can restore limits', async () => {
+    const sess = await loginAsAdmin(env), auth = { token: sess.token, csrf: sess.csrf };
+    const created = await call(env, '/admin/keys', { ...auth, method:'POST', body:{plan:'pro', unlimited:true, unlimitedDevices:true, offlineDays:10} });
+    assert.equal(created.status, 201);
+    const lic = created.json.license, key = encodeURIComponent(lic.key);
+    assert.equal(lic.unlimited, true); assert.equal(lic.unlimitedDevices, true); assert.equal(lic.offlineDays, 10);
+    for (const id of ['and-phone-one-123', 'and-phone-two-456', 'win-computer-123']) {
+      const result = await call(env, `/check?key=${key}&deviceId=${id}&platform=${id.startsWith('and')?'android':'windows'}`);
+      assert.equal(result.status,200); assert.equal(result.json.offlineDays,10);
+    }
+    const updated = await call(env, `/admin/keys/${key}`, {...auth,method:'PATCH',body:{unlimitedDevices:false,offlineDays:5}});
+    assert.equal(updated.status,200); assert.equal(updated.json.license.unlimitedDevices,false);
+    const limit = await call(env, `/admin/keys/${key}/limit`, {...auth,method:'POST',body:{days:10}});
+    assert.equal(limit.status,200); assert.equal(limit.json.license.unlimited,false);
+    const first = await call(env, `/check?key=${key}&deviceId=and-phone-one-123&platform=android`);
+    assert.equal(first.status,200); assert.equal(first.json.offlineDays,5);
+    const second = await call(env, `/check?key=${key}&deviceId=and-phone-two-456&platform=android`);
+    assert.equal(second.status,403); assert.equal(second.json.code,'DEVICE_SLOT_TAKEN');
+    const invalid = await call(env, `/admin/keys/${key}`, {...auth,method:'PATCH',body:{offlineDays:0}});
+    assert.equal(invalid.status,400);
   });
 
   it('supports self-service /deactivate and seamless prevDeviceId migration without locking out the same machine', async () => {

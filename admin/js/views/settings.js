@@ -1,12 +1,12 @@
 // ESMAIRO Hub — Worker Settings & Active Sessions View
 
 import { getSettings, listSessions, revokeAllSessions, revokeSession, updateSettings } from '../api.js';
-import { getLang, t } from '../i18n.js';
+import { getLang, LANGS, t } from '../i18n.js';
 import { icon } from '../icons.js';
 import { confirmDialog, skeletonRows, stateBox, toast } from '../ui.js';
 import { clear, fmtDateTime, h, ltr } from '../utils.js';
 
-export function createSettingsView({ onUpdated, onSignedOut }) {
+export function createSettingsView({ onUpdated, onSignedOut, getAppearance, onToggleTheme, onChangeLang, onToggleAuto }) {
   const container = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
 
   async function load() {
@@ -380,6 +380,23 @@ export function createSettingsView({ onUpdated, onSignedOut }) {
       )
     );
 
+    // Local display settings are independent of Worker settings and never pretend to update the server.
+    const appearance = getAppearance ? getAppearance() : { theme: 'dark', autoRefresh: false };
+    const dark = makeSwitch(appearance.theme === 'dark', t('darkMode'));
+    const auto = makeSwitch(appearance.autoRefresh, t('autoRefresh'));
+    dark.inp.addEventListener('change', () => { if (onToggleTheme) onToggleTheme(); });
+    auto.inp.addEventListener('change', () => { if (onToggleAuto) onToggleAuto(); });
+    const language = h('select', { class: 'select', 'aria-label': t('language'), style: 'width:auto;min-width:130px', onchange: e => { if (onChangeLang) onChangeLang(e.target.value); } },
+      LANGS.map(l => h('option', { value: l.code, selected: l.code === getLang() }, l.label)));
+    const generalRow = (title, desc, control) => h('div', { class: 'switch-row' },
+      h('div', { class: 'switch-info' }, h('div', { class: 'switch-title' }, title), h('div', { class: 'switch-desc' }, desc)), control);
+    container.appendChild(h('section', { class: 'card' },
+      h('h2', { class: 'card-title' }, icon('settings', 'icon-sm'), t('generalSettings')),
+      h('p', { class: 'card-sub' }, t('generalSettingsSub')),
+      generalRow(t('darkMode'), t('darkModeDesc'), dark.wrap),
+      generalRow(t('autoRefresh'), t('autoRefreshDesc'), auto.wrap),
+      generalRow(t('language'), t('languageDesc'), language)
+    ));
     container.appendChild(form);
 
     // Active sessions card

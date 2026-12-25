@@ -151,7 +151,11 @@
   font-size: 12px; line-height: 1.6; color: var(--tx);
 }
 @media (max-width: 780px) {
-  .lnk-grid { grid-template-columns: 1fr; }
+  .lnk-grid { grid-template-columns: minmax(0, 1fr); }
+  .lnk-card, .lnk-stage-card { min-width: 0; }
+  .lnk-ip-pill, .lnk-peer { min-width: 0; overflow-wrap: anywhere; }
+  .lnk-ip-pill span, .lnk-peer span, .lnk-peer small { min-width: 0; overflow-wrap: anywhere; }
+  .lnk-screen-wrap { min-height: 180px; }
   .lnk-pin-num { font-size: 22px; letter-spacing: 3px; }
   .lnk-dpad, .lnk-abxy { grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); gap: 4px; }
   .lnk-gbtn { width: 38px; height: 38px; font-size: 11px; }

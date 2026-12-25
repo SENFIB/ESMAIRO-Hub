@@ -2,6 +2,7 @@
   'use strict';
 
   const PRESETS = [
+    ['signature', "center/cover url('assets/esmairo-signature.jpg')"],
     ['aurora', 'linear-gradient(135deg,#040814,#0b2548 52%,#10b981)'],
     ['obsidian', 'linear-gradient(135deg,#02040a,#081226 65%,#1d4ed8)'],
     ['nebula', 'linear-gradient(135deg,#070513,#3b1d6b 54%,#ec4899)'],
@@ -18,9 +19,9 @@
   ];
 
   const CATS = [
-    { id: 'cars', q: 'sports car supercar', ic: '🚗', n: ['Cars', 'ماشین', 'سيارات'] },
+    { id: 'cars', q: 'car', ic: '🚗', n: ['Cars', 'ماشین', 'سيارات'] },
     { id: 'nature', q: 'nature landscape forest', ic: '🌿', n: ['Nature', 'طبیعت', 'طبيعة'] },
-    { id: 'sports', q: 'sports athlete stadium', ic: '⚽', n: ['Sports', 'ورزش', 'رياضة'] },
+    { id: 'sports', q: 'sport', ic: '⚽', n: ['Sports', 'ورزش', 'رياضة'] },
     { id: 'space', q: 'space galaxy nebula', ic: '🌌', n: ['Space', 'فضا', 'فضاء'] },
     { id: 'mountains', q: 'mountain peaks sunrise', ic: '🏔️', n: ['Mountains', 'کوهستان', 'جبال'] },
     { id: 'ocean', q: 'ocean beach waves', ic: '🌊', n: ['Ocean', 'دریا', 'بحر'] },
@@ -95,6 +96,7 @@
     next_in: ['Next change', 'تغییر بعدی', 'التغيير القادم'],
     note_8k: ['Tip: On phones, 8K downloads are safely scaled to fit your screen so RAM stays low.', 'نکته: در گوشی، تصاویر 4K/8K متناسب با نمایشگر بهینه‌سازی می‌شوند تا مصرف رم پایین بماند.', 'ملاحظة: في الهاتف يتم تحسين دقة 4K/8K للحفاظ على الذاكرة.'],
     wp_names: {
+      signature: ['ESMAIRO Signature', 'پس‌زمینه اختصاصی ESMAIRO', 'خلفية ESMAIRO المميزة'],
       aurora: ['Sapphire Aurora', 'شفق یاقوتی', 'شفق الياقوت'],
       obsidian: ['Obsidian OLED', 'مشکی ابسیدین', 'أوبسيديان داكن'],
       nebula: ['Violet Nebula', 'سحابی بنفش', 'سديم بنفسجي'],
@@ -125,7 +127,7 @@
     if (!L || typeof L !== 'object') return {};
     if (!L.wpCfg || typeof L.wpCfg !== 'object') {
       L.wpCfg = {
-        mode: 'auto', // 'preset' | 'auto' | 'fixed'  — default: online daily nature wallpaper
+        mode: 'preset', // Keep the built-in signature until the user selects another background
         cats: ['nature'],
         custom: [],
         catIdx: 0,
@@ -199,7 +201,7 @@
       }
       if (dim) {
         const alpha = Math.max(0, Math.min(0.88, c.dim / 100));
-        dim.style.background = `rgba(3,7,18,${alpha.toFixed(2)})`;
+        dim.style.background = root.dataset.t === 'light' ? `rgba(248,251,255,${Math.min(0.65, alpha).toFixed(2)})` : `rgba(3,7,18,${alpha.toFixed(2)})`;
         dim.style.display = 'block';
       }
     } else {
@@ -218,6 +220,7 @@
           if (r.error == null) return r;
         }
       } catch {}
+      return null; // The native/desktop adapter already attempted the request.
     }
     try {
       const res = await fetch(url, { cache: 'no-store' });
@@ -227,62 +230,35 @@
   }
 
   async function pickOnlineCandidates(api, query, orient, qualityKey) {
-    const out = [];
-    const qStart = Math.max(0, QUAL_ORDER.indexOf(qualityKey));
-    const tiers = QUAL_ORDER.slice(qStart);
-    const ratio = orient === 'portrait' ? 'portrait' : 'landscape';
     const q = String(query || '').trim();
-
-    // 1. Wallhaven — query-relevant, random seed (best quality)
-    for (const tk of tiers.slice(0, 3)) {
-      const [w, h] = QUALS[tk][orient === 'portrait' ? 'port' : 'land'];
-      const seed = Math.random().toString(36).slice(2, 8);
-      const u = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&ratios=${ratio}&atleast=${w}x${h}&sorting=random&seed=${seed}`;
-      const j = await fetchJsonSafe(api, u);
-      const arr = j && Array.isArray(j.data) ? j.data : [];
-      if (arr.length) {
-        const picks = arr.slice(0, 6).filter(x => x && typeof x.path === 'string' && x.path.startsWith('http'));
-        for (const p of picks) out.push({ url: p.path, src: 'Wallhaven', res: (p.resolution || `${w}x${h}`) });
-        break;
-      }
+    const ratio = orient === 'portrait' ? 'portrait' : 'landscape';
+    const [w, h] = QUALS[qualityKey][orient === 'portrait' ? 'port' : 'land'];
+    // Native requests may take longer than 5 seconds on mobile networks.
+    const bounded = url => new Promise(resolve => {
+      let done = false; const finish = value => { if (!done) { done = true; clearTimeout(timer); resolve(value); } };
+      const timer = setTimeout(() => finish(null), 12000);
+      fetchJsonSafe(api, url).then(finish, () => finish(null));
+    });
+    const seed = Math.random().toString(36).slice(2, 8);
+    const wall = `https://wallhaven.cc/api/v1/search?q=${encodeURIComponent(q)}&categories=100&purity=100&atleast=720x720&ratios=${orient === 'portrait' ? '9x16' : '16x9'}&sorting=random&seed=${seed}`;
+    const open = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false&aspect_ratio=${ratio}`;
+    const commons = `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(q.split(/\s+/)[0] + ' filetype:bitmap')}&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
+    const [wj, oj, cj] = await Promise.all([bounded(wall), bounded(open), bounded(commons)]);
+    const out = [];
+    for (const p of (wj && Array.isArray(wj.data) ? wj.data : []).slice(0, 6)) {
+      if (p && /^https?:\/\//i.test(p.path || '')) out.push({ url: p.path, src: 'Wallhaven', width: p.dimension_x, height: p.dimension_y, res: p.resolution || `${w}x${h}` });
     }
-
-    // 2. Openverse (Flickr, museums…) — matches the topic
-    if (out.length < 4) {
-      const u = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false`;
-      const j = await fetchJsonSafe(api, u);
-      const arr = j && Array.isArray(j.results) ? j.results : [];
-      for (const p of arr) {
-        if (p && typeof p.url === 'string' && p.url.startsWith('http')) {
-          out.push({ url: p.url, src: 'Openverse', res: (p.width && p.height) ? `${p.width}x${p.height}` : ratio });
-        }
-      }
+    for (const p of (oj && Array.isArray(oj.results) ? oj.results : [])) {
+      if (p && /^https?:\/\//i.test(p.url || ''))
+        out.push({ url: p.url, src: 'Openverse', width: p.width, height: p.height, res: p.width && p.height ? `${p.width}x${p.height}` : ratio });
     }
-
-    // 3. Wikimedia Commons — matches the topic
-    if (out.length < 4) {
-      const [w] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
-      const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url%7Csize&iiurlwidth=${w}`;
-      const j = await fetchJsonSafe(api, u);
-      const pages = j && j.query && j.query.pages ? Object.values(j.query.pages) : [];
-      for (const p of pages) {
-        const ii = p && Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
-        const url = ii && (ii.thumburl || ii.url);
-        if (typeof url === 'string' && url.startsWith('http') && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) {
-          out.push({ url, src: 'Wikimedia', res: (ii.width && ii.height) ? `${ii.width}x${ii.height}` : ratio });
-        }
-      }
+    const pages = cj && cj.query && cj.query.pages ? Object.values(cj.query.pages) : [];
+    for (const p of pages) {
+      const ii = p && Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+      const url = ii && (ii.thumburl || ii.url);
+      if (typeof url === 'string' && /^https?:\/\//i.test(url) && /\.(jpe?g|png|webp)(\?|$)/i.test(url)) out.push({ url, src: 'Wikimedia', width: ii.width, height: ii.height, res: ii.width && ii.height ? `${ii.width}x${ii.height}` : ratio });
     }
-
-    // 4. LoremFlickr — tag-based photos that match the topic
-    if (out.length < 4 && q) {
-      const [pw, ph] = QUALS[qualityKey === '8k' ? '4k' : qualityKey][orient === 'portrait' ? 'port' : 'land'];
-      const tags = q.split(/\s+/).slice(0, 3).join(',');
-      out.push({ url: `https://loremflickr.com/${pw}/${ph}/${encodeURIComponent(tags)}`, src: 'Flickr', res: `${pw}x${ph}` });
-    }
-
-    // NOTE: Bing daily + Picsum random were REMOVED — they ignore the topic and produced
-    // completely unrelated images (user complaint: "sad"/"BMW" showed random photos).
+    if (q) out.push({ url: `https://loremflickr.com/${w}/${h}/${encodeURIComponent(q.split(/\s+/).slice(0, 3).join(','))}?lock=${Date.now()}`, src: 'Flickr', res: `${w}x${h}` });
     return out;
   }
 
@@ -316,26 +292,38 @@
       const qk = c.quality || (isAndroid ? 'fhd' : '4k');
       const maxDim = isAndroid ? QUALS[qk].maxMob : QUALS[qk].maxDesk;
 
-      const cands = await pickOnlineCandidates(api, chosen.q, orient, qk);
+      const found = await pickOnlineCandidates(api, chosen.q, orient, qk);
+      const recent = Array.isArray(c.recentUrls) ? c.recentUrls : [];
+      const seen = new Set();
+      const unique = found.filter(x => x.url && !seen.has(x.url) && (seen.add(x.url), true));
+      // Randomize each source's results and prefer files not recently used.
+      for (let i = unique.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [unique[i], unique[j]] = [unique[j], unique[i]]; }
+      unique.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)));
+      const candidates = [];
+      for (const src of ['Wallhaven', 'Openverse', 'Wikimedia', 'Flickr']) candidates.push(...unique.filter(x => x.src === src).slice(0, 4));
+      const wrongOrientation = x => x.width && x.height ? Number(orient === 'portrait' ? x.width > x.height : x.height > x.width) : 0;
+      candidates.sort((a, b) => Number(recent.includes(a.url)) - Number(recent.includes(b.url)) || wrongOrientation(a) - wrongOrientation(b));
       let success = null;
-      for (const cand of cands.slice(0, 8)) {
+      for (const cand of candidates) {
         if (isAndroid && api && typeof api.cacheWallpaper === 'function') {
           const r = await api.cacheWallpaper(cand.url, maxDim);
           if (r && r.ok && r.url) {
-            success = { url: r.url, src: cand.src, res: `${r.w || ''}x${r.h || ''}`.replace(/^x|x$/g, '') || cand.res, cat: chosen.n[langIdx(lang)] || chosen.label };
+            success = { originalUrl: cand.url, url: r.url, src: cand.src, res: `${r.w || ''}x${r.h || ''}`.replace(/^x|x$/g, '') || cand.res, cat: chosen.n[langIdx(lang)] || chosen.label };
             break;
           }
         } else {
-          const ok = await verifyImageLoadBrowser(cand.url, 15000);
+          const ok = await verifyImageLoadBrowser(cand.url, 7000);
           if (ok) {
-            success = { url: cand.url, src: cand.src, res: `${ok.w}x${ok.h}`, cat: chosen.n[langIdx(lang)] || chosen.label };
+            success = { originalUrl: cand.url, url: cand.url, src: cand.src, res: `${ok.w}x${ok.h}`, cat: chosen.n[langIdx(lang)] || chosen.label };
             break;
           }
         }
       }
 
       if (success) {
+        failureCount = 0; retryAfter = 0;
         c.imgUrl = success.url;
+        c.recentUrls = [success.originalUrl, ...recent.filter(u => u !== success.originalUrl)].slice(0, 20);
         c.lastAt = Date.now();
         c.lastSrc = success.src;
         c.lastCat = success.cat;
@@ -360,6 +348,7 @@
       if (opts && opts.ui && toast) toast(_lastMsg);
       return false;
     } finally {
+      if (_lastErr) { failureCount = Math.min(6, failureCount + 1); retryAfter = Date.now() + Math.min(3600000, 60000 * 2 ** failureCount); }
       _busy = false;
       if (opts && opts.ui && render) render();
     }
@@ -408,6 +397,7 @@
     fr.readAsDataURL(file);
   }
 
+  let retryAfter = 0, failureCount = 0;
   function start(ctx) {
     _ctx = ctx;
     if (!ctx || !ctx.D || !ctx.D.look) return;
@@ -426,7 +416,7 @@
     }
 
     const maybeTick = () => {
-      if (!_ctx || document.hidden || _busy) return;
+      if (!_ctx || document.hidden || _busy || Date.now() < retryAfter) return;
       const cfg = ensureCfg(_ctx.D.look, _ctx.isAndroid);
       if (cfg.mode !== 'auto') return;
       const due = !cfg.imgUrl || !cfg.lastAt || (Date.now() - cfg.lastAt >= intervalMs(cfg));
@@ -510,7 +500,7 @@
           class: 'wp-card' + ((L.wp || 'aurora') === id ? ' on' : ''),
           onclick: () => {
             L.wp = id;
-            if (id === 'frost') D.s.theme = 'light'; else if (D.s.theme === 'light') D.s.theme = 'dark';
+            if (id === 'frost') D.s.theme = 'light';
             save(); apply(L, isAndroid); render();
           }
         }, h('div', { class: 'wp-prev', style: `background:${grad}` }), presetName(id, lang))

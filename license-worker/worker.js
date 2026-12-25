@@ -1,5 +1,6 @@
 // ESMAIRO Hub — License Worker (v2.1.0)
 // Secure, Cloudflare KV-backed license & subscription backend.
+// Deployed from this repository by Cloudflare Workers Builds.
 //
 // Public endpoints:
 //   GET  /                                → health status
@@ -538,6 +539,8 @@ function licenseView(lic, settings, { includeSensitive = false } = {}) {
     updatedAt: typeof lic.updatedAt === "number" ? lic.updatedAt : null,
     expiresAt: lic.unlimited ? null : (typeof lic.expiresAt === "number" ? lic.expiresAt : null),
     unlimited: Boolean(lic.unlimited),
+    unlimitedDevices: lic.unlimitedDevices === true,
+    offlineDays: normInt(lic.offlineDays, 1, 365) || 30,
     suspension: activeSusp,
     hadExpiredSuspension: Boolean(!activeSusp && lic.suspension && lic.suspension.until <= now),
     status,
@@ -568,12 +571,12 @@ function evaluatePublicCheck(lic, settings, now = Date.now()) {
     return { status: 403, body: { ok: false, error: `License suspended until ${until}. Contact the admin.` } };
   }
   if (lic.unlimited) {
-    return { status: 200, body: { ok: true, plan: lic.plan, expires: null } };
+    return { status: 200, body: { ok: true, plan: lic.plan, expires: null, offlineDays: normInt(lic.offlineDays, 1, 365) || 30 } };
   }
   if (!lic.expiresAt || lic.expiresAt <= now) {
     return { status: 403, body: { ok: false, error: "License expired. Contact the admin." } };
   }
-  return { status: 200, body: { ok: true, plan: lic.plan, expires: new Date(lic.expiresAt).toISOString() } };
+  return { status: 200, body: { ok: true, plan: lic.plan, expires: new Date(lic.expiresAt).toISOString(), offlineDays: normInt(lic.offlineDays, 1, 365) || 30 } };
 }
 
 // ---------- rate limiting ----------
@@ -1126,6 +1129,9 @@ async function handleCreateKey(request, env, cors) {
     return errJson("Days must be an integer between 1 and 3650.", "VALIDATION_ERROR", 400, cors);
   }
 
+  const offlineDays = body.offlineDays === undefined ? 30 : normInt(body.offlineDays, 1, 365);
+  if (offlineDays === null) return errJson("offlineDays must be an integer from 1 to 365.", "VALIDATION_ERROR", 400, cors);
+  if (body.unlimitedDevices !== undefined && typeof body.unlimitedDevices !== "boolean") return errJson("unlimitedDevices must be boolean.", "VALIDATION_ERROR", 400, cors);
   const now = Date.now();
   const expiresAt = unlimited ? null : (months !== null ? addMonths(now, months) : addDays(now, days));
   const holderName = cleanText(body.holderName, 80);
@@ -1142,6 +1148,8 @@ async function handleCreateKey(request, env, cors) {
     updatedAt: now,
     expiresAt,
     unlimited,
+    unlimitedDevices: body.unlimitedDevices === true,
+    offlineDays,
     suspension: null,
     checkCount: 0,
     lastCheckedAt: null,
@@ -1203,6 +1211,15 @@ async function handleUpdateKey(request, env, cors, rawKey) {
       lic.contact = next;
       changed.push("contact");
     }
+  }
+  if (body.unlimitedDevices !== undefined) {
+    if (typeof body.unlimitedDevices !== "boolean") return errJson("unlimitedDevices must be boolean.", "VALIDATION_ERROR", 400, cors);
+    if (Boolean(lic.unlimitedDevices) !== body.unlimitedDevices) { lic.unlimitedDevices = body.unlimitedDevices; changed.push("unlimitedDevices"); }
+  }
+  if (body.offlineDays !== undefined) {
+    const days = normInt(body.offlineDays, 1, 365);
+    if (days === null) return errJson("offlineDays must be an integer from 1 to 365.", "VALIDATION_ERROR", 400, cors);
+    if (lic.offlineDays !== days) { lic.offlineDays = days; changed.push("offlineDays"); }
   }
   if (body.note !== undefined) {
     const next = cleanMultilineText(body.note, 300);
@@ -1552,6 +1569,7 @@ async function handleGetSettings(request, env, cors) {
       meta: {
         service: SERVICE_NAME,
         version: SERVICE_VERSION,
+        licensePolicies: true,
         allowedOrigins: [...parseAllowedOrigins(env)],
       },
     },
@@ -1851,6 +1869,7 @@ async function handlePublicCheck(request, env, url, cors) {
 
   const now = Date.now();
   const res = evaluatePublicCheck(lic, settings, now);
+  if (res.body && res.body.ok) res.body.serverTime = now;
 
   // Enforce simultaneous 1 desktop (Windows/PC) + 1 mobile (Android/phone) seat policy
   const rawDeviceId = url.searchParams.get("deviceId") || url.searchParams.get("device") || request.headers.get("x-device-id") || "";
@@ -1863,7 +1882,7 @@ async function handlePublicCheck(request, env, url, cors) {
   let dirty = false;
 
   if (res.status === 200 && res.body && res.body.ok) {
-    if (deviceId) {
+    if (deviceId && lic.unlimitedDevices !== true) {
       const slot = resolveDeviceSlot(rawPlatform, deviceId, request.headers.get("user-agent") || "");
       const current = slots[slot];
       const platformVal = cleanText(rawPlatform || (slot === "mobile" ? "android" : "windows"), 24).toLowerCase();
@@ -1924,9 +1943,10 @@ async function handlePublicCheck(request, env, url, cors) {
     }
     res.body.slots = {
       desktopUsed: slots.desktop ? 1 : 0,
-      maxDesktop: 1,
+      maxDesktop: lic.unlimitedDevices === true ? null : 1,
       mobileUsed: slots.mobile ? 1 : 0,
-      maxMobile: 1,
+      maxMobile: lic.unlimitedDevices === true ? null : 1,
+      unlimitedDevices: lic.unlimitedDevices === true,
     };
   }
 
@@ -2000,7 +2020,7 @@ async function handleOrderFa(request, env, cors) {
 
   const amountToman = settings.pricesToman[String(months)];
   const fromAddr = (env.RESEND_FROM && String(env.RESEND_FROM).trim()) || "ESMAIRO Hub <onboarding@resend.dev>";
-  const subject = `خرید اشتراک برنامه ESMAIRO Hub - ${months} ماهه`;
+  const subject = 'خرید برنامه اسمایرو هاب';
   const userNote = cleanMultilineText(body.note, 400);
   const textBody = [
     "درخواست جدید خرید لایسنس پرو ESMAIRO Hub",

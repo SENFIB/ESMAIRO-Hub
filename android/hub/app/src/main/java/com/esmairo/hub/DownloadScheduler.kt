@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.webkit.CookieManager
 import android.telephony.SubscriptionManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -42,7 +43,7 @@ object DownloadScheduler {
     const val ACTION_START = "com.esmairo.hub.DL_WINDOW_START"
     const val ACTION_END = "com.esmairo.hub.DL_WINDOW_END"
 
-    private val pool = Executors.newFixedThreadPool(2)
+    private val pool = Executors.newFixedThreadPool(1)
     private val activeFlags = ConcurrentHashMap<String, Boolean>()
     @Volatile var onUpdate: (() -> Unit)? = null
 
@@ -141,6 +142,7 @@ object DownloadScheduler {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_JOBS, arr.toString()).apply()
     }
 
+    @Synchronized
     fun addJob(ctx: Context, url: String, startImmediately: Boolean): Boolean {
         val clean = url.trim()
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) return false
@@ -150,12 +152,16 @@ object DownloadScheduler {
         } catch (_: Exception) { "download-${System.currentTimeMillis()}" }
         val list = loadJobs(ctx)
         val dir = downloadDir(ctx)
-        val target = File(dir, name)
+        var target = File(dir, name)
+        var suffix = 1
+        while (target.exists() || File(target.path + ".part").exists() || list.any { it.filePath == target.absolutePath }) {
+            target = File(dir, "${name.substringBeforeLast('.', name)}-${suffix++}" + if (name.contains('.')) ".${name.substringAfterLast('.')}" else "")
+        }
         val job = Job(
             id = "d" + System.currentTimeMillis() + (100..999).random(),
             url = clean,
-            name = name,
-            status = if (startImmediately) "queued" else "paused",
+            name = target.name,
+            status = if (startImmediately) "queued" else "scheduled",
             filePath = target.absolutePath
         )
         list.add(0, job)
@@ -172,6 +178,7 @@ object DownloadScheduler {
         return dir
     }
 
+    @Synchronized
     fun pauseJob(ctx: Context, id: String) {
         activeFlags[id] = false
         val list = loadJobs(ctx)
@@ -185,6 +192,7 @@ object DownloadScheduler {
         onUpdate?.invoke()
     }
 
+    @Synchronized
     fun resumeJob(ctx: Context, id: String) {
         val list = loadJobs(ctx)
         list.find { it.id == id }?.let {
@@ -196,6 +204,7 @@ object DownloadScheduler {
         onUpdate?.invoke()
     }
 
+    @Synchronized
     fun pauseAll(ctx: Context) {
         activeFlags.keys.forEach { activeFlags[it] = false }
         val list = loadJobs(ctx)
@@ -209,6 +218,17 @@ object DownloadScheduler {
         onUpdate?.invoke()
     }
 
+    @Synchronized
+    fun pauseForSchedule(ctx: Context) {
+        val ids = activeFlags.keys.toSet()
+        ids.forEach { activeFlags[it] = false }
+        val list = loadJobs(ctx)
+        list.filter { it.id in ids && it.status != "done" }.forEach { it.status = "scheduled" }
+        saveJobs(ctx, list)
+        onUpdate?.invoke()
+    }
+
+    @Synchronized
     fun deleteJob(ctx: Context, id: String, removeFile: Boolean) {
         activeFlags[id] = false
         val list = loadJobs(ctx)
@@ -260,6 +280,7 @@ object DownloadScheduler {
         return if (isWifi || isCell) Pair(true, "any") else Pair(false, "offline")
     }
 
+    @Synchronized
     fun startMatchingDownloads(ctx: Context, ignoreWindow: Boolean) {
         val cfg = loadCfg(ctx)
         if (!ignoreWindow) {
@@ -270,7 +291,7 @@ object DownloadScheduler {
             }
         }
         val list = loadJobs(ctx)
-        val pending = list.filter { it.status == "queued" || (!ignoreWindow && it.status == "paused") }
+        val pending = list.filter { it.status == "queued" || (if (ignoreWindow) it.status == "paused" || it.status == "scheduled" else it.status == "scheduled") }
         if (pending.isEmpty()) return
         pending.forEach { it.status = "queued"; it.error = "" }
         saveJobs(ctx, list)
@@ -283,34 +304,57 @@ object DownloadScheduler {
         activeFlags[id] = true
         pool.execute {
             try {
-                val list = loadJobs(ctx)
-                val job = list.find { it.id == id } ?: return@execute
-                job.status = "downloading"
-                job.error = ""
-                saveJobs(ctx, list)
+                val job = synchronized(this) {
+                    val list = loadJobs(ctx)
+                    val item = list.find { it.id == id } ?: return@execute
+                    if (activeFlags[id] != true || item.status != "queued") return@execute
+                    item.status = "downloading"
+                    item.error = ""
+                    saveJobs(ctx, list)
+                    item
+                }
                 onUpdate?.invoke()
 
                 val partFile = File(job.filePath + ".part")
                 val existing = if (partFile.exists()) partFile.length() else 0L
-                val conn = URL(job.url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 20000
-                conn.instanceFollowRedirects = true
-                if (existing > 0) conn.setRequestProperty("Range", "bytes=$existing-")
-                val code = conn.responseCode
-                if (code !in listOf(200, 206)) {
-                    throw RuntimeException("HTTP $code")
+                // Resolve redirects ourselves so each host receives only its own WebView cookies.
+                var current = URL(job.url)
+                var conn: HttpURLConnection? = null
+                for (hop in 0 until 6) {
+                    if (current.protocol != "http" && current.protocol != "https") throw IllegalStateException("Unsupported URL")
+                    val request = current.openConnection() as HttpURLConnection
+                    request.connectTimeout = 15000
+                    request.readTimeout = 20000
+                    request.instanceFollowRedirects = false
+                    request.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36")
+                    CookieManager.getInstance().getCookie(current.toString())?.takeIf { it.isNotBlank() }?.let { request.setRequestProperty("Cookie", it) }
+                    if (existing > 0) request.setRequestProperty("Range", "bytes=$existing-")
+                    val status = request.responseCode
+                    if (status in listOf(301, 302, 303, 307, 308)) {
+                        val location = request.getHeaderField("Location")
+                        request.disconnect()
+                        if (location.isNullOrBlank()) throw IllegalStateException("Invalid redirect")
+                        val next = URL(current, location)
+                        if (current.protocol == "https" && next.protocol != "https") throw IllegalStateException("Insecure redirect")
+                        current = next
+                        continue
+                    }
+                    if (status !in listOf(200, 206)) { request.disconnect(); throw RuntimeException("HTTP $status") }
+                    conn = request
+                    break
                 }
+                val response = conn ?: throw IllegalStateException("Too many redirects")
+                val code = response.responseCode
                 val append = (code == 206 && existing > 0)
                 val totalLen = if (append) {
-                    val cr = conn.getHeaderField("Content-Range") ?: ""
-                    cr.substringAfterLast('/').toLongOrNull() ?: (existing + conn.contentLengthLong.coerceAtLeast(0L))
-                } else conn.contentLengthLong.coerceAtLeast(0L)
+                    val cr = response.getHeaderField("Content-Range") ?: ""
+                    cr.substringAfterLast('/').toLongOrNull() ?: (existing + response.contentLengthLong.coerceAtLeast(0L))
+                } else response.contentLengthLong.coerceAtLeast(0L)
                 var got = if (append) existing else 0L
                 var lastTick = System.currentTimeMillis()
                 var lastGot = got
 
-                conn.inputStream.use { input ->
+                response.inputStream.use { input ->
                     FileOutputStream(partFile, append).use { out ->
                         val buf = ByteArray(16384)
                         while (activeFlags[id] == true) {
@@ -322,39 +366,47 @@ object DownloadScheduler {
                             if (now - lastTick >= 700L) {
                                 val sp = ((got - lastGot) * 1000L / (now - lastTick).coerceAtLeast(1L))
                                 lastTick = now; lastGot = got
-                                val cur = loadJobs(ctx)
-                                cur.find { it.id == id }?.let {
-                                    it.got = got; it.total = totalLen; it.speedBps = sp
-                                    saveJobs(ctx, cur)
+                                synchronized(this) {
+                                    val cur = loadJobs(ctx)
+                                    cur.find { it.id == id }?.let {
+                                        it.got = got; it.total = totalLen; it.speedBps = sp
+                                        saveJobs(ctx, cur)
+                                    }
                                 }
                                 onUpdate?.invoke()
                             }
                         }
                     }
                 }
-                conn.disconnect()
-                val after = loadJobs(ctx)
-                val j2 = after.find { it.id == id }
-                if (activeFlags[id] == false) {
-                    j2?.let { it.got = got; it.total = totalLen; it.status = "paused"; it.speedBps = 0 }
-                } else {
-                    val dst = File(job.filePath)
-                    if (dst.exists()) dst.delete()
-                    partFile.renameTo(dst)
-                    j2?.let { it.got = got; it.total = if (totalLen > 0) totalLen else got; it.status = "done"; it.speedBps = 0 }
-                    notifyDone(ctx, job.name)
+                response.disconnect()
+                synchronized(this) {
+                    val after = loadJobs(ctx)
+                    val j2 = after.find { it.id == id }
+                    if (activeFlags[id] != true) {
+                        j2?.let { it.got = got; it.total = totalLen; if (it.status != "scheduled") it.status = "paused"; it.speedBps = 0 }
+                    } else {
+                        if (totalLen > 0 && got != totalLen) throw IllegalStateException("Incomplete download")
+                        val dst = File(job.filePath)
+                        if (!partFile.renameTo(dst)) throw IllegalStateException("Cannot save download")
+                        j2?.let { it.got = got; it.total = if (totalLen > 0) totalLen else got; it.status = "done"; it.speedBps = 0 }
+                        notifyDone(ctx, job.name)
+                    }
+                    saveJobs(ctx, after)
                 }
-                saveJobs(ctx, after)
             } catch (e: Exception) {
-                val after = loadJobs(ctx)
-                after.find { it.id == id }?.let { it.status = "error"; it.error = e.message ?: "error"; it.speedBps = 0 }
-                saveJobs(ctx, after)
+                synchronized(this) {
+                    val after = loadJobs(ctx)
+                    after.find { it.id == id }?.let { it.status = if (activeFlags[id] == false) (if (it.status == "scheduled") "scheduled" else "paused") else "error"; it.error = e.message ?: "error"; it.speedBps = 0 }
+                    saveJobs(ctx, after)
+                }
             } finally {
                 activeFlags.remove(id)
                 onUpdate?.invoke()
             }
         }
     }
+
+    fun hasActiveDownloads(): Boolean = activeFlags.values.any { it }
 
     fun scheduleAlarms(ctx: Context, cfg: Config) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -371,8 +423,18 @@ object DownloadScheduler {
         if (!cfg.schedOn) return
         val nextStart = nextTimeMillis(cfg.startHour, cfg.startMin)
         val nextEnd = nextTimeMillis(cfg.endHour, cfg.endMin)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+            } catch (_: SecurityException) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+            }
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextStart, startPi)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextEnd, endPi)
+        }
     }
 
     private fun nextTimeMillis(hour: Int, min: Int): Long {

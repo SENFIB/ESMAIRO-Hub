@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   dmList: i('dm:list'), dmAdd: i('dm:add'), dmAct: i('dm:act'), dmCfg: i('dm:cfg'), dmHash: i('dm:hash'), dmExport: i('dm:export'),
   onDm: f => { r.on('dm:all', (_, d) => f('all', d)); r.on('dm:upd', (_, d) => f('upd', d)); }, onDmClip: f => r.on('dm:clip', (_, u) => f(u)), onDmDone: f => r.on('dm:done', (_, d) => f(d)), onDmCap: f => r.on('dm:captured', (_, n) => f(n)), onMedia: f => r.on('br:media', (_, d) => f(d)),
   gStatus: i('g:status'), gSignin: i('g:signin'), gPull: i('g:pull'), gPush: i('g:push'), gOut: i('g:out'),
-  fsList: i('fs:list'), fsDrives: i('fs:drives'), fsKnown: i('fs:known'), brPart: i('br:part'), shot: i('br:shot'),
+  fsList: i('fs:list'), fsAction: i('fs:action'), fsDrives: i('fs:drives'), fsKnown: i('fs:known'), brPart: i('br:part'), shot: i('br:shot'),
   brAllow: i('br:allow'), brClearSite: i('br:clear-site'),
   clipRead: i('sys:clip-read'), clipWrite: i('sys:clip-write'),
   linkStatus: i('link:status'), linkStart: i('link:start'), linkStop: i('link:stop'), linkRegenPin: i('link:regenPin'), linkIfaces: i('link:ifaces'),

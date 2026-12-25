@@ -34,9 +34,9 @@
     }
   };
 
-  let _cleanups = [];
+  let _cleanups = [], _back = null;
   const onClean = fn => { if (typeof fn === 'function') _cleanups.push(fn); };
-  const clearCleanup = () => { const a = _cleanups; _cleanups = []; a.forEach(f => { try { f(); } catch {} }); };
+  const clearCleanup = () => { _back = null; const a = _cleanups; _cleanups = []; a.forEach(f => { try { f(); } catch {} }); };
 
   const uid = (p = 'id') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const escHtml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -695,6 +695,8 @@
   const tr = (lang, k) => (L[lang] && L[lang][k]) || L.en[k] || k;
 
   function makeRibbon(h, tabs, activeId, onSwitch) {
+    const history = [];
+    _back = () => { const prev = history.pop(); if (!prev) return false; activeId = prev; if (onSwitch) onSwitch(prev); draw(); return true; };
     const tabBar = h('div', { class: 'off-rtabs' });
     const panel = h('div', { class: 'off-rpanel' });
     const draw = () => {
@@ -702,7 +704,7 @@
         h('button', {
           type: 'button',
           class: 'off-rtab' + (tb.id === activeId ? ' on' : ''),
-          onclick: () => { activeId = tb.id; if (onSwitch) onSwitch(tb.id); draw(); }
+          onclick: () => { if (tb.id !== activeId) history.push(activeId); activeId = tb.id; if (onSwitch) onSwitch(tb.id); draw(); }
         }, tb.label)
       ));
       const cur = tabs.find(tb => tb.id === activeId) || tabs[0];
@@ -2970,7 +2972,7 @@
   }
 
   const API = {
-    META, renderApp, clearCleanup,
+    META, renderApp, clearCleanup, handleBack: () => _back ? _back() : false,
     _engine: { parseCsv, fmtCsv, evalWorkbookCell, colName, refToRC, matchCriteria }
   };
 
