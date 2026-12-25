@@ -613,7 +613,7 @@
       if (activeThread === threadKey) activeThread = null;
     };
 
-    const loadAll = async () => {
+    const loadOnce = async () => {
       if (!isAndroid() || !window.api || !window.api.phonePermStatus) { loaded = true; draw(); return; }
       perms = await window.api.phonePermStatus();
       const tasks = [];
@@ -627,9 +627,23 @@
       loaded = true;
       const focused = document.activeElement;
       if (root.contains(focused) && composingNew && /^(INPUT|TEXTAREA)$/.test(focused.tagName)) return;
-      if (root.contains(focused) && focused.matches('.cm-composer input')) draw('messages');
+      if (activeThread && !composingNew) draw('messages');
       else if (root.contains(focused) && focused.matches('input[type=search]')) draw(true);
       else draw();
+    };
+
+    let activeLoad = null, reloadQueued = false;
+    const loadAll = () => {
+      if (activeLoad) { reloadQueued = true; return activeLoad; }
+      activeLoad = (async () => { do { reloadQueued = false; await loadOnce(); } while (reloadQueued && root.isConnected); })()
+        .catch(() => {}).finally(() => { activeLoad = null; });
+      return activeLoad;
+    };
+    let refreshTimer = null;
+    window.__esmairoCommsChanged = kind => {
+      if (kind !== 'sms' || !root.isConnected) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { if (root.isConnected) loadAll(); }, 120);
     };
 
     const smsMatchesFilter = m => {
@@ -903,7 +917,13 @@
       if (searchOnly === 'messages') {
         const current = root.querySelector('.cm-msg-list');
         const next = body && body.querySelector('.cm-msg-list');
-        if (current && next) { current.replaceWith(next); return; }
+        if (current && next) {
+          const atBottom = current.scrollHeight - current.scrollTop - current.clientHeight < 40;
+          const previousTop = current.scrollTop;
+          current.replaceWith(next);
+          next.scrollTop = atBottom ? next.scrollHeight : previousTop;
+          return;
+        }
       }
       if (searchOnly === true) {
         const current = root.querySelector('.cm-list');

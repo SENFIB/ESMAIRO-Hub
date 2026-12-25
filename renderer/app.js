@@ -306,6 +306,7 @@ const UI_ICO = {
   esslide: sIcon('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 13h10"/>', 22),
   esbase: sIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>', 22),
   eslink: sIcon('<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 17h5M8.5 14v3"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M19 17h.01M10 9l5 3"/>', 22),
+  fortune: sIcon('<path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/>', 22),
   esphone: '<img class="comms-art-icon" src="assets/comms-phone.png" alt="" aria-hidden="true">',
   essms: '<img class="comms-art-icon" src="assets/comms-sms.png" alt="" aria-hidden="true">',
   refresh: sIcon('<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>', 18),
@@ -357,6 +358,7 @@ T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
 T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
+T.fortune = ['Fortune & Reflection', 'فال و نیت', 'التأمل والفأل'];
 T.esphone = ['ESMAIRO Phone', 'تماس ESMAIRO', 'هاتف ESMAIRO'];
 T.essms = ['Smart SMS', 'پیامک هوشمند ESMAIRO', 'رسائل ESMAIRO الذكية'];
 T.free_badge = ['FREE', 'رایگان', 'مجاني'];
@@ -508,7 +510,7 @@ const CORE_TOOLS = [
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
   ['compass', 'compass', 'sys'], ['qibla', 'qibla', 'sys'], ['pray', 'pray', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather']);
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather', 'fortune']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -1513,7 +1515,6 @@ function libraryView() {
   const quota = !isLicensed() ? h('div', {class:'quota-bar'}, h('div',{},h('b',{},t('free_mode')),h('small',{},`${userAddedCount()}/${freeMaxApps()} ${t('apps')} · ${userGroupCount()}/${freeMaxGroups()} ${t('newgroup')}`)),h('button',{class:'pr',onclick:()=>showLicenseModal(t('lic_free_desc'))},uiEl('key'),' '+t('lic_activate'))) : null;
   const addGroup = async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id:'g:' + Date.now(), kind:'group', title:n, col:0, view:D.s.view, sort:'custom', h:0 }); save(); render(); } };
   return h('div', {class:'library-page'},
-    h('div', {class:'library-hero'}, h('p',{},D.s.lang === 'fa' ? homeMessage[1] + (['coffee','tarot'].includes(homeMessage[0]) ? ' · صرفاً سرگرمی' : '') : L('A little inspiration for your day.','','لحظة إلهام ليومك.'))),
     quota,
     h('div', {class:'library-toolbar'},librarySearch,h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
       IS_ANDROID ? h('span',{class:'library-mobile-note'},L('One column on phone','نمایش تک‌ستونی در گوشی','عمود واحد على الهاتف')) : h('div',{class:'library-columns-picker'},h('span',{},t('cols')),colBtns()),

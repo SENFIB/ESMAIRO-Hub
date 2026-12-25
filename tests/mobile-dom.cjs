@@ -434,3 +434,37 @@ test('call history resolves current contact name and thumbnail without guessing 
     assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,1);
   } finally { x.close(); }
 });
+
+test('incoming SMS refreshes an open conversation without losing the draft or focus', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    const draft = x.main.querySelector('.cm-composer input');
+    input(x.w, draft, 'Writing a reply'); draft.focus();
+    x.messages.unshift({id:'new',threadId:'0',address:'Number 0',body:'Live arrival',date:Date.now()+1,type:1});
+    x.w.__esmairoCommsChanged('sms'); x.w.__esmairoCommsChanged('sms');
+    await new Promise(resolve => setTimeout(resolve, 180)); await tick();
+    assert.match(x.main.querySelector('.cm-msg-list').textContent, /Live arrival/);
+    assert.equal(x.main.querySelector('.cm-composer input'), draft);
+    assert.equal(draft.value, 'Writing a reply'); assert.equal(x.w.document.activeElement, draft);
+  } finally { x.close(); }
+});
+
+test('fortune has working symbolic readings and religious disclaimer', () => {
+  const x = setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname, '../renderer/tools.js'), 'utf8'));
+    const ctx = {...x.ctx, lang:'fa'};
+    assert.ok(x.w.ESMAIRO_TOOLS.META.some(m => m[0] === 'fortune'));
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('fortune', ctx));
+    assert.match(x.main.textContent, /سرگرمی/);
+    clickText(x.main, 'گشودن فال حافظ');
+    assert.ok(x.main.querySelector('.fortune-verse')); assert.match(x.main.textContent, /برداشت/);
+    clickText(x.main, 'تاروت'); x.main.querySelector('.fortune-card').click();
+    assert.ok(x.main.querySelector('.fortune-result h3'));
+    clickText(x.main, 'استخاره نمادین');
+    assert.match(x.main.textContent, /نه استخاره شرعی/); clickText(x.main, 'نیت و تأمل');
+    assert.ok(x.main.querySelector('.fortune-result p'));
+  } finally { x.close(); }
+});

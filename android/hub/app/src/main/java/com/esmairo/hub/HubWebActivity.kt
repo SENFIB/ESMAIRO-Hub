@@ -348,6 +348,7 @@ class HubWebActivity : AppCompatActivity() {
         if (psTo.isNotBlank() && psBody.isNotBlank() && checkSelfPermission(android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
             doSendSms(psTo, psBody, psSub)
         }
+        registerSmsObserver()
         val status = buildPermStatusObj().toString()
         val safeK = JSONObject.quote(pk)
         webView?.post {
@@ -609,6 +610,23 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var smsObserverRegistered = false
+    private val smsChanged = Runnable { webView?.evaluateJavascript("window.__esmairoCommsChanged && window.__esmairoCommsChanged('sms');", null) }
+    private val smsObserver = object : android.database.ContentObserver(mainHandler) {
+        override fun onChange(selfChange: Boolean) {
+            mainHandler.removeCallbacks(smsChanged)
+            mainHandler.postDelayed(smsChanged, 200)
+        }
+    }
+    private fun registerSmsObserver() {
+        if (smsObserverRegistered) return
+        try { contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, smsObserver); smsObserverRegistered = true } catch (_: Exception) { }
+    }
+    private fun unregisterSmsObserver() {
+        if (smsObserverRegistered) { try { contentResolver.unregisterContentObserver(smsObserver) } catch (_: Exception) { }; smsObserverRegistered = false }
+        mainHandler.removeCallbacks(smsChanged)
+    }
+
     private var monRunning = false
     @Volatile
     private var monIntervalMs = 30000L
@@ -1592,6 +1610,8 @@ class HubWebActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyLauncherNavigation()
+        registerSmsObserver()
+        mainHandler.post(smsChanged)
         try { ReminderScheduler.save(applicationContext, ReminderScheduler.load(applicationContext)) } catch (_: Exception) { }
         monRunning = true
         mainHandler.post(monRunnable)
@@ -1599,6 +1619,7 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        unregisterSmsObserver()
         try { CookieManager.getInstance().flush() } catch (_: Exception) { }
         monRunning = false
         mainHandler.removeCallbacks(monRunnable)
@@ -3839,6 +3860,7 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        unregisterSmsObserver()
         musicNotification?.release(); musicNotification = null
         inlineVideo?.release(); inlineVideo = null
         inlineBrowser?.destroy(); inlineBrowser = null

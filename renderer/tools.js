@@ -330,7 +330,7 @@
 
   // ---------- tool catalog metadata + concise EN/FA/AR descriptions ----------
   const META = [
-    ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
+    ['fortune', 'fortune', 'prod'], ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
     ['fin', 'percent', 'math'], ['loan', 'percent', 'math'], ['bmi', 'heart', 'prod'], ['calendar', 'calendar', 'math'],
     ['clock', 'clock', 'prod'], ['timer', 'timer', 'prod'], ['notes', 'note', 'prod'], ['todo', 'checklist', 'prod'],
     ['clip', 'clipboard', 'prod'], ['text', 'textTool', 'dev'], ['textops', 'textTool', 'dev'], ['json', 'braces', 'dev'],
@@ -842,6 +842,69 @@
       const s = h('select', { onchange: e => fn(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(val) }, l)));
       return s;
     };
+
+    if (k === 'fortune') {
+      const modes = [
+        ['hafez', L('Hafez', 'حافظ', 'حافظ')],
+        ['tarot', L('Tarot', 'تاروت', 'تاروت')],
+        ['coffee', L('Coffee', 'قهوه', 'القهوة')],
+        ['intention', L('Intention', 'استخاره نمادین', 'نية رمزية')]
+      ];
+      const verses = [
+        ['الا یا ایها الساقی ادر کأساً و ناولها', 'که عشق آسان نمود اول ولی افتاد مشکل‌ها', 'هر شروعی به صبر و شناخت نیاز دارد؛ با آرامش قدم بعدی را انتخاب کن.'],
+        ['دوش وقت سحر از غصه نجاتم دادند', 'اندر آن ظلمت شب آب حیاتم دادند', 'این بیت یادآور امید در روزهای دشوار است؛ به امکان تغییر فرصت بده.'],
+        ['رسید مژده که ایام غم نخواهد ماند', 'چنان نماند و چنین نیز هم نخواهد ماند', 'شرایط همیشگی نیست؛ برای عبور از نگرانی به کارهای کوچک و عملی تکیه کن.'],
+        ['صلاح کار کجا و من خراب کجا', 'ببین تفاوت ره کز کجاست تا به کجا', 'با خودت صادق باش و پیش از تصمیم، فاصله آرزو و واقعیت را ببین.'],
+        ['دلا دیدی که آن فرزانه فرزند', 'چه دید اندر خم این طاق رنگین', 'پیش از قضاوت عجله نکن؛ شرایط را از زاویه‌ای دیگر هم بررسی کن.'],
+        ['صبا به لطف بگو آن غزال رعنا را', 'که سر به کوه و بیابان تو داده‌ای ما را', 'گفت‌وگوی مهربانانه می‌تواند راهی برای روشن‌تر شدن یک رابطه باشد.']
+      ];
+      const tarot = [
+        ['The Star','ستاره','النجمة','✦','Hope and renewal; take a small step toward what matters.','امید و تجدید قوا؛ قدمی کوچک به سوی چیزی که برایت مهم است بردار.','الأمل والتجدد؛ اتخذ خطوة صغيرة نحو ما يهمك.'],
+        ['The Sun','خورشید','الشمس','☼','Clarity and warmth; notice the progress you have already made.','روشنی و انرژی؛ پیشرفتی را که تا اینجا داشته‌ای ببین.','الوضوح والدفء؛ لاحظ التقدم الذي أحرزته.'],
+        ['The Moon','ماه','القمر','☾','Uncertainty invites patience; check the facts before deciding.','ابهام به صبر دعوت می‌کند؛ پیش از تصمیم واقعیت‌ها را بررسی کن.','الغموض يدعو إلى الصبر؛ تحقق من الحقائق قبل القرار.'],
+        ['Strength','قدرت','القوة','❋','Gentle courage and self-control can be stronger than haste.','شجاعت آرام و خویشتن‌داری از شتاب‌زدگی نیرومندتر است.','الشجاعة الهادئة وضبط النفس أقوى من التسرع.'],
+        ['The Hermit','گوشه‌نشین','الناسك','✧','Make room for quiet thought before choosing a direction.','پیش از انتخاب مسیر، زمانی برای فکر کردن در سکوت بگذار.','امنح نفسك وقتاً للتفكير الهادئ قبل اختيار الطريق.'],
+        ['The World','جهان','العالم','◎','A chapter may be ending; acknowledge what you have learned.','شاید فصلی رو به پایان باشد؛ آنچه آموخته‌ای را قدر بدان.','قد يقترب فصل من نهايته؛ قدّر ما تعلمته.']
+      ];
+      const coffee = [
+        ['☁', 'Cloud','ابر','سحابة','Give an unclear situation time to settle.','به موضوعی که مبهم است کمی زمان بده تا روشن‌تر شود.','امنح الموقف الغامض وقتاً ليتضح.'],
+        ['✿', 'Flower','گل','زهرة','Nurture a relationship or a new idea.','به یک رابطه یا ایده تازه با توجه و مهربانی رسیدگی کن.','اعتنِ بعلاقة أو فكرة جديدة.'],
+        ['➝', 'Path','راه','طريق','Consider the next practical step, not just the destination.','به جای تمرکز بر مقصد، قدم عملی بعدی را مشخص کن.','حدد خطوتك العملية التالية بدلاً من التركيز على النهاية.'],
+        ['✧', 'Star','ستاره','نجمة','Make room for a hopeful possibility.','برای یک امکان امیدوارکننده جا باز کن.','اترك مساحة لاحتمال يحمل الأمل.']
+      ];
+      const intentions = [
+        [L('Pause and reflect','درنگ و تأمل','تروٍ وتأمل'), L('Do not rush. Gather information and seek advice before choosing.','عجله نکن؛ اطلاعات جمع کن و پیش از انتخاب مشورت بگیر.','لا تتعجل؛ اجمع المعلومات واستشر قبل الاختيار.')],
+        [L('Proceed thoughtfully','با سنجیدگی پیش برو','تقدم بتأنٍ'), L('If the practical conditions are right, move forward with care.','اگر شرایط عملی مناسب است، با دقت و مسئولیت پیش برو.','إذا كانت الظروف مناسبة، تقدم بحذر ومسؤولية.')],
+        [L('Review your options','بازنگری در گزینه‌ها','راجع خياراتك'), L('Look at alternatives and the possible consequences.','گزینه‌های دیگر و پیامدهای احتمالی را هم بررسی کن.','انظر في البدائل والنتائج المحتملة.')]
+      ];
+      let mode = 'hafez', result = null;
+      const root = h('section', {class:'fortune-room'});
+      const pick = a => a[Math.floor(Math.random() * a.length)];
+      const paint = () => {
+        const intro = mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
+        const choose = i => {
+          if (mode === 'hafez') result = {icon:'✧', label:L('Hafez','حافظ','حافظ'), verse:pick(verses)};
+          else if (mode === 'tarot') result = {icon:'✦', card:pick(tarot), choice:i};
+          else if (mode === 'coffee') result = {icon:'☕', cup:pick(coffee), choice:i};
+          else result = {icon:'✧', intention:pick(intentions)};
+          paint();
+        };
+        let reveal = null;
+        if (result && result.verse) reveal = h('div',{class:'fortune-result'},h('small',{},result.label),h('div',{class:'fortune-verse',dir:'rtl'},result.verse[0],h('br'),result.verse[1]),h('b',{},L('Reflection','برداشت','تأمل')),h('p',{},lang === 'fa' ? result.verse[2] : L('Consider the verse as an invitation to pause and reflect.','', 'تأمل البيت وامنح نفسك لحظة للتفكير.')));
+        else if (result && result.card) { const c=result.card; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[3]),h('h3',{},c[li]),h('p',{},c[4+li])); }
+        else if (result && result.cup) { const c=result.cup; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[0]),h('h3',{},c[1+li]),h('p',{},c[4+li])); }
+        else if (result && result.intention) reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},'✧'),h('h3',{},result.intention[0]),h('p',{},result.intention[1]));
+        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':L('Choose card ','انتخاب کارت ','اختر البطاقة ')+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
+        root.replaceChildren(
+          h('div',{class:'fortune-heading'},h('small',{},L('A MOMENT FOR YOURSELF','لحظه‌ای برای خودت','لحظة لنفسك')),h('h2',{},L('Fortune & reflection','فال و نیت','الفأل والتأمل')),h('p',{},intro)),
+          h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=null;paint();}},label))),
+          reveal || choices,
+          reveal ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
+          h('p',{class:'fortune-disclaimer'},L('Symbolic entertainment, not a prediction or a substitute for professional or religious advice.','برداشت‌ها نمادین و برای سرگرمی‌اند؛ پیشگویی یا جایگزین مشورت تخصصی و دینی نیستند.','للتسلية والتأمل فقط؛ ليست تنبؤاً أو بديلاً عن المشورة المتخصصة أو الدينية.'))
+        );
+      };
+      paint(); return root;
+    }
 
     if (k === 'compass' || k === 'qibla' || k === 'pray') return renderPrayTool(k, ctx, { L, li, wrap, card, row, btn, sel });
 
