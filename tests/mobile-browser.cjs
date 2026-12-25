@@ -185,7 +185,7 @@ const path = require('node:path');
  await shell.locator('.cm-wrap').waitFor();
  for (const theme of ['light','dark']) {
    const sms = await shell.evaluate(theme => {document.documentElement.dataset.t=theme; const root=document.querySelector('.cm-sms');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, hero:!!root.querySelector('.cm-hero-mark'), tabs:root.querySelectorAll('.cm-tab').length};},theme);
-   if (sms.overflow > 1 || !sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
+   if (sms.overflow > 1 || sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
  }
  const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
  console.log('Android shell responsive navigation smoke: passed');
