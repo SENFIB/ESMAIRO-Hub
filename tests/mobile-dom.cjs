@@ -648,3 +648,26 @@ test('daily Hafez fortune persists for the local day', () => {
     assert.ok(!x.main.querySelector('.fortune-again'));
   } finally {x.close();}
 });
+
+test('stored MMS viewer shows text and opens only validated attachment ids', async () => {
+  const x=setup(); let opened=[];
+  x.w.api.getStoredMms=async()=>[{id:'7',date:1000,box:1,subject:'Test',parts:[{type:'text',text:'Hello MMS'},{type:'attachment',id:'42',mime:'image/jpeg'},{type:'attachment',id:'../3',mime:'image/jpeg'}]}];
+  x.w.api.openStoredMmsPart=id=>opened.push(id);
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-mms-stored').click(); await tick(); await tick();
+    assert.match(x.main.querySelector('.cm-mms-list').textContent,/Hello MMS/);
+    assert.match(x.main.querySelector('.cm-mms-list').textContent,/New MMS reception and sending are not supported/);
+    assert.equal(x.main.querySelectorAll('.cm-mms-card button').length,1);
+    x.main.querySelector('.cm-mms-card button').click(); assert.deepEqual(opened,['42']);
+  } finally {x.close();}
+});
+
+test('stored MMS viewer reports provider failure instead of an empty inbox', async () => {
+  const x=setup(); x.w.api.getStoredMms=async()=>[{error:true}];
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-mms-stored').click(); await tick(); await tick();
+    assert.match(x.main.querySelector('.cm-mms-list [role=alert]').textContent,/Could not read MMS/);
+  } finally {x.close();}
+});

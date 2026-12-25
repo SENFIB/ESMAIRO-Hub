@@ -579,7 +579,7 @@
   function renderSms(ctx) {
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap cm-sms' });
-    let smsLimit = 100, sendBusy = false, newRecipient = '', newMessage = '';
+    let smsLimit = 100, sendBusy = false, newRecipient = '', newMessage = '', storedMms = null, mmsLoading = false;
     const threadDrafts = new Map();
     let subTab = isAndroid() ? 'inbox' : 'extract';
     let detectOn = getLs(LS_DETECT, true);
@@ -807,6 +807,7 @@
         ),
         commsMenu(h,root,'sms',lang,[
           ...[['inbox',tr(lang,'tab_inbox')],['extract',tr(lang,'tab_extract')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;activeThread=null;composingNew=false;selMsgIds.clear();draw();}},label)),
+          isAndroid() && window.api.getStoredMms ? h('button',{class:'cm-mms-stored',type:'button',onclick:()=>{subTab='mms';activeThread=null;composingNew=false;storedMms=null;mmsLoading=true;draw();window.api.getStoredMms().then(items=>{storedMms=Array.isArray(items)?items:[];}).catch(()=>{storedMms=[{error:true}];}).finally(()=>{mmsLoading=false;if(root.isConnected && subTab==='mms')draw();});}},spamL('Stored MMS','MMS ذخیره‌شده','رسائل MMS المحفوظة')) : null,
           isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-spam-shortcut',onclick:()=>spamManager()},spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
           h('button', { 'aria-pressed':String(detectOn), onclick: () => { detectOn = !detectOn; setLs(LS_DETECT, detectOn); draw(); } }, detectOn ? tr(lang, 'detect_on') : tr(lang, 'detect_off')),
           isAndroid() && window.api && window.api.openAppInfo ? h('button',{type:'button',onclick:()=>window.api.openAppInfo()},tr(lang,'app_info')) : null
@@ -838,7 +839,17 @@
       ) : null;
 
       let body = null;
-      if (subTab === 'extract') {
+      if (subTab === 'mms') {
+        const intro = spamL('Read-only: previously stored MMS only. New MMS reception and sending are not supported.','فقط نمایش MMSهای ذخیره‌شده؛ دریافت و ارسال MMS جدید هنوز پشتیبانی نمی‌شود.','للقراءة فقط: رسائل MMS المحفوظة سابقاً. لا يدعم استقبال أو إرسال MMS جديد.');
+        const items = Array.isArray(storedMms) ? storedMms : [];
+        body = h('section',{class:'cm-mms-list'},h('h3',{},spamL('Stored MMS','MMS ذخیره‌شده','رسائل MMS المحفوظة')),h('p',{},intro),
+          mmsLoading ? h('p',{},spamL('Loading…','در حال بارگذاری…','جارٍ التحميل…')) : null,
+          !mmsLoading && items.some(m=>m.error) ? h('p',{role:'alert'},spamL('Could not read MMS; check SMS permission and device support.','خواندن MMS انجام نشد؛ دسترسی پیامک و پشتیبانی دستگاه را بررسی کنید.','تعذرت قراءة MMS؛ تحقق من الإذن ودعم الجهاز.')) : null,
+          !mmsLoading && !items.length ? h('p',{},spamL('No stored MMS found.','MMS ذخیره‌شده‌ای پیدا نشد.','لا توجد رسائل MMS محفوظة.')) : null,
+          items.filter(m=>!m.error).map(m=>h('article',{class:'cm-mms-card'},h('div',{class:'cm-mms-meta'},h('b',{},m.box===2 ? spamL('Sent','ارسالی','مرسلة') : spamL('Received','دریافتی','مستلمة')),h('time',{},fmtDateTime(m.date))),
+            m.subject ? h('strong',{dir:'auto'},m.subject) : null,
+            (Array.isArray(m.parts)?m.parts:[]).map(part=>part.type==='text' ? h('p',{dir:'auto'},part.text || '') : part.type==='attachment' && /^\d+$/.test(String(part.id)) ? h('button',{type:'button',onclick:()=>window.api.openStoredMmsPart(String(part.id))},spamL('Open attachment','باز کردن پیوست','فتح المرفق')+' · '+String(part.mime || '')) : null))));
+      } else if (subTab === 'extract') {
         const resHost = h('div', { style: 'margin-top:8px' });
         const ta = h('textarea', {
           rows: '5', placeholder: tr(lang, 'paste_ph'),

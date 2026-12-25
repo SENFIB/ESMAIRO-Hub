@@ -2558,6 +2558,8 @@ class HubWebActivity : AppCompatActivity() {
     getCallLogs: () => loadNativeList('calls', '__esmairoCallsDone', id => B.loadCallLogsAsync(id)),
     deleteCallLogs: ids => okP(parse(B.deleteCallLogs(JSON.stringify(ids)), {ok:false})),
     getSmsList: () => loadNativeList('sms', '__esmairoSmsDone', id => B.loadSmsAsync(id)),
+    getStoredMms: () => loadNativeList('mms', '__esmairoMmsDone', id => B.loadStoredMmsAsync(id)),
+    openStoredMmsPart: id => { try { B.openStoredMmsPart(String(id || '')); } catch {} },
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
@@ -3192,6 +3194,70 @@ class HubWebActivity : AppCompatActivity() {
                 webView?.post {
                     webView?.evaluateJavascript("window.__esmairoSmsDone && window.__esmairoSmsDone(${JSONObject.quote(requestId)}, $json);", null)
                 }
+            }.start()
+        }
+
+        // Read-only view of MMS already stored by another messaging app. This does
+        // not handle WAP push or claim to download new MMS as the default app.
+        @JavascriptInterface
+        fun loadStoredMmsAsync(requestId: String) {
+            Thread {
+                val result = JSONArray()
+                try {
+                    if (checkSelfPermission(android.Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) throw SecurityException("READ_SMS required")
+                    val projection = arrayOf("_id", "date", "msg_box", "sub")
+                    val cursor = contentResolver.query(Uri.parse("content://mms"), projection, null, null, "date DESC")
+                        ?: throw IllegalStateException("MMS provider unavailable")
+                    cursor.use { c ->
+                        while (c.moveToNext() && result.length() < 100) {
+                            val id = c.getLong(0)
+                            if (id < 0) continue
+                            val parts = JSONArray()
+                            contentResolver.query(Uri.parse("content://mms/$id/part"), arrayOf("_id", "ct", "text"), null, null, null)?.use { p ->
+                                while (p.moveToNext() && parts.length() < 20) {
+                                    val partId = p.getLong(0)
+                                    val type = (p.getString(1) ?: "").lowercase(java.util.Locale.ROOT)
+                                    if (type == "text/plain") {
+                                        parts.put(JSONObject().put("type", "text").put("text", (p.getString(2) ?: "").take(8000)))
+                                    } else if (partId >= 0 && (type.startsWith("image/") || type.startsWith("audio/") || type.startsWith("video/"))) {
+                                        parts.put(JSONObject().put("type", "attachment").put("id", partId.toString()).put("mime", type.take(100)))
+                                    }
+                                }
+                            }
+                            val seconds = c.getLong(1).coerceIn(0L, Long.MAX_VALUE / 1000L)
+                            result.put(JSONObject().put("id", id.toString()).put("date", seconds * 1000L)
+                                .put("box", c.getInt(2)).put("subject", (c.getString(3) ?: "").take(500)).put("parts", parts))
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Do not mistake a denied/unsupported provider for an empty inbox.
+                    result.put(JSONObject().put("error", true))
+                }
+                val json = result.toString()
+                webView?.post { webView?.evaluateJavascript("window.__esmairoMmsDone && window.__esmairoMmsDone(${JSONObject.quote(requestId)}, $json);", null) }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun openStoredMmsPart(rawId: String) {
+            val id = rawId.toLongOrNull()?.takeIf { it >= 0 } ?: return
+            if (checkSelfPermission(android.Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return
+            Thread {
+                try {
+                    val uri = Uri.parse("content://mms/part/$id")
+                    val mime = contentResolver.query(uri, arrayOf("ct"), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0)?.lowercase(java.util.Locale.ROOT) else null
+                    } ?: return@Thread
+                    if (!(mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/"))) return@Thread
+                    runOnUiThread {
+                        try {
+                            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            view.clipData = ClipData.newRawUri("MMS", uri)
+                            startActivity(Intent.createChooser(view, ""))
+                        } catch (_: Exception) { Toast.makeText(this@HubWebActivity, "Cannot open attachment", Toast.LENGTH_SHORT).show() }
+                    }
+                } catch (_: Exception) { }
             }.start()
         }
 
