@@ -1501,6 +1501,11 @@ function toolFullscreenButton() {
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('button', {class:'tool-full-toggle', 'aria-pressed':String(on), onclick:toggleToolWorkspace}, on ? L('⤢ Exit full screen','⤢ خروج از تمام‌صفحه','⤢ خروج من ملء الشاشة') : L('⛶ Full screen','⛶ تمام‌صفحه','⛶ ملء الشاشة'));
 }
+function workspacePageHeader(title, description, iconName) {
+  return h('section', {class:'workspace-page-header'},
+    h('div',{class:'workspace-page-icon','aria-hidden':'true'},uiEl(iconName)),
+    h('div',{class:'workspace-page-copy'},h('small',{},'ESMAIRO HUB'),h('h1',{},title),h('p',{},description)));
+}
 function home() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', {class:'dashboard home-v2'},
@@ -1522,6 +1527,7 @@ function libraryView() {
   const quota = !isLicensed() ? h('div', {class:'quota-bar'}, h('div',{},h('b',{},t('free_mode')),h('small',{},`${userAddedCount()}/${freeMaxApps()} ${t('apps')} · ${userGroupCount()}/${freeMaxGroups()} ${t('newgroup')}`)),h('button',{class:'pr',onclick:()=>showLicenseModal(t('lic_free_desc'))},uiEl('key'),' '+t('lic_activate'))) : null;
   const addGroup = async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id:'g:' + Date.now(), kind:'group', title:n, col:0, view:D.s.view, sort:'custom', h:0 }); save(); render(); } };
   return h('div', {class:'library-page'},
+    workspacePageHeader(t('library'), L('Organize your apps and collections in one place.','برنامه‌ها و مجموعه‌های خود را یک‌جا مرتب کنید.','نظّم تطبيقاتك ومجموعاتك في مكان واحد.'), 'apps'),
     quota,
     h('div', {class:'library-toolbar'},librarySearch,h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
       IS_ANDROID ? h('span',{class:'library-mobile-note'},L('One column on phone','نمایش تک‌ستونی در گوشی','عمود واحد على الهاتف')) : h('div',{class:'library-columns-picker'},h('span',{},t('cols')),colBtns()),
@@ -1964,6 +1970,8 @@ function settings() {
     details.addEventListener('toggle', () => { if (details.open) openSettingsSections.add(index); else openSettingsSections.delete(index); });
     page.replaceChild(details, section); details.append(section);
   });
+  const L = (en,fa,ar) => S.lang === 'fa' ? fa : S.lang === 'ar' ? ar : en;
+  page.prepend(workspacePageHeader(t('settings'), L('Personalize your workspace and manage your preferences.','محیط کار و تنظیمات برنامه را مطابق سلیقه‌تان مدیریت کنید.','خصص مساحة العمل وأدر تفضيلاتك.'), 'settings'));
   return page;
 }
 async function clockDlg() {
@@ -4050,7 +4058,7 @@ function renderToolsGridCards() {
     (toolCat === 'all' || cat === toolCat) &&
     (!qLo || t(k).toLowerCase().includes(qLo) || k.toLowerCase().includes(qLo))
   );
-  return filtered.length ? filtered.map(([k, ic]) => {
+  return filtered.length ? filtered.map(([k, ic, cat]) => {
     const itemFree = FREE_TOOL_KEYS.has(k);
     const itemLocked = locked && !itemFree;
     const card = h('button', {
@@ -4061,7 +4069,8 @@ function renderToolsGridCards() {
       itemLocked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro')
         : (itemFree ? h('span', { class: 'tlock', style: 'background:rgba(16,185,129,.18);color:#10b981;border-color:#10b981' }, t('free_badge')) : null),
       h('span', { class: 'tic' }, uiEl(ic)),
-      h('b', {}, t(k))
+      h('b', {}, t(k)),
+      h('small', {class:'tool-card-category'}, t('tcat_' + cat))
     );
     if (!IS_ANDROID || !api.pinToolShortcut) return card;
     const label = D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut';
@@ -4070,7 +4079,9 @@ function renderToolsGridCards() {
 }
 function toolsView() {
   const locked = !isLicensed();
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', { class: 'tools-wrap' },
+    workspacePageHeader(t('tools'), L('Find the right tool for the task at hand.','ابزار موردنیازتان را سریع پیدا کنید.','اعثر على الأداة المناسبة لمهمتك.'), 'tools'),
     locked ? h('div', { class: 'tools-hero locked' },
       h('div', { class: 'tools-hero-text' },
         h('div', { class: 'tools-lock-ic' }, uiEl(locked ? 'lock' : 'tools')),
@@ -4085,6 +4096,7 @@ function toolsView() {
       h('input', {
         class: 'tools-search',
         type: 'search',
+        'aria-label': t('search'),
         placeholder: t('search'),
         value: toolQ,
         oninput: e => {
@@ -4096,6 +4108,7 @@ function toolsView() {
       h('div', { class: 'tools-cats' },
         TOOL_CATS.map(c => h('button', {
           class: 'chip' + (toolCat === c ? ' on' : ''),
+          'aria-pressed': String(toolCat === c),
           onclick: () => { toolCat = c; render(); }
         }, t('tcat_' + c)))
       )

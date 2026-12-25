@@ -65,6 +65,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     w.document.querySelector('.ov .ma .pr').click(); await tick();
     assert.match(w.document.querySelector('.favorite-shelf').textContent, /Test game/);
     w.__esmairoOpenTab('library');
+    assert.ok(w.document.querySelector('.library-page .workspace-page-header h1'));
     assert.equal(w.document.querySelectorAll('.library-columns > .col').length, 3);
     assert.equal(w.document.querySelectorAll('.colbtn').length, 0);
     assert.ok(w.document.querySelector('.item-actions'));
@@ -118,6 +119,18 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /My real note/);
     licenseChanged({licensed:true});
     assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'), 'premium layout is restored after reactivation');
+    w.__esmairoOpenTab('tools');
+    assert.ok(w.document.querySelector('.tools-wrap .workspace-page-header h1'));
+    assert.ok(w.document.querySelector('.tool-card-category'));
+    assert.equal(w.document.querySelector('.tools-cats .chip.on').getAttribute('aria-pressed'), 'true');
+    const toolSearch=w.document.querySelector('.tools-search');
+    assert.ok(toolSearch.getAttribute('aria-label'));
+    toolSearch.value='qibla'; toolSearch.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert.equal(w.document.querySelectorAll('.tools-grid .tool-card').length,1);
+    toolSearch.value=''; toolSearch.dispatchEvent(new w.Event('input',{bubbles:true}));
+    w.__esmairoOpenTab('settings');
+    assert.ok(w.document.querySelector('.set .workspace-page-header h1'));
+    assert.ok(w.document.querySelector('.set .settings-section summary'));
     w.__esmairoOpenTab('tools');
     for (const key of ['compass','qibla','pray']) assert.equal(w.__workspaceTest.TOOLS_ITEMS.filter(x => x[0] === key).length, 1);
     let nativeFsCalls = 0; w.document.documentElement.requestFullscreen = () => { nativeFsCalls++; return Promise.resolve(); };

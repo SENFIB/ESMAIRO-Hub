@@ -104,7 +104,19 @@ const path = require('node:path');
    const layout = await shell.evaluate(() => ({width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth}));
    if (layout.scroll > layout.width + 1) throw Error('library overflows at '+width+'px');
  }
- await shell.evaluate(()=>window.__esmairoGoHome());
+ await shell.evaluate(()=>window.__esmairoOpenTab('tools'));
+ for (const width of [320,360,430]) for (const direction of ['rtl','ltr']) for (const theme of ['light','dark']) {
+   await shell.setViewportSize({width,height:720});
+   const layout = await shell.evaluate(({direction,theme})=>{
+     document.documentElement.dir=direction;document.documentElement.dataset.t=theme;
+     const root=document.querySelector('.tools-wrap');
+     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+       header:!!root.querySelector('.workspace-page-header h1'),cards:root.querySelectorAll('.tool-card').length,
+       descriptions:root.querySelectorAll('.tool-card-category').length};
+   },{direction,theme});
+   if(layout.overflow>1 || !layout.header || !layout.cards || layout.cards!==layout.descriptions) throw Error('tools layout '+width+' '+direction+' '+theme+': '+JSON.stringify(layout));
+ }
+ await shell.evaluate(()=>{document.documentElement.dir='ltr';window.__esmairoGoHome();});
  await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
  await shell.locator('.brw.pro').waitFor();
  for (const width of [320,360,430,768]) {
