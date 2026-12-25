@@ -1380,14 +1380,6 @@ function homePanels() {
     const slot = h('div', { class:'home-slot' + (key ? ' filled slot-' + key : ' empty'), 'data-slot':String(i),
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
       ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from) && key !== 'search' && slots[from] !== 'search') swap(from, i); } });
-    const searchIndex = premium ? slots.indexOf('search') : 1;
-    if (key === 'search') { const others = slots.filter(x => x !== 'search'); const left = homeLayoutEditing || (premium && !!others[4]); const right = homeLayoutEditing || (premium && !!others[5]); slot.style.gridRow = '2'; slot.style.gridColumn = (left ? 2 : 1) + ' / ' + (right ? 4 : 5); }
-    else {
-      const order = i < searchIndex ? i : i - 1;
-      const row = order < 4 ? 1 : order < 6 ? 2 : 3 + Math.floor((order - 6) / 4);
-      const col = order < 4 ? order + 1 : order < 6 ? (order === 4 ? 1 : 4) : (order - 6) % 4 + 1;
-      slot.style.gridRow = String(row); slot.style.gridColumn = String(col);
-    }
     if (!premium && !key) { slot.setAttribute('aria-hidden','true'); return slot; }
     if (key === 'search') {
       const panel = h('section',{class:'home-search-area','data-widget':'search'}, search());
@@ -1423,7 +1415,16 @@ function homePanels() {
         h('div',{class:'home-widget-dialog-head'},h('b',{},key ? labels[key] : L('Add widget','افزودن ابزار','إضافة أداة')),h('button',{class:'home-widget-close','aria-label':L('Close','بستن','إغلاق'),onclick:dismiss},'×')),body));
   }
   return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;homeExpanded=null;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null,
-    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, slots.slice(0,2).map((_,i)=>slotView(i))), h('div', {class:'home-slot-column'}, slots.slice(2).map((_,i)=>slotView(i+2)))), null, overlay);
+    (() => {
+      const searchIndex = premium ? slots.indexOf('search') : 1;
+      const positions = slots.map((_,i) => i).filter(i => i !== searchIndex);
+      const primary = positions.slice(0,6).map(i => { const el=slotView(i); el.classList.add('home-primary-slot'); return el; });
+      return h('div', {class:'home-widget-grid home-search-layout'},
+        h('div',{class:'home-slot-row home-slots-above'}, primary.slice(0,3)),
+        slotView(searchIndex),
+        h('div',{class:'home-slot-row home-slots-below'}, primary.slice(3,6)),
+        h('div',{class:'home-slot-row home-slots-extra'}, positions.slice(6).map(i => slotView(i))));
+    })(), overlay);
 
 }
 function dashboardShortcuts() {
@@ -1481,17 +1482,21 @@ function powerMenu(e) {
     catch (err) { toast(String(err.message || err)); }
   }]));
 }
+function toolWorkspaceOn(key) {
+  const overrides = D.s.toolWorkspace;
+  return overrides && typeof overrides[key] === 'boolean' ? overrides[key] : D.s.toolWorkspaceDefault !== false;
+}
 function syncToolWorkspace() {
   const key = activeToolKey();
-  const on = TOOL_KEYS.has(key) && !!(D.s.toolWorkspace && D.s.toolWorkspace[key]);
-  document.documentElement.classList.toggle('tool-workspace-full', on);
+  document.documentElement.classList.toggle('tool-workspace-full', TOOL_KEYS.has(key) && toolWorkspaceOn(key));
+  document.documentElement.classList.toggle('tool-comms-active', TOOL_KEYS.has(key) && (key === 'esphone' || key === 'essms'));
 }
 function toggleToolWorkspace() {
   const key = activeToolKey(); if (!TOOL_KEYS.has(key)) return;
+  const on = !toolWorkspaceOn(key);
   if (!D.s.toolWorkspace || typeof D.s.toolWorkspace !== 'object') D.s.toolWorkspace = {};
-  D.s.toolWorkspace[key] = !D.s.toolWorkspace[key];
+  D.s.toolWorkspace[key] = on;
   save(); syncToolWorkspace();
-  const on = !!D.s.toolWorkspace[key];
   const button = document.querySelector('.tool-full-toggle');
   if (button) { button.setAttribute('aria-pressed', String(on)); button.textContent = on ? (D.s.lang === 'fa' ? '⤢ خروج از تمام‌صفحه' : D.s.lang === 'ar' ? '⤢ خروج من ملء الشاشة' : '⤢ Exit full screen') : (D.s.lang === 'fa' ? '⛶ تمام‌صفحه' : D.s.lang === 'ar' ? '⛶ ملء الشاشة' : '⛶ Full screen'); }
   requestAnimationFrame(() => { placeBrowser(); positionInlineVideo(); });
@@ -1909,6 +1914,7 @@ function themeTimeControl(key, S) {
 const openSettingsSections = new Set();
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
+  const L = (en,fa,ar) => S.lang === 'fa' ? fa : S.lang === 'ar' ? ar : en;
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   const proGate = fn => async () => { if (!isLicensed()) { showLicenseModal(t('lic_pro_only')); return; } await fn(); };
   const page = h('div', { class: 'set' },
@@ -1970,7 +1976,9 @@ function settings() {
     details.addEventListener('toggle', () => { if (details.open) openSettingsSections.add(index); else openSettingsSections.delete(index); });
     page.replaceChild(details, section); details.append(section);
   });
-  const L = (en,fa,ar) => S.lang === 'fa' ? fa : S.lang === 'ar' ? ar : en;
+  page.prepend(h('section',{class:'card settings-workspace-control'},
+    h('div',{},h('b',{},L('Tool display','نمایش ابزارها','عرض الأدوات')),h('p',{},L('Apply fullscreen or windowed mode to all tools. Individual tools can still be changed.','تمام ابزارها را یکجا تمام‌صفحه یا پنجره‌ای کنید؛ تنظیم جداگانه هر ابزار هم امکان‌پذیر است.','تطبيق ملء الشاشة أو الوضع العادي على كل الأدوات مع إمكانية تغيير كل أداة.'))),
+    h('button',{class:'tool-default-toggle',type:'button','aria-pressed':String(S.toolWorkspaceDefault !== false),onclick:()=>{S.toolWorkspaceDefault = S.toolWorkspaceDefault === false; S.toolWorkspace = {}; save(); render();}}, S.toolWorkspaceDefault !== false ? L('Fullscreen on','تمام‌صفحه روشن','ملء الشاشة مفعّل') : L('Fullscreen off','تمام‌صفحه خاموش','ملء الشاشة متوقف'))));
   page.prepend(workspacePageHeader(t('settings'), L('Personalize your workspace and manage your preferences.','محیط کار و تنظیمات برنامه را مطابق سلیقه‌تان مدیریت کنید.','خصص مساحة العمل وأدر تفضيلاتك.'), 'settings'));
   return page;
 }

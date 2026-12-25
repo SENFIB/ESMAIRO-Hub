@@ -157,11 +157,14 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
       await tick(); await tick();
     }
     w.__esmairoOpenTab('essheet');
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'tools default to fullscreen');
+    w.document.querySelector('.tool-full-toggle').click();
+    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
     w.document.querySelector('.tool-full-toggle').click();
     assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'));
     assert.equal(w.document.querySelector('.tool-full-toggle').getAttribute('aria-pressed'), 'true');
     w.__esmairoHandleBack();
-    assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'), 'another tool does not inherit fullscreen');
+    assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'other tools default to fullscreen');
     w.__esmairoOpenTab('essheet');
     assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'fullscreen preference is restored for the original tool');
     w.document.querySelector('.tool-full-toggle').click();

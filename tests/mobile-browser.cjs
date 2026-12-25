@@ -79,10 +79,12 @@ const path = require('node:path');
      return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
-   const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {search:el.classList.contains('slot-search'),left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
-   const tiles=grid.filter(r=>!r.search), search=grid.find(r=>r.search);
-   if (grid.length !== 11 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
-   if (search.width < tiles[0].width*1.9 || search.left < -1 || search.right > width+1 || Math.abs((search.left+search.right)-(Math.min(...tiles.map(t=>t.left))+Math.max(...tiles.map(t=>t.right))))>3 || !tiles.some(t=>t.top < search.top) || !tiles.some(t=>t.top > search.top) || tiles.filter(t=>Math.abs(t.top-search.top)<2).length !== 2) throw Error('search must be centered with room on all sides at '+width+'px: '+JSON.stringify(grid));
+   const grid = await shell.evaluate(() => {
+     const rect = el => { const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}; };
+     return {above:[...document.querySelectorAll('.home-slots-above .home-slot')].map(rect),search:rect(document.querySelector('.slot-search')),below:[...document.querySelectorAll('.home-slots-below .home-slot')].map(rect)};
+   });
+   const {above,search,below}=grid;
+   if (above.length!==3 || below.length!==3 || above.some(r=>r.width<1 || r.height<1 || r.bottom>search.top+1) || below.some(r=>r.width<1 || r.height<1 || r.top<search.bottom-1) || search.left < -1 || search.right > width+1) throw Error('three visible boxes above and below search required at '+width+'px: '+JSON.stringify(grid));
 
  }
  await shell.locator('.home-layout-toggle').click();
@@ -181,13 +183,16 @@ const path = require('node:path');
  const nativeBar = await shell.locator('#vw .media-controls').evaluate(e=>getComputedStyle(e).backgroundColor);
  if (nativeBar !== 'rgb(17, 29, 43)') throw Error('native fullscreen control surface differs: '+nativeBar);
  await shell.evaluate(()=>document.documentElement.classList.remove('native-video-fullscreen'));
- await shell.locator('.tool-full-toggle').click();
- const fullBounds = await shell.evaluate(() => { const r=document.querySelector('#app main').getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height, vw:innerWidth,vh:innerHeight}; });
+ if (await shell.locator('.tool-full-toggle').getAttribute('aria-pressed') !== 'true') throw Error('tools should default to fullscreen');
+ const fullBounds = await shell.evaluate(() => { const el=document.querySelector('#app main'), r=el.getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height, vw:innerWidth,vh:innerHeight,background:getComputedStyle(el).backgroundColor}; });
+ if (fullBounds.background !== 'rgba(0, 0, 0, 0)') throw Error('fullscreen tool must show selected wallpaper: '+JSON.stringify(fullBounds));
  if (Math.abs(fullBounds.left)>1 || Math.abs(fullBounds.top)>1 || Math.abs(fullBounds.width-fullBounds.vw)>1 || Math.abs(fullBounds.height-fullBounds.vh)>2) throw Error('tool workspace does not fill screen: '+JSON.stringify(fullBounds));
  await shell.locator('.tool-full-toggle').click();
  await shell.evaluate(()=>window.__esmairoOpenTab('esphone'));
  await shell.locator('.cm-phone .cm-tab').filter({hasText:'Keypad'}).click();
  await shell.locator('.cm-dial-shell').waitFor();
+ const phoneBg = await shell.locator('#app main').evaluate(el=>getComputedStyle(el).backgroundColor);
+ if (phoneBg === 'rgba(0, 0, 0, 0)') throw Error('phone workspace must not inherit wallpaper');
  for (const width of [320,360,430]) {
    await shell.setViewportSize({width,height:720});
    const phone = await shell.evaluate(() => ({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, keys:document.querySelectorAll('.cm-dial-grid .cm-key').length, hero:!!document.querySelector('.cm-phone .cm-hero-mark')}));
