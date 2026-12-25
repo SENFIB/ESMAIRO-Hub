@@ -1312,7 +1312,7 @@ class HubWebActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         try {
             val manager = getSystemService(ShortcutManager::class.java) ?: return
-            val updates = listOf("esphone" to R.drawable.ic_shortcut_phone, "essms" to R.drawable.ic_shortcut_sms).map { (tool, icon) ->
+            val updates = listOf("esphone" to R.drawable.comms_phone_art, "essms" to R.drawable.comms_sms_art).map { (tool, icon) ->
                 ShortcutInfo.Builder(this, "comms_" + tool).setIcon(Icon.createWithResource(this, icon)).build()
             }
             manager.updateShortcuts(updates)
@@ -3230,7 +3230,7 @@ class HubWebActivity : AppCompatActivity() {
                         "ar" -> if (tool == "esphone") "هاتف ESMAIRO" else "رسائل ESMAIRO"
                         else -> if (tool == "esphone") "ESMAIRO Phone" else "ESMAIRO Messages"
                     }
-                    val icon = if (tool == "esphone") R.drawable.ic_shortcut_phone else R.drawable.ic_shortcut_sms
+                    val icon = if (tool == "esphone") R.drawable.comms_phone_art else R.drawable.comms_sms_art
                     val launch = Intent(this@HubWebActivity, HubWebActivity::class.java).apply {
                         action = "com.esmairo.hub.OPEN_" + tool.uppercase()
                         putExtra(EXTRA_TAB, tool)

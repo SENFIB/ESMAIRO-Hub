@@ -67,4 +67,7 @@
     <string name="rec_excluded_desc">استثناها در همه حالت‌های خودکار اولویت دارند؛ ضبط دستی همچنان ممکن است.</string>
     <string name="rec_add_excluded">انتخاب مخاطب مستثنی</string>
     <string name="rec_no_excluded">شماره مستثنی وجود ندارد.</string>
+    <string name="mms_alert_channel">هشدار پیام چندرسانه‌ای</string>
+    <string name="mms_alert_title">امکان دریافت MMS وجود ندارد</string>
+    <string name="mms_alert_body">این برنامه هنوز MMS دریافت نمی‌کند. برنامه پیش‌فرض پیامک را به برنامه‌ای با پشتیبانی MMS تغییر دهید. ممکن است این پیام از دست رفته باشد.</string>
 </resources>

@@ -67,4 +67,7 @@
     <string name="rec_excluded_desc">تتجاوز الاستثناءات كل أوضاع التسجيل التلقائي، ويبقى التسجيل اليدوي متاحاً.</string>
     <string name="rec_add_excluded">اختيار جهة اتصال مستثناة</string>
     <string name="rec_no_excluded">لا توجد أرقام مستثناة.</string>
+    <string name="mms_alert_channel">تنبيهات رسائل الوسائط</string>
+    <string name="mms_alert_title">تعذر تنزيل رسالة الوسائط</string>
+    <string name="mms_alert_body">لا يستقبل هذا التطبيق رسائل الوسائط بعد. اختر تطبيق رسائل يدعم MMS كتطبيق افتراضي. قد تكون هذه الرسالة قد فُقدت بالفعل.</string>
 </resources>

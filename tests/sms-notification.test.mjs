@@ -32,3 +32,12 @@ test('SMS role checks and shortcut exit use the same source and preserve nested 
   assert.match(native, /clean == "shortcut_exit"/);
   assert.match(app, /inner\._handleBack\(\).*return 'handled';[\s\S]*__esmairoShortcutRoot === tab/);
 });
+
+test('unsupported incoming MMS alerts without exposing its carrier payload', () => {
+  const receiver = read('../android/hub/app/src/main/java/com/esmairo/hub/MmsDeliverReceiver.kt');
+  assert.match(receiver, /WAP_PUSH_DELIVER/);
+  assert.match(receiver, /ACTION_MANAGE_DEFAULT_APPS_SETTINGS/);
+  assert.match(receiver, /mms_alert_body/);
+  assert.doesNotMatch(receiver, /getByteArrayExtra|Log\./);
+  assert.match(read('../renderer/comms.js'), /cm-mms-warning/);
+});

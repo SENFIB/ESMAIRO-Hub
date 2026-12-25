@@ -71,4 +71,7 @@
     <string name="rec_excluded_desc">Exclusions override automatic recording in every mode. A manual recording can still be started.</string>
     <string name="rec_add_excluded">Choose a contact to exclude</string>
     <string name="rec_no_excluded">No excluded numbers.</string>
+    <string name="mms_alert_channel">MMS alerts</string>
+    <string name="mms_alert_title">MMS could not be downloaded</string>
+    <string name="mms_alert_body">This app cannot receive MMS yet. Switch to an MMS-capable default messaging app. This message may already be lost.</string>
 </resources>
