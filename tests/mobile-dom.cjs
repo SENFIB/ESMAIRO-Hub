@@ -671,3 +671,16 @@ test('stored MMS viewer reports provider failure instead of an empty inbox', asy
     assert.match(x.main.querySelector('.cm-mms-list [role=alert]').textContent,/Could not read MMS/);
   } finally {x.close();}
 });
+
+test('MMS handoff asks another app to compose and reports absence', async () => {
+  const x=setup(); let launches=0, toast='';
+  x.w.api.getStoredMms=async()=>[];
+  x.w.api.openExternalMmsComposer=async()=>{launches++;return false;};
+  x.ctx.toast=message=>{toast=message;};
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-mms-stored').click(); await tick(); await tick();
+    x.main.querySelector('.cm-mms-external').click(); await tick();
+    assert.equal(launches,1); assert.match(toast,/No other compatible messaging app/);
+  } finally {x.close();}
+});

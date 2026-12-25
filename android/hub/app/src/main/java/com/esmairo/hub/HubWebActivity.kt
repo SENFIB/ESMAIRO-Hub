@@ -2560,6 +2560,7 @@ class HubWebActivity : AppCompatActivity() {
     getSmsList: () => loadNativeList('sms', '__esmairoSmsDone', id => B.loadSmsAsync(id)),
     getStoredMms: () => loadNativeList('mms', '__esmairoMmsDone', id => B.loadStoredMmsAsync(id)),
     openStoredMmsPart: id => { try { B.openStoredMmsPart(String(id || '')); } catch {} },
+    openExternalMmsComposer: () => { try { return okP(Boolean(B.openExternalMmsComposer())); } catch { return okP(false); } },
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
@@ -3259,6 +3260,32 @@ class HubWebActivity : AppCompatActivity() {
                     }
                 } catch (_: Exception) { }
             }.start()
+        }
+
+        // Handoff only: no MMS is sent until the user acts in another app.
+        // Exclude this package to prevent the chooser from looping back into Hub.
+        @JavascriptInterface
+        fun openExternalMmsComposer(): Boolean {
+            return try {
+                val base = Intent(Intent.ACTION_SENDTO, Uri.parse("mmsto:"))
+                    .addCategory(Intent.CATEGORY_DEFAULT)
+                @Suppress("DEPRECATION")
+                val matches = packageManager.queryIntentActivities(base, PackageManager.MATCH_DEFAULT_ONLY)
+                val targets = matches.mapNotNull { resolved ->
+                    val info = resolved.activityInfo ?: return@mapNotNull null
+                    if (!info.exported || info.packageName == packageName) return@mapNotNull null
+                    if (info.permission != null && checkSelfPermission(info.permission) != PackageManager.PERMISSION_GRANTED) return@mapNotNull null
+                    Intent(base).setClassName(info.packageName, info.name)
+                }.distinctBy { it.component?.packageName }
+                if (targets.isEmpty()) return false
+                val chooser = Intent.createChooser(targets.first(), "")
+                if (targets.size > 1) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, targets.drop(1).toTypedArray())
+                runOnUiThread {
+                    try { startActivity(chooser) }
+                    catch (_: Exception) { Toast.makeText(this@HubWebActivity, "Cannot open messaging app", Toast.LENGTH_SHORT).show() }
+                }
+                true
+            } catch (_: Exception) { false }
         }
 
         @JavascriptInterface

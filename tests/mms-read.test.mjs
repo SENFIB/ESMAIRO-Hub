@@ -11,3 +11,9 @@ test('stored MMS reader is permission guarded, bounded and read-only',()=>{
   assert.match(comms,/New MMS reception and sending are not supported/);
   assert.match(comms,/this app does not yet receive MMS/i);
 });
+test('MMS composition is an explicit handoff and avoids recursion',()=>{
+  const handoff=activity.split('fun openExternalMmsComposer(): Boolean')[1].split('fun placeCall(number: String)')[0];
+  assert.match(handoff,/Intent\.ACTION_SENDTO/); assert.match(handoff,/mmsto:/);
+  assert.match(handoff,/info\.packageName == packageName/); assert.match(handoff,/Intent\.createChooser/);
+  assert.doesNotMatch(handoff,/sendMultimediaMessage|sendSmsDirect/);
+});

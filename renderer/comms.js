@@ -843,6 +843,7 @@
         const intro = spamL('Read-only: previously stored MMS only. New MMS reception and sending are not supported.','فقط نمایش MMSهای ذخیره‌شده؛ دریافت و ارسال MMS جدید هنوز پشتیبانی نمی‌شود.','للقراءة فقط: رسائل MMS المحفوظة سابقاً. لا يدعم استقبال أو إرسال MMS جديد.');
         const items = Array.isArray(storedMms) ? storedMms : [];
         body = h('section',{class:'cm-mms-list'},h('h3',{},spamL('Stored MMS','MMS ذخیره‌شده','رسائل MMS المحفوظة')),h('p',{},intro),
+          window.api.openExternalMmsComposer ? h('button',{class:'cm-mms-external',type:'button',onclick:async()=>{const ok=await window.api.openExternalMmsComposer();if(!ok)toast(spamL('No other compatible messaging app found.','برنامه پیام‌رسان سازگار دیگری پیدا نشد.','لم يتم العثور على تطبيق رسائل آخر متوافق.'));}},spamL('Compose MMS in another app','ارسال MMS با برنامه دیگر','إنشاء MMS في تطبيق آخر')) : null,
           mmsLoading ? h('p',{},spamL('Loading…','در حال بارگذاری…','جارٍ التحميل…')) : null,
           !mmsLoading && items.some(m=>m.error) ? h('p',{role:'alert'},spamL('Could not read MMS; check SMS permission and device support.','خواندن MMS انجام نشد؛ دسترسی پیامک و پشتیبانی دستگاه را بررسی کنید.','تعذرت قراءة MMS؛ تحقق من الإذن ودعم الجهاز.')) : null,
           !mmsLoading && !items.length ? h('p',{},spamL('No stored MMS found.','MMS ذخیره‌شده‌ای پیدا نشد.','لا توجد رسائل MMS محفوظة.')) : null,
