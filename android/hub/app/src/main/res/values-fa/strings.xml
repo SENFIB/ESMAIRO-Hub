@@ -49,4 +49,13 @@
     <string name="rec_manual_permission">برای ضبط، دسترسی میکروفون لازم است.</string>
     <string name="rec_settings_button">تنظیمات ضبط مکالمه</string>
     <string name="rec_stop_confirm">ضبط متوقف شود؟</string>
+    <string name="sms_notify_reply">پاسخ</string>
+    <string name="sms_notify_reply_hint">پاسخ خود را بنویسید</string>
+    <string name="sms_notify_read">خوانده شد</string>
+    <string name="sms_notify_delete">حذف</string>
+    <string name="sms_notify_permission">برای پاسخ، دسترسی ارسال پیامک لازم است. برنامه را باز کنید.</string>
+    <string name="sms_notify_failed">عملیات انجام نشد؛ برنامه پیامک را باز کرده و دوباره تلاش کنید.</string>
+    <string name="sms_notify_sent">پاسخ ارسال شد.</string>
+    <string name="sms_notify_saved_failed">پاسخ ارسال شد، اما ذخیره آن در تاریخچه ناموفق بود.</string>
+    <string name="sms_notify_default">ابتدا اسمایرو هاب را برنامه پیش‌فرض پیامک قرار دهید.</string>
 </resources>

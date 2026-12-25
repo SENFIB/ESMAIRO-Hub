@@ -47,6 +47,7 @@
         android:usesCleartextTraffic="true">
 
         <receiver android:name=".SmsSpamAlarmReceiver" android:exported="false" />
+        <receiver android:name=".SmsNotificationActionReceiver" android:exported="false" />
         <receiver android:name=".MusicActionReceiver" android:exported="false" />
 
         <!-- Direct 1:1 Windows-Parity Full Suite Launcher -->

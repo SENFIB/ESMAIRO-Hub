@@ -49,4 +49,13 @@
     <string name="rec_manual_permission">يلزم إذن الميكروفون للتسجيل.</string>
     <string name="rec_settings_button">إعدادات تسجيل المكالمات</string>
     <string name="rec_stop_confirm">هل تريد إيقاف التسجيل؟</string>
+    <string name="sms_notify_reply">رد</string>
+    <string name="sms_notify_reply_hint">اكتب ردك</string>
+    <string name="sms_notify_read">تحديد كمقروء</string>
+    <string name="sms_notify_delete">حذف</string>
+    <string name="sms_notify_permission">يلزم إذن إرسال الرسائل للرد. افتح التطبيق لمنحه.</string>
+    <string name="sms_notify_failed">تعذرت العملية. افتح تطبيق الرسائل وحاول مجدداً.</string>
+    <string name="sms_notify_sent">تم إرسال الرد.</string>
+    <string name="sms_notify_saved_failed">تم إرسال الرد لكن تعذر حفظه في السجل.</string>
+    <string name="sms_notify_default">عيّن ESMAIRO Hub تطبيق الرسائل الافتراضي أولاً.</string>
 </resources>

@@ -53,4 +53,13 @@
     <string name="rec_manual_permission">Microphone permission is required to record.</string>
     <string name="rec_settings_button">Recording settings</string>
     <string name="rec_stop_confirm">Stop recording?</string>
+    <string name="sms_notify_reply">Reply</string>
+    <string name="sms_notify_reply_hint">Type a reply</string>
+    <string name="sms_notify_read">Mark read</string>
+    <string name="sms_notify_delete">Delete</string>
+    <string name="sms_notify_permission">SMS permission is needed to reply. Open the app to grant it.</string>
+    <string name="sms_notify_failed">Action failed. Open the SMS app and try again.</string>
+    <string name="sms_notify_sent">Reply sent.</string>
+    <string name="sms_notify_saved_failed">Reply sent, but could not save it to the message history.</string>
+    <string name="sms_notify_default">Set ESMAIRO Hub as the default SMS app first.</string>
 </resources>
