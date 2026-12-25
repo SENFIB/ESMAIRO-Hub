@@ -18,7 +18,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     launcherGetMode: async () => ({mode:'app',isDefault:false,platform:'win32'}),
     dmList: async () => ({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
     fsDrives:async()=>[{p:'C:\\',t:100,f:50}], fsKnown:async()=>[['Documents','C:\\Documents']],
-    fsList:async()=>({items:[{n:'test.txt',d:false,s:42}]}), pricingRefresh:async()=>null, json:async url=>url.includes('geocoding-api') ? {data:{results:[{name:'Test City',latitude:1,longitude:2,country:'Test'}]}} : {error:'offline'}
+    fsList:async()=>({items:[{n:'test.txt',d:false,s:42},{n:'Photo.jpg',d:false,s:84},{n:'Folder',d:true,s:0}]}), pricingRefresh:async()=>null, json:async url=>url.includes('geocoding-api') ? {data:{results:[{name:'Test City',latitude:1,longitude:2,country:'Test'}]}} : {error:'offline'}
   }, {get(target,key){ if(key in target) return target[key]; return key.startsWith('on') ? ()=>{} : async()=>null; }});
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
@@ -187,6 +187,17 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.match(w.document.querySelector('#explorer-shell').textContent, /C:/);
     await w.__workspaceTest.fsGo(w.__workspaceTest.EXPLORER, 'C:\\Documents');
     assert.match(w.document.querySelector('#explorer-shell').textContent, /test\.txt/);
+    const filter = w.document.querySelector('.fs-search'); assert.ok(filter.getAttribute('aria-label'));
+    filter.value='PHOTO'; filter.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert.equal([...w.document.querySelectorAll('.fs-table-wrap tbody tr')].filter(r=>!r.hidden).length,1);
+    assert.equal(w.document.querySelector('.fs-count').textContent,'1 / 3');
+    filter.value='nonexistent'; filter.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert.equal(w.document.querySelector('.fs-empty').hidden,false);
+    filter.value=''; filter.dispatchEvent(new w.Event('input',{bubbles:true}));
+    assert.equal(w.document.querySelector('.fs-empty').hidden,true);
+    assert.equal([...w.document.querySelectorAll('.fs-table-wrap tbody tr')].filter(r=>!r.hidden).length,3);
+    w.document.querySelector('.fs-table-wrap tbody tr button').click();
+    assert.ok(w.document.querySelector('.cm, .pop, .menu, .ctx, .ctxmenu') || w.document.body.textContent.includes('Copy file / folder'));
     w.__esmairoOpenTab('browser'); await tick();
     assert.equal(w.__workspaceTest.BR.tabs.length, originalTabs);
   } finally { dom.window.close(); }
@@ -206,6 +217,7 @@ test('Android video keeps its decoder while navigating and persists playback pos
     inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{},
     takeCommsIntent:async()=>{const result=incoming;incoming=null;return result;},
     placeCall:()=>calls.push(['placeCall']), sendSmsDirect:()=>calls.push(['sendSms']), openDownloads:()=>calls.push(['openDownloads']),
+    inlineCommand:name=>calls.push(['browserCommand',name]), pick:type=>{calls.push(['pick',type]); return Promise.resolve(null);},
     phonePermStatus:async()=>({contacts:false,callLog:false,callPhone:false,phoneState:false,sms:false,sendSms:false}), getSims:async()=>[]
   }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
   try {
@@ -253,5 +265,15 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.ok(!calls.some(c=>c[0]==='placeCall' || c[0]==='sendSms'));
     w.__esmairoOpenTab('downloads');
     assert.ok(calls.some(c=>c[0]==='openDownloads'), 'Android continues to open its native download manager');
+    w.__esmairoOpenTab('browser');
+    const browserButtons=w.document.querySelectorAll('.br-navgrp button');
+    browserButtons[0].click(); browserButtons[1].click(); browserButtons[2].click();
+    assert.deepEqual(calls.filter(c=>c[0]==='browserCommand').map(c=>c[1]), ['back','forward','reload']);
+    w.__esmairoOpenTab('explorer');
+    assert.ok(w.document.querySelector('.explorer-mobile-workspace'));
+    assert.ok(!calls.some(c=>c[0]==='pick'));
+    w.document.querySelector('.explorer-open-picker').click();
+    assert.ok(calls.some(c=>c[0]==='pick' && c[1]==='folder'));
+
   } finally { dom.window.close(); }
 });

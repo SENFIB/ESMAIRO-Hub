@@ -47,6 +47,8 @@ const path = require('node:path');
      launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
      dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}),monLive:async()=>null,
      pricingRefresh:async()=>null,json:async()=>({error:'offline'}),
+     inlineCommand:name=>{(window.browserCommands ||= []).push(name);}, inlinePosition:(...args)=>{window.browserPosition=args;},
+     pick:async type=>{window.picked=type; return null;},
      phonePermStatus:async()=>({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),
      getSims:async()=>[],getContacts:async()=>[],getCallLogs:async()=>[],getSmsList:async()=>[]
    };
@@ -126,6 +128,19 @@ const path = require('node:path');
    const overflowing = await shell.evaluate(() => [...document.querySelectorAll('.brw.pro,.brbar.pro,.br-omni,.br-actgrp,.brtabs.pro,.br-profs')].map(e => ({name:e.className,client:e.clientWidth,scroll:e.scrollWidth})).filter(x => x.scroll > x.client + 2));
    if (overflowing.length) throw Error('browser control overflow at '+width+': '+JSON.stringify(overflowing));
  }
+ await shell.setViewportSize({width:320,height:720});
+ if (await shell.locator('.br-start-mobile .br-start-hero').count()!==1) throw Error('browser start page missing');
+ for (const label of ['Back','Forward','Reload']) await shell.getByRole('button',{name:label,exact:true}).first().click();
+ if (JSON.stringify(await shell.evaluate(()=>window.browserCommands)) !== JSON.stringify(['back','forward','reload'])) throw Error('browser controls not connected');
+ await shell.evaluate(()=>window.__esmairoOpenTab('explorer'));
+ if (await shell.locator('.explorer-mobile-workspace').count()!==1) throw Error('mobile file workspace missing');
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const view=await shell.evaluate(()=>({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, width:document.querySelector('.explorer-mobile').getBoundingClientRect().width}));
+   if (view.overflow>1 || view.width>width) throw Error('file workspace overflow: '+JSON.stringify(view));
+ }
+ await shell.locator('.explorer-open-picker').click();
+ if (await shell.evaluate(()=>window.picked) !== 'folder') throw Error('file picker not invoked');
  await shell.setViewportSize({width:320,height:720});
  await shell.evaluate(()=>window.__esmairoOpenTab('settings'));
  await shell.locator('#app main .set').waitFor();
@@ -218,5 +233,25 @@ const path = require('node:path');
  if (!await shell.locator('.fortune-guide').innerText().then(t=>t.includes('does not perform religious istikhara'))) throw Error('symbolic intention disclaimer missing');
  const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
  console.log('Android shell responsive navigation smoke: passed');
+ const desktop=await browser.newPage({viewport:{width:1100,height:760}});
+ await desktop.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app"></div></body></html>');
+ await desktop.evaluate(()=>{
+   const impl={boot:async()=>({pop:[],license:{licensed:true}}),load:async()=>null,launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'win32'}),dmList:async()=>({jobs:[],cfg:{},speedHist:[]}),monStatic:async()=>({}),monLive:async()=>null,pricingRefresh:async()=>null,json:async()=>({error:'offline'}),fsDrives:async()=>[{p:'C:\\',t:100,f:50}],fsKnown:async()=>[['Documents','C:\\Documents']],fsList:async()=>({items:[{n:'report.pdf',d:false,s:42},{n:'Photos',d:true,s:0}]})};
+   window.api=new Proxy(impl,{get(o,k){if(k in o)return o[k];return String(k).startsWith('on')?()=>{}:async()=>null;}});
+ });
+ for (const file of ['style.css','office.css','link.css','comms.css']) await desktop.addStyleTag({path:path.join(__dirname,'../renderer',file)});
+ for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await desktop.addScriptTag({path:path.join(__dirname,'../renderer',file)});
+ await desktop.evaluate(()=>window.__esmairoOpenTab('explorer'));
+ await desktop.locator('.explorer-side-item').filter({hasText:'Documents'}).click();
+ await desktop.locator('.fs-search').waitFor();
+ await desktop.locator('.fs-search').fill('report');
+ if (await desktop.locator('tbody tr:visible').count()!==1 || !await desktop.locator('.fs-count').innerText().then(t=>t.includes('1 / 2'))) throw Error('desktop file filter');
+ for (const theme of ['dark','light']) {
+   const view=await desktop.evaluate(theme=>{document.documentElement.dataset.t=theme;const el=document.querySelector('#explorer-shell');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,width:el.getBoundingClientRect().width};},theme);
+   if(view.overflow>1 || view.width>1100) throw Error('desktop explorer layout: '+JSON.stringify(view));
+ }
+ await desktop.evaluate(()=>window.__esmairoOpenTab('browser'));
+ if (await desktop.locator('.br-start-hero').count()!==1) throw Error('desktop browser start page missing');
+ await desktop.close();
  await browser.close();
 })().catch(e=>{console.error('::error::' + String(e.message || e).replace(/\n/g, ' '));process.exit(1)});

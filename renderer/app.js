@@ -3275,28 +3275,36 @@ let fsClipboard = '';
 const EXPLORER = { title: '', fsv: 0, fs: { path: '', back: [], fwd: [], items: [], drives: [], known: [], err: '' } };
 function openExplorer(p) {
   if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; }
-  if (IS_ANDROID) { api.pick('folder'); return; }
-  tab = 'explorer'; ctSubTool = null; EXPLORER.loaded = true; render(); fsGo(EXPLORER, p == null ? EXPLORER.fs.path : p, false);
+  tab = 'explorer'; ctSubTool = null;
+  if (IS_ANDROID) { render(); return; }
+  EXPLORER.loaded = true; render(); fsGo(EXPLORER, p == null ? EXPLORER.fs.path : p, false);
 }
 function explorerView() {
-  if (IS_ANDROID) return h('div', { class: 'card explorer-mobile' }, h('h3', {}, t('explorer')), h('button', { class: 'pr', onclick: () => api.pick('folder') }, t('mp_folder')));
-  if (!EXPLORER.loaded) { EXPLORER.loaded = true; setTimeout(() => fsGo(EXPLORER, EXPLORER.fs.path, false), 0); }
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  if (IS_ANDROID) return h('div',{class:'explorer-workspace explorer-mobile-workspace'},
+    workspacePageHeader(t('explorer'), L('Browse your files using the secure Android file picker.','فایل‌هایت را با انتخابگر امن اندروید مرور کن.','تصفح ملفاتك باستخدام منتقي أندرويد الآمن.'),'folderSm'),
+    h('section',{class:'explorer-mobile card'},
+      h('div',{class:'explorer-mobile-art','aria-hidden':'true'},uiEl('folders')),
+      h('small',{},'ESMAIRO FILES'),h('h2',{},L('Your files, in one place','فایل‌های تو، یک‌جا','ملفاتك في مكان واحد')),
+      h('p',{},L('Choose a folder to open the Android system picker. Available actions depend on your device’s file app.','برای انتخاب پوشه، فایل‌گردان سیستم اندروید باز می‌شود. امکانات آن به برنامه فایل دستگاه بستگی دارد.','اختر مجلداً لفتح منتقي ملفات النظام. تعتمد الإجراءات المتاحة على تطبيق الملفات في جهازك.')),
+      h('button',{class:'pr explorer-open-picker',type:'button',onclick:()=>api.pick('folder')},uiEl('folderSm'),' ',L('Browse folders','مرور پوشه‌ها','تصفح المجلدات')),
+      h('div',{class:'explorer-mobile-note'},uiEl('shield'),h('span',{},L('Folder access is managed by Android.','دسترسی به پوشه‌ها توسط اندروید مدیریت می‌شود.','يتولى أندرويد إدارة الوصول إلى المجلدات.')))));
+  if (!EXPLORER.loaded) { EXPLORER.loaded = true; setTimeout(() => fsGo(EXPLORER, EXPLORER.fs.path, false), 0); }
   return h('div',{class:'explorer-workspace'},
     workspacePageHeader(t('explorer'),L('Browse folders and manage your files.','پوشه‌ها و فایل‌هایتان را مدیریت کنید.','تصفح المجلدات وأدر ملفاتك.'),'folderSm'),
     h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, explorerContent(EXPLORER)));
 }
 function explorerContent(c) {
   const f = c.fs;
-  const item = (icon, name, path) => h('button', { class: 'explorer-side-item' + (f.path === path ? ' on' : ''), title: path || t('sys_thispc'), onclick: () => fsGo(c, path) }, h('span', {}, icon), h('span', {}, name));
+  const item = (icon, name, path) => h('button', { class: 'explorer-side-item' + (f.path === path ? ' on' : ''), title: path || t('sys_thispc'), 'aria-current': f.path === path ? 'page' : null, onclick: () => fsGo(c, path) }, uiEl(icon), h('span', {}, name));
   return h('div', { class: 'explorer-layout' },
     h('aside', { class: 'explorer-side' },
       h('h3', {}, t('explorer')),
-      item('▣', t('sys_thispc'), ''),
+      item('sys_pc', t('sys_thispc'), ''),
       f.known.length ? h('small', {}, t('ex_quick')) : null,
-      f.known.map(([name, path]) => item('▱', name || path, path)),
+      f.known.map(([name, path]) => item('folderSm', name || path, path)),
       f.drives.length ? h('small', {}, t('sys_thispc')) : null,
-      f.drives.map(d => item('◫', d.p, d.p))
+      f.drives.map(d => item('sys_pc', d.p, d.p))
     ),
     h('div', { class: 'explorer-content' }, fsView(c))
   );
@@ -3326,7 +3334,7 @@ function placeBrowser() {
 }
 addEventListener('resize', placeBrowser);
 let _inlineFrame = 0; document.addEventListener('scroll', () => { if (!_inlineFrame) _inlineFrame = requestAnimationFrame(() => { _inlineFrame = 0; placeBrowser(); }); }, true);
-window.__esmairoInlineUrl = u => { const c = bcur(); if (c && activeToolKey() === 'browser') { c.url = u; histAdd(c); syncSess(); const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u; } };
+window.__esmairoInlineUrl = u => { const c = bcur(); if (c && activeToolKey() === 'browser') { c.url = u; histAdd(c); syncSess(); const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u; const security=$('#brsecurity'); if(security){const secure=/^https:/i.test(u);security.classList.toggle('ok',secure);security.replaceChildren(uiEl(secure ? 'lock' : 'browser'));} } };
 // ----- built-in file explorer -----
 const parentOf = p => { if (!p) return ''; const m = p.replace(/[\\/]+$/, ''); if (/^[A-Za-z]:$/.test(m)) return ''; const q = m.replace(/[\\/][^\\/]*$/, ''); return /^[A-Za-z]:$/.test(q) ? q + '\\' : q; };
 const joinP = (a, b) => a.replace(/[\\/]+$/, '') + '\\' + b;
@@ -3345,7 +3353,7 @@ function openFsFile(p) {
   else api.launch({ type: 'app', id: '', path: p });
 }
 function fsView(c) {
-  const f = c.fs, go = p => fsGo(c, p), rt = D.s.lang !== 'en', nb = (l, fn, ttl) => h('button', { class: 'rb sm', title: ttl, onclick: fn }, l);
+  const f = c.fs, go = p => fsGo(c, p), rt = D.s.lang !== 'en', nb = (l, fn, ttl) => h('button', { type:'button', class: 'rb sm', title: ttl, 'aria-label':ttl, onclick: fn }, l);
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const pin = h('input', { class: 'brurl', 'aria-label':L('Folder path','مسیر پوشه','مسار المجلد'), value: f.path || t('sys_thispc'), onkeydown: e => { if (e.key === 'Enter') { const v = e.target.value.trim(); go(!v || v === t('sys_thispc') ? '' : v); } } });
   const back = () => { if (f.back.length) { f.fwd.push(f.path); fsGo(c, f.back.pop(), false); } }, fwd = () => { if (f.fwd.length) { f.back.push(f.path); fsGo(c, f.fwd.pop(), false); } };
@@ -3357,13 +3365,23 @@ function fsView(c) {
     body = h('div', { class: 'fsb' }, h('h4', {}, t('ex_quick')), h('div', { class: 'fsq' }, f.known.map(([k, p]) => h('button', { type:'button', class: 'tile', title:p, onclick: () => go(p) }, h('span', { class: 'ic', style: '--z:40px' }, '📁'), h('span', { class: 'nm' }, p.split(/[\\/]/).pop())))),
       h('h4', {}, t('sys_thispc')), f.drives.map(d => h('button', { type:'button', class: 'fsd', onclick: () => go(d.p) }, h('span', { class: 'ic', style: '--z:34px' }, '💽'), h('div', { class: 'dmb' }, h('b', {}, d.p), h('div', { class: 'bar' }, h('i', { style: `width:${d.t ? (d.t - d.f) / d.t * 100 : 0}%` })), h('small', {}, d.t ? `${B(d.f)} ${t('free')} / ${B(d.t)}` : '')))));
   } else {
-    body = h('div', { class: 'fsb' }, f.err ? h('div', { class: 'empty' }, f.err) : h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('ex_mod')), h('th', {}, t('ex_size')))),
-      h('tbody', {}, f.items.map(it => {
+    const list = h('tbody', {}), count = h('span',{class:'fs-count','aria-live':'polite'});
+    const empty = h('div',{class:'fs-empty',hidden:true},L('No matching files','فایلی با این نام پیدا نشد','لا توجد ملفات مطابقة'));
+    const filter = h('input',{type:'search',class:'fs-search','aria-label':L('Filter this folder','جست‌وجو در این پوشه','تصفية هذا المجلد'),placeholder:L('Filter this folder…','جست‌وجو در این پوشه…','تصفية هذا المجلد…'),oninput:e=>{
+      const q=e.target.value.trim().toLocaleLowerCase(); let n=0;
+      for(const row of list.children){const show=!q || row.dataset.name.toLocaleLowerCase().includes(q);row.hidden=!show;if(show)n++;}
+      count.textContent=locDigits(n)+' / '+locDigits(f.items.length); empty.hidden=!!n || !!f.err;
+    }});
+    count.textContent=locDigits(f.items.length)+' / '+locDigits(f.items.length);
+    list.replaceChildren(...f.items.map(it => {
         const full = joinP(f.path, it.n), open = () => { if (it.d) go(full); else openFsFile(full); };
         const menu = e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [D.s.lang === 'fa' ? 'کپی فایل / پوشه' : 'Copy file / folder', () => { fsClipboard = full; toast('✓'); }], [D.s.lang === 'fa' ? 'تغییر نام' : 'Rename', async () => { const n = await ask(t('rename'), it.n); if (n && n !== it.n) act('rename', full, n); }], [D.s.lang === 'fa' ? 'انتقال به سطل بازیافت' : 'Move to recycle bin', async () => { if (await yes((D.s.lang === 'fa' ? 'انتقال به سطل بازیافت؟' : 'Move to recycle bin?') + ' ' + it.n)) act('trash', full); }], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); };
-        return h('tr', { onclick: open, oncontextmenu: menu },
-          h('td', {}, h('span', { class: 'ic', style: '--z:20px' }, it.d ? '📁' : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), it.n), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)), h('td', {}, h('button', { class: 'rb sm', title: 'Actions', 'aria-label': 'Actions', onclick: e => { e.stopPropagation(); menu(e); } }, '⋯')));
-      }))));
+        return h('tr', { 'data-name':it.n, onclick: open, oncontextmenu: menu },
+          h('td', {}, h('span', { class: 'fs-file-icon', 'aria-hidden':'true' }, it.d ? uiEl('folderSm') : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), h('span',{class:'fs-file-name'},it.n)), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)), h('td', {}, h('button', { class: 'rb sm', title:L('Actions','عملیات','الإجراءات'), 'aria-label':L('Actions for ','عملیات برای ','إجراءات لـ ')+it.n, onclick: e => { e.stopPropagation(); menu(e); } }, '⋯')));
+      }));
+    if (!f.items.length && !f.err) empty.hidden=false;
+    body = h('div', { class: 'fsb' }, h('div',{class:'fs-list-heading'},h('div',{},h('small',{},L('CURRENT FOLDER','پوشه فعلی','المجلد الحالي')),h('h3',{},c.title || f.path)), h('div',{class:'fs-filter'},filter,count)),
+      f.err ? h('div', { class: 'empty',role:'alert' }, f.err) : h('div',{class:'fs-table-wrap'},h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('ex_mod')), h('th', {}, t('ex_size')), h('th',{'aria-label':L('Actions','عملیات','الإجراءات')}))), list),empty));
   }
   return h('div', { class: 'fsw' }, bar, body);
 }
@@ -3380,7 +3398,8 @@ function dialEl() {
   const tile = (x, i) => h('div', { class: 'tile', draggable: 'true', onclick: () => navTo(x.u), oncontextmenu: e => { e.preventDefault(); dialMenu(e, i); },
     ondragstart: () => { BR.dd = i; }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); e.stopPropagation(); dialMove(BR.dd, i); } },
     h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 40, height: 40 }), h('span', { class: 'nm' }, x.t));
-  return h('div', { class: 'dial' }, dialList().map(tile), h('div', { class: 'tile', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, '＋'), h('span', { class: 'nm' }, t('add'))));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('div',{class:'br-start'},h('div',{class:'br-start-hero'},h('span',{class:'br-start-icon'},uiEl('browser')),h('small',{},'ESMAIRO BROWSER'),h('h2',{},L('A better place to browse','فضایی بهتر برای وب‌گردی','مكان أفضل للتصفح')),h('p',{},L('Search or enter an address above, or choose a shortcut below.','بالا جست‌وجو کن یا نشانی بنویس؛ یا یکی از میان‌برهای زیر را انتخاب کن.','ابحث أو أدخل عنواناً أعلاه، أو اختر اختصاراً أدناه.'))),h('div',{class:'br-start-label'},L('Your shortcuts','میان‌برهای شما','اختصاراتك')),h('div', { class: 'dial' }, dialList().map(tile), h('button', { type:'button', class: 'tile br-dial-add', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, uiEl('plus')), h('span', { class: 'nm' }, t('add')))));
 }
 // ----- painting -----
 function androidBrowserPane() {
@@ -3393,20 +3412,18 @@ function androidBrowserPane() {
     ['Google Account', 'https://myaccount.google.com/'],
     ['Add Google Account', 'https://accounts.google.com/AddSession']
   ];
-  return h('div', { class: 'card', style: 'margin:12px;display:grid;gap:12px' },
-    h('div', { class: 'row', style: 'align-items:center;gap:8px' },
-      h('span', { style: `width:12px;height:12px;border-radius:99px;background:${ap.color};display:inline-block` }),
-      h('b', {}, `${ap.name} (#${idx + 1})`),
-      h('small', { class: 'mu' }, t('br_android_note'))
-    ),
-    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
-      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => navTo(u) }, lbl))
-    ),
-    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => navTo(x.u) },
-      h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 38, height: 38 }),
-      h('span', { class: 'nm' }, x.t)
-    )))
-  );
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('div', { class: 'br-start br-start-mobile' },
+    h('div',{class:'br-start-hero'},h('span',{class:'br-start-icon'},uiEl('browser')),h('small',{},'ESMAIRO BROWSER'),
+      h('h2',{},L('A better place to browse','فضایی بهتر برای وب‌گردی','مكان أفضل للتصفح')),
+      h('p',{},L('Search or enter an address above, or choose a shortcut.','بالا جست‌وجو کن یا یک میان‌بر را انتخاب کن.','ابحث أو أدخل عنواناً أعلاه، أو اختر اختصاراً.'))),
+    h('div',{class:'br-account-note'},h('i',{class:'br-pdot',style:`background:${ap.color}`}),h('b',{},ap.name),h('small',{},t('br_android_note'))),
+    h('div',{class:'br-start-label'},L('Quick access','دسترسی سریع','وصول سريع')),
+    h('div',{class:'br-quick-links'},quickLinks.map(([lbl,u])=>h('button',{type:'button',onclick:()=>navTo(u)},h('span',{'aria-hidden':'true'},lbl.slice(0,1)),h('b',{},lbl)))),
+    h('div',{class:'br-start-label'},L('Your shortcuts','میان‌برهای شما','اختصاراتك')),
+    h('div', { class:'dial' }, dialList().map(x => h('button', {type:'button', class:'tile', onclick:()=>navTo(x.u)},
+      h('img',{src:'https://www.google.com/s2/favicons?domain='+hostOf(x.u)+'&sz=64',width:38,height:38,alt:''}), h('span',{class:'nm'},x.t)))));
+
 }
 function paintPane(p) {
   const el = $('#bp' + p); if (!el) return; const c = BR.tabs[BR.cur[p]];
@@ -3432,6 +3449,7 @@ function paintBr() {
     }), h('button', { class: 'bt plus', title: t('b_new'), onclick: () => newTab({}), oncontextmenu: e => { e.preventDefault(); plusMenu(e); } }, '＋'), h('button', { class: 'bt plus', onclick: plusMenu }, '▾'));
   }
   const u = $('#brurl'); if (u && document.activeElement !== u) u.value = c ? (c.kind === 'fs' ? (c.fs.path || t('sys_thispc')) : c.url) : '';
+  const security = $('#brsecurity'); if (security) { const secure=!!(c && c.url && /^https:/i.test(c.url)); security.classList.toggle('ok',secure); security.replaceChildren(uiEl(secure ? 'lock' : 'browser')); }
   const mb = $('#brmedia'); if (mb) mb.textContent = '📥 ' + BR.media.length;
   const st = $('#brstar'); if (st) st.textContent = c && c.url && D.b.bm.some(b => b.url === c.url) ? '★' : '☆';
   paintPane(0); paintPane(1); placeBrowser();
@@ -3512,22 +3530,24 @@ function brPanel() {
   return h('div', { class: 'brpanel card' }, h('h3', {}, t(B2.panel === 'bm' ? 'b_bm' : B2.panel === 'hist' ? 'b_hist' : B2.panel === 'apps' ? 'b_apps' : 'b_dl')), body);
 }
 function brView() {
-  const B2 = D.b, rt = D.s.lang !== 'en', nb = (l, fn, ttl, cls) => h('button', { class: 'rb sm ' + (cls || ''), title: ttl, onclick: fn }, l);
+  const B2 = D.b, rt = D.s.lang !== 'en', nb = (l, fn, ttl, cls) => h('button', { type:'button', class: 'rb sm ' + (cls || ''), title: ttl, 'aria-label':ttl, onclick: fn }, l);
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const browserCommand = (name, desktop) => IS_ANDROID && typeof api.inlineCommand === 'function' ? api.inlineCommand(name) : wvDo(desktop);
   const panel = k => () => { B2.panel = B2.panel === k ? null : k; save(); render(); };
   const url = h('input', { id: 'brurl', class: 'brurl', 'aria-label': t('b_ph'), placeholder: t('b_ph'), onkeydown: e => { if (e.key === 'Enter') { const c = bcur(), v = e.target.value; if (c && c.kind === 'fs') fsGo(c, v.trim() === t('sys_thispc') ? '' : v.trim()); else { const u2 = toUrl(v); if (u2) navTo(u2); } e.target.blur(); } } });
   url.addEventListener('focus', () => url.select());
   const curTab = bcur(), isSec = curTab && curTab.url && /^https:/i.test(curTab.url);
   const omni = h('div', { class: 'br-omni' },
-    h('span', { class: 'br-lock' + (isSec ? ' ok' : '') }, isSec ? '🔒' : '🌐'),
+    h('span', { id:'brsecurity', class: 'br-lock' + (isSec ? ' ok' : ''), 'aria-hidden':'true' }, isSec ? uiEl('lock') : uiEl('browser')),
     url,
-    h('button', { id: 'brstar', class: 'br-inbtn', onclick: toggleBm, title: 'Ctrl+D' }, '☆')
+    h('button', { id: 'brstar', class: 'br-inbtn', onclick: toggleBm, title: t('b_bm'), 'aria-label':t('b_bm') }, '☆')
   );
   const bar = h('div', { class: 'brbar pro' },
     h('div', { class: 'br-navgrp' },
-      nb(rt ? '▶' : '◀', () => wvDo(w => { if (w.canGoBack()) w.goBack(); }), 'Alt+←'),
-      nb(rt ? '◀' : '▶', () => wvDo(w => { if (w.canGoForward()) w.goForward(); }), 'Alt+→'),
-      nb('⟳', () => wvDo(w => w.reload()), 'Ctrl+R'),
-      nb('⌂', () => { const c = bcur(); if (c) { c.kind = 'web'; c.url = ''; paintBr(); } })
+      nb(rt ? '→' : '←', () => browserCommand('back', w => { if (w.canGoBack()) w.goBack(); }), L('Back','قبلی','السابق')),
+      nb(rt ? '←' : '→', () => browserCommand('forward', w => { if (w.canGoForward()) w.goForward(); }), L('Forward','بعدی','التالي')),
+      nb(uiEl('refresh'), () => browserCommand('reload', w => w.reload()), t('b_reload')),
+      nb(uiEl('home'), () => { const c = bcur(); if (c) { c.kind = 'web'; c.url = ''; paintBr(); } }, L('New tab page','صفحه آغازین','صفحة البداية'))
     ),
     omni,
     h('div', { class: 'br-actgrp' },
@@ -3539,7 +3559,7 @@ function brView() {
       nb('📜', panel('hist'), t('b_hist'), B2.panel === 'hist' ? 'on' : ''),
       nb('🧭', panel('apps'), t('b_apps'), B2.panel === 'apps' ? 'on' : ''),
       nb('⬇', panel('dl'), t('b_dl'), B2.panel === 'dl' ? 'on' : ''),
-      nb('⋯', brMenu)
+      nb('⋯', brMenu, L('Browser menu','منوی مرورگر','قائمة المتصفح'))
     )
   );
   const find = BR.find ? h('div', { class: 'brbar find' }, h('input', { id: 'brfind', placeholder: t('b_find'), style: 'flex:1', onkeydown: e => {

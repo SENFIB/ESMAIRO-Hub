@@ -2475,6 +2475,7 @@ class HubWebActivity : AppCompatActivity() {
     inlineVideoFullscreen: on => { B.inlineVideoFullscreen(Boolean(on)); },
     inlineVideoPosition: (x,y,w,h,scale,visible) => { B.inlineVideoPosition(x,y,w,h,scale,visible); },
     inlineNavigate: (url) => { B.inlineNavigate(String(url || '')); return okP(true); },
+    inlineCommand: (name) => { B.inlineCommand(String(name || '')); },
     inlinePosition: (x,y,w,h,scale,visible) => { B.inlinePosition(x,y,w,h,scale,visible); },
     openBrowser: (url) => { try { B.openBrowser(String(url || '')); return okP({ok:true}); } catch { return okP({ok:false}); } },
     openDownloads: () => { B.openDownloads(''); return okP(true); },
@@ -3915,6 +3916,19 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun inlineNavigate(url: String) { runOnUiThread { showInlineBrowser(url) } }
+
+        @JavascriptInterface
+        fun inlineCommand(name: String) {
+            runOnUiThread {
+                val browser = inlineBrowser ?: return@runOnUiThread
+                when (name) {
+                    "back" -> if (browser.canGoBack()) browser.goBack()
+                    "forward" -> if (browser.canGoForward()) browser.goForward()
+                    "reload" -> browser.reload()
+                }
+                Unit
+            }
+        }
 
         @JavascriptInterface
         fun inlinePosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean) {
