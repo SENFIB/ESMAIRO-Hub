@@ -378,7 +378,7 @@ test('phone exposes the recording settings entry on supported Android bridge', a
   x.w.api.openCallRecordingSettings=()=>{opened++;};
   try {
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
-    clickText(x.main, '◉ Call recording');
+    clickText(x.main, 'Call recording');
     assert.equal(opened,1);
   } finally { x.close(); }
 });
@@ -612,5 +612,39 @@ test('salawat counter saves count and goal and confirms reset', () => {
     assert.match(x.main.querySelector('.salavat-status').textContent,/33/);
     x.w.confirm=()=>false; clickText(x.main,'صفر کردن'); assert.equal(x.main.querySelector('.salavat-number').textContent,'2');
     x.w.confirm=()=>true; clickText(x.main,'صفر کردن'); render(); assert.equal(x.main.querySelector('.salavat-number').textContent,'0');
+  } finally {x.close();}
+});
+
+
+test('communications menus keep separate appearance preferences and navigation', async () => {
+  const x=setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    const phone=x.main.querySelector('.cm-phone');
+    assert.ok(phone.querySelector('.cm-drawer summary'));
+    const color=phone.querySelector('input[type=color]'); color.value='#123456'; color.dispatchEvent(new x.w.Event('input',{bubbles:true}));
+    phone.querySelector('[data-shape=circle]').click();
+    assert.equal(phone.dataset.iconShape,'circle');
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    const sms=x.main.querySelector('.cm-sms'); assert.ok(sms.querySelector('.cm-drawer'));
+    assert.notEqual(sms.style.getPropertyValue('--cm-accent'),'#123456');
+    assert.equal(sms.querySelector('.cm-hero-mark'),null);
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelector('.cm-phone').style.getPropertyValue('--cm-accent'),'#123456');
+    assert.equal(x.main.querySelector('.cm-phone').dataset.iconShape,'circle');
+  } finally {x.close();}
+});
+
+test('daily Hafez fortune persists for the local day', () => {
+  const x=setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname,'../renderer/tools.js'),'utf8'));
+    x.w.eval(readFileSync(join(__dirname,'../renderer/data/hafez.js'),'utf8'));
+    const render=()=>x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('fortune',{...x.ctx,lang:'fa'}));
+    render(); clickText(x.main,'فال روز'); clickText(x.main,'گشودن فال روز');
+    const verse=x.main.querySelector('.fortune-verse').textContent;
+    render(); clickText(x.main,'فال روز');
+    assert.equal(x.main.querySelector('.fortune-verse').textContent,verse);
+    assert.ok(!x.main.querySelector('.fortune-again'));
   } finally {x.close();}
 });

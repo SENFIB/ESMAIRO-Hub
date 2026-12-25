@@ -53,7 +53,7 @@
       desktop_note: 'Calling/SMS work on Android. Smart Paste & Backups work here too!',
       card_lbl: 'Card', shaba_lbl: 'Shaba', phone_lbl: 'Phone', otp_lbl: 'Code',
       type_in: 'In', type_out: 'Out', type_miss: 'Missed',
-      back_threads: '← Chats', msg_ph: 'Write SMS…', num_ph: 'Recipient number (e.g. 0912…)',
+      back_threads: 'Chats', msg_ph: 'Write SMS…', num_ph: 'Recipient number (e.g. 0912…)',
       sms_sent: 'SMS sent ✓', sms_fail: 'SMS failed — check permission/SIM', copied: 'Copied ✓', send: 'Send',
       set_def_sms: 'Set Default SMS', is_def_sms: 'Default SMS ✓',
       del_sms: 'Delete', del_thread: 'Delete chat', del_confirm: 'Delete selected SMS permanently?',
@@ -81,7 +81,7 @@
       desktop_note: 'تماس و پیامک روی نسخه اندروید فعال است. تشخیص سریع همینجا هم کار می‌کند!',
       card_lbl: 'کارت', shaba_lbl: 'شبا', phone_lbl: 'شماره', otp_lbl: 'کد',
       type_in: 'ورودی', type_out: 'خروجی', type_miss: 'ازدست‌رفته',
-      back_threads: '← گفتگوها', msg_ph: 'پیام خود را بنویسید…', num_ph: 'شماره گیرنده (مثلاً 0912…)',
+      back_threads: 'گفتگوها', msg_ph: 'پیام خود را بنویسید…', num_ph: 'شماره گیرنده (مثلاً 0912…)',
       sms_sent: 'پیامک ارسال شد ✓', sms_fail: 'ارسال نشد — دسترسی/سیم‌کارت را بررسی کنید', copied: 'کپی شد ✓', send: 'ارسال',
       set_def_sms: 'تنظیم پیامک پیش‌فرض', is_def_sms: 'پیامک پیش‌فرض فعال ✓',
       del_sms: 'حذف', del_thread: 'حذف گفتگو', del_confirm: 'پیامک‌های انتخاب‌شده به‌طور دائم حذف شوند؟',
@@ -109,7 +109,7 @@
       desktop_note: 'الاتصال والرسائل على أندرويد. الاستخراج متاح هنا أيضاً!',
       card_lbl: 'بطاقة', shaba_lbl: 'شبا', phone_lbl: 'هاتف', otp_lbl: 'رمز',
       type_in: 'واردة', type_out: 'صادرة', type_miss: 'فائتة',
-      back_threads: '← المحادثات', msg_ph: 'اكتب رسالتك…', num_ph: 'رقم المستلم…',
+      back_threads: 'المحادثات', msg_ph: 'اكتب رسالتك…', num_ph: 'رقم المستلم…',
       sms_sent: 'تم الإرسال ✓', sms_fail: 'فشل الإرسال', copied: 'تم النسخ ✓', send: 'إرسال',
       set_def_sms: 'تعيين كافتراضي للرسائل', is_def_sms: 'الرسائل الافتراضية ✓',
       del_sms: 'حذف', del_thread: 'حذف المحادثة', del_confirm: 'حذف الرسائل المحددة نهائياً؟',
@@ -331,6 +331,28 @@
       canShow ? h('img',{src:'https://appassets.androidplatform.net/__esmairo_contact_photo?id='+id, alt:'', loading:'lazy', onerror:e=>{ e.currentTarget.remove(); }}) : null);
   }
 
+  // Appearance settings belong to each communications workspace, not the app theme.
+  function commsMenu(h, root, kind, lang, actions) {
+    const L = (en,fa,ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+    const key = 'escomms_appearance_' + kind + '_v1';
+    const defaults = {accent:kind === 'phone' ? '#a8c7fa' : '#b7a5f3', shape:'rounded', surface:'auto'};
+    const raw = getLs(key, {});
+    const settings = {accent:/^#[0-9a-f]{6}$/i.test(raw.accent || '') ? raw.accent : defaults.accent, shape:['rounded','circle','square','plain'].includes(raw.shape) ? raw.shape : defaults.shape, surface:['auto','light','dark'].includes(raw.surface) ? raw.surface : defaults.surface};
+    const apply = () => {root.style.setProperty('--cm-accent',settings.accent); root.dataset.iconShape = settings.shape; root.dataset.surface = settings.surface; setLs(key,settings);};
+    apply();
+    const color = h('input',{type:'color',value:settings.accent,'aria-label':L('Accent color','رنگ تأکیدی','اللون الرئيسي'),oninput:e=>{settings.accent=e.target.value;apply();}});
+    const shapes = h('div',{class:'cm-style-options'},[['rounded',L('Rounded','گرد','مستدير')],['circle',L('Circle','دایره','دائرة')],['square',L('Square','مربع','مربع')],['plain',L('Simple','ساده','بسيط')]].map(([value,label])=>h('button',{type:'button',class:'cm-style-choice','data-shape':value,'aria-label':label,onclick:()=>{settings.shape=value;apply();}},h('span',{},'✦'),h('small',{},label))));
+    return h('details',{class:'cm-drawer'},
+      h('summary',{'aria-label':L('Open menu','باز کردن منو','فتح القائمة')},h('span',{'aria-hidden':'true',class:'cm-hamburger'},'☰'),h('span',{},L('Menu','منو','القائمة'))),
+      h('div',{class:'cm-drawer-panel'},h('h3',{},L('Quick access','دسترسی سریع','الوصول السريع')),
+        h('div',{class:'cm-drawer-actions'},actions),
+        h('details',{class:'cm-theme-settings'},h('summary',{},L('Appearance and icons','تم و آیکن‌ها','المظهر والأيقونات')),
+          h('label',{class:'cm-color-setting'},L('Accent color','رنگ تأکیدی','اللون الرئيسي'),color),
+          h('label',{class:'cm-color-setting'},L('Surface','زمینه','الخلفية'),h('select',{'aria-label':L('Surface','زمینه','الخلفية'),onchange:e=>{settings.surface=e.target.value;apply();}},[['auto',L('System','سیستم','النظام')],['light',L('Light','روشن','فاتح')],['dark',L('Dark','تیره','داكن')]].map(([value,label])=>h('option',{value,selected:settings.surface===value},label)))) ,
+          h('p',{},L('Icon style in this section','مدل آیکن‌های این بخش','نمط أيقونات هذا القسم')),shapes,
+          h('button',{type:'button',class:'cm-theme-reset',onclick:()=>{settings.accent=defaults.accent;settings.shape=defaults.shape;settings.surface=defaults.surface;color.value=settings.accent;apply();const surface=root.querySelector('.cm-color-setting select');if(surface)surface.value=settings.surface;}},L('Restore defaults','بازگردانی پیش‌فرض','استعادة الافتراضي')))));
+  }
+
   // ===================== 1) ESMAIRO PHONE =====================
   function renderPhone(ctx) {
     const { h, toast, lang } = ctx;
@@ -385,7 +407,11 @@
             h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; draw(); } }, icon(h,ic), h('span',{},lbl))
           )
         ),
-        isAndroid() && window.api && typeof window.api.openCallRecordingSettings === 'function' ? h('details', {class:'cm-more'}, h('summary',{}, lang === 'fa' ? 'گزینه‌های بیشتر' : lang === 'ar' ? 'خيارات إضافية' : 'More options'), h('div',{class:'cm-more-content'},h('button', {class:'cm-record-settings', type:'button', onclick:()=>window.api.openCallRecordingSettings()}, lang === 'fa' ? '◉ ضبط مکالمه' : lang === 'ar' ? '◉ تسجيل المكالمات' : '◉ Call recording'))) : null
+        commsMenu(h,root,'phone',lang,[
+          ...[['calls',tr(lang,'tab_calls')],['dial',tr(lang,'tab_dial')],['contacts',tr(lang,'tab_contacts')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;draw();}},label)),
+          isAndroid() && window.api && typeof window.api.openCallRecordingSettings === 'function' ? h('button',{class:'cm-record-settings',type:'button',onclick:()=>window.api.openCallRecordingSettings()},lang === 'fa' ? 'ضبط مکالمه' : lang === 'ar' ? 'تسجيل المكالمات' : 'Call recording') : null,
+          isAndroid() && window.api && window.api.openAppInfo ? h('button',{type:'button',onclick:()=>window.api.openAppInfo()},tr(lang,'app_info')) : null
+        ])
       );
 
       const deskNote = !isAndroid() ? h('div', { class: 'cm-perm' }, h('small', {}, 'ℹ️ ' + tr(lang, 'desktop_note'))) : null;
@@ -771,7 +797,6 @@
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
-          h('span',{class:'cm-hero-mark','aria-hidden':'true'},icon(h,'message')),
           h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'sms_title')),h('p', {}, tr(lang, 'sms_sub'))),
           h('div',{class:'cm-hero-actions'}, isAndroid() && !perms.isDefaultSms && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, tr(lang, 'set_def_sms')) : null)
         ),
@@ -780,10 +805,12 @@
             h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; activeThread = null; composingNew = false; selMsgIds.clear(); draw(); } }, icon(h,ic), h('span',{},lbl))
           )
         ),
-        h('details',{class:'cm-more'},h('summary',{},spamL('More options','گزینه‌های بیشتر','خيارات إضافية')),
-          h('div',{class:'cm-more-content'},
-            isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-spam-shortcut',onclick:()=>spamManager()},'◷ '+spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
-            h('button', { 'aria-pressed':String(detectOn), onclick: () => { detectOn = !detectOn; setLs(LS_DETECT, detectOn); draw(); } }, detectOn ? ('✨ ' + tr(lang, 'detect_on')) : tr(lang, 'detect_off'))))
+        commsMenu(h,root,'sms',lang,[
+          ...[['inbox',tr(lang,'tab_inbox')],['extract',tr(lang,'tab_extract')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;activeThread=null;composingNew=false;selMsgIds.clear();draw();}},label)),
+          isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-spam-shortcut',onclick:()=>spamManager()},spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
+          h('button', { 'aria-pressed':String(detectOn), onclick: () => { detectOn = !detectOn; setLs(LS_DETECT, detectOn); draw(); } }, detectOn ? tr(lang, 'detect_on') : tr(lang, 'detect_off')),
+          isAndroid() && window.api && window.api.openAppInfo ? h('button',{type:'button',onclick:()=>window.api.openAppInfo()},tr(lang,'app_info')) : null
+        ])
       );
 
       const deskNote = !isAndroid() ? h('div', { class: 'cm-perm' }, h('small', {}, 'ℹ️ ' + tr(lang, 'desktop_note'))) : null;

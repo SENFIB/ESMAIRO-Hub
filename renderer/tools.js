@@ -874,6 +874,7 @@
 
     if (k === 'fortune') {
       const modes = [
+        ['daily', L('Daily fortune', 'فال روز', 'فأل اليوم')],
         ['hafez', L('Hafez', 'حافظ', 'حافظ')],
         ['tarot', L('Tarot', 'تاروت', 'تاروت')],
         ['coffee', L('Coffee', 'قهوه', 'القهوة')],
@@ -937,17 +938,20 @@
         [L('Set a boundary','تعیین مرز','وضع حدود'), L('Be clear about your limits and communicate them respectfully.','محدودیت‌هایت را بشناس و محترمانه بیان کن.','اعرف حدودك وعبّر عنها باحترام.')]
       );
       let mode = 'hafez', result = null;
+      const localDay = () => {const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+      const dailyResult = () => {const d=storeGet('fortune_daily_v1',null);return d && d.day===localDay() && d.verse ? {label:L('Daily Hafez','فال روز حافظ','فأل حافظ اليوم'),verse:d.verse} : null;};
       const root = h('section', {class:'fortune-room'});
       const pick = a => fortunePick(mode, a);
       loadBundledData('hafez','ESMAIRO_HAFEZ').catch(() => {});
       const paint = () => {
-        const intro = mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
+        const intro = mode === 'daily' ? L('Set an intention. Your daily Hafez reading stays available until tomorrow.','نیت کن؛ فال روز حافظ تا فردا برایت محفوظ می‌ماند.','انوِ؛ يبقى فأل حافظ اليومي حتى الغد.') : mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
         const choose = i => {
-          if (mode === 'hafez' && !Array.isArray(window.ESMAIRO_HAFEZ)) {
-            loadBundledData('hafez','ESMAIRO_HAFEZ').then(()=>{if (root.isConnected && mode === 'hafez') choose(i);}).catch(()=>toast(L('Could not load the Hafez collection.','بارگذاری مجموعه حافظ انجام نشد.','تعذر تحميل ديوان حافظ.')));
+          if ((mode === 'hafez' || mode === 'daily') && !Array.isArray(window.ESMAIRO_HAFEZ)) {
+            loadBundledData('hafez','ESMAIRO_HAFEZ').then(()=>{if (root.isConnected && (mode === 'hafez' || mode === 'daily')) choose(i);}).catch(()=>toast(L('Could not load the Hafez collection.','بارگذاری مجموعه حافظ انجام نشد.','تعذر تحميل ديوان حافظ.')));
             return;
           }
-          if (mode === 'hafez') result = {icon:'✧', label:L('Hafez','حافظ','حافظ'), verse:pick(window.ESMAIRO_HAFEZ)};
+          if (mode === 'daily') { result=dailyResult(); if(!result){const verse=fortunePick('daily',window.ESMAIRO_HAFEZ);storeSet('fortune_daily_v1',{day:localDay(),verse});result={label:L('Daily Hafez','فال روز حافظ','فأل حافظ اليوم'),verse};} }
+          else if (mode === 'hafez') result = {icon:'✧', label:L('Hafez','حافظ','حافظ'), verse:pick(window.ESMAIRO_HAFEZ)};
           else if (mode === 'tarot') result = {icon:'✦', card:pick(tarot), choice:i};
           else if (mode === 'coffee') result = {icon:'☕', cup:pick(coffee), choice:i};
           else result = {icon:'✧', intention:pick(intentions)};
@@ -962,12 +966,12 @@
         else if (result && result.card) { const c=result.card; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[3]),h('h3',{},c[li]),h('p',{},c[4+li])); }
         else if (result && result.cup) { const c=result.cup; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[0]),h('h3',{},c[1+li]),h('p',{},c[4+li])); }
         else if (result && result.intention) reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},'✧'),h('h3',{},result.intention[0]),h('p',{},result.intention[1]));
-        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':L('Choose card ','انتخاب کارت ','اختر البطاقة ')+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
+        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':L('Choose card ','انتخاب کارت ','اختر البطاقة ')+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'daily' ? L('Open daily fortune','گشودن فال روز','افتح فأل اليوم') : mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
         root.replaceChildren(...[
           h('div',{class:'fortune-heading'},h('small',{},L('A MOMENT FOR YOURSELF','لحظه‌ای برای خودت','لحظة لنفسك')),h('h2',{},L('Fortune & reflection','فال و نیت','الفأل والتأمل')),h('p',{},intro)),
-          h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=null;paint();}},label))),
+          h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=key==='daily'?dailyResult():null;paint();}},label))),
           reveal || choices,
-          reveal ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
+          reveal && mode !== 'daily' ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
           h('p',{class:'fortune-disclaimer'},L('Symbolic entertainment, not a prediction or a substitute for professional or religious advice.','برداشت‌ها نمادین و برای سرگرمی‌اند؛ پیشگویی یا جایگزین مشورت تخصصی و دینی نیستند.','للتسلية والتأمل فقط؛ ليست تنبؤاً أو بديلاً عن المشورة المتخصصة أو الدينية.'))
         ].filter(Boolean));
       };

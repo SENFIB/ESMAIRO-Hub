@@ -4374,7 +4374,7 @@ function render() {
   const standaloneComms = standaloneTool && ['esphone','essms'].includes(tab);
   root.classList.toggle('comms-standalone', standaloneComms);
   const backBar = inSubTool && !standaloneTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
+    h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { class:'back-arrow back-chevron', 'aria-hidden':'true' }), t('tools_back')),
     h('b', {}, t(tab)),
     IS_ANDROID && api.pinToolShortcut ? h('button', {class:'tool-add-shortcut', type:'button', onclick:()=>pinToolShortcut(tab)}, h('span',{'aria-hidden':'true'},'＋'), D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut') : null,
     toolFullscreenButton()
