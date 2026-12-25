@@ -39,6 +39,18 @@ object CallRecordingPolicy {
     fun removeNumber(c: Context, number: String) {
         prefs(c).edit().putString("selected", JSONArray(selected(c).filter { it != number }).toString()).apply()
     }
+    fun excluded(c: Context): List<String> = try {
+        val a = JSONArray(prefs(c).getString("excluded", "[]")); (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) }
+    } catch (_: Exception) { emptyList() }
+    fun addExcluded(c: Context, number: String) {
+        val n = number.trim().take(128); if (PhoneNumberUtils.normalizeNumber(n).isBlank()) return
+        val list = excluded(c).toMutableList()
+        if (list.none { sameNumber(it, n) }) list.add(n)
+        prefs(c).edit().putString("excluded", JSONArray(list).toString()).apply()
+    }
+    fun removeExcluded(c: Context, number: String) {
+        prefs(c).edit().putString("excluded", JSONArray(excluded(c).filter { it != number }).toString()).apply()
+    }
     private fun isUnknown(c: Context, number: String): Boolean? {
         if (number.isBlank()) return true
         if (c.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
@@ -49,6 +61,7 @@ object CallRecordingPolicy {
     }
     fun shouldAutoRecord(c: Context, number: String): Boolean {
         val mode = mode(c)
+        if (number.isNotBlank() && excluded(c).any { sameNumber(it, number) }) return false
         val selected = mode in setOf(SELECTED, UNKNOWN_SELECTED) && number.isNotBlank() && selected(c).any { sameNumber(it, number) }
         return when (mode) {
             ALL -> true

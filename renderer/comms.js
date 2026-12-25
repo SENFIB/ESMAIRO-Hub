@@ -1,5 +1,14 @@
 /* ESMAIRO Phone (esphone) & Smart SMS (essms) v2.12 — In-App Calling, Direct SMS & Smart Detection */
 (function () {
+  // Fixed inline vector icons; paths are static, never derived from message content.
+  const iconPaths = {
+    phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7l.3 2a2 2 0 0 1-.6 1.7l-1.2 1.2a16 16 0 0 0 5.8 5.8l1.2-1.2a2 2 0 0 1 1.7-.6l2 .3a2 2 0 0 1 1.7 2z"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+    message: '<path d="M4 5h16v12H8l-4 3V5z"/><path d="M8 9h8M8 13h5"/>'
+  };
+  const icon = (h, name) => h('span', {class:'cm-icon', 'aria-hidden':'true', html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + iconPaths[name] + '</svg>'});
   const FA_DIG = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIG = '٠١٢٣٤٥٦٧٨٩';
   const toEnDigits = s => String(s || '')
@@ -356,7 +365,7 @@
           matchesBox.replaceChildren(...hits.map(c => h('div', { class: 'cm-card', onclick: () => { dialNum = c.number; disp.value = dialNum; hitLbl.textContent = c.name; } },
             h('div', { class: 'cm-av', style: `background:${avColor(c.name)}` }, (c.name || '?')[0].toUpperCase()),
             h('div', { class: 'cm-info' }, h('b', {}, c.name), h('small', { dir: 'ltr' }, c.number)),
-            h('button', { class: 'cm-round-sm call', onclick: e => { e.stopPropagation(); callWithSim(c.number); } }, '📞')
+            h('button', { class: 'cm-round-sm call', onclick: e => { e.stopPropagation(); callWithSim(c.number); } }, icon(h, 'phone'))
           )));
         };
         const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
@@ -376,8 +385,8 @@
             h('div', { class: 'cm-dial-foot', dir: 'ltr' },
               h('button', { class: 'cm-util-orb', title: tr(lang, 'add_contact'), onclick: () => { if (dialNum.trim() && window.api.addContactNative) window.api.addContactNative('', dialNum.trim()); } }, '＋'),
               ...(sims.length > 1 && defCallSim === -1
-                ? sims.map((s, si) => h('button', { class: 'cm-call-orb' + (si > 0 ? ' sim2' : ''), title: s.label, onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim(), s.subId); } }, '📞 ' + s.slotNum))
-                : [h('button', { class: 'cm-call-orb', title: tr(lang, 'call'), onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim()); } }, '📞')]),
+                ? sims.map((s, si) => h('button', { class: 'cm-call-orb' + (si > 0 ? ' sim2' : ''), title: s.label, onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim(), s.subId); } }, icon(h,'phone'), ' ' + s.slotNum))
+                : [h('button', { class: 'cm-call-orb', title: tr(lang, 'call'), onclick: () => { if (dialNum.trim()) callWithSim(dialNum.trim()); } }, icon(h, 'phone'))]),
               h('button', { class: 'cm-util-orb', title: '⌫', onclick: () => { dialNum = dialNum.slice(0, -1); disp.value = dialNum; drawMatches(); }, oncontextmenu: e => { e.preventDefault(); dialNum = ''; disp.value = ''; drawMatches(); } }, '⌫')
             )
           ),
@@ -403,8 +412,8 @@
               h('div', { class: 'cm-av', style: `background:${avColor(c.name)}` }, (c.name || '?')[0].toUpperCase()),
               h('div', { class: 'cm-info' }, h('b', {}, c.name), h('small', { dir: 'ltr' }, c.number)),
               h('div', { class: 'cm-acts' },
-                h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, '📞'),
-                h('button', { class: 'cm-round-sm', onclick: () => copyVal(toEnDigits(c.number).replace(/[^\d+]/g, ''), toast, lang) }, '📋')
+                h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, icon(h, 'phone')),
+                h('button', { class: 'cm-round-sm', onclick: () => copyVal(toEnDigits(c.number).replace(/[^\d+]/g, ''), toast, lang) }, icon(h, 'copy'))
               )
             );
           }), filtered.length > phoneLimit ? h('button', { onclick: () => { phoneLimit += 100; draw(true); } }, tr(lang, 'more') + ` (${phoneLimit}/${filtered.length})`) : null)
@@ -452,7 +461,7 @@
               h('div', { class: 'cm-info' }, h('b', {}, c.name || c.number), h('small', {}, `${tyBadge(c.type)} · ${fmtDateTime(c.date)} · ${fmtDur(c.duration)}` + (st ? ` · ${st}` : ''))),
               h('div', { class: 'cm-acts' },
                 st ? h('small', { class: 'cm-sim-tag' + (sims.findIndex(x => Number(x.subId) === Number(c.sim)) > 0 ? ' s2' : ''), style: 'flex:none;align-self:center' }, st) : null,
-                h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, '📞'),
+                h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, icon(h, 'phone')),
                 h('button', { class:'cm-round-sm', title:L('Delete','حذف','حذف'), onclick:()=>removeCalls([c.id]) }, '✕')
               )
             );
@@ -691,7 +700,7 @@
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
         h('div', { class: 'cm-hero-t' },
-          h('span',{class:'cm-hero-mark','aria-hidden':'true'},'✉'),
+          h('span',{class:'cm-hero-mark','aria-hidden':'true'},icon(h,'message')),
           h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'sms_title')),h('p', {}, tr(lang, 'sms_sub'))),
           h('div',{class:'cm-hero-actions'}, shortcutButton(h,toast,lang,'essms'), isAndroid() && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, perms.isDefaultSms ? tr(lang, 'is_def_sms') : tr(lang, 'set_def_sms')) : null)
         ),
@@ -790,8 +799,8 @@
             h('button', { onclick: () => { activeThread = null; selMsgIds.clear(); draw(); } }, tr(lang, 'back_threads')),
             h('b', { style: 'flex:1' }, nameFor(peerAddr)),
             isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager(peerAddr, [...selMsgIds].map(String).filter(id=>/^\d+$/.test(id)))}, '◷ '+spamL('Spam & auto-delete','اسپم و حذف زمان‌دار','المزعج والحذف المجدول')) : null,
-            window.api.placeCall ? h('button', { class: 'cm-round-sm call', onclick: () => { const cs = getLs(LS_CALL_SIM, -1); window.api.placeCall(peerAddr, cs >= 0 ? cs : -1); } }, '📞') : null,
-            h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: () => deleteThread(activeThread, peerAddr) }, '🗑'),
+            window.api.placeCall ? h('button', { class: 'cm-round-sm call', onclick: () => { const cs = getLs(LS_CALL_SIM, -1); window.api.placeCall(peerAddr, cs >= 0 ? cs : -1); } }, icon(h, 'phone')) : null,
+            h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: () => deleteThread(activeThread, peerAddr) }, icon(h, 'trash')),
             h('button', { onclick: () => { msgs.forEach(m => selMsgIds.add(m.id)); draw(); } }, tr(lang, 'sel_all')),
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
             selMsgIds.size ? h('button', { class: 'cm-del-btn', onclick: () => deleteMsgs([...selMsgIds]) }, `🗑 (${selMsgIds.size})`) : null
@@ -804,8 +813,8 @@
                 h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selMsgIds.add(m.id); else selMsgIds.delete(m.id); draw(); } }),
                 h('span', { style: 'flex:1' }, `${m.type === 2 ? tr(lang, 'type_out') : tr(lang, 'type_in')} · ${fmtDateTime(m.date)}` + (() => { const st = smsIdentityUnknown(m) ? '' : makeSimLabel(sims, simOf(m), m && m.slot != null ? Number(m.slot) : -1); return ` · ${st || tr(lang, 'sim_unknown')}`; })()),
                 h('button', { title: tr(lang, 'bk_sel'), onclick: () => backupMsgs([m], 'single') }, '💾'),
-                h('button', { title: 'Copy', onclick: () => copyVal(m.body, toast, lang) }, '📋'),
-                h('button', { class: 'cm-del-btn', title: tr(lang, 'del_sms'), onclick: () => deleteMsgs([m.id]) }, '🗑')
+                h('button', { title: 'Copy', onclick: () => copyVal(m.body, toast, lang) }, icon(h, 'copy')),
+                h('button', { class: 'cm-del-btn', title: tr(lang, 'del_sms'), onclick: () => deleteMsgs([m.id]) }, icon(h, 'trash'))
               ),
               h('div', { class: 'cm-msg-body', dir: 'auto' }, m.body),
               chips
@@ -814,7 +823,7 @@
           h('div', { class: 'cm-composer' },
             sims.length > 1 ? h('button', { class: 'cm-sim-pill on' + (sims.findIndex(x => x.subId === defSmsSim) > 0 ? ' s2' : ''), onclick: () => { const idx = sims.findIndex(x => x.subId === defSmsSim); const nx = sims[(idx + 1) % sims.length]; defSmsSim = nx.subId; setLs(LS_SMS_SIM, defSmsSim); draw(); } }, 'S' + ((sims.find(x => x.subId === defSmsSim) || sims[0]).slotNum)) : null,
             msgIn,
-            h('button', { class: 'cm-send-btn', onclick: doSend }, '➤')
+            h('button', { class: 'cm-send-btn', onclick: doSend }, icon(h, 'send'))
           )
         );
       } else {
@@ -855,7 +864,7 @@
                 }) : []),
                 smsIdentityUnknown(g.latest) ? h('small', { class:'cm-sim-tag' }, tr(lang, 'sim_unknown')) : null,
                 h('small', { style: 'color:var(--mu);font-size:11px;flex:none' }, fmtDateTime(g.latest.date)),
-                h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: e => { e.stopPropagation(); deleteThread(g.key, g.address); } }, '🗑')
+                h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: e => { e.stopPropagation(); deleteThread(g.key, g.address); } }, icon(h, 'trash'))
               ),
               chips
             );

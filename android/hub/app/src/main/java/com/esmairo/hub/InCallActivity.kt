@@ -5,6 +5,11 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.ContactsContract
+import android.view.MotionEvent
+import android.widget.ImageView
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -28,6 +33,12 @@ import androidx.lifecycle.Lifecycle
  */
 class InCallActivity : AppCompatActivity() {
 
+    private lateinit var avatar: ImageView
+    private lateinit var holdBtn: TextView
+    private lateinit var keypadBtn: TextView
+    private var lookupKey = ""
+    private var contactName: String? = null
+    private var contactPhoto: android.graphics.Bitmap? = null
     private lateinit var nameTv: TextView
     private lateinit var stateTv: TextView
     private lateinit var answerBtn: TextView
@@ -74,15 +85,13 @@ class InCallActivity : AppCompatActivity() {
             setPadding(dp(20), dp(40), dp(20), dp(28))
         }
 
-        val avatar = TextView(this).apply {
-            text = "☎"
-            textSize = 44f
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#2563eb"))
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(88), dp(88)).apply { bottomMargin = dp(20) }
+        avatar = ImageView(this).apply {
+            setImageResource(android.R.drawable.sym_def_app_icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#233a58")) }
+            clipToOutline = true
+            contentDescription = getString(R.string.call_contact_photo)
+            layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply { bottomMargin = dp(20) }
         }
 
         nameTv = TextView(this).apply {
@@ -166,6 +175,14 @@ class InCallActivity : AppCompatActivity() {
         utilRow.addView(muteBtn)
         utilRow.addView(spkBtn)
         utilRow.addView(recordBtn)
+        val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(18)) }
+        holdBtn = roundBtn(getString(R.string.call_hold_action), "#1e293b", 64) {
+            val call = EsmairoInCallService.currentCall ?: return@roundBtn
+            try { if (call.state == Call.STATE_HOLDING) call.unhold() else if (call.details.can(Call.Details.CAPABILITY_HOLD)) call.hold() } catch (_: Exception) { }
+        }
+        keypadBtn = roundBtn(getString(R.string.call_keypad), "#1e293b", 64) { showKeypad() }
+        secondRow.addView(holdBtn); secondRow.addView(keypadBtn)
+
         recordingStatus = TextView(this).apply {
             setTextColor(Color.parseColor("#fbbf24")); textSize = 12f; gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(12))
@@ -195,6 +212,7 @@ class InCallActivity : AppCompatActivity() {
         root.addView(recordingStatus)
         root.addView(spacer)
         root.addView(utilRow)
+        root.addView(secondRow)
         root.addView(actRow)
         setContentView(root)
 
@@ -248,6 +266,48 @@ class InCallActivity : AppCompatActivity() {
         }
     }
 
+    private fun showKeypad() {
+        val grid = android.widget.GridLayout(this).apply { columnCount = 3; setPadding(dp(20), dp(12), dp(20), dp(12)) }
+        val digits = TextView(this).apply { textSize = 22f; gravity = Gravity.CENTER }
+        for (digit in "123456789*0#") {
+            val button = android.widget.Button(this).apply {
+                text = digit.toString(); textSize = 20f; isAllCaps = false
+                setOnTouchListener { _, event ->
+                    val call = EsmairoInCallService.currentCall
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> { if (call?.state == Call.STATE_ACTIVE) { try { call.playDtmfTone(digit); digits.append(digit.toString()) } catch (_: Exception) { } }; true }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { try { call?.stopDtmfTone() } catch (_: Exception) { }; true }
+                        else -> true
+                    }
+                }
+            }
+            grid.addView(button, android.widget.GridLayout.LayoutParams().apply { width = 0; columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f) })
+        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(digits); addView(grid) }
+        AlertDialog.Builder(this).setTitle(R.string.call_keypad).setView(content).setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { try { EsmairoInCallService.currentCall?.stopDtmfTone() } catch (_: Exception) { } }.show()
+    }
+
+    private fun lookupContact(number: String) {
+        if (lookupKey == number) return
+        lookupKey = number; contactName = null; contactPhoto = null
+        if (number.isBlank() || checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        policyExecutor.execute {
+            var name: String? = null; var bitmap: android.graphics.Bitmap? = null
+            try {
+                val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+                contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME, ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        name = c.getString(0)
+                        val photo = c.getString(1)
+                        if (!photo.isNullOrBlank()) contentResolver.openInputStream(Uri.parse(photo))?.use { bitmap = BitmapFactory.decodeStream(it) }
+                    }
+                }
+            } catch (_: Exception) { }
+            runOnUiThread { if (!isFinishing && lookupKey == number) { contactName = name; contactPhoto = bitmap; updateUi() } }
+        }
+    }
+
     private fun updateUi() {
         val c = EsmairoInCallService.currentCall
         if (c == null) {
@@ -255,9 +315,18 @@ class InCallActivity : AppCompatActivity() {
             return
         }
         val num = c.details?.handle?.schemeSpecificPart ?: getString(R.string.call_unknown)
-        val disp = c.details?.callerDisplayName?.takeIf { it.isNotBlank() } ?: num
+        val allowed = c.details?.handlePresentation == android.telecom.TelecomManager.PRESENTATION_ALLOWED
+        val visibleNumber = if (allowed) num else ""
+        lookupContact(visibleNumber)
+        val disp = contactName?.takeIf { it.isNotBlank() } ?: c.details?.callerDisplayName?.takeIf { it.isNotBlank() } ?: if (allowed) num else getString(R.string.call_unknown)
         nameTv.text = disp
+        if (contactPhoto != null) avatar.setImageBitmap(contactPhoto) else avatar.setImageResource(android.R.drawable.sym_def_app_icon)
         val st = c.state
+        holdBtn.isEnabled = st == Call.STATE_HOLDING || (st == Call.STATE_ACTIVE && c.details.can(Call.Details.CAPABILITY_HOLD))
+        holdBtn.alpha = if (holdBtn.isEnabled) 1f else .4f
+        holdBtn.text = getString(if (st == Call.STATE_HOLDING) R.string.call_resume_action else R.string.call_hold_action)
+        keypadBtn.isEnabled = st == Call.STATE_ACTIVE
+        keypadBtn.alpha = if (keypadBtn.isEnabled) 1f else .4f
         if (st == Call.STATE_ACTIVE) maybeAutoRecord(c)
         val recordingState = CallRecordingService.state
         recordBtn.text = getString(if (recordingState == "recording") R.string.rec_recording else if (recordingState == "starting") R.string.rec_starting else R.string.rec_record)

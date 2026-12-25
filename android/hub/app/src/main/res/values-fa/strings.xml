@@ -58,4 +58,13 @@
     <string name="sms_notify_sent">پاسخ ارسال شد.</string>
     <string name="sms_notify_saved_failed">پاسخ ارسال شد، اما ذخیره آن در تاریخچه ناموفق بود.</string>
     <string name="sms_notify_default">ابتدا اسمایرو هاب را برنامه پیش‌فرض پیامک قرار دهید.</string>
+    <string name="call_contact_photo">عکس مخاطب</string>
+    <string name="call_hold_action">نگه‌داشتن</string>
+    <string name="call_resume_action">ادامه</string>
+    <string name="call_keypad">شماره‌گیر</string>
+    <string name="rec_add_number">افزودن دستی شماره</string>
+    <string name="rec_excluded_title">این شماره‌ها هرگز خودکار ضبط نشوند</string>
+    <string name="rec_excluded_desc">استثناها در همه حالت‌های خودکار اولویت دارند؛ ضبط دستی همچنان ممکن است.</string>
+    <string name="rec_add_excluded">انتخاب مخاطب مستثنی</string>
+    <string name="rec_no_excluded">شماره مستثنی وجود ندارد.</string>
 </resources>

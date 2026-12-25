@@ -58,4 +58,13 @@
     <string name="sms_notify_sent">تم إرسال الرد.</string>
     <string name="sms_notify_saved_failed">تم إرسال الرد لكن تعذر حفظه في السجل.</string>
     <string name="sms_notify_default">عيّن ESMAIRO Hub تطبيق الرسائل الافتراضي أولاً.</string>
+    <string name="call_contact_photo">صورة جهة الاتصال</string>
+    <string name="call_hold_action">انتظار</string>
+    <string name="call_resume_action">استئناف</string>
+    <string name="call_keypad">لوحة الأرقام</string>
+    <string name="rec_add_number">إضافة رقم يدوياً</string>
+    <string name="rec_excluded_title">عدم تسجيل هذه الأرقام تلقائياً</string>
+    <string name="rec_excluded_desc">تتجاوز الاستثناءات كل أوضاع التسجيل التلقائي، ويبقى التسجيل اليدوي متاحاً.</string>
+    <string name="rec_add_excluded">اختيار جهة اتصال مستثناة</string>
+    <string name="rec_no_excluded">لا توجد أرقام مستثناة.</string>
 </resources>

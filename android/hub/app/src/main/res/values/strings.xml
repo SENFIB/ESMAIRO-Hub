@@ -62,4 +62,13 @@
     <string name="sms_notify_sent">Reply sent.</string>
     <string name="sms_notify_saved_failed">Reply sent, but could not save it to the message history.</string>
     <string name="sms_notify_default">Set ESMAIRO Hub as the default SMS app first.</string>
+    <string name="call_contact_photo">Contact photo</string>
+    <string name="call_hold_action">Hold</string>
+    <string name="call_resume_action">Resume</string>
+    <string name="call_keypad">Keypad</string>
+    <string name="rec_add_number">Add number manually</string>
+    <string name="rec_excluded_title">Never record these numbers</string>
+    <string name="rec_excluded_desc">Exclusions override automatic recording in every mode. A manual recording can still be started.</string>
+    <string name="rec_add_excluded">Choose a contact to exclude</string>
+    <string name="rec_no_excluded">No excluded numbers.</string>
 </resources>

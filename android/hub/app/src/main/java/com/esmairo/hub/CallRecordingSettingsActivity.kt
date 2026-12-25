@@ -25,6 +25,7 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
     private val modes = arrayOf(CallRecordingPolicy.OFF, CallRecordingPolicy.MANUAL, CallRecordingPolicy.ALL, CallRecordingPolicy.UNKNOWN, CallRecordingPolicy.SELECTED, CallRecordingPolicy.UNKNOWN_SELECTED)
     private val labels = intArrayOf(R.string.rec_mode_off, R.string.rec_mode_manual, R.string.rec_mode_all, R.string.rec_mode_unknown, R.string.rec_mode_selected, R.string.rec_mode_unknown_selected)
     private var pendingMode: String? = null
+    private var pickingExcluded = false
     private var player: MediaPlayer? = null
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val mode = pendingMode; pendingMode = null
@@ -36,7 +37,10 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
         if (result.resultCode == RESULT_OK && uri != null) {
             try {
                 contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) CallRecordingPolicy.addNumber(this, cursor.getString(0) ?: "")
+                    if (cursor.moveToFirst()) {
+                        val number = cursor.getString(0) ?: ""
+                        if (pickingExcluded) CallRecordingPolicy.addExcluded(this, number) else CallRecordingPolicy.addNumber(this, number)
+                    }
                 }
             } catch (_: Exception) { Toast.makeText(this, R.string.rec_contact_failed, Toast.LENGTH_SHORT).show() }
             draw()
@@ -81,6 +85,14 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.rec_playing, Toast.LENGTH_SHORT).show()
         } catch (_: Exception) { stopPlayback(); Toast.makeText(this, R.string.rec_failed, Toast.LENGTH_LONG).show() }
     }
+    private fun addNumberDialog(exclude: Boolean) {
+        val input = android.widget.EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_PHONE; hint = getString(R.string.rec_add_number) }
+        AlertDialog.Builder(this).setTitle(if (exclude) R.string.rec_excluded_title else R.string.rec_contacts_title).setView(input)
+            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok) { _, _ ->
+                if (exclude) CallRecordingPolicy.addExcluded(this, input.text.toString()) else CallRecordingPolicy.addNumber(this, input.text.toString())
+                draw()
+            }.show()
+    }
     private fun draw() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(28))
@@ -98,6 +110,7 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
         add(text(getString(R.string.rec_auto_limit), 13f, true))
         add(text(getString(R.string.rec_contacts_title), 18f))
         add(button(getString(R.string.rec_add_contact)) {
+            pickingExcluded = false
             try { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
             catch (_: Exception) { Toast.makeText(this, R.string.rec_contact_failed, Toast.LENGTH_SHORT).show() }
         })
@@ -109,6 +122,22 @@ class CallRecordingSettingsActivity : AppCompatActivity() {
         }) }
         add(text(getString(R.string.rec_files_title), 18f))
         add(text(getString(R.string.rec_files_info), 13f, true))
+        add(button(getString(R.string.rec_add_number)) { addNumberDialog(false) })
+        add(text(getString(R.string.rec_excluded_title), 18f))
+        add(text(getString(R.string.rec_excluded_desc), 13f, true))
+        add(button(getString(R.string.rec_add_excluded)) {
+            pickingExcluded = true
+            try { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
+            catch (_: Exception) { Toast.makeText(this, R.string.rec_contact_failed, Toast.LENGTH_SHORT).show() }
+        })
+        add(button(getString(R.string.rec_add_number)) { addNumberDialog(true) })
+        val excluded = CallRecordingPolicy.excluded(this)
+        if (excluded.isEmpty()) add(text(getString(R.string.rec_no_excluded), 13f, true))
+        excluded.forEach { number -> add(button("$number   ×") {
+            AlertDialog.Builder(this).setMessage(getString(R.string.rec_remove_contact, number)).setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.rec_remove) { _, _ -> CallRecordingPolicy.removeExcluded(this, number); draw() }.show()
+        }) }
+
         val files = CallRecordingService.directory(this).listFiles()?.filter { it.isFile && it.extension == "m4a" && it.name != CallRecordingService.activeFilename }?.sortedByDescending { it.lastModified() } ?: emptyList()
         if (files.isEmpty()) add(text(getString(R.string.rec_no_files), 13f, true))
         files.forEach { file ->
