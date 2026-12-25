@@ -296,10 +296,10 @@ test('SMS spam manager schedules only selected messages, manages sender rules an
     x.main.querySelector('.cm-spam-open').click(); await tick();
     const panel = () => x.main.querySelector('.cm-spam-panel');
     assert.ok(panel());
-    const input = panel().querySelector('input[type=number]'); input.value = '1';
+    const input = panel().querySelector('input[inputmode=numeric]'); input.value = '۱';
     clickText(panel(), 'Schedule selected'); await tick(); await tick();
     assert.deepEqual(Array.from(scheduled.ids), ['0']); assert.equal(scheduled.minutes, 1);
-    panel().querySelector('input[type=number]').value = '30';
+    panel().querySelector('input[inputmode=numeric]').value = '۳۰';
     panel().querySelector('.cm-spam-unit').value = '1440';
     clickText(panel(), 'Mark sender as spam'); await tick(); await tick();
     assert.equal(rule.sender, 'Number 0'); assert.equal(rule.minutes, 43200);
