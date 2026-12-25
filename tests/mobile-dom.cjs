@@ -684,3 +684,12 @@ test('MMS handoff asks another app to compose and reports absence', async () => 
     assert.equal(launches,1); assert.match(toast,/No other compatible messaging app/);
   } finally {x.close();}
 });
+
+test('phone menu exposes call notification settings without setting default phone', async () => {
+  const x=setup(); let opened=0;
+  x.w.api.openIncomingCallSettings=()=>{opened++;};
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    clickText(x.main,'Call alerts and full screen'); assert.equal(opened,1);
+  } finally {x.close();}
+});

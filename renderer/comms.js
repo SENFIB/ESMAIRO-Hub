@@ -410,6 +410,7 @@
         commsMenu(h,root,'phone',lang,[
           ...[['calls',tr(lang,'tab_calls')],['dial',tr(lang,'tab_dial')],['contacts',tr(lang,'tab_contacts')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;draw();}},label)),
           isAndroid() && window.api && typeof window.api.openCallRecordingSettings === 'function' ? h('button',{class:'cm-record-settings',type:'button',onclick:()=>window.api.openCallRecordingSettings()},lang === 'fa' ? 'ضبط مکالمه' : lang === 'ar' ? 'تسجيل المكالمات' : 'Call recording') : null,
+          isAndroid() && window.api && typeof window.api.openIncomingCallSettings === 'function' ? h('button',{class:'cm-call-alert-settings',type:'button',onclick:()=>window.api.openIncomingCallSettings()},lang === 'fa' ? 'اعلان و تمام‌صفحه تماس' : lang === 'ar' ? 'تنبيهات المكالمات والشاشة الكاملة' : 'Call alerts and full screen') : null,
           isAndroid() && window.api && window.api.openAppInfo ? h('button',{type:'button',onclick:()=>window.api.openAppInfo()},tr(lang,'app_info')) : null
         ])
       );

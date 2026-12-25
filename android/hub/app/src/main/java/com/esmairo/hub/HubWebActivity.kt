@@ -2570,6 +2570,7 @@ class HubWebActivity : AppCompatActivity() {
     pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
     pinToolShortcut: (tool, label) => okP(parse(B.pinToolShortcut(String(tool || ''), String(label || '')), {ok:false})),
     openCallRecordingSettings: () => { try { B.openCallRecordingSettings(); } catch {} return okP(true); },
+    openIncomingCallSettings: () => { try { B.openIncomingCallSettings(); } catch {} return okP(true); },
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
     setDefaultSms: () => {
@@ -3286,6 +3287,23 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 true
             } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun openIncomingCallSettings() {
+            runOnUiThread {
+                try {
+                    val manager = getSystemService(android.app.NotificationManager::class.java)
+                    val settings = if (Build.VERSION.SDK_INT >= 34 && manager != null && !manager.canUseFullScreenIntent()) {
+                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                    } else {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    }
+                    startActivity(settings)
+                } catch (_: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+                }
+            }
         }
 
         @JavascriptInterface

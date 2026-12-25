@@ -71,6 +71,8 @@ class InCallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
@@ -78,7 +80,7 @@ class InCallActivity : AppCompatActivity() {
         )
         val bg = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#161c24"), Color.parseColor("#202b38"), Color.parseColor("#131922"))
+            intArrayOf(Color.parseColor("#0d2632"), Color.parseColor("#17253a"), Color.parseColor("#0a111c"))
         )
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -88,7 +90,7 @@ class InCallActivity : AppCompatActivity() {
         }
 
         val avatarFrame = android.widget.FrameLayout(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#31475e")) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#31545c")); setStroke(dp(2), Color.parseColor("#6dbeb0")) }
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(dp(104), dp(104)).apply { bottomMargin = dp(20) }
         }
