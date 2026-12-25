@@ -174,11 +174,12 @@ const path = require('node:path');
  if (Math.abs(fullBounds.left)>1 || Math.abs(fullBounds.top)>1 || Math.abs(fullBounds.width-fullBounds.vw)>1 || Math.abs(fullBounds.height-fullBounds.vh)>2) throw Error('tool workspace does not fill screen: '+JSON.stringify(fullBounds));
  await shell.locator('.tool-full-toggle').click();
  await shell.evaluate(()=>window.__esmairoOpenTab('esphone'));
+ await shell.locator('.cm-phone .cm-tab').filter({hasText:'Keypad'}).click();
  await shell.locator('.cm-dial-shell').waitFor();
  for (const width of [320,360,430]) {
    await shell.setViewportSize({width,height:720});
    const phone = await shell.evaluate(() => ({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, keys:document.querySelectorAll('.cm-dial-grid .cm-key').length, hero:!!document.querySelector('.cm-phone .cm-hero-mark')}));
-   if (phone.overflow > 1 || phone.keys !== 12 || !phone.hero) throw Error('dialer layout: '+JSON.stringify(phone));
+   if (phone.overflow > 1 || phone.keys !== 12 || phone.hero) throw Error('dialer layout: '+JSON.stringify(phone));
  }
  await shell.evaluate(()=>window.__esmairoOpenTab('essms'));
  await shell.locator('.cm-wrap').waitFor();
