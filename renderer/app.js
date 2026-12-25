@@ -306,6 +306,8 @@ const UI_ICO = {
   esslide: sIcon('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 13h10"/>', 22),
   esbase: sIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>', 22),
   eslink: sIcon('<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 17h5M8.5 14v3"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M19 17h.01M10 9l5 3"/>', 22),
+  quran: sIcon('<path d="M12 5c-2-2-5-2-9-2v15c4 0 7 0 9 2 2-2 5-2 9-2V3c-4 0-7 0-9 2zM12 5v15"/>', 22),
+  supplications: sIcon('<path d="M12 3l2 4 4 .5-3 3 .8 4L12 12.7 8.2 14.5l.8-4-3-3L10 7zM5 18c2 2 4 3 7 3s5-1 7-3"/>', 22),
   fortune: sIcon('<path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/>', 22),
   esphone: '<img class="comms-art-icon" src="assets/comms-phone.png" alt="" aria-hidden="true">',
   essms: '<img class="comms-art-icon" src="assets/comms-sms.png" alt="" aria-hidden="true">',
@@ -358,6 +360,8 @@ T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
 T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
+T.quran = ['Quran', 'قرآن کریم', 'القرآن الكريم'];
+T.supplications = ['Supplications', 'دعا و مناجات', 'الأدعية والمناجاة'];
 T.fortune = ['Fortune & Reflection', 'فال و نیت', 'التأمل والفأل'];
 T.esphone = ['ESMAIRO Phone', 'تماس ESMAIRO', 'هاتف ESMAIRO'];
 T.essms = ['Smart SMS', 'پیامک هوشمند ESMAIRO', 'رسائل ESMAIRO الذكية'];
@@ -510,7 +514,7 @@ const CORE_TOOLS = [
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
   ['compass', 'compass', 'sys'], ['qibla', 'qibla', 'sys'], ['pray', 'pray', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather', 'fortune']);
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather', 'fortune', 'quran', 'supplications']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -627,7 +631,7 @@ function localizeTree(root) {
     if (!/\d/.test(n.nodeValue)) continue;
     let p = n.parentElement, skip = false;
     while (p) {
-      if (SKIP_LOC_TAGS.has(p.tagName) || p.getAttribute('dir') === 'ltr' || (p.classList && (p.classList.contains('mono') || p.classList.contains('lic-key-input')))) { skip = true; break; }
+      if (SKIP_LOC_TAGS.has(p.tagName) || p.hasAttribute('data-no-localize') || p.getAttribute('dir') === 'ltr' || (p.classList && (p.classList.contains('mono') || p.classList.contains('lic-key-input')))) { skip = true; break; }
       p = p.parentElement;
     }
     if (!skip) n.nodeValue = locDigits(n.nodeValue);
@@ -896,14 +900,14 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
     if (mode === 'key') {
       actBtn.textContent = t('lic_activate');
       actBtn.style.display = '';
-      bodyHost.replaceChildren(
+      bodyHost.replaceChildren(...[
         noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
         h('label', {}, t('lic_key_label')),
         keyInp,
         h('small', { style: 'opacity:.75;line-height:1.45' }, t('lic_key_hint')),
         msgEl,
         reclaimBtn
-      );
+      ].filter(Boolean));
       setTimeout(() => keyInp.focus(), 0);
       return;
     }
@@ -938,7 +942,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
       // Persian users: TOMAN ONLY + email request (1 / 24h, admin email hidden!)
       actBtn.textContent = t('buy_send_fa');
       actBtn.style.display = '';
-      bodyHost.replaceChildren(
+      bodyHost.replaceChildren(...[
         noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
         planGrid,
         h('label', {}, t('buy_email_lbl')),
@@ -949,7 +953,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
         h('div', { class: 'order-preview', style: 'white-space:pre-line' }, faMsg(selMonths)),
         h('small', { class: 'mu', style: 'line-height:1.55' }, t('buy_fa_note')),
         msgEl
-      );
+      ].filter(Boolean));
     } else {
       // Non-Persian users: USDT (TRC20) ONLY + auto verification & instant Pro key!
       const wallet = (PRICING.usdtTrc20Wallet || '').trim();
@@ -962,7 +966,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
           onclick: () => { navigator.clipboard.writeText(wallet).catch(() => {}); toast(t('buy_copied')); }
         }, t('buy_copy'))
       ) : h('div', { class: 'order-preview', style: 'color:#f59e0b' }, t('buy_usdt_na'));
-      bodyHost.replaceChildren(
+      bodyHost.replaceChildren(...[
         noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
         planGrid,
         h('small', { class: 'mu', style: 'line-height:1.55' }, t('buy_usdt_note')),
@@ -973,7 +977,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
         wallet ? h('label', {}, t('buy_email_opt')) : null,
         wallet ? usdtEmail : null,
         msgEl
-      );
+      ].filter(Boolean));
     }
     localizeTree(bodyHost);
   }

@@ -460,12 +460,17 @@ test('fortune has working symbolic readings and religious disclaimer', () => {
   const x = setup();
   try {
     x.w.eval(readFileSync(join(__dirname, '../renderer/tools.js'), 'utf8'));
+    x.w.eval(readFileSync(join(__dirname, '../renderer/data/hafez.js'), 'utf8'));
     const ctx = {...x.ctx, lang:'fa'};
     assert.ok(x.w.ESMAIRO_TOOLS.META.some(m => m[0] === 'fortune'));
     x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('fortune', ctx));
     assert.match(x.main.textContent, /سرگرمی/);
     clickText(x.main, 'گشودن فال حافظ');
     assert.ok(x.main.querySelector('.fortune-verse')); assert.match(x.main.textContent, /برداشت/);
+    assert.doesNotMatch(x.main.querySelector('.fortune-room').textContent, /null|undefined/);
+    const seen = new Set([x.main.querySelector('.fortune-verse').textContent]);
+    for(let i=0;i<15;i++){clickText(x.main,'دوباره'); clickText(x.main,'گشودن فال حافظ'); const v=x.main.querySelector('.fortune-verse').textContent; assert.ok(!seen.has(v), 'poem should not repeat before exhausting the collection'); seen.add(v);}
+
     clickText(x.main, 'تاروت'); x.main.querySelector('.fortune-card').click();
     assert.ok(x.main.querySelector('.fortune-result h3'));
     clickText(x.main, 'استخاره نمادین');
@@ -535,4 +540,62 @@ test('management shows both SIM backup options even when one has no identified r
     assert.equal(options.length,2); options[1].click(); await tick();
     assert.equal(saved.length,2); assert.match(messages.at(-1), /No identified messages/);
   } finally { x.close(); }
+});
+
+test('Quran opens with 114 chapters, Persian translation and sourced commentary', () => {
+  const x=setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname,'../renderer/tools.js'),'utf8'));
+    x.w.eval(readFileSync(join(__dirname,'../renderer/data/quran.js'),'utf8'));
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('quran',{...x.ctx,lang:'fa'}));
+    assert.equal(x.main.querySelectorAll('.sacred-controls select option').length,114);
+    assert.equal(x.main.querySelectorAll('.quran-verse').length,7);
+    assert.match(x.main.querySelector('.quran-arabic').textContent,/بِسْمِ/);
+    assert.match(x.main.querySelector('.quran-translation').textContent,/به نام/);
+    assert.match(x.main.querySelector('.quran-tafsir p').textContent,/قرائت قرآن/);
+    assert.doesNotMatch(x.main.querySelector('.quran-room').textContent,/null|undefined/);
+    x.main.querySelector('.quran-bookmark').click();
+    assert.equal(x.main.querySelector('.quran-bookmark').getAttribute('aria-pressed'),'true');
+    clickText(x.main,'سوره بعد');
+    assert.equal(x.main.querySelectorAll('.quran-verse').length,286);
+    assert.match(x.main.querySelector('.quran-basmala').textContent,/بِسْمِ/);
+    assert.doesNotMatch(x.main.querySelector('.quran-arabic').textContent,/بِسْمِ/);
+    const search=x.main.querySelector('.quran-search'); input(x.w,search,'286');
+    assert.equal(x.main.querySelectorAll('.quran-verse').length,1);
+    assert.equal(x.main.querySelector('.quran-number').textContent,'2:286');
+  } finally {x.close();}
+});
+
+test('prayers tool opens Kumayl and Nudba separately as Arabic text', () => {
+  const x=setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname,'../renderer/tools.js'),'utf8'));
+    x.w.eval(readFileSync(join(__dirname,'../renderer/data/prayers.js'),'utf8'));
+    x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('supplications',{...x.ctx,lang:'fa'}));
+    assert.equal(x.main.querySelectorAll('.prayer-choice').length,5);
+    const open=title=>[...x.main.querySelectorAll('.prayer-choice')].find(e=>e.textContent.includes(title)).click();
+    open('دعای کمیل'); assert.match(x.main.querySelector('.prayer-body').textContent,/اللَّهُمَّ/);
+    clickText(x.main,'بازگشت به دعاها ←'); open('دعای ندبه');
+    assert.match(x.main.querySelector('.prayer-body').textContent,/الْحَمْدُ/);
+    assert.match(x.main.querySelector('.sacred-source').textContent,/ترجمه فارسی/);
+    assert.doesNotMatch(x.main.querySelector('.prayers-room').textContent,/null|undefined/);
+  } finally {x.close();}
+});
+
+test('offline reader loads bundled Quran script through a local file URL', async () => {
+  const { pathToFileURL } = require('node:url');
+  const dom = new JSDOM('<!doctype html><html><head></head><body><main></main></body></html>', {url:pathToFileURL(join(__dirname,'../renderer/index.html')).href,runScripts:'dangerously',resources:'usable'});
+  const w=dom.window;
+  try {
+    const h=(tag,attrs={},...children)=>{const e=w.document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v);}for(const v of children.flat())if(v!=null&&v!==false)e.append(v.nodeType?v:w.document.createTextNode(v));return e;};
+    w.eval(readFileSync(join(__dirname,'../renderer/tools.js'),'utf8'));
+    const main=w.document.querySelector('main');
+    main.append(w.ESMAIRO_TOOLS.renderTool('quran',{h,lang:'fa',toast(){}}));
+    await new Promise((resolve,reject)=>{
+      const observer=new w.MutationObserver(()=>{if(main.querySelector('.quran-verse')){clearTimeout(timer);observer.disconnect();resolve();}});
+      const timer=setTimeout(()=>{observer.disconnect();reject(new Error('bundled Quran did not load'));},10000);
+      observer.observe(main,{subtree:true,childList:true});
+    });
+    assert.equal(main.querySelectorAll('.quran-verse').length,7);
+  } finally {dom.window.close();}
 });
