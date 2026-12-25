@@ -482,6 +482,34 @@ test('fortune has working symbolic readings and religious disclaimer', () => {
   } finally { x.close(); }
 });
 
+test('fortune guides follow the selected mode and accurately describe symbolic results in all languages', () => {
+  const x = setup();
+  try {
+    x.w.eval(readFileSync(join(__dirname, '../renderer/tools.js'), 'utf8'));
+    x.w.eval(readFileSync(join(__dirname, '../renderer/data/hafez.js'), 'utf8'));
+    const cases = [
+      {lang:'fa', tabs:['فال روز','حافظ','تاروت','قهوه','استخاره نمادین'], expected:[/همان روز ثابت/,/غزل کامل/,/از پیش به کارت خاصی اختصاص ندارند/,/از دوربین استفاده نمی‌کند/,/استخاره شرعی انجام نمی‌دهد/], cup:/انتخاب فنجان/},
+      {lang:'en', tabs:['Daily fortune','Hafez','Tarot','Coffee','Intention'], expected:[/local calendar day/,/complete poem/,/not preassigned/,/does not use the camera/,/does not perform religious istikhara/], cup:/Choose cup/},
+      {lang:'ar', tabs:['فأل اليوم','حافظ','تاروت','القهوة','نية رمزية'], expected:[/اليوم المحلي/,/القصيدة كاملة/,/ليست بطاقات محددة/,/لا يستخدم التطبيق الكاميرا/,/لا يجري التطبيق استخارة شرعية/], cup:/اختر الفنجان/}
+    ];
+    for (const c of cases) {
+      x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('fortune',{...x.ctx,lang:c.lang}));
+      for (let i=0;i<c.tabs.length;i++) {
+        clickText(x.main,c.tabs[i]);
+        const guide=x.main.querySelector('.fortune-guide');
+        assert.ok(guide); assert.match(guide.textContent,c.expected[i]);
+        assert.ok(guide.querySelectorAll('ol li').length >= 3);
+        assert.equal(x.main.querySelector('.fortune-tab.on').getAttribute('aria-pressed'),'true');
+        assert.ok(!x.main.querySelector('.fortune-result'), 'changing mode does not draw a result');
+        if (i===3) assert.match(x.main.querySelector('.fortune-card').getAttribute('aria-label'),c.cup);
+      }
+      x.main.querySelector('.fortune-draw').click();
+      assert.ok(x.main.querySelector('.fortune-result'));
+      assert.equal(x.main.querySelector('.fortune-guide').getAttribute('data-mode'),'intention');
+    }
+  } finally { x.close(); }
+});
+
 test('both SIMs are visible and the selected subscription is used for SMS', async () => {
   const x = setup(); let sent;
   try {

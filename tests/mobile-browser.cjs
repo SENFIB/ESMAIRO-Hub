@@ -204,6 +204,18 @@ const path = require('node:path');
    const sms = await shell.evaluate(theme => {document.documentElement.dataset.t=theme; const root=document.querySelector('.cm-sms');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, hero:!!root.querySelector('.cm-hero-mark'), tabs:root.querySelectorAll('.cm-tab').length};},theme);
    if (sms.overflow > 1 || sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
  }
+ await shell.evaluate(()=>window.__esmairoOpenTab('fortune'));
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const guide=await shell.locator('.fortune-guide').evaluate(el=>({width:el.getBoundingClientRect().width,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,steps:el.querySelectorAll('li').length}));
+   if (guide.width>width || guide.overflow>1 || guide.steps<3) throw Error('fortune guide layout: '+JSON.stringify(guide));
+ }
+ await shell.getByRole('button',{name:'Tarot',exact:true}).click();
+ if (!await shell.locator('.fortune-guide').innerText().then(t=>t.includes('not preassigned'))) throw Error('tarot guide did not change');
+ await shell.locator('.fortune-card').first().click();
+ if (await shell.locator('.fortune-result').count() !== 1 || await shell.locator('.fortune-guide[data-mode=tarot]').count() !== 1) throw Error('guide lost after tarot draw');
+ await shell.getByRole('button',{name:'Intention',exact:true}).click();
+ if (!await shell.locator('.fortune-guide').innerText().then(t=>t.includes('does not perform religious istikhara'))) throw Error('symbolic intention disclaimer missing');
  const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
  console.log('Android shell responsive navigation smoke: passed');
  await browser.close();

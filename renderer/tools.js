@@ -937,6 +937,58 @@
         [L('Consider another route','مسیر دیگر','مسار آخر'), L('There may be an alternative that better fits your circumstances.','شاید گزینه دیگری با شرایط تو سازگارتر باشد.','قد يوجد بديل يناسب ظروفك بشكل أفضل.')],
         [L('Set a boundary','تعیین مرز','وضع حدود'), L('Be clear about your limits and communicate them respectfully.','محدودیت‌هایت را بشناس و محترمانه بیان کن.','اعرف حدودك وعبّر عنها باحترام.')]
       );
+      // Each guide describes both the customary practice and what this app actually does.
+      const guides = {
+        daily: {
+          title:L('How to use the daily reading','روش گرفتن فال روز','طريقة استخدام فأل اليوم'),
+          description:L('A daily Hafez poem for reflection, selected once per local calendar day.','هر روز یک غزل حافظ برای تأمل انتخاب می‌شود؛ نتیجه همان روز ثابت می‌ماند.','قصيدة يومية من حافظ للتأمل، تُختار مرة في اليوم المحلي.'),
+          steps:[
+            L('Pause and think about the day or a question that matters to you.','کمی آرام بگیر و به روز پیش رو یا پرسشی که در ذهن داری فکر کن.','توقف قليلاً وفكر في يومك أو في سؤال يهمك.'),
+            L('Select “Open daily fortune” and read the poem and reflection.','دکمه «گشودن فال روز» را بزن و غزل و برداشت آن را بخوان.','اضغط «افتح فأل اليوم» واقرأ القصيدة والتأمل.'),
+            L('Return to this tab to review the same reading until the local date changes.','برای مرور نتیجه، در همان روز دوباره به همین بخش برگرد.','عد إلى هذا القسم لمراجعة النتيجة نفسها حتى يتغير التاريخ المحلي.')],
+          note:L('The result is stored on this device; clearing app data or changing the device date can change it.','نتیجه روی همین دستگاه ذخیره می‌شود؛ پاک‌کردن داده‌ها یا تغییر تاریخ دستگاه می‌تواند آن را تغییر دهد.','تُحفظ النتيجة على هذا الجهاز؛ قد تتغير عند مسح البيانات أو تغيير تاريخ الجهاز.')
+        },
+        hafez: {
+          title:L('How to take a Hafez reading','روش گرفتن فال حافظ','طريقة فأل حافظ'),
+          description:L('A traditional literary custom: reflect on an intention and read a poem as an invitation to think.','فال حافظ رسمی ادبی و فرهنگی است: با نیت، غزل را می‌خوانند و درباره معنای آن تأمل می‌کنند.','عادة أدبية وثقافية: استحضر نيتك واقرأ القصيدة للتأمل في معناها.'),
+          steps:[
+            L('Choose a quiet moment and form one clear intention or question.','در آرامش یک نیت یا پرسش روشن در ذهن داشته باش.','اختر لحظة هادئة واستحضر نية أو سؤالاً واضحاً.'),
+            L('If you wish, follow your own customary prayer or dedication; customs vary.','اگر مایل بودی، مطابق رسم خود دعا یا صلواتی بخوان؛ آداب در خانواده‌ها متفاوت است و شرط اجباری وجود ندارد.','إن رغبت، ادعُ أو اتبع عادتك الخاصة؛ تختلف التقاليد ولا توجد خطوة إلزامية هنا.'),
+            L('Press “Open a verse”; read the complete poem and the accompanying reflection.','«گشودن فال حافظ» را بزن؛ غزل کامل و برداشت همراه آن را بخوان.','اضغط «افتح بيتاً» واقرأ القصيدة كاملة والتأمل المرافق.'),
+            L('Use “Try again” for a new reading; do not treat the interpretation as a certain answer.','با «دوباره» می‌توانی فال دیگری بگیری؛ تعبیر را پاسخ قطعی یا پیشگویی ندان.','استخدم «مرة أخرى» لقراءة جديدة، ولا تعتبر التأويل جواباً يقينياً.')],
+          note:L('The app selects a poem from its bundled collection; interpretations are suggestions, not verified predictions.','برنامه از مجموعه حافظ موجود در خود برنامه غزلی انتخاب می‌کند؛ تعبیرها پیشنهادی‌اند و پیشگویی معتبر نیستند.','يختار التطبيق قصيدة من مجموعته؛ التأويلات اقتراحات وليست تنبؤات مؤكدة.')
+        },
+        tarot: {
+          title:L('How to use symbolic tarot','روش گرفتن تاروت نمادین','طريقة التاروت الرمزي'),
+          description:L('This is a simple one-card reflection, not a full traditional tarot spread.','این بخش یک کارت نمادین برای تأمل است، نه چیدمان کامل کارت‌های تاروت.','هذا تأمل رمزي ببطاقة واحدة وليس توزيع تاروت كاملاً.'),
+          steps:[
+            L('Think of an open-ended question or an issue you want to examine.','یک موضوع یا پرسش باز برای فکر کردن انتخاب کن.','اختر موضوعاً أو سؤالاً مفتوحاً للتفكير.'),
+            L('Tap any one of the three card backs.','یکی از سه پشتِ کارت را لمس کن.','المس إحدى البطاقات الثلاث.'),
+            L('Read the card name and reflection, then consider how it relates to your situation.','نام کارت و برداشت را بخوان و درباره ارتباط احتمالی آن با شرایط خودت فکر کن.','اقرأ اسم البطاقة والتأمل وفكر في علاقتهما بوضعك.'),
+            L('Choose “Try again” if you want another symbolic draw.','برای انتخاب نمادین دیگر، «دوباره» را بزن.','اختر «مرة أخرى» لسحب رمزي جديد.')],
+          note:L('The three backs are not preassigned cards: tapping one randomly draws from the app’s limited card collection.','پشت کارت‌ها از پیش به کارت خاصی اختصاص ندارند؛ با لمس هرکدام، برنامه از مجموعه محدود خود به‌صورت تصادفی انتخاب می‌کند.','الوجوه الثلاثة ليست بطاقات محددة مسبقاً؛ يختار التطبيق عشوائياً من مجموعته المحدودة.')
+        },
+        coffee: {
+          title:L('How to use symbolic coffee reading','روش گرفتن فال قهوه نمادین','طريقة قراءة القهوة الرمزية'),
+          description:L('Traditional coffee readings consider patterns left in a real cup; this feature only presents a symbolic illustration.','در فال سنتی، نقش ته‌نشین قهوه در فنجان واقعی بررسی می‌شود؛ این بخش فقط نمادی برای سرگرمی نشان می‌دهد.','تعتمد القراءة التقليدية على أشكال رواسب فنجان حقيقي؛ أما هنا فتعرض رموز للتسلية فقط.'),
+          steps:[
+            L('Think of a question or simply take a quiet moment.','به یک پرسش فکر کن یا فقط لحظه‌ای آرام بگیر.','فكر في سؤال أو خذ لحظة هدوء.'),
+            L('Tap one of the three cups to reveal a randomly selected symbol.','یکی از سه فنجان را لمس کن تا یک نماد تصادفی نمایش داده شود.','المس أحد الفناجين الثلاثة لإظهار رمز يُختار عشوائياً.'),
+            L('Read the suggested meaning and decide for yourself whether it is useful for reflection.','معنای پیشنهادی را بخوان و خودت بسنج که برای تأمل مفید هست یا نه.','اقرأ المعنى المقترح وقرر بنفسك إن كان مفيداً للتأمل.'),
+            L('Use “Try again” to reveal another symbol.','با «دوباره» می‌توانی نماد دیگری ببینی.','استخدم «مرة أخرى» لإظهار رمز آخر.')],
+          note:L('The app does not use the camera or inspect a real cup; the selected cup does not determine the symbol in advance.','برنامه از دوربین استفاده نمی‌کند و فنجان واقعی را بررسی نمی‌کند؛ نماد هر فنجان از پیش تعیین نشده است.','لا يستخدم التطبيق الكاميرا ولا يفحص فنجاناً حقيقياً؛ الرمز غير محدد مسبقاً لكل فنجان.')
+        },
+        intention: {
+          title:L('Intention and religious istikhara','نیت و استخاره دینی','النية والاستخارة الدينية'),
+          description:L('This app offers symbolic reflection only. It does not perform religious istikhara or provide a divine ruling.','این بخش تنها تأمل نمادین است؛ برنامه استخاره شرعی انجام نمی‌دهد و پاسخ الهی یا حکم دینی صادر نمی‌کند.','هذا القسم للتأمل الرمزي فقط؛ لا يجري التطبيق استخارة شرعية ولا يصدر حكماً دينياً.'),
+          steps:[
+            L('First clarify the decision, gather information and consult a knowledgeable, trusted person.','ابتدا موضوع تصمیم را روشن کن، اطلاعات جمع کن و با فرد آگاه و مورد اعتماد مشورت کن.','حدد القرار أولاً واجمع المعلومات واستشر شخصاً موثوقاً ذا علم.'),
+            L('For this symbolic feature, hold the question in mind and press “Reflect”.','برای استفاده از بخش نمادین، پرسش را در ذهن نگه دار و «نیت و تأمل» را بزن.','لاستخدام التأمل الرمزي، استحضر السؤال واضغط «تأمل».'),
+            L('Read the randomly selected suggestion as a prompt for thought, not as yes/no guidance.','پیشنهاد تصادفی را فقط به چشم زمینه‌ای برای فکر کردن بخوان، نه پاسخ بله یا خیر.','اقرأ الاقتراح العشوائي كدعوة للتفكير وليس جواباً بنعم أو لا.'),
+            L('For a religious istikhara, seek guidance from a trusted scholar in your own tradition; practices can differ.','برای استخاره دینی، روش معتبر را از روحانی یا فرد آگاهِ مورد اعتماد در سنت خودت بپرس؛ شیوه‌ها متفاوت‌اند.','للاستخارة الدينية، اسأل عالماً موثوقاً في تقليدك؛ تختلف الممارسات.')],
+          note:L('Some traditions include prayer and supplication after deliberation; this app does not perform or interpret those rites.','در برخی سنت‌ها پس از اندیشیدن و مشورت، نماز و دعا نیز مطرح است؛ این برنامه آن اعمال را انجام یا تفسیر نمی‌کند.','تتضمن بعض التقاليد الصلاة والدعاء بعد التفكير والمشورة؛ لا يؤدي التطبيق هذه الشعائر أو يفسرها.')
+        }
+      };
       let mode = 'hafez', result = null;
       const localDay = () => {const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
       const dailyResult = () => {const d=storeGet('fortune_daily_v1',null);return d && d.day===localDay() && d.verse ? {label:L('Daily Hafez','فال روز حافظ','فأل حافظ اليوم'),verse:d.verse} : null;};
@@ -966,10 +1018,16 @@
         else if (result && result.card) { const c=result.card; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[3]),h('h3',{},c[li]),h('p',{},c[4+li])); }
         else if (result && result.cup) { const c=result.cup; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[0]),h('h3',{},c[1+li]),h('p',{},c[4+li])); }
         else if (result && result.intention) reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},'✧'),h('h3',{},result.intention[0]),h('p',{},result.intention[1]));
-        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':L('Choose card ','انتخاب کارت ','اختر البطاقة ')+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'daily' ? L('Open daily fortune','گشودن فال روز','افتح فأل اليوم') : mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
+        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':(mode === 'coffee' ? L('Choose cup ','انتخاب فنجان ','اختر الفنجان ') : L('Choose card ','انتخاب کارت ','اختر البطاقة '))+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'daily' ? L('Open daily fortune','گشودن فال روز','افتح فأل اليوم') : mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
+        const guide = guides[mode];
+        const guideView = h('section',{class:'fortune-guide', 'data-mode':mode, 'aria-label':guide.title},
+          h('h3',{},guide.title),h('p',{},guide.description),
+          h('ol',{},guide.steps.map(step=>h('li',{},step))),
+          h('p',{class:'fortune-guide-note'},guide.note));
         root.replaceChildren(...[
           h('div',{class:'fortune-heading'},h('small',{},L('A MOMENT FOR YOURSELF','لحظه‌ای برای خودت','لحظة لنفسك')),h('h2',{},L('Fortune & reflection','فال و نیت','الفأل والتأمل')),h('p',{},intro)),
           h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=key==='daily'?dailyResult():null;paint();}},label))),
+          guideView,
           reveal || choices,
           reveal && mode !== 'daily' ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
           h('p',{class:'fortune-disclaimer'},L('Symbolic entertainment, not a prediction or a substitute for professional or religious advice.','برداشت‌ها نمادین و برای سرگرمی‌اند؛ پیشگویی یا جایگزین مشورت تخصصی و دینی نیستند.','للتسلية والتأمل فقط؛ ليست تنبؤاً أو بديلاً عن المشورة المتخصصة أو الدينية.'))
