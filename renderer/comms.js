@@ -2,6 +2,7 @@
 (function () {
   // Fixed inline vector icons; paths are static, never derived from message content.
   const iconPaths = {
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7l.3 2a2 2 0 0 1-.6 1.7l-1.2 1.2a16 16 0 0 0 5.8 5.8l1.2-1.2a2 2 0 0 1 1.7-.6l2 .3a2 2 0 0 1 1.7 2z"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
@@ -343,7 +344,7 @@
     const color = h('input',{type:'color',value:settings.accent,'aria-label':L('Accent color','رنگ تأکیدی','اللون الرئيسي'),oninput:e=>{settings.accent=e.target.value;apply();}});
     const shapes = h('div',{class:'cm-style-options'},[['rounded',L('Rounded','گرد','مستدير')],['circle',L('Circle','دایره','دائرة')],['square',L('Square','مربع','مربع')],['plain',L('Simple','ساده','بسيط')]].map(([value,label])=>h('button',{type:'button',class:'cm-style-choice','data-shape':value,'aria-label':label,onclick:()=>{settings.shape=value;apply();}},h('span',{},'✦'),h('small',{},label))));
     return h('details',{class:'cm-drawer'},
-      h('summary',{'aria-label':L('Open menu','باز کردن منو','فتح القائمة')},h('span',{'aria-hidden':'true',class:'cm-hamburger'},'☰'),h('span',{},L('Menu','منو','القائمة'))),
+      h('summary',{'aria-label':L('Open menu','باز کردن منو','فتح القائمة')},h('span',{'aria-hidden':'true',class:'cm-hamburger'},icon(h,'menu')),h('span',{},L('Menu','منو','القائمة'))),
       h('div',{class:'cm-drawer-panel'},h('h3',{},L('Quick access','دسترسی سریع','الوصول السريع')),
         h('div',{class:'cm-drawer-actions'},actions),
         h('details',{class:'cm-theme-settings'},h('summary',{},L('Appearance and icons','تم و آیکن‌ها','المظهر والأيقونات')),
@@ -401,18 +402,20 @@
 
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
-        isAndroid() && loaded && !perms.isDefaultDialer && window.api.setDefaultDialer ? h('div', {class:'cm-hero-t'}, h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, tr(lang, 'set_def_dialer'))) : null,
-        h('div', { class: 'cm-tabs cm-primary-tabs' },
-          [['calls', `${tr(lang, 'tab_calls')} (${calls.length})`, 'history'], ['dial', tr(lang, 'tab_dial'), 'dial'], ['contacts', `${tr(lang, 'tab_contacts')} (${contacts.length})`, 'contacts'], ['backups', tr(lang, 'tab_backups'), 'backup']].map(([id, lbl, ic]) =>
-            h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; draw(); } }, icon(h,ic), h('span',{},lbl))
-          )
-        ),
-        commsMenu(h,root,'phone',lang,[
+        h('div',{class:'cm-topline'},
+          h('div',{class:'cm-hero-copy'},h('small',{class:'cm-eyebrow'},'ESMAIRO'),h('h2',{},tr(lang,'ph_title')),h('p',{},tr(lang,'ph_sub'))),
+          commsMenu(h,root,'phone',lang,[
           ...[['calls',tr(lang,'tab_calls')],['dial',tr(lang,'tab_dial')],['contacts',tr(lang,'tab_contacts')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;draw();}},label)),
           isAndroid() && window.api && typeof window.api.openCallRecordingSettings === 'function' ? h('button',{class:'cm-record-settings',type:'button',onclick:()=>window.api.openCallRecordingSettings()},lang === 'fa' ? 'ضبط مکالمه' : lang === 'ar' ? 'تسجيل المكالمات' : 'Call recording') : null,
           isAndroid() && window.api && typeof window.api.openIncomingCallSettings === 'function' ? h('button',{class:'cm-call-alert-settings',type:'button',onclick:()=>window.api.openIncomingCallSettings()},lang === 'fa' ? 'اعلان و تمام‌صفحه تماس' : lang === 'ar' ? 'تنبيهات المكالمات والشاشة الكاملة' : 'Call alerts and full screen') : null,
           isAndroid() && window.api && window.api.openAppInfo ? h('button',{type:'button',onclick:()=>window.api.openAppInfo()},tr(lang,'app_info')) : null
-        ])
+        ])),
+        isAndroid() && loaded && !perms.isDefaultDialer && window.api.setDefaultDialer ? h('div',{class:'cm-hero-actions'},h('button',{class:'cm-default-pill',onclick:()=>{window.api.setDefaultDialer();setTimeout(loadAll,1500);}},tr(lang,'set_def_dialer'))) : null,
+        h('div', { class: 'cm-tabs cm-primary-tabs' },
+          [['calls', `${tr(lang, 'tab_calls')} (${calls.length})`, 'history'], ['dial', tr(lang, 'tab_dial'), 'dial'], ['contacts', `${tr(lang, 'tab_contacts')} (${contacts.length})`, 'contacts'], ['backups', tr(lang, 'tab_backups'), 'backup']].map(([id, lbl, ic]) =>
+            h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; draw(); } }, icon(h,ic), h('span',{},lbl))
+          )
+        )
       );
 
       const deskNote = !isAndroid() ? h('div', { class: 'cm-perm' }, h('small', {}, 'ℹ️ ' + tr(lang, 'desktop_note'))) : null;
@@ -797,22 +800,21 @@
 
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
-        h('div', { class: 'cm-hero-t' },
-          h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'sms_title')),h('p', {}, tr(lang, 'sms_sub'))),
-          h('div',{class:'cm-hero-actions'}, isAndroid() && !perms.isDefaultSms && window.api.setDefaultSms ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultSms(); setTimeout(loadAll, 1500); } }, tr(lang, 'set_def_sms')) : null)
-        ),
-        h('div', { class: 'cm-tabs cm-primary-tabs' },
-          [['inbox', `${tr(lang, 'tab_inbox')} (${smsAll.length})`, 'message'], ['extract', tr(lang, 'tab_extract'), 'extract'], ['backups', tr(lang, 'tab_backups'), 'backup']].map(([id, lbl, ic]) =>
-            h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; activeThread = null; composingNew = false; selMsgIds.clear(); draw(); } }, icon(h,ic), h('span',{},lbl))
-          )
-        ),
-        commsMenu(h,root,'sms',lang,[
+        h('div',{class:'cm-topline'},
+          h('div',{class:'cm-hero-copy'},h('small',{class:'cm-eyebrow'},'ESMAIRO'),h('h2',{},tr(lang,'sms_title')),h('p',{},tr(lang,'sms_sub'))),
+          commsMenu(h,root,'sms',lang,[
           ...[['inbox',tr(lang,'tab_inbox')],['extract',tr(lang,'tab_extract')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;activeThread=null;composingNew=false;selMsgIds.clear();draw();}},label)),
           isAndroid() && window.api.getStoredMms ? h('button',{class:'cm-mms-stored',type:'button',onclick:()=>{subTab='mms';activeThread=null;composingNew=false;storedMms=null;mmsLoading=true;draw();window.api.getStoredMms().then(items=>{storedMms=Array.isArray(items)?items:[];}).catch(()=>{storedMms=[{error:true}];}).finally(()=>{mmsLoading=false;if(root.isConnected && subTab==='mms')draw();});}},spamL('Stored MMS','MMS ذخیره‌شده','رسائل MMS المحفوظة')) : null,
           isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-spam-shortcut',onclick:()=>spamManager()},spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
           h('button', { 'aria-pressed':String(detectOn), onclick: () => { detectOn = !detectOn; setLs(LS_DETECT, detectOn); draw(); } }, detectOn ? tr(lang, 'detect_on') : tr(lang, 'detect_off')),
           isAndroid() && window.api && window.api.openAppInfo ? h('button',{type:'button',onclick:()=>window.api.openAppInfo()},tr(lang,'app_info')) : null
-        ])
+        ])),
+        isAndroid() && !perms.isDefaultSms && window.api.setDefaultSms ? h('div',{class:'cm-hero-actions'},h('button',{class:'cm-default-pill',onclick:()=>{window.api.setDefaultSms();setTimeout(loadAll,1500);}},tr(lang,'set_def_sms'))) : null,
+        h('div', { class: 'cm-tabs cm-primary-tabs' },
+          [['inbox', `${tr(lang, 'tab_inbox')} (${smsAll.length})`, 'message'], ['extract', tr(lang, 'tab_extract'), 'extract'], ['backups', tr(lang, 'tab_backups'), 'backup']].map(([id, lbl, ic]) =>
+            h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; activeThread = null; composingNew = false; selMsgIds.clear(); draw(); } }, icon(h,ic), h('span',{},lbl))
+          )
+        )
       );
 
       const deskNote = !isAndroid() ? h('div', { class: 'cm-perm' }, h('small', {}, 'ℹ️ ' + tr(lang, 'desktop_note'))) : null;

@@ -278,3 +278,34 @@ html.comms-standalone[data-t=light] #app main{--cm-standalone-bg:#f8f9fd}
 /* Deep teal dialer surface with generous touch targets; call behaviour remains unchanged. */
 .cm-phone .cm-dial-shell{background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--cm-accent) 18%,var(--cm-card)),var(--cm-surface) 72%);border:1px solid color-mix(in srgb,var(--cm-accent) 28%,var(--cm-border));box-shadow:0 14px 36px #0002}
 .cm-phone .cm-key{border-color:color-mix(in srgb,var(--cm-accent) 22%,var(--cm-border));box-shadow:inset 0 1px 0 #ffffff20,0 4px 14px #0002}.cm-phone .cm-call-orb{box-shadow:0 8px 24px #08795466}.cm-phone .cm-dial-in{font-variant-numeric:tabular-nums}
+
+/* Communications design system: clear hierarchy, calm surfaces and touch-first controls. */
+.cm-wrap{--cm-elevation:0 12px 36px #0002;gap:14px;isolation:isolate;overflow:visible}
+.cm-wrap .cm-hero{position:relative;z-index:5;gap:14px;padding:2px 0 16px;border-bottom:1px solid var(--cm-border)}
+.cm-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.cm-hero-copy{min-width:0;flex:1}.cm-eyebrow{display:block;color:var(--cm-accent);font-size:10px;font-weight:800;letter-spacing:.16em;line-height:1.4;direction:ltr;text-align:start}
+.cm-wrap .cm-hero-copy h2{margin:5px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(18px,4.5vw,23px);line-height:1.3;color:var(--cm-ink)}
+.cm-wrap .cm-hero-copy p{display:block;margin:3px 0 0;color:var(--cm-muted);font-size:11px;line-height:1.5;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cm-drawer{flex:none}.cm-drawer>summary{width:46px;min-height:46px;box-sizing:border-box;justify-content:center;padding:0;border-radius:15px;box-shadow:0 3px 10px #0001}.cm-drawer>summary>span:last-child{display:none}.cm-drawer .cm-hamburger{display:grid;place-items:center}.cm-drawer .cm-hamburger .cm-icon{width:22px;height:22px}
+.cm-drawer-panel{position:absolute;z-index:20;inset-inline-end:0;top:100%;box-sizing:border-box;width:min(330px,calc(100vw - 52px));max-height:min(70dvh,560px);overflow:auto;margin-top:9px;box-shadow:0 20px 48px #0007;text-align:start}
+.cm-drawer-actions button,.cm-style-choice,.cm-theme-reset{transition:background .15s,border-color .15s}.cm-drawer-actions button:hover,.cm-style-choice:hover,.cm-theme-reset:hover{border-color:var(--cm-accent)}
+.cm-wrap .cm-hero-actions{margin:0;justify-content:flex-start}.cm-wrap .cm-default-pill{flex:0 1 auto;min-height:38px;font-size:11px}
+.cm-wrap .cm-primary-tabs{gap:3px;border-radius:17px;background:color-mix(in srgb,var(--cm-card) 80%,var(--cm-surface));padding:4px}
+.cm-wrap .cm-primary-tabs .cm-tab{min-width:0;gap:6px;min-height:52px;border-radius:13px;color:var(--cm-muted)}.cm-wrap .cm-primary-tabs .cm-tab.on{background:var(--cm-surface);color:var(--cm-accent);box-shadow:0 2px 10px #0002}
+.cm-wrap .cm-list>.cm-card,.cm-wrap .cm-list>.cm-msg.full{transition:background .15s;border-bottom-color:var(--cm-border)}.cm-wrap .cm-list>.cm-card:hover,.cm-wrap .cm-list>.cm-msg.full:hover{background:color-mix(in srgb,var(--cm-accent) 5%,transparent)}
+.cm-wrap .cm-bar{box-shadow:0 4px 14px #0001}.cm-wrap .cm-info b{line-height:1.5}.cm-wrap .cm-info small{margin-top:4px}
+.cm-phone .cm-dial-shell{gap:14px;border-radius:28px}.cm-phone .cm-dial-screen{background:color-mix(in srgb,var(--cm-surface) 75%,var(--cm-card));border:1px solid var(--cm-border)}
+.cm-phone .cm-key{background:color-mix(in srgb,var(--cm-card) 80%,var(--cm-surface));font-variant-numeric:tabular-nums}.cm-phone .cm-key:active{transform:scale(.94)}
+.cm-sms .cm-msg-list{background:color-mix(in srgb,var(--cm-surface) 70%,var(--cm-card));box-shadow:inset 0 1px 10px #0001}.cm-sms .cm-msg:not(.full){border:1px solid var(--cm-border)}.cm-sms .cm-msg.sent{border-color:color-mix(in srgb,var(--cm-accent) 35%,var(--cm-border))}
+.cm-sms .cm-composer{gap:8px}.cm-sms .cm-composer input{min-width:0}.cm-sms .cm-send-btn{min-width:44px;min-height:44px;border-radius:15px!important}
+.cm-wrap .cm-perm,.cm-wrap .cm-backup-drawer,.cm-wrap .cm-backup-schedule{border-radius:18px;line-height:1.7}.cm-wrap .cm-perm{color:var(--cm-ink)}
+.cm-wrap button:focus-visible,.cm-wrap summary:focus-visible,.cm-wrap input:focus-visible,.cm-wrap select:focus-visible{outline:2px solid var(--cm-accent);outline-offset:2px}
+@media(max-width:480px){.cm-wrap{padding:14px 12px 24px;gap:12px}.cm-wrap .cm-hero{gap:12px}.cm-wrap .cm-primary-tabs .cm-tab{font-size:10px;min-height:52px}.cm-wrap .cm-hero-copy p{font-size:10px}.cm-drawer-panel{width:min(330px,calc(100vw - 48px))}.cm-phone .cm-dial-shell{padding:14px 10px}.cm-phone .cm-dial-grid{gap:8px 14px}}
+@media(prefers-reduced-motion:reduce){.cm-wrap *{transition:none!important;scroll-behavior:auto!important}}
+/* Keep default accents legible against light surfaces without changing stored colors. */
+.cm-wrap{--cm-ui-accent:var(--cm-accent)}
+html[data-t=light] .cm-wrap[data-surface=auto],.cm-wrap[data-surface=light]{--cm-ui-accent:color-mix(in srgb,var(--cm-accent) 42%,#102a38)}
+.cm-wrap .cm-eyebrow,.cm-wrap .cm-hamburger,.cm-wrap .cm-primary-tabs .cm-tab.on,.cm-wrap .cm-default-pill,.cm-wrap .cm-sim-pill.on,.cm-wrap .cm-call-filters .cm-tab.on,.cm-wrap .cm-theme-settings>summary{color:var(--cm-ui-accent)}
+/* Explicit per-section surfaces override the app-wide light/dark selection. */
+html .cm-wrap[data-surface=light]{--cm-surface:#f8f9fd;--cm-card:#edf1f7;--cm-border:#d4dce7;--cm-muted:#526171;--cm-ink:#182331}
+html .cm-wrap[data-surface=dark]{--cm-surface:#15191f;--cm-card:#20262e;--cm-border:#39414c;--cm-muted:#b7c3d1;--cm-ink:#eff3fa}

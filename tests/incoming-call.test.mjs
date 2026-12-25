@@ -22,3 +22,10 @@ test('call alerts fire on transition to ringing and settings do not set a defaul
   const settings=h.split('fun openIncomingCallSettings()')[1].split('fun placeCall(number: String)')[0];
   assert.match(settings,/canUseFullScreenIntent/);assert.doesNotMatch(settings,/setDefaultDialer/);
 });
+test('in-call layout remains scrollable on short screens with accessible call controls',()=>{
+  const a=read(root+'java/com/esmairo/hub/InCallActivity.kt');
+  assert.match(a,/screenHeightDp in 1\.\.680/);assert.match(a,/android\.widget\.ScrollView/);
+  assert.match(a,/isFillViewport = true/);assert.match(a,/root\.addView\(actRow\)/);
+  assert.match(a,/currentCall\?\.answer\(VideoProfile\.STATE_AUDIO_ONLY\)/);
+  assert.match(a,/c\.reject\(false, null\)/);
+});

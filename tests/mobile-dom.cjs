@@ -693,3 +693,19 @@ test('phone menu exposes call notification settings without setting default phon
     clickText(x.main,'Call alerts and full screen'); assert.equal(opened,1);
   } finally {x.close();}
 });
+
+test('communications headers provide a consistent menu and retain primary navigation', async () => {
+  const x=setup();
+  try {
+    for (const render of [x.w.ESMAIRO_COMMS.renderPhone, x.w.ESMAIRO_COMMS.renderSms]) {
+      x.main.replaceChildren(render(x.ctx)); await tick(); await tick();
+      const header=x.main.querySelector('.cm-hero');
+      assert.ok(header.querySelector('.cm-topline .cm-drawer summary[aria-label]'));
+      assert.ok(header.querySelector('.cm-topline .cm-hero-copy h2'));
+      assert.ok(header.querySelectorAll('.cm-primary-tabs .cm-tab').length >= 3);
+      header.querySelector('.cm-drawer summary').click();
+      assert.equal(header.querySelector('.cm-drawer').open,true);
+      assert.ok(header.querySelector('.cm-theme-settings'));
+    }
+  } finally {x.close();}
+});
