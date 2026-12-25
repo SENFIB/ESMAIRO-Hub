@@ -6,6 +6,10 @@ on:
         description: 'Publish a separate Android test build'
         type: boolean
         default: false
+      publish_windows_preview:
+        description: 'Publish separate Windows test builds'
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -39,6 +43,8 @@ jobs:
 
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
+    permissions:
+      contents: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +56,18 @@ jobs:
       - run: python scripts/make_icon.py
       - run: npm install
       - run: npx electron-builder --win nsis portable --publish never
+      - name: Publish separate Windows preview
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
+          $portable = @(Get-ChildItem 'dist/ESMAIRO-Hub-Portable-*.exe')
+          if ($setup.Count -ne 1 -or $portable.Count -ne 1) { throw 'Expected one installer and one portable executable' }
+          $tag = "windows-preview-$env:GITHUB_RUN_ID"
+          gh release create $tag --target $env:GITHUB_SHA --prerelease --title "Windows preview $env:GITHUB_RUN_ID" --notes "Test builds from $env:GITHUB_SHA. Windows x64; not a production release." $setup[0].FullName $portable[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Installer
