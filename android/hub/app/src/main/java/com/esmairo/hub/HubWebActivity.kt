@@ -531,17 +531,7 @@ class HubWebActivity : AppCompatActivity() {
         } catch (_: Exception) { false }
     }
 
-    private fun isDefaultSmsApp(): Boolean {
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val rm = getSystemService(RoleManager::class.java)
-                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_SMS)) {
-                    return rm.isRoleHeld(RoleManager.ROLE_SMS)
-                }
-            }
-            Telephony.Sms.getDefaultSmsPackage(this) == packageName
-        } catch (_: Exception) { false }
-    }
+    private fun isDefaultSmsApp(): Boolean = DefaultSmsRole.isHeld(this)
 
     private fun buildPermStatusObj(): JSONObject {
         fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -1289,7 +1279,9 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 wv.evaluateJavascript("(function(){try{return window.__esmairoHandleBack?window.__esmairoHandleBack():'exit';}catch(e){return 'exit';}})()") { res ->
                     val clean = (res ?: "").trim().trim('"')
-                    if (clean == "exit") {
+                    if (clean == "shortcut_exit") {
+                        if (!moveTaskToBack(true)) finish()
+                    } else if (clean == "exit") {
                         if (!isDefaultHomeLauncher()) finish()
                     } else if (clean == "webview_back" && wv.canGoBack()) {
                         wv.goBack()
@@ -1305,8 +1297,22 @@ class HubWebActivity : AppCompatActivity() {
         licenseExecutor.execute { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }
 
         val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
+        val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && startTab in listOf("esphone", "essms")
         intent.removeExtra(EXTRA_TAB)
-        mountWebView(if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" else BASE_URL)
+        refreshCommsShortcutIcons()
+        val targetUrl = if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" + (if (shortcut) "&shortcut=1" else "") else BASE_URL
+        mountWebView(targetUrl)
+    }
+
+    private fun refreshCommsShortcutIcons() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            val manager = getSystemService(ShortcutManager::class.java) ?: return
+            val updates = listOf("esphone" to R.drawable.ic_shortcut_phone, "essms" to R.drawable.ic_shortcut_sms).map { (tool, icon) ->
+                ShortcutInfo.Builder(this, "comms_" + tool).setIcon(Icon.createWithResource(this, icon)).build()
+            }
+            manager.updateShortcuts(updates)
+        } catch (_: Exception) { }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -1598,10 +1604,12 @@ class HubWebActivity : AppCompatActivity() {
             when {
                 !extraTab.isNullOrBlank() -> {
                     queueShortcutTab(extraTab)
-                    webView?.post { webView?.evaluateJavascript("window.__esmairoConsumeShortcut&&window.__esmairoConsumeShortcut();", null) }
+                    val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && extraTab in listOf("esphone", "essms")
+                    val root = if (shortcut) JSONObject.quote(extraTab) else "null"
+                    webView?.post { webView?.evaluateJavascript("window.__esmairoShortcutRoot=$root;window.__esmairoConsumeShortcut&&window.__esmairoConsumeShortcut();", null) }
                 }
                 isHome -> webView?.post {
-                    webView?.evaluateJavascript("window.__esmairoGoHome&&window.__esmairoGoHome();", null)
+                    webView?.evaluateJavascript("window.__esmairoShortcutRoot=null;window.__esmairoGoHome&&window.__esmairoGoHome();", null)
                 }
             }
         } catch (_: Exception) { }
@@ -2503,6 +2511,7 @@ class HubWebActivity : AppCompatActivity() {
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
     takeCommsIntent: () => okP(parse(B.takeCommsIntentJson(), null)),
     takeShortcutTab: () => okP(String(B.takeShortcutTab() || '')),
+    exitCommsShortcut: () => { try { B.exitCommsShortcut(); } catch {} return okP(true); },
     pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
     openCallRecordingSettings: () => { try { B.openCallRecordingSettings(); } catch {} return okP(true); },
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
@@ -3150,6 +3159,9 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun takeShortcutTab(): String = this@HubWebActivity.takeShortcutTab()
+
+        @JavascriptInterface
+        fun exitCommsShortcut() { runOnUiThread { if (!moveTaskToBack(true)) finish() } }
 
         @JavascriptInterface
         fun openCallRecordingSettings() {

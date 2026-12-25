@@ -81,7 +81,7 @@ const path = require('node:path');
    const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {search:el.classList.contains('slot-search'),left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
    const tiles=grid.filter(r=>!r.search), search=grid.find(r=>r.search);
    if (grid.length !== 8 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
-   if (search.width < tiles[0].width*3 || search.left < -1 || search.right > width+1) throw Error('search is too small or overflows at '+width+'px: '+JSON.stringify(search));
+   if (search.width < tiles[0].width*1.9 || search.left < -1 || search.right > width+1 || Math.abs((search.left+search.right)-(Math.min(...tiles.map(t=>t.left))+Math.max(...tiles.map(t=>t.right))))>3 || !tiles.some(t=>t.top < search.top) || !tiles.some(t=>t.top > search.top) || tiles.filter(t=>Math.abs(t.top-search.top)<2).length !== 2) throw Error('search must be centered with room on all sides at '+width+'px: '+JSON.stringify(grid));
 
  }
  await shell.evaluate(() => window.licenseCallback({licensed:false, keyMasked:'', maxFreeApps:5, maxFreeGroups:1}));
@@ -91,11 +91,9 @@ const path = require('node:path');
  if (await shell.locator('[data-slot="1"] .dashboard-search input').count() !== 1) throw Error('search must be directly usable');
  await shell.locator('[data-slot="1"] .dashboard-search input').fill('browser test');
  if (await shell.locator('.home-widget-dialog').count()) throw Error('search opened a dialog');
- // Moving search must leave a widget on both sides and keep all cards equal.
+ // Search is fixed in the center; other slots can be edited around it.
  await shell.locator('.home-layout-toggle').click();
- await shell.locator('[data-slot="1"] .home-search-edit').click();
- await shell.locator('.home-slot-move').selectOption('2');
- if (await shell.locator('[data-slot="2"] [data-widget=search]').count() !== 1 || await shell.locator('[data-slot="1"] [data-widget]').count() !== 1 || await shell.locator('[data-slot="3"] [data-widget]').count() !== 1) throw Error('cannot place widgets on both sides of search');
+ if (await shell.locator('[data-slot="1"] .dashboard-search input').count() !== 1) throw Error('search missing while editing');
  await shell.locator('.home-layout-toggle').click();
  await shell.evaluate(()=>window.__esmairoOpenTab('library'));
  if (await shell.locator('.library-columns > .col').count() !== 1) throw Error('Android library must have one column');

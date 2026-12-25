@@ -13,8 +13,22 @@ test('SMS notifications use a monochrome icon and isolated per-message actions',
   assert.match(sms, /ACTION_READ/);
   assert.match(sms, /ACTION_DELETE/);
   assert.match(sms, /ContentUris\.withAppendedId\(Telephony\.Sms\.CONTENT_URI, id\)/);
-  assert.match(sms, /Telephony\.Sms\.getDefaultSmsPackage/);
+  assert.match(sms, /DefaultSmsRole\.isHeld/);
+  assert.match(read('../android/hub/app/src/main/java/com/esmairo/hub/DefaultSmsRole.kt'), /isRoleHeld\(RoleManager\.ROLE_SMS\)/);
   assert.match(sms, /result != Activity\.RESULT_OK/);
   assert.match(deliver, /SmsNotification\.post\(context, id, addr, text\)/);
   assert.match(manifest, /android:name="\.SmsNotificationActionReceiver" android:exported="false"/);
+});
+
+test('SMS role checks and shortcut exit use the same source and preserve nested back navigation', () => {
+  const role = read('../android/hub/app/src/main/java/com/esmairo/hub/DefaultSmsRole.kt');
+  const spam = read('../android/hub/app/src/main/java/com/esmairo/hub/SmsSpamScheduler.kt');
+  const native = read('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  const app = read('../renderer/app.js');
+  assert.match(role, /isRoleHeld\(RoleManager\.ROLE_SMS\)/);
+  assert.match(role, /Telephony\.Sms\.getDefaultSmsPackage/);
+  assert.match(spam, /DefaultSmsRole\.isHeld\(c\)/);
+  assert.match(native, /isDefaultSmsApp\(\): Boolean = DefaultSmsRole\.isHeld\(this\)/);
+  assert.match(native, /clean == "shortcut_exit"/);
+  assert.match(app, /inner\._handleBack\(\).*return 'handled';[\s\S]*__esmairoShortcutRoot === tab/);
 });

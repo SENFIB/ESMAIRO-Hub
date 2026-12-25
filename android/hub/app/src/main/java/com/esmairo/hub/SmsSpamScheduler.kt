@@ -32,7 +32,7 @@ object SmsSpamScheduler {
             else -> digits
         }
     }
-    private fun defaultSms(c: Context) = Telephony.Sms.getDefaultSmsPackage(c) == c.packageName
+    private fun defaultSms(c: Context) = DefaultSmsRole.isHeld(c)
     private fun pending(c: Context) = PendingIntent.getBroadcast(c, 82491, Intent(c, SmsSpamAlarmReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun arm(c: Context, notBefore: Long = 0L) {
         val a = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -42,8 +42,10 @@ object SmsSpamScheduler {
         for (i in 0 until q.length()) next = minOf(next, q.optJSONObject(i)?.optLong("due", Long.MAX_VALUE) ?: Long.MAX_VALUE)
         if (next == Long.MAX_VALUE) return
         val at = maxOf(next, notBefore, System.currentTimeMillis() + 1000L)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || a.canScheduleExactAlarms()) a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
-        else a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || a.canScheduleExactAlarms()) a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+            else a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+        } catch (_: SecurityException) { a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p) }
     }
     @Synchronized fun reschedule(c: Context) { try { arm(c) } catch (_: Exception) { } }
     @Synchronized fun state(c: Context): JSONObject = JSONObject().put("rules", rules(c)).put("queue", queue(c)).put("isDefault", defaultSms(c))

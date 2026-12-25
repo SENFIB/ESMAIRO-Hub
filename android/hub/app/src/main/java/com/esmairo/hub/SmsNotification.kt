@@ -67,7 +67,7 @@ object SmsNotification {
         } catch (_: Exception) { }
     }
     private fun error(c: Context, message: Int) = Toast.makeText(c, message, Toast.LENGTH_LONG).show()
-    private fun isDefault(c: Context) = Telephony.Sms.getDefaultSmsPackage(c) == c.packageName
+    private fun isDefault(c: Context) = DefaultSmsRole.isHeld(c)
     private fun markRead(c: Context, id: Long): Boolean {
         val values = ContentValues().apply { put(Telephony.Sms.READ, 1); put(Telephony.Sms.SEEN, 1) }
         return c.contentResolver.update(uri(id), values, null, null) > 0

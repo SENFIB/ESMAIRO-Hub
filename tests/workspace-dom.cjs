@@ -96,12 +96,15 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     w.document.querySelector('[data-slot="0"] .home-tile-main').click();
     const move = w.document.querySelector('.home-widget-dialog .home-slot-move'); move.value = '3'; move.dispatchEvent(new w.Event('change', {bubbles:true}));
     assert.ok(w.document.querySelector('[data-slot="3"] [data-widget="calendar"]'));
-    // Move search to the second row, leaving a full row above it, then move it back.
-    w.document.querySelector('[data-slot="1"] .home-search-edit').click();
-    let searchMove = w.document.querySelector('.home-slot-move'); searchMove.value = '5'; searchMove.dispatchEvent(new w.Event('change', {bubbles:true}));
-    assert.ok(w.document.querySelector('[data-slot="5"] [data-widget="search"]'));
-    w.document.querySelector('[data-slot="5"] .home-search-edit').click();
-    searchMove = w.document.querySelector('.home-slot-move'); searchMove.value = '1'; searchMove.dispatchEvent(new w.Event('change', {bubbles:true}));
+    // The search remains in the center while tools can occupy either side.
+    const centeredSearch = w.document.querySelector('[data-slot="1"].slot-search');
+    assert.equal(centeredSearch.style.gridRow, '2');
+    assert.equal(centeredSearch.style.gridColumn, '2 / span 2');
+    const tiles = [...w.document.querySelectorAll('.home-slot:not(.slot-search)')];
+    assert.ok(tiles.some(el => el.style.gridRow === '2' && el.style.gridColumn === '1'));
+    assert.ok(tiles.some(el => el.style.gridRow === '2' && el.style.gridColumn === '4'));
+    assert.ok(tiles.some(el => el.style.gridRow === '1'));
+    assert.ok(tiles.some(el => el.style.gridRow === '3'));
     w.document.querySelector('[data-slot="4"] .home-empty-tile').click();
     const add = w.document.querySelector('.home-widget-dialog .home-slot-add'); add.value = 'notes'; add.dispatchEvent(new w.Event('change', {bubbles:true}));
     w.document.querySelector('.home-layout-toggle').click();

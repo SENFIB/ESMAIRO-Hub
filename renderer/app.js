@@ -1188,6 +1188,17 @@ function refreshLauncherInfo() {
     api.launcherGetMode().then(r => { if (r) { LAUNCHER_INFO = r; if (tab === 'home' || tab === 'settings') render(); } }).catch(() => {});
   }
 }
+const HOME_MESSAGES = [
+  ['poem','توانا بود هر که دانا بود — فردوسی'],
+  ['advice','هر قدم کوچک می‌تواند آغاز یک راه بزرگ باشد.'],
+  ['hafez','الا یا ایها الساقی ادر کأساً و ناولها — حافظ'],
+  ['coffee','فال قهوه: امروز فرصتی برای یک گفت‌وگوی دلنشین پیدا کن.'],
+  ['tarot','تاروت، ستاره: با امید و آرامش به هدف‌هایت نگاه کن.'],
+  ['poem','به نام خداوند جان و خرد — فردوسی'],
+  ['advice','برای خودت و دیگران کمی مهربانی کنار بگذار.'],
+  ['hafez','دوش وقت سحر از غصه نجاتم دادند — حافظ']
+];
+const homeMessage = (() => { let n = 0; try { n = Number(localStorage.getItem('eh_home_message_index') || '-1') + 1; localStorage.setItem('eh_home_message_index', String(n % HOME_MESSAGES.length)); } catch { n = Math.floor(Math.random()*HOME_MESSAGES.length); } return HOME_MESSAGES[n % HOME_MESSAGES.length]; })();
 function launcherHero() {
   const hr = new Date().getHours();
   const gr = hr < 12 ? t('lh_greet_m') : hr < 18 ? t('lh_greet_a') : t('lh_greet_e');
@@ -1209,7 +1220,7 @@ function launcherHero() {
   return h('div', { class: 'launch-hero' },
     h('div', { class: 'launch-hero-l' },
       h('b', {}, '✦ ' + gr, LAUNCHER_INFO.isDefault ? h('span', { class: 'lv-pill cool' }, '⌂ Launcher') : null),
-      h('small', {}, D.s.lang === 'fa' ? ['توانا بود هر که دانا بود — فردوسی', 'ز نیرو بود مرد را راستی — فردوسی', 'به نام خداوند جان و خرد — فردوسی'][new Date().getDate() % 3] : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
+      h('small', {}, D.s.lang === 'fa' ? homeMessage[1] + (['coffee','tarot'].includes(homeMessage[0]) ? ' · صرفاً سرگرمی' : '') : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
     ),
     h('div', { class: 'launch-vitals', id: 'hero-vitals' },
       ovT != null ? h('span', { class: 'lv-pill ' + tempCls(ovT), onclick: () => { tab = 'monitor'; render(); } }, '🌡 ' + temp(ovT)) : null,
@@ -1358,11 +1369,18 @@ function homePanels() {
     const key = premium ? slots[i] : (i === 1 ? 'search' : null);
     const slot = h('div', { class:'home-slot' + (key ? ' filled slot-' + key : ' empty'), 'data-slot':String(i),
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
-      ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from)) swap(from, i); } });
+      ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from) && key !== 'search' && slots[from] !== 'search') swap(from, i); } });
+    const searchIndex = premium ? slots.indexOf('search') : 1;
+    if (key === 'search') { slot.style.gridRow = '2'; slot.style.gridColumn = '2 / span 2'; }
+    else {
+      const order = i < searchIndex ? i : i - 1;
+      const row = order < 4 ? 1 : order < 6 ? 2 : 3 + Math.floor((order - 6) / 4);
+      const col = order < 4 ? order + 1 : order < 6 ? (order === 4 ? 1 : 4) : (order - 6) % 4 + 1;
+      slot.style.gridRow = String(row); slot.style.gridColumn = String(col);
+    }
     if (!premium && !key) { slot.setAttribute('aria-hidden','true'); return slot; }
     if (key === 'search') {
       const panel = h('section',{class:'home-search-area','data-widget':'search'}, search());
-      if (premium && homeLayoutEditing) panel.append(h('button',{type:'button', class:'home-search-edit', draggable:'true', 'aria-label':L('Move search','جابجایی جست‌وجو','نقل البحث'), onclick:()=>openSlot(i,true), ondragstart:e=>{e.dataTransfer.setData('text/esmairo-slot',String(i));e.dataTransfer.effectAllowed='move';}}, '⋮⋮'));
       slot.append(panel); return slot;
     }
     if (!key) {
@@ -1382,7 +1400,7 @@ function homePanels() {
     let body;
     if (homeExpanded.edit) {
       if (key) {
-        const move = h('select', { class:'home-slot-move', 'aria-label':L('Move widget','جابجایی ابزار','نقل الأداة'), onchange:e => { const to=Number(e.target.value); homeExpanded=null; swap(i,to); } }, Array.from({length:slots.length}, (_,j)=>h('option',{value:String(j),selected:i===j}, L('Position ','جایگاه ','الموضع ')+(j+1))));
+        const move = h('select', { class:'home-slot-move', 'aria-label':L('Move widget','جابجایی ابزار','نقل الأداة'), onchange:e => { const to=Number(e.target.value); if (slots[to] === 'search') return; homeExpanded=null; swap(i,to); } }, Array.from({length:slots.length}, (_,j)=>h('option',{value:String(j),selected:i===j,disabled:slots[j]==='search'}, L('Position ','جایگاه ','الموضع ')+(j+1))));
         body = h('div',{class:'home-widget-edit'}, h('label',{},L('Move to position','انتقال به جایگاه','نقل إلى الموضع'),move), key === 'search' ? null : h('button',{class:'home-panel-remove',onclick:()=>{slots[i]=null;homeExpanded=null;update();}},L('Remove widget','حذف ابزار','إزالة الأداة')));
       } else {
         const options = all.filter(k => !slots.includes(k));
@@ -4301,7 +4319,7 @@ function render() {
   syncToolWorkspace();
   const inSubTool = TOOL_KEYS.has(tab);
   const backBar = inSubTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => window.__esmairoHandleBack() }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
+    h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
     h('b', {}, t(tab)),
     toolFullscreenButton()
   ) : null;
@@ -4505,6 +4523,7 @@ window.__esmairoHandleBack = () => {
     if (monOpen) { monOpen = false; render(); return 'handled'; }
     const inner = document.querySelector('main .cm-wrap');
     if (inner && inner._handleBack && inner._handleBack()) return 'handled';
+    if (window.__esmairoShortcutRoot === tab && ['esphone','essms'].includes(tab)) { window.__esmairoShortcutRoot = null; return 'shortcut_exit'; }
     if ((OFFICE_KEYS.has(tab) || (ctSubTool && OFFICE_KEYS.has(ctSubTool.tool))) && window.ESMAIRO_OFFICE && window.ESMAIRO_OFFICE.handleBack()) return 'handled';
     if (ctSubTool) { ctSubTool = null; render(); return 'handled'; }
     while (NAV_HIST.length) {
@@ -4584,6 +4603,7 @@ if (!saved) save();
 try {
   const qp = new URLSearchParams(location.search);
   const startTab = qp.get('tab') || (location.hash.match(/tab=([a-z0-9_:-]+)/i) || [])[1] || '';
+  if (IS_ANDROID && qp.get('shortcut') === '1' && ['esphone','essms'].includes(startTab)) window.__esmairoShortcutRoot = startTab;
   if (startTab && (['home', 'library', 'tools', 'settings', 'monitor', 'look'].includes(startTab) || TOOL_KEYS.has(startTab))) tab = startTab;
 } catch {}
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);
@@ -4627,7 +4647,8 @@ if (IS_ANDROID) {
     if ((_gsX < 24 && dx > 52 || _gsX > W - 24 && dx < -52) && Math.abs(dy) < 48) {
       if (window.__esmairoHandleBack) {
         const r = window.__esmairoHandleBack();
-        if (r === 'exit' && tab !== 'home') { tab = 'home'; render(); }
+        if (r === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut();
+        else if (r === 'exit' && tab !== 'home') { tab = 'home'; render(); }
       }
       return;
     }
