@@ -540,6 +540,7 @@ class HubWebActivity : AppCompatActivity() {
             .put("contacts", has(android.Manifest.permission.READ_CONTACTS))
             .put("writeContacts", has(android.Manifest.permission.WRITE_CONTACTS))
             .put("callLog", has(android.Manifest.permission.READ_CALL_LOG))
+            .put("writeCallLog", has(android.Manifest.permission.WRITE_CALL_LOG))
             .put("callPhone", has(android.Manifest.permission.CALL_PHONE))
             .put("sms", has(android.Manifest.permission.READ_SMS))
             .put("sendSms", has(android.Manifest.permission.SEND_SMS))
@@ -2516,6 +2517,7 @@ class HubWebActivity : AppCompatActivity() {
     }),
     getContacts: () => loadNativeList('contacts', '__esmairoContactsDone', id => B.loadContactsAsync(id)),
     getCallLogs: () => loadNativeList('calls', '__esmairoCallsDone', id => B.loadCallLogsAsync(id)),
+    deleteCallLogs: ids => okP(parse(B.deleteCallLogs(JSON.stringify(ids)), {ok:false})),
     getSmsList: () => loadNativeList('sms', '__esmairoSmsDone', id => B.loadSmsAsync(id)),
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
@@ -2961,6 +2963,7 @@ class HubWebActivity : AppCompatActivity() {
                 val perms = when (which.lowercase()) {
                     "contacts" -> arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS)
                     "sim" -> arrayOf(android.Manifest.permission.READ_PHONE_STATE)
+                    "writecalls" -> arrayOf(android.Manifest.permission.WRITE_CALL_LOG)
                     "calls" -> arrayOf(android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_PHONE_STATE)
                     "sms" -> arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.SEND_SMS, android.Manifest.permission.RECEIVE_SMS, android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_PHONE_STATE)
                     else -> arrayOf(
@@ -3026,6 +3029,23 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun deleteCallLogs(idsJson: String): String {
+            if (checkSelfPermission(android.Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return JSONObject().put("ok", false).put("error", "permission").toString()
+            return try {
+                val input = JSONArray(idsJson)
+                if (input.length() > 100000) throw IllegalArgumentException("too many")
+                val ids = (0 until input.length()).map { input.getString(it) }.filter { it.matches(Regex("[0-9]+")) }.distinct()
+                if (ids.size != input.length()) throw IllegalArgumentException("invalid ids")
+                var deleted = 0
+                for (chunk in ids.chunked(400)) {
+                    val placeholders = chunk.joinToString(",") { "?" }
+                    deleted += contentResolver.delete(CallLog.Calls.CONTENT_URI, "${CallLog.Calls._ID} IN ($placeholders)", chunk.toTypedArray())
+                }
+                JSONObject().put("ok", true).put("deleted", deleted).toString()
+            } catch (_: Exception) { JSONObject().put("ok", false).put("error", "delete_failed").toString() }
+        }
+
+        @JavascriptInterface
         fun loadCallLogsAsync(requestId: String) {
             Thread {
                 val arr = JSONArray()
@@ -3049,7 +3069,7 @@ class HubWebActivity : AppCompatActivity() {
                         cc?.use { c ->
                             val simIdx = proj.indexOf("subscription_id")
                             val slotIdx = proj.indexOf("sim_slot_index")
-                            while (c.moveToNext() && arr.length() < 400) {
+                            while (c.moveToNext()) {
                                 val id = c.getString(0) ?: ""
                                 val nm = c.getString(1) ?: ""
                                 val num = c.getString(2) ?: ""

@@ -285,8 +285,8 @@
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap cm-phone' });
     let phoneLimit = 100;
-    let subTab = 'dial', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
-    if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'esphone') { dialNum = window.__esmairoCommsDraft.number; window.__esmairoCommsDraft = null; }
+    let subTab = 'calls', callType = 'all', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
+    if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'esphone') { subTab = 'dial'; dialNum = window.__esmairoCommsDraft.number; window.__esmairoCommsDraft = null; }
     const callWithSim = (num, explicitSub) => {
       const sub = explicitSub != null ? explicitSub : (defCallSim >= 0 ? defCallSim : (sims[0] ? sims[0].subId : -1));
       if (window.api && window.api.placeCall) window.api.placeCall(num, sub);
@@ -303,6 +303,10 @@
       loaded = true; draw();
     };
 
+    if (window.__esmairoPhoneFocusRefresh) window.removeEventListener('focus', window.__esmairoPhoneFocusRefresh);
+    window.__esmairoPhoneFocusRefresh = () => { if (root.isConnected) loadAll(); };
+    window.addEventListener('focus', window.__esmairoPhoneFocusRefresh);
+
     const backupItems = async (kind, items, tag = '') => {
       if (!items.length) return;
       const ts = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -316,11 +320,7 @@
 
     const draw = (searchOnly = false) => {
       const hero = h('div', { class: 'cm-hero' },
-        h('div', { class: 'cm-hero-t' },
-          h('span',{class:'cm-hero-mark','aria-hidden':'true'},'☎'),
-          h('div',{class:'cm-hero-copy'},h('h2', {}, tr(lang, 'ph_title')),h('p', {}, tr(lang, 'ph_sub'))),
-          h('div',{class:'cm-hero-actions'}, shortcutButton(h,toast,lang,'esphone'), isAndroid() && window.api.setDefaultDialer ? h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, perms.isDefaultDialer ? tr(lang, 'is_def_dialer') : tr(lang, 'set_def_dialer')) : null)
-        ),
+        isAndroid() && loaded && !perms.isDefaultDialer && window.api.setDefaultDialer ? h('div', {class:'cm-hero-t'}, h('button', { class: 'cm-default-pill', onclick: () => { window.api.setDefaultDialer(); setTimeout(loadAll, 1500); } }, tr(lang, 'set_def_dialer'))) : null,
         h('div', { class: 'cm-tabs' },
           isAndroid() && window.api && typeof window.api.openCallRecordingSettings === 'function' ? h('button', {class:'cm-tab cm-record-settings', type:'button', onclick:()=>window.api.openCallRecordingSettings()}, lang === 'fa' ? '◉ ضبط مکالمه' : lang === 'ar' ? '◉ تسجيل المكالمات' : '◉ Call recording') : null,
           [['dial', tr(lang, 'tab_dial')], ['calls', `${tr(lang, 'tab_calls')} (${calls.length})`], ['contacts', `${tr(lang, 'tab_contacts')} (${contacts.length})`], ['backups', tr(lang, 'tab_backups')]].map(([id, lbl]) =>
@@ -412,18 +412,32 @@
       } else if (subTab === 'calls') {
         const q = searchQ.trim().toLowerCase();
         const inSim = c => callFilter === -2 || (c.sim == null ? -1 : Number(c.sim)) === callFilter;
-        const filtered = calls.filter(c => inSim(c) && (!q || (c.name || '').toLowerCase().includes(q) || (c.number || '').includes(q)));
+        const currentCalls = () => { const term = searchQ.trim().toLowerCase(); return calls.filter(c => inSim(c) && (callType === 'all' || Number(c.type) === Number(callType)) && (!term || (c.name || '').toLowerCase().includes(term) || (c.number || '').includes(term))); };
+        const filtered = currentCalls();
         const tyBadge = t => t === 2 ? '↗ ' + tr(lang, 'type_out') : t === 3 ? '↙ ' + tr(lang, 'type_miss') : '↘ ' + tr(lang, 'type_in');
         const simTxt = c => makeSimLabel(sims, c.sim, c.slot);
+        const L = (en,fa,ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
+        const removeCalls = async ids => {
+          if (!ids.length || !window.api.deleteCallLogs) return;
+          if (!window.confirm(L('Permanently delete these call records from the phone?', 'این موارد از تاریخچه تماس گوشی برای همیشه حذف شوند؟', 'حذف سجلات المكالمات هذه نهائياً من الهاتف؟'))) return;
+          if (!perms.writeCallLog) perms = await window.api.requestCommsPerm('writeCalls');
+          if (!perms.writeCallLog) { toast(L('Call history write permission is required.', 'دسترسی تغییر تاریخچه تماس لازم است.', 'يلزم إذن تعديل سجل المكالمات.')); return; }
+          const result = await window.api.deleteCallLogs(ids);
+          if (!result || !result.ok) { toast(L('Could not delete call history.', 'حذف تاریخچه تماس انجام نشد.', 'تعذر حذف سجل المكالمات.')); return; }
+          selCalls.clear(); await loadAll();
+        };
         body = h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
+          h('div',{class:'cm-tabs cm-call-filters'}, [['all',L('All','همه','الكل')],['2',L('Outgoing','گرفته‌شده','الصادرة')],['3',L('Missed','بی‌پاسخ','الفائتة')],['1',L('Answered','پاسخ‌داده‌شده','الواردة')]].map(([id,label])=>h('button',{class:'cm-tab'+(callType===id?' on':''),onclick:()=>{callType=id;selCalls.clear();phoneLimit=100;draw();}},label))),
           sims.length > 1 ? h('div', { class: 'cm-sim-bar', style: 'justify-content:flex-start' },
             h('button', { class: 'cm-sim-pill' + (callFilter === -2 ? ' on' : ''), onclick: () => { callFilter = -2; draw(); } }, tr(lang, 'sim_all')),
             ...sims.map((s, si) => h('button', { class: 'cm-sim-pill' + (si > 0 ? ' s2' : '') + (callFilter === s.subId ? ' on' : ''), onclick: () => { callFilter = s.subId; draw(); } }, s.label))
           ) : null,
           h('div', { class: 'cm-bar' },
             h('input', { type: 'search', placeholder: tr(lang, 'search'), value: searchQ, oninput: e => { searchQ = e.target.value; phoneLimit = 100; draw(true); } }),
-            h('button', { onclick: () => { const q = searchQ.trim().toLowerCase(); calls.filter(c => inSim(c) && (!q || (c.name || '').toLowerCase().includes(q) || (c.number || '').includes(q))).forEach(c => selCalls.add(c.id)); draw(); } }, tr(lang, 'sel_all')),
+            h('button', { onclick: () => { const q = searchQ.trim().toLowerCase(); currentCalls().forEach(c => selCalls.add(c.id)); draw(); } }, tr(lang, 'sel_all')),
             selCalls.size ? h('button', { class: 'pr', onclick: () => backupItems('calls', calls.filter(c => selCalls.has(c.id))) }, `💾 ${tr(lang, 'bk_sel')} (${selCalls.size})`) : null,
+            selCalls.size ? h('button', {onclick:()=>removeCalls([...selCalls])}, L('Delete selected','حذف انتخاب‌شده‌ها','حذف المحدد')) : null,
+            filtered.length ? h('button', {onclick:()=>removeCalls(currentCalls().map(c=>c.id))}, L('Delete shown','حذف این بخش','حذف المعروض')) : null,
             ...(sims.length > 1 ? sims.map(s => calls.some(c => (c.sim == null ? -1 : Number(c.sim)) === s.subId)
               ? h('button', { onclick: () => backupItems('calls', calls.filter(c => (c.sim == null ? -1 : Number(c.sim)) === s.subId), s.label) }, `💾 ${s.label}`)
               : null) : []),
@@ -438,7 +452,8 @@
               h('div', { class: 'cm-info' }, h('b', {}, c.name || c.number), h('small', {}, `${tyBadge(c.type)} · ${fmtDateTime(c.date)} · ${fmtDur(c.duration)}` + (st ? ` · ${st}` : ''))),
               h('div', { class: 'cm-acts' },
                 st ? h('small', { class: 'cm-sim-tag' + (sims.findIndex(x => Number(x.subId) === Number(c.sim)) > 0 ? ' s2' : ''), style: 'flex:none;align-self:center' }, st) : null,
-                h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, '📞')
+                h('button', { class: 'cm-round-sm call', onclick: () => callWithSim(c.number) }, '📞'),
+                h('button', { class:'cm-round-sm', title:L('Delete','حذف','حذف'), onclick:()=>removeCalls([c.id]) }, '✕')
               )
             );
           }), filtered.length > phoneLimit ? h('button', { onclick: () => { phoneLimit += 100; draw(true); } }, tr(lang, 'more') + ` (${phoneLimit}/${filtered.length})`) : null)
@@ -446,6 +461,7 @@
       } else {
         const bks = getLs(LS_PH_BK, []);
         body = h('div', { class: 'cm-backup-drawer' },
+          shortcutButton(h,toast,lang,'esphone'),
           backupSchedulePanel(ctx, 'phone'),
           bks.length ? bks.map((b, bi) => h('div', { class: 'cm-card' },
             h('div', { class: 'cm-info' }, h('b', {}, `${b.kind === 'contacts' ? '👤' : '📞'} ${b.label}`), h('small', {}, fmtDateTime(b.at))),

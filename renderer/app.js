@@ -1200,8 +1200,9 @@ const HOME_MESSAGES = [
 ];
 const homeMessage = (() => { let n = 0; try { n = Number(localStorage.getItem('eh_home_message_index') || '-1') + 1; localStorage.setItem('eh_home_message_index', String(n % HOME_MESSAGES.length)); } catch { n = Math.floor(Math.random()*HOME_MESSAGES.length); } return HOME_MESSAGES[n % HOME_MESSAGES.length]; })();
 function launcherHero() {
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const hr = new Date().getHours();
-  const gr = hr < 12 ? t('lh_greet_m') : hr < 18 ? t('lh_greet_a') : t('lh_greet_e');
+  const gr = hr < 5 ? L('Good night','شب خوش','ليلة سعيدة') : hr < 12 ? L('Good morning','صبح بخیر','صباح الخير') : hr < 15 ? L('Good afternoon','ظهر بخیر','نهارك سعيد') : hr < 19 ? L('Good afternoon','عصر بخیر','مساء الخير') : L('Good evening','شب بخیر','مساء الخير');
   const m = mon || {};
   const ramPct = m.ram && m.ram.total ? Math.round((m.ram.used / m.ram.total) * 100) : null;
   const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
@@ -1494,10 +1495,10 @@ function toolFullscreenButton() {
 function home() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', {class:'dashboard home-v2'},
-    h('div', {class:'home-intro'}, h('div',{},h('small',{},L('YOUR PERSONAL SPACE','فضای شخصی شما','مساحتك الشخصية')),h('h1',{},t('home')),h('p',{},L('Your day and your favorites, in one place.', 'روز شما و چیزهایی که دوست دارید، یک‌جا.', 'يومك ومفضلاتك في مكان واحد.'))), h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'),h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗'))),
+    h('div', {class:'home-intro'}, h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'),h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗'))),
+    launcherHero(),
     dashboardOverview(), homeCollections(),
-    h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()),
-    launcherHero());
+    h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()));
 }
 function libraryView() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
@@ -1512,7 +1513,7 @@ function libraryView() {
   const quota = !isLicensed() ? h('div', {class:'quota-bar'}, h('div',{},h('b',{},t('free_mode')),h('small',{},`${userAddedCount()}/${freeMaxApps()} ${t('apps')} · ${userGroupCount()}/${freeMaxGroups()} ${t('newgroup')}`)),h('button',{class:'pr',onclick:()=>showLicenseModal(t('lic_free_desc'))},uiEl('key'),' '+t('lic_activate'))) : null;
   const addGroup = async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id:'g:' + Date.now(), kind:'group', title:n, col:0, view:D.s.view, sort:'custom', h:0 }); save(); render(); } };
   return h('div', {class:'library-page'},
-    h('div', {class:'library-hero'}, h('div',{},h('small',{},L('ORGANIZE YOUR SPACE','فضای خودت را مرتب کن','نظّم مساحتك')),h('h1',{},t('library')),h('p',{},L('Apps, games and collections — organized your way.','برنامه‌ها، بازی‌ها و مجموعه‌ها؛ با چیدمان دلخواه تو.','تطبيقاتك وألعابك ومجموعاتك كما تريد.'))), h('span',{class:'library-hero-icon'},uiEl('apps'))),
+    h('div', {class:'library-hero'}, h('p',{},D.s.lang === 'fa' ? homeMessage[1] + (['coffee','tarot'].includes(homeMessage[0]) ? ' · صرفاً سرگرمی' : '') : L('A little inspiration for your day.','','لحظة إلهام ليومك.'))),
     quota,
     h('div', {class:'library-toolbar'},librarySearch,h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
       IS_ANDROID ? h('span',{class:'library-mobile-note'},L('One column on phone','نمایش تک‌ستونی در گوشی','عمود واحد على الهاتف')) : h('div',{class:'library-columns-picker'},h('span',{},t('cols')),colBtns()),
@@ -1891,11 +1892,12 @@ function themeTimeControl(key, S) {
   hour.value = parts[1]; minute.value = parts[2];
   return h('span', { class:'theme-time', dir:'ltr' }, hour, ':', minute);
 }
+const openSettingsSections = new Set();
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   const proGate = fn => async () => { if (!isLicensed()) { showLicenseModal(t('lic_pro_only')); return; } await fn(); };
-  return h('div', { class: 'set' },
+  const page = h('div', { class: 'set' },
     licenseSec(),
     launcherModeSec(),
     sec('🎨 ' + t('wp_title'), row('', h('button', { class: 'pr', onclick: () => { tab = 'look'; render(); } }, t('l_bg_open')))),
@@ -1937,6 +1939,24 @@ function settings() {
       h('div', { class: 'app-ver' }, `${t('app_version')}: ESMAIRO Hub ${APP_VER}`),
       h('div', { class: 'app-powered', dir: 'auto' }, brandingText())
     ));
+  [...page.children].forEach((section, index) => {
+    if (section.classList.contains('app-footer-brand')) return;
+    const heading = section.querySelector('h3');
+    const label = heading ? heading.textContent.trim() : (index === 0 ? t('license') : t('g_general'));
+    if (heading) heading.remove();
+    [...section.children].filter(el => el.classList.contains('srow')).forEach((item, rowIndex) => {
+      const title = item.firstElementChild;
+      if (!title || !title.textContent.trim()) return;
+      const key = index + ':' + rowIndex;
+      const option = h('details', {class:'settings-option', open:openSettingsSections.has(key)}, h('summary',{},title.textContent.trim()));
+      option.addEventListener('toggle', () => { if (option.open) openSettingsSections.add(key); else openSettingsSections.delete(key); });
+      title.remove(); item.replaceWith(option); option.append(item);
+    });
+    const details = h('details', {class:'settings-section', open:openSettingsSections.has(index)}, h('summary',{},label));
+    details.addEventListener('toggle', () => { if (details.open) openSettingsSections.add(index); else openSettingsSections.delete(index); });
+    page.replaceChild(details, section); details.append(section);
+  });
+  return page;
 }
 async function clockDlg() {
   const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []), cur = D.s.lang;
@@ -4021,7 +4041,7 @@ function renderToolsGridCards() {
 function toolsView() {
   const locked = !isLicensed();
   return h('div', { class: 'tools-wrap' },
-    h('div', { class: 'tools-hero' + (locked ? ' locked' : '') },
+    locked ? h('div', { class: 'tools-hero locked' },
       h('div', { class: 'tools-hero-text' },
         h('div', { class: 'tools-lock-ic' }, uiEl(locked ? 'lock' : 'tools')),
         h('div', {},
@@ -4029,8 +4049,8 @@ function toolsView() {
           h('p', {}, locked ? t('tools_locked_desc') : t('tools_hub_desc'))
         )
       ),
-      locked ? h('button', { class: 'pr', onclick: () => showLicenseModal(t('tools_locked_desc')) }, uiEl('key'), ' ' + t('lic_activate')) : null
-    ),
+      h('button', { class: 'pr', onclick: () => showLicenseModal(t('tools_locked_desc')) }, uiEl('key'), ' ' + t('lic_activate'))
+    ) : null,
     h('div', { class: 'tools-bar' },
       h('input', {
         class: 'tools-search',
@@ -4325,7 +4345,7 @@ function render() {
     h('b', {}, t(tab)),
     toolFullscreenButton()
   ) : null;
-  const secDescKey = tab === 'home' ? 'sec_desc_home' : tab === 'settings' ? 'sec_desc_settings' : tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
+  const secDescKey = tab === 'weather' ? 'sec_desc_weather' : tab === 'video' ? 'sec_desc_video' : tab === 'music' ? 'sec_desc_music' : null;
   const content = tab === 'home' ? home()
     : tab === 'library' ? libraryView()
     : tab === 'tools' ? toolsView()

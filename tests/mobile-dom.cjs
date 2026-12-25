@@ -246,6 +246,7 @@ test('dialer searches contacts by name without hiding the keyboard', async () =>
   try {
     main.replaceChildren(w.ESMAIRO_COMMS.renderPhone(ctx));
     await tick(); await tick();
+    clickText(main, 'Keypad');
     const search = main.querySelector('.cm-dial-search input'); search.focus();
     input(w, search, 'Person 234');
     assert.equal(w.document.activeElement, search);
@@ -316,6 +317,7 @@ test('phone and SMS shortcuts ask the Android launcher without changing default 
   const ctx = {...x.ctx, toast: message => toasts.push(message)};
   try {
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(ctx)); await tick(); await tick();
+    clickText(x.main, 'Backups');
     clickText(x.main, '＋Add to Home'); await tick();
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(ctx)); await tick(); await tick();
     clickText(x.main, '＋Add to Home'); await tick();
@@ -362,5 +364,22 @@ test('phone exposes the recording settings entry on supported Android bridge', a
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
     clickText(x.main, '◉ Call recording');
     assert.equal(opened,1);
+  } finally { x.close(); }
+});
+
+test('call history filters and deletes only the chosen category', async () => {
+  const x = setup(); let removed = null;
+  try {
+    let calls = [{id:'1',number:'111',type:1,date:1},{id:'2',number:'222',type:2,date:2},{id:'3',number:'333',type:3,date:3}];
+    x.w.confirm = () => true;
+    x.w.api.getCallLogs = async () => calls;
+    x.w.api.requestCommsPerm = async () => ({contacts:true,callLog:true,callPhone:true,phoneState:true,writeCallLog:true});
+    x.w.api.deleteCallLogs = async ids => { removed = Array.from(ids); calls = calls.filter(c => !removed.includes(c.id)); return {ok:true}; };
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,3);
+    clickText(x.main,'Missed'); assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,1);
+    clickText(x.main,'Delete shown'); await tick(); await tick();
+    assert.deepEqual(removed,['3']); assert.equal(calls.length,2);
+    clickText(x.main,'All'); assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,2);
   } finally { x.close(); }
 });
