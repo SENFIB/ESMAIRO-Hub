@@ -3647,27 +3647,33 @@ const wxChart = (vals, pr) => { const mn = Math.min(...vals), mx = Math.max(...v
   return `<svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" style="width:100%;height:90px">${pr.map((p, i) => `<rect x="${sx(i) - 3}" y="${hh - p * .3}" width="6" height="${p * .3}" fill="rgba(80,160,255,.35)"/>`).join('')}<polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${vals.map((v, i) => sx(i) + ',' + sy(v)).join(' ')}"/></svg>`; };
 function weatherView() {
   const W = D.weather, L = W.loc;
+  const label = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   if (!L || WX.manual) {
-    const q = h('input', { placeholder: t('w_search') }), res = h('div', { class: 'apl' });
+    const q = h('input', { type:'search', 'aria-label':t('w_search'), placeholder: t('w_search') }), res = h('div', { class: 'apl wx-results', 'aria-live':'polite' });
     const doS = async () => {
       const q0 = q.value.trim(); if (!q0) return; res.textContent = '…';
       const [a, b] = await Promise.all([api.json('https://geocoding-api.open-meteo.com/v1/search?count=6&language=' + D.s.lang + '&name=' + encodeURIComponent(q0)), api.json('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=' + D.s.lang + '&q=' + encodeURIComponent(q0))]);
       const out = []; ((a && a.data && a.data.results) || []).forEach(x => out.push({ lat: x.latitude, lon: x.longitude, name: [x.name, x.admin1, x.country].filter(Boolean).join(', ') }));
       if (b && Array.isArray(b.data)) b.data.forEach(x => { if (!out.some(o => Math.abs(o.lat - +x.lat) < .05 && Math.abs(o.lon - +x.lon) < .05)) out.push({ lat: +x.lat, lon: +x.lon, name: String(x.display_name).split(',').slice(0, 3).join(',').trim() }); });
-      res.replaceChildren(...(out.length ? out.map(x => h('div', { class: 'pi', onclick: () => setLoc({ ...x }) }, '📍 ' + x.name)) : [h('div', { class: 'empty' }, '🔍 ' + t('w_ncity')), h('div', { class: 'empty' }, h('button', { onclick: doS }, '↻ ' + t('search')))]));
+      res.replaceChildren(...(out.length ? out.map(x => h('button', { type:'button', class: 'pi wx-result', onclick: () => setLoc({ ...x }) }, '📍 ' + x.name)) : [h('div', { class: 'empty' }, '🔍 ' + t('w_ncity')), h('div', { class: 'empty' }, h('button', { onclick: doS }, '↻ ' + t('search')))]));
     };
     q.addEventListener('keydown', e => { if (e.key === 'Enter') doS(); });
-    return h('div', { class: 'card wxask' }, h('h3', {}, t('w_ask')),
+    return h('div', { class:'weather-workspace' },
+      workspacePageHeader(t('weather'),label('Choose a location to see the forecast.','برای مشاهده پیش‌بینی، موقعیت خود را انتخاب کنید.','اختر موقعاً لعرض توقعات الطقس.'),'weather'),
+      h('div', { class: 'card wxask' }, h('h3', {}, t('w_ask')),
       !WX.manual ? h('div', { class: 'row' }, h('button', { class: 'pr', onclick: async () => { toast('…'); const g = await api.geo(); if (g) setLoc({ lat: g.lat, lon: g.lon, name: '', auto: true }); else { WX.fail = true; render(); } } }, t('w_allow')), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_manual'))) : null,
       WX.fail && !WX.manual ? h('div', { class: 'frm' }, h('p', {}, t('w_fail')), h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api.json('https://ipwho.is/'), d = r.data; if (d && d.latitude != null) setLoc({ lat: d.latitude, lon: d.longitude, name: [d.city, d.country].filter(Boolean).join(', ') || t('w_my') }); else toast(t('w_err')); } }, t('w_ip')), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_manual')))) : null,
-      WX.manual ? h('div', { class: 'frm' }, h('div', { class: 'row' }, q, h('button', { class: 'pr', onclick: doS }, t('search')), L ? h('button', { onclick: () => { WX.manual = false; render(); } }, t('cancel')) : null), res) : null);
+      WX.manual ? h('div', { class: 'frm' }, h('div', { class: 'row' }, q, h('button', { class: 'pr', onclick: doS }, t('search')), L ? h('button', { onclick: () => { WX.manual = false; render(); } }, t('cancel')) : null), res) : null));
   }
   const d = W.cache && W.cache.d, aq = W.cache && W.cache.aq;
-  const head = h('div', { class: 'bar2' }, h('b', { class: 'wxh1' }, '📍 ' + (L.name || t('w_my'))), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_cur')),
-    h('button', { class: D.s.wxInHeader ? 'chip on' : 'chip', onclick: () => { D.s.wxInHeader = !D.s.wxInHeader; save(); render(); } }, (D.s.wxInHeader ? '✓ ' : '') + t(D.s.wxInHeader ? 'wx_hdr_off' : 'wx_hdr_on')),
+  const windSelect = sel([['kmh', 'km/h'], ['ms', 'm/s'], ['mph', 'mph']], W.wu || 'kmh', v => { W.wu = v; save(); render(); });
+  windSelect.setAttribute('aria-label', label('Wind speed unit','واحد سرعت باد','وحدة سرعة الرياح'));
+  const modelSelect = sel([['avg', t('w_avg')], ['best', t('w_best')]], W.model || 'avg', v => { W.model = v; W.cache = null; save(); wxFetch(); });
+  modelSelect.setAttribute('aria-label', label('Forecast model','مدل پیش‌بینی','نموذج التوقعات'));
+  const head = h('div', { class: 'bar2 wx-toolbar' }, h('b', { class: 'wxh1' }, '📍 ' + (L.name || t('w_my'))), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_cur')),
+    h('button', { class: D.s.wxInHeader ? 'chip on' : 'chip', 'aria-pressed': String(!!D.s.wxInHeader), onclick: () => { D.s.wxInHeader = !D.s.wxInHeader; save(); render(); } }, (D.s.wxInHeader ? '✓ ' : '') + t(D.s.wxInHeader ? 'wx_hdr_off' : 'wx_hdr_on')),
     h('button', { title: t('w_save'), onclick: () => { if (!W.saved.some(x => x.lat === L.lat && x.lon === L.lon)) W.saved.push({ lat: L.lat, lon: L.lon, name: L.name }); save(); render(); } }, '★'),
-    h('button', { onclick: () => { WX.err = ''; wxFetch(); } }, '⟳'), sel([['kmh', 'km/h'], ['ms', 'm/s'], ['mph', 'mph']], W.wu || 'kmh', v => { W.wu = v; save(); render(); }),
-    sel([['avg', t('w_avg')], ['best', t('w_best')]], W.model || 'avg', v => { W.model = v; W.cache = null; save(); wxFetch(); }),
+    h('button', { title:label('Refresh','تازه‌سازی','تحديث'), 'aria-label':label('Refresh','تازه‌سازی','تحديث'), onclick: () => { WX.err = ''; wxFetch(); } }, '⟳'), windSelect, modelSelect,
     W.saved.map((x, i) => h('button', { class: 'chip', onclick: () => setLoc({ ...x }), oncontextmenu: e => { e.preventDefault(); W.saved.splice(i, 1); save(); render(); } }, (x.name || '').split(',')[0])));
   if (!d) return h('div', {}, head, h('div', { class: 'card' }, WX.busy ? '…' : (WX.err || '…')));
   const c = d.current, day = !!c.is_day, [em, lab] = WC(c.weather_code), dl = d.daily;
@@ -3882,7 +3888,8 @@ function paintDm() {
   paintDmSpark();
 }
 function dmView() {
-  if (IS_ANDROID) return h('div', { class: 'card', style: 'padding:20px' }, h('h3', {}, t('downloads')), h('p', {}, D.s.lang === 'fa' ? 'مدیریت دانلودها و زمان‌بندی در بخش اندروید برنامه انجام می‌شود.' : 'Manage downloads and scheduling in the Android download manager.'), h('button', { class: 'pr', onclick: () => api.openDownloads() }, '⬇ ' + t('downloads')));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  if (IS_ANDROID) return h('div', { class: 'dm-wrap' }, workspacePageHeader(t('downloads'), L('Access downloads on your device.','به دانلودهای دستگاه خود دسترسی داشته باشید.','الوصول إلى التنزيلات على جهازك.'), 'downloads'), h('div', { class: 'card dm-android' }, uiEl('downloads'), h('h3', {}, t('downloads')), h('p', {}, L('Open the Android download manager to view your downloads.','برای مشاهده دانلودها، مدیریت دانلود اندروید را باز کنید.','افتح مدير تنزيلات أندرويد لعرض التنزيلات.')), h('button', { class: 'pr', onclick: () => api.openDownloads() }, '⬇ ' + t('downloads'))));
   const jobs = DMS.jobs || [];
   const activeCnt = jobs.filter(j => j.status === 'downloading').length;
   const queuedCnt = jobs.filter(j => j.status === 'queued' || j.status === 'paused').length;
@@ -3897,7 +3904,7 @@ function dmView() {
     statCard(t('dm_queued'), queuedCnt),
     statCard(t('dm_completed'), doneCnt, 'ok')
   );
-  const sideBtn = (id, ic, lbl, cnt) => h('button', { class: 'dm-side-btn' + (DMS.f === id ? ' on' : ''), onclick: () => { DMS.f = id; render(); } },
+  const sideBtn = (id, ic, lbl, cnt) => h('button', { class: 'dm-side-btn' + (DMS.f === id ? ' on' : ''), 'aria-pressed':String(DMS.f === id), onclick: () => { DMS.f = id; render(); } },
     h('span', {}, ic + ' ' + lbl), h('small', {}, locDigits(cnt)));
   const sidebar = h('aside', { class: 'dm-side card' },
     sideBtn('all', '📥', t('f_all'), jobs.length),
@@ -3912,7 +3919,7 @@ function dmView() {
     sideBtn('cat:Documents', '📄', t('dm_cat_docs'), catCnt('Documents')),
     sideBtn('cat:Programs', '⚙️', t('dm_cat_prog'), catCnt('Programs'))
   );
-  const srch = h('input', { type: 'search', placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:240px;flex:1', oninput: e => { DMS.q = e.target.value; paintDm(); } });
+  const srch = h('input', { type: 'search', 'aria-label':t('dm_search'), placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:240px;flex:1', oninput: e => { DMS.q = e.target.value; paintDm(); } });
   const bar = h('div', { class: 'dm-toolbar card' },
     h('div', { class: 'bar2', style: 'margin:0' },
       h('button', { class: 'pr', onclick: dmAddDlg }, '＋ ' + t('dm_add')),
@@ -3920,7 +3927,7 @@ function dmView() {
       h('button', { onclick: () => dmCall('pauseall') }, '⏸ ' + t('dm_pauseall')),
       h('button', { onclick: () => dmCall('clear') }, '🧹 ' + t('dm_clear')),
       h('button', { onclick: async () => { const json = await api.dmExport(); if (api.saveTextFile) api.saveTextFile('downloads-queue.json', json); } }, '⤓ ' + t('dm_export')),
-      h('button', { onclick: dmSettings }, '⚙'),
+      h('button', { title:t('settings'), 'aria-label':t('settings'), onclick: dmSettings }, '⚙'),
       srch,
       h('span', { id: 'dmsum', class: 'pill' })
     )
@@ -3928,7 +3935,7 @@ function dmView() {
   const schedInfo = DMS.cfg && DMS.cfg.sched && DMS.cfg.sched.on ? h('span', { class: 'pill on' }, locDigits(`🕒 ${DMS.cfg.sched.start || DMS.cfg.sched.time} → ${DMS.cfg.sched.end || '07:00'}`)) : null;
   dmSig = ''; setTimeout(paintDm, 0);
   return h('div', { class: 'dm-wrap' },
-    h('p', { class: 'ut-desc' }, t('sec_desc_dm')),
+    workspacePageHeader(t('downloads'), t('sec_desc_dm'), 'downloads'),
     stats,
     bar,
     h('div', { class: 'dm-shell' },

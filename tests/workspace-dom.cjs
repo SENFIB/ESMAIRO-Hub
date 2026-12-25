@@ -18,7 +18,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     launcherGetMode: async () => ({mode:'app',isDefault:false,platform:'win32'}),
     dmList: async () => ({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
     fsDrives:async()=>[{p:'C:\\',t:100,f:50}], fsKnown:async()=>[['Documents','C:\\Documents']],
-    fsList:async()=>({items:[{n:'test.txt',d:false,s:42}]}), pricingRefresh:async()=>null, json:async()=>({error:'offline'})
+    fsList:async()=>({items:[{n:'test.txt',d:false,s:42}]}), pricingRefresh:async()=>null, json:async url=>url.includes('geocoding-api') ? {data:{results:[{name:'Test City',latitude:1,longitude:2,country:'Test'}]}} : {error:'offline'}
   }, {get(target,key){ if(key in target) return target[key]; return key.startsWith('on') ? ()=>{} : async()=>null; }});
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
@@ -140,6 +140,22 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.equal(nativeFsCalls, 0, 'workspace fullscreen must not fullscreen the OS window');
     w.__esmairoOpenTab('weather');
     assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
+    assert.ok(w.document.querySelector('.weather-workspace .workspace-page-header'));
+    [...w.document.querySelectorAll('.wxask button')].find(b=>b.textContent.includes('Enter manually')).click();
+    const citySearch = w.document.querySelector('.wxask input');
+    assert.ok(citySearch.getAttribute('aria-label'));
+    citySearch.value='Test'; citySearch.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+    await tick(); await tick();
+    const city = w.document.querySelector('button.wx-result'); assert.match(city.textContent,/Test City/);
+    city.click(); await tick();
+    assert.equal(state.weather.loc.name,'Test City, Test');
+    assert.ok(w.document.querySelector('.wx-toolbar select[aria-label]'));
+    w.__esmairoOpenTab('downloads'); await tick();
+    assert.ok(w.document.querySelector('.dm-wrap .workspace-page-header'));
+    assert.ok(w.document.querySelector('.dm-toolbar input').getAttribute('aria-label'));
+    assert.equal(w.document.querySelector('.dm-side-btn.on').getAttribute('aria-pressed'),'true');
+    w.document.querySelectorAll('.dm-side-btn')[1].click();
+    assert.equal(w.document.querySelectorAll('.dm-side-btn')[1].getAttribute('aria-pressed'),'true');
     w.__esmairoOpenTab('mail');
     assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'fullscreen preference follows its tool');
     w.document.querySelector('.tool-full-toggle').click();
@@ -174,7 +190,7 @@ test('Android video keeps its decoder while navigating and persists playback pos
     inlineVideoPlay:url=>calls.push(['open',url]), inlineVideoStop:()=>calls.push(['stop']),
     inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{},
     takeCommsIntent:async()=>{const result=incoming;incoming=null;return result;},
-    placeCall:()=>calls.push(['placeCall']), sendSmsDirect:()=>calls.push(['sendSms']),
+    placeCall:()=>calls.push(['placeCall']), sendSmsDirect:()=>calls.push(['sendSms']), openDownloads:()=>calls.push(['openDownloads']),
     phonePermStatus:async()=>({contacts:false,callLog:false,callPhone:false,phoneState:false,sms:false,sendSms:false}), getSims:async()=>[]
   }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
   try {
@@ -220,5 +236,7 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.equal(w.document.querySelector('.cm-sms input[type=tel]').value, '123456789');
     assert.equal(w.document.querySelector('.cm-sms textarea').value, 'draft');
     assert.ok(!calls.some(c=>c[0]==='placeCall' || c[0]==='sendSms'));
+    w.__esmairoOpenTab('downloads');
+    assert.ok(calls.some(c=>c[0]==='openDownloads'), 'Android continues to open its native download manager');
   } finally { dom.window.close(); }
 });
