@@ -294,6 +294,15 @@
     refresh(); return panel;
   }
 
+  function contactAvatar(h, contact, fallback) {
+    const name = (contact && contact.name) || fallback || '?';
+    const id = contact && String(contact.id || '');
+    const canShow = isAndroid() && contact && contact.hasPhoto && /^\d+$/.test(id);
+    return h('div', {class:'cm-av', style:`background:${avColor(name)}`},
+      h('span',{},String(name).charAt(0).toUpperCase()),
+      canShow ? h('img',{src:'https://appassets.androidplatform.net/__esmairo_contact_photo?id='+id, alt:'', loading:'lazy', onerror:e=>{ e.currentTarget.remove(); }}) : null);
+  }
+
   // ===================== 1) ESMAIRO PHONE =====================
   function renderPhone(ctx) {
     const { h, toast, lang } = ctx;
@@ -301,6 +310,11 @@
     let phoneLimit = 100;
     let subTab = 'calls', callType = 'all', dialNum = '', dialSearch = '', searchQ = '', perms = {}, sims = [], defCallSim = getLs(LS_CALL_SIM, -1), callFilter = -2, contacts = [], calls = [], selContacts = new Set(), selCalls = new Set(), loaded = false;
     if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'esphone') { subTab = 'dial'; dialNum = window.__esmairoCommsDraft.number; window.__esmairoCommsDraft = null; }
+    const contactExact = new Map(), contactTail = new Map();
+    const numberKey = v => toEnDigits(v).replace(/\D/g, '');
+    const indexContact = (map, key, c) => { if (!key) return; if (!map.has(key)) map.set(key,c); else if (map.get(key) && map.get(key).id !== c.id) map.set(key,null); };
+    const rebuildContactIndex = () => { contactExact.clear(); contactTail.clear(); contacts.forEach(c => { const n=numberKey(c.number); indexContact(contactExact,n,c); if(n.length>=9) indexContact(contactTail,n.slice(-9),c); }); };
+    const contactFor = number => { const n=numberKey(number); return contactExact.get(n) || (n.length>=9 ? contactTail.get(n.slice(-9)) : null) || null; };
     const callWithSim = (num, explicitSub) => {
       const sub = explicitSub != null ? explicitSub : (defCallSim >= 0 ? defCallSim : (sims[0] ? sims[0].subId : -1));
       if (window.api && window.api.placeCall) window.api.placeCall(num, sub);
@@ -311,9 +325,10 @@
       perms = await window.api.phonePermStatus();
       const tasks = [];
       if (window.api.getSims) tasks.push(window.api.getSims().then(r => { sims = Array.isArray(r) ? r : []; }));
-      if (perms.contacts) tasks.push(window.api.getContacts().then(r => { contacts = Array.isArray(r) ? r : []; }));
-      if (perms.callLog) tasks.push(window.api.getCallLogs().then(r => { calls = Array.isArray(r) ? r : []; }));
+      if (perms.contacts) tasks.push(window.api.getContacts().then(r => { contacts = Array.isArray(r) ? r : []; })); else contacts = [];
+      if (perms.callLog) tasks.push(window.api.getCallLogs().then(r => { calls = Array.isArray(r) ? r : []; })); else calls = [];
       await Promise.all(tasks);
+      rebuildContactIndex();
       loaded = true; draw();
     };
 
@@ -368,7 +383,7 @@
           const hits = contacts.filter(c => (d && toEnDigits(c.number || '').replace(/\D/g, '').includes(d)) || String(c.name || '').toLowerCase().includes(q)).slice(0, 10);
           hitLbl.textContent = hits[0] ? hits[0].name : '';
           matchesBox.replaceChildren(...hits.map(c => h('div', { class: 'cm-card', onclick: () => { dialNum = c.number; disp.value = dialNum; hitLbl.textContent = c.name; } },
-            h('div', { class: 'cm-av', style: `background:${avColor(c.name)}` }, (c.name || '?')[0].toUpperCase()),
+            contactAvatar(h, c, c.name),
             h('div', { class: 'cm-info' }, h('b', {}, c.name), h('small', { dir: 'ltr' }, c.number)),
             h('button', { class: 'cm-round-sm call', 'aria-label': tr(lang, 'call'), onclick: e => { e.stopPropagation(); callWithSim(c.number); } }, icon(h, 'phone'))
           )));
@@ -415,7 +430,7 @@
             const k = c.id + '|' + c.number, on = selContacts.has(k);
             return h('div', { class: 'cm-card' + (on ? ' sel' : '') },
               h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selContacts.add(k); else selContacts.delete(k); draw(); } }),
-              h('div', { class: 'cm-av', style: `background:${avColor(c.name)}` }, (c.name || '?')[0].toUpperCase()),
+              contactAvatar(h, c, c.name),
               h('div', { class: 'cm-info' }, h('b', {}, c.name), h('small', { dir: 'ltr' }, c.number)),
               h('div', { class: 'cm-acts' },
                 h('button', { class: 'cm-round-sm call', 'aria-label': tr(lang, 'call'), onclick: () => callWithSim(c.number) }, icon(h, 'phone')),
@@ -427,7 +442,7 @@
       } else if (subTab === 'calls') {
         const q = searchQ.trim().toLowerCase();
         const inSim = c => callFilter === -2 || (c.sim == null ? -1 : Number(c.sim)) === callFilter;
-        const currentCalls = () => { const term = searchQ.trim().toLowerCase(); return calls.filter(c => inSim(c) && (callType === 'all' || Number(c.type) === Number(callType)) && (!term || (c.name || '').toLowerCase().includes(term) || (c.number || '').includes(term))); };
+        const currentCalls = () => { const term = searchQ.trim().toLowerCase(); return calls.filter(c => inSim(c) && (callType === 'all' || Number(c.type) === Number(callType)) && (!term || (c.name || '').toLowerCase().includes(term) || ((contactFor(c.number) || {}).name || '').toLowerCase().includes(term) || (c.number || '').includes(term))); };
         const filtered = currentCalls();
         const tyBadge = t => t === 2 ? '↗ ' + tr(lang, 'type_out') : t === 3 ? '↙ ' + tr(lang, 'type_miss') : '↘ ' + tr(lang, 'type_in');
         const simTxt = c => makeSimLabel(sims, c.sim, c.slot);
@@ -462,10 +477,12 @@
           h('div', { class: 'cm-list' }, filtered.slice(0, phoneLimit).map(c => {
             const on = selCalls.has(c.id);
             const st = simTxt(c);
+            const contact = contactFor(c.number);
+            const displayName = (contact && contact.name) || c.name || c.number;
             return h('div', { class: 'cm-card' + (on ? ' sel' : '') },
               h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selCalls.add(c.id); else selCalls.delete(c.id); draw(); } }),
-              h('div', { class: 'cm-av', style: `background:${c.type === 3 ? '#dc2626' : avColor(c.name || c.number)}` }, c.type === 3 ? '!' : (c.name || c.number || '?')[0].toUpperCase()),
-              h('div', { class: 'cm-info' }, h('b', {}, c.name || c.number), h('small', {}, `${tyBadge(c.type)} · ${fmtDateTime(c.date)} · ${fmtDur(c.duration)}` + (st ? ` · ${st}` : ''))),
+              contactAvatar(h, contact, displayName),
+              h('div', { class: 'cm-info' }, h('b', {}, displayName), h('small', {}, `${tyBadge(c.type)} · ${fmtDateTime(c.date)} · ${fmtDur(c.duration)}` + (st ? ` · ${st}` : ''))),
               h('div', { class: 'cm-acts' },
                 st ? h('small', { class: 'cm-sim-tag' + (sims.findIndex(x => Number(x.subId) === Number(c.sim)) > 0 ? ' s2' : ''), style: 'flex:none;align-self:center' }, st) : null,
                 h('button', { class: 'cm-round-sm call', 'aria-label': tr(lang, 'call'), onclick: () => callWithSim(c.number) }, icon(h, 'phone')),

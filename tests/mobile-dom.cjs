@@ -102,11 +102,12 @@ test('chat input retains a draft when changing SIM and after selecting messages'
 test('Android shell preserves scroll on refresh and flushes pending changes on background', async () => {
   const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', { url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
-  let saved = 0, branding;
+  let saved = 0, branding, pinnedTool, pinUnsupported = false;
   w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
   w.EsmairoAndroidHub = {};
   w.api = new Proxy({
     onBrandingChanged: fn => { branding = fn; },
+    pinToolShortcut: async (key, label) => { pinnedTool = [key, label]; return pinUnsupported ? {ok:false,error:'unsupported'} : {ok:true}; },
     saveNow: async () => { saved++; },
     save: async () => { saved++; },
     boot: async () => ({ pop: [], license: { licensed: true }, appVersion: '2.17.0' }),
@@ -124,6 +125,15 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     }
     await tick(); await tick();
     assert.ok(w.document.querySelector('#app main'), 'shell should render');
+    w.__esmairoOpenTab('tools');
+    const pin = [...w.document.querySelectorAll('.tool-pin')].find(el => /Date Converter/i.test(el.getAttribute('aria-label')));
+    assert.ok(pin, 'calendar has a shortcut action'); pin.click(); await tick();
+    assert.equal(pinnedTool[0], 'calendar');
+    pinUnsupported = true;
+    const fallback = [...w.document.querySelectorAll('.tool-pin')].find(el => /Weather/i.test(el.getAttribute('aria-label')));
+    assert.ok(fallback); fallback.click(); await tick();
+    w.__esmairoGoHome();
+    assert.ok(w.document.querySelector('[data-widget="tool:weather"]'), 'unsupported launcher falls back to Hub home');
     w.__esmairoOpenTab('settings');
     let main = w.document.querySelector('#app main');
     main.scrollTop = 180;
@@ -399,5 +409,28 @@ test('communication navigation is clear and management remains reachable', async
     assert.equal(nav.querySelector('[aria-pressed="true"]').textContent.trim(), 'Chats (150)');
     assert.ok(x.main.querySelector('.cm-compose-new'));
     assert.ok(x.main.querySelector('.cm-actions-menu summary'));
+  } finally { x.close(); }
+});
+
+test('call history resolves current contact name and thumbnail without guessing ambiguous matches', async () => {
+  const x = setup();
+  try {
+    x.w.api.getContacts = async () => [
+      {id:'12', name:'Maryam', number:'09121234567', hasPhoto:true},
+      {id:'14', name:'Other', number:'09135555555', hasPhoto:false},
+      {id:'15', name:'Different', number:'00135555555', hasPhoto:true}
+    ];
+    x.w.api.getCallLogs = async () => [
+      {id:'7', number:'+989121234567', name:'', type:1, date:1},
+      {id:'8', number:'+99135555555', name:'', type:3, date:2}
+    ];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    const rows = x.main.querySelectorAll('.cm-list .cm-card');
+    assert.equal(rows[0].querySelector('.cm-info b').textContent,'Maryam');
+    assert.match(rows[0].querySelector('img').getAttribute('src'), /__esmairo_contact_photo\?id=12$/);
+    assert.equal(rows[1].querySelector('.cm-info b').textContent,'+99135555555');
+    assert.equal(rows[1].querySelector('img'),null);
+    input(x.w, x.main.querySelector('input[type=search]'), 'Maryam');
+    assert.equal(x.main.querySelectorAll('.cm-list .cm-card').length,1);
   } finally { x.close(); }
 });

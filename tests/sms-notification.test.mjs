@@ -41,3 +41,14 @@ test('unsupported incoming MMS alerts without exposing its carrier payload', () 
   assert.doesNotMatch(receiver, /getByteArrayExtra|Log\./);
   assert.match(read('../renderer/comms.js'), /cm-mms-warning/);
 });
+
+test('tool shortcuts and contact photos are constrained to local validated data', () => {
+  const native = read('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  const app = read('../renderer/app.js');
+  assert.match(native, /fun pinToolShortcut\(tool: String, label: String\)/);
+  assert.match(native, /isRequestPinShortcutSupported/);
+  assert.match(native, /__esmairo_contact_photo/);
+  assert.match(native, /READ_CONTACTS[\s\S]*openContactPhotoInputStream/);
+  assert.match(app, /pinToolShortcut\(key, t\(key\)\)/);
+  assert.match(app, /__esmairoShortcutRoot === tab && TOOL_KEYS\.has\(tab\)/);
+});

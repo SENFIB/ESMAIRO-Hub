@@ -4016,6 +4016,25 @@ function reorderNavTab(srcId, dstId) {
   list.splice(di, 0, srcId);
   D.s.navOrder = list; save(); render();
 }
+async function pinToolShortcut(key) {
+  if (!IS_ANDROID || !TOOL_KEYS.has(key) || !api.pinToolShortcut) return;
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  if (!FREE_TOOL_KEYS.has(key) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
+  try {
+    const r = await api.pinToolShortcut(key, t(key));
+    if (r && r.ok) { toast(L('Confirm the shortcut in your launcher.', 'درخواست افزودن میان‌بر را در صفحه اصلی تأیید کنید.', 'أكد إضافة الاختصار في الشاشة الرئيسية.')); return; }
+    // Some launchers do not implement Android pinning. For licensed users,
+    // offer a non-destructive fallback in the Hub's own customizable home.
+    if (r && r.error === 'unsupported' && isLicensed()) {
+      if (!D.homeLayout || !Array.isArray(D.homeLayout.slots)) homePanels();
+      const slots = D.homeLayout && D.homeLayout.slots;
+      if (slots && slots.includes('tool:' + key)) { toast(L('Already on Hub home; your launcher does not support pinning.', 'این ابزار در خانه هاب هست؛ لانچر دستگاه از افزودن میان‌بر پشتیبانی نمی‌کند.', 'الأداة موجودة في واجهة هاب؛ المشغّل لا يدعم الاختصارات.')); return; }
+      const empty = slots ? slots.slice(0,11).findIndex(x => !x) : -1;
+      if (empty >= 0) { slots[empty] = 'tool:' + key; save(); toast(L('Launcher pinning unavailable; added to Hub home instead.', 'لانچر دستگاه پشتیبانی نکرد؛ ابزار به خانه خود هاب اضافه شد.', 'المشغّل لا يدعم الاختصارات؛ أضيفت الأداة إلى واجهة هاب.')); return; }
+    }
+    toast(L('Your launcher could not add this shortcut.', 'لانچر نتوانست میان‌بر را اضافه کند؛ لانچر دیگری را امتحان کنید.', 'تعذر على المشغّل إضافة هذا الاختصار.'));
+  } catch { toast(L('Could not request the shortcut.', 'درخواست میان‌بر انجام نشد.', 'تعذر طلب الاختصار.')); }
+}
 function renderToolsGridCards() {
   const locked = !isLicensed();
   const qLo = (toolQ || '').trim().toLowerCase();
@@ -4026,7 +4045,7 @@ function renderToolsGridCards() {
   return filtered.length ? filtered.map(([k, ic]) => {
     const itemFree = FREE_TOOL_KEYS.has(k);
     const itemLocked = locked && !itemFree;
-    return h('button', {
+    const card = h('button', {
       class: 'tool-card' + (itemLocked ? ' locked' : ''),
       'aria-disabled': itemLocked ? 'true' : null,
       onclick: () => openTool(k)
@@ -4036,6 +4055,9 @@ function renderToolsGridCards() {
       h('span', { class: 'tic' }, uiEl(ic)),
       h('b', {}, t(k))
     );
+    if (!IS_ANDROID || !api.pinToolShortcut) return card;
+    const label = D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut';
+    return h('div',{class:'tool-card-wrap'},card,h('button',{class:'tool-pin', type:'button', title:label + ' · ' + t(k), 'aria-label':label + ' · ' + t(k), onclick:()=>pinToolShortcut(k)},'＋'));
   }) : [h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('b_empty'))];
 }
 function toolsView() {
@@ -4545,9 +4567,9 @@ window.__esmairoHandleBack = () => {
     if (monOpen) { monOpen = false; render(); return 'handled'; }
     const inner = document.querySelector('main .cm-wrap');
     if (inner && inner._handleBack && inner._handleBack()) return 'handled';
-    if (window.__esmairoShortcutRoot === tab && ['esphone','essms'].includes(tab)) { window.__esmairoShortcutRoot = null; return 'shortcut_exit'; }
     if ((OFFICE_KEYS.has(tab) || (ctSubTool && OFFICE_KEYS.has(ctSubTool.tool))) && window.ESMAIRO_OFFICE && window.ESMAIRO_OFFICE.handleBack()) return 'handled';
     if (ctSubTool) { ctSubTool = null; render(); return 'handled'; }
+    if (window.__esmairoShortcutRoot === tab && TOOL_KEYS.has(tab)) { window.__esmairoShortcutRoot = null; return 'shortcut_exit'; }
     while (NAV_HIST.length) {
       const prev = NAV_HIST.pop();
       if (prev && prev !== tab) { tab = prev; _lastTab = prev; render(); return 'handled'; }
@@ -4625,7 +4647,7 @@ if (!saved) save();
 try {
   const qp = new URLSearchParams(location.search);
   const startTab = qp.get('tab') || (location.hash.match(/tab=([a-z0-9_:-]+)/i) || [])[1] || '';
-  if (IS_ANDROID && qp.get('shortcut') === '1' && ['esphone','essms'].includes(startTab)) window.__esmairoShortcutRoot = startTab;
+  if (IS_ANDROID && qp.get('shortcut') === '1' && TOOL_KEYS.has(startTab)) window.__esmairoShortcutRoot = startTab;
   if (startTab && (['home', 'library', 'tools', 'settings', 'monitor', 'look'].includes(startTab) || TOOL_KEYS.has(startTab))) tab = startTab;
 } catch {}
 api.prefs(D.s); api.monCfg(D.s.interval * 1000, D.s.sensors); api.adblock(D.b.adblock);

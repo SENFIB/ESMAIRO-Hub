@@ -1553,3 +1553,4 @@ html.comms-standalone .cm-hero-copy p,html.comms-standalone .cm-shortcut-btn{dis
 /* Branded phone and messaging icons are shared with the Android shortcuts. */
 .ui-ic .comms-art-icon{display:block;width:100%;height:100%;object-fit:cover;border-radius:23%;box-shadow:0 3px 9px #00112e55}
 .tool-card .tic .comms-art-icon,.home-tile-icon .comms-art-icon{width:100%;height:100%}
+.tool-card-wrap{position:relative;min-width:0}.tool-card-wrap>.tool-card{width:100%;height:100%;padding-bottom:48px}.tool-pin{position:absolute;bottom:10px;inset-inline-end:10px;min-width:34px;min-height:34px;border:1px solid var(--bd);border-radius:10px;background:var(--pn);color:var(--tx);font-size:20px;line-height:1}.tool-pin:focus-visible{outline:2px solid var(--ac);outline-offset:2px}

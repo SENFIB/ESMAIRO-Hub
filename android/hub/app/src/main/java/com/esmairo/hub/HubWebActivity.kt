@@ -1301,7 +1301,7 @@ class HubWebActivity : AppCompatActivity() {
         licenseExecutor.execute { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }
 
         val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
-        val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && startTab in listOf("esphone", "essms")
+        val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && startTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
         intent.removeExtra(EXTRA_TAB)
         refreshCommsShortcutIcons()
         val targetUrl = if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" + (if (shortcut) "&shortcut=1" else "") else BASE_URL
@@ -1477,6 +1477,17 @@ class HubWebActivity : AppCompatActivity() {
                 request: WebResourceRequest
             ): WebResourceResponse? {
                 val uri = request.url
+                if (uri.scheme == "https" && uri.host == APP_HOST && uri.path == "/__esmairo_contact_photo") {
+                    val id = uri.getQueryParameter("id")?.toLongOrNull()
+                    if (id == null || id <= 0 || checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
+                        return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
+                    return try {
+                        val contactUri = android.content.ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
+                        val input = ContactsContract.Contacts.openContactPhotoInputStream(contentResolver, contactUri)
+                        if (input == null) WebResourceResponse("text/plain", "utf-8", 404, "Not Found", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0)))
+                        else WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff"), input)
+                    } catch (_: Exception) { WebResourceResponse("text/plain", "utf-8", 404, "Not Found", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0))) }
+                }
                 if (uri.host == APP_HOST && uri.path == MEDIA_PROXY_PATH) {
                     return serveContentUri(uri, request)
                 }
@@ -1608,7 +1619,7 @@ class HubWebActivity : AppCompatActivity() {
             when {
                 !extraTab.isNullOrBlank() -> {
                     queueShortcutTab(extraTab)
-                    val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && extraTab in listOf("esphone", "essms")
+                    val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && extraTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
                     val root = if (shortcut) JSONObject.quote(extraTab) else "null"
                     webView?.post { webView?.evaluateJavascript("window.__esmairoShortcutRoot=$root;window.__esmairoConsumeShortcut&&window.__esmairoConsumeShortcut();", null) }
                 }
@@ -2526,6 +2537,7 @@ class HubWebActivity : AppCompatActivity() {
     takeShortcutTab: () => okP(String(B.takeShortcutTab() || '')),
     exitCommsShortcut: () => { try { B.exitCommsShortcut(); } catch {} return okP(true); },
     pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
+    pinToolShortcut: (tool, label) => okP(parse(B.pinToolShortcut(String(tool || ''), String(label || '')), {ok:false})),
     openCallRecordingSettings: () => { try { B.openCallRecordingSettings(); } catch {} return okP(true); },
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
@@ -2996,7 +3008,8 @@ class HubWebActivity : AppCompatActivity() {
                             ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
                             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                             ContactsContract.CommonDataKinds.Phone.NUMBER,
-                            ContactsContract.CommonDataKinds.Phone.TYPE
+                            ContactsContract.CommonDataKinds.Phone.TYPE,
+                            ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
                         )
                         val seen = HashSet<String>()
                         contentResolver.query(
@@ -3006,7 +3019,7 @@ class HubWebActivity : AppCompatActivity() {
                             null,
                             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
                         )?.use { c ->
-                            while (c.moveToNext() && arr.length() < 2000) {
+                            while (c.moveToNext()) {
                                 val id = c.getString(0) ?: ""
                                 val name = c.getString(1) ?: ""
                                 val num = (c.getString(2) ?: "").trim()
@@ -3014,7 +3027,7 @@ class HubWebActivity : AppCompatActivity() {
                                 if (num.isEmpty()) continue
                                 val dk = "${name.lowercase()}|${num.replace(Regex("[\\s\\-()]"), "")}"
                                 if (!seen.add(dk)) continue
-                                arr.put(JSONObject().put("id", id).put("name", name.ifBlank { num }).put("number", num).put("type", ty))
+                                arr.put(JSONObject().put("id", id).put("name", name.ifBlank { num }).put("number", num).put("type", ty).put("hasPhoto", !c.isNull(4)))
                             }
                         }
                     }
@@ -3214,6 +3227,45 @@ class HubWebActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openCallRecordingSettings() {
             runOnUiThread { try { startActivity(Intent(this@HubWebActivity, CallRecordingSettingsActivity::class.java)) } catch (_: Exception) { } }
+        }
+
+        @JavascriptInterface
+        fun pinToolShortcut(tool: String, label: String): String {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !tool.matches(Regex("[a-z][a-z0-9_]{0,39}")))
+                return JSONObject().put("ok", false).put("error", "invalid").toString()
+            return try {
+                val manager = getSystemService(ShortcutManager::class.java)
+                if (manager == null || !manager.isRequestPinShortcutSupported) JSONObject().put("ok", false).put("error", "unsupported").toString()
+                else {
+                    val title = label.trim().take(40).ifBlank { "ESMAIRO Hub" }
+                    val icon = when (tool) {
+                        "esphone" -> Icon.createWithResource(this@HubWebActivity, R.drawable.comms_phone_art)
+                        "essms" -> Icon.createWithResource(this@HubWebActivity, R.drawable.comms_sms_art)
+                        else -> {
+                            val palette = intArrayOf(Color.rgb(36, 83, 158), Color.rgb(12, 113, 113), Color.rgb(101, 70, 155), Color.rgb(156, 81, 67), Color.rgb(34, 112, 85))
+                            val base = palette[Math.floorMod(tool.hashCode(), palette.size)]
+                            val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+                            val canvas = Canvas(bitmap)
+                            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                            paint.color = base; canvas.drawRoundRect(6f, 6f, 186f, 186f, 44f, 44f, paint)
+                            paint.color = Color.argb(38, 255, 255, 255); canvas.drawCircle(138f, 50f, 55f, paint)
+                            paint.color = Color.WHITE; paint.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                            paint.textAlign = android.graphics.Paint.Align.CENTER; paint.textSize = 92f
+                            val symbol = title.firstOrNull()?.uppercase() ?: "E"
+                            canvas.drawText(symbol, 96f, 96f - (paint.ascent() + paint.descent()) / 2f, paint)
+                            Icon.createWithBitmap(bitmap)
+                        }
+                    }
+                    val launch = Intent(this@HubWebActivity, HubWebActivity::class.java).apply {
+                        action = "com.esmairo.hub.OPEN_" + tool.uppercase(java.util.Locale.ROOT)
+                        putExtra(EXTRA_TAB, tool)
+                    }
+                    val id = if (tool == "esphone" || tool == "essms") "comms_" + tool else "tool_" + tool
+                    val shortcut = ShortcutInfo.Builder(this@HubWebActivity, id).setShortLabel(title)
+                        .setIcon(icon).setIntent(launch).build()
+                    JSONObject().put("ok", manager.requestPinShortcut(shortcut, null)).toString()
+                }
+            } catch (_: Exception) { JSONObject().put("ok", false).put("error", "failed").toString() }
         }
 
         @JavascriptInterface

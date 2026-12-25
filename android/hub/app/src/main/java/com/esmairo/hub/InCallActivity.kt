@@ -34,6 +34,8 @@ import androidx.lifecycle.Lifecycle
 class InCallActivity : AppCompatActivity() {
 
     private lateinit var avatar: ImageView
+    private lateinit var avatarInitial: TextView
+    private lateinit var numberTv: TextView
     private lateinit var holdBtn: TextView
     private lateinit var keypadBtn: TextView
     private var lookupKey = ""
@@ -85,14 +87,15 @@ class InCallActivity : AppCompatActivity() {
             setPadding(dp(20), dp(40), dp(20), dp(28))
         }
 
-        avatar = ImageView(this).apply {
-            setImageResource(android.R.drawable.sym_def_app_icon)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#233a58")) }
+        val avatarFrame = android.widget.FrameLayout(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#31475e")) }
             clipToOutline = true
-            contentDescription = getString(R.string.call_contact_photo)
-            layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply { bottomMargin = dp(20) }
+            layoutParams = LinearLayout.LayoutParams(dp(104), dp(104)).apply { bottomMargin = dp(20) }
         }
+        avatarInitial = TextView(this).apply { gravity = Gravity.CENTER; textSize = 38f; setTextColor(Color.WHITE) }
+        avatar = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = getString(R.string.call_contact_photo) }
+        avatarFrame.addView(avatarInitial, android.widget.FrameLayout.LayoutParams(-1, -1))
+        avatarFrame.addView(avatar, android.widget.FrameLayout.LayoutParams(-1, -1))
 
         nameTv = TextView(this).apply {
             text = "…"
@@ -100,6 +103,12 @@ class InCallActivity : AppCompatActivity() {
             textSize = 28f
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        numberTv = TextView(this).apply {
+            setTextColor(Color.parseColor("#b8c9de")); textSize = 14f; gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_LTR
+            setPadding(0, dp(5), 0, 0)
         }
 
         stateTv = TextView(this).apply {
@@ -222,8 +231,9 @@ class InCallActivity : AppCompatActivity() {
         actRow.addView(answerBtn)
         actRow.addView(hangBtn)
 
-        root.addView(avatar)
+        root.addView(avatarFrame)
         root.addView(nameTv)
+        root.addView(numberTv)
         root.addView(stateTv)
         root.addView(recordingStatus)
         root.addView(spacer)
@@ -305,9 +315,11 @@ class InCallActivity : AppCompatActivity() {
     }
 
     private fun lookupContact(number: String) {
-        if (lookupKey == number) return
-        lookupKey = number; contactName = null; contactPhoto = null
-        if (number.isBlank() || checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        val permitted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val key = number + "|" + permitted
+        if (lookupKey == key) return
+        lookupKey = key; contactName = null; contactPhoto = null
+        if (number.isBlank() || !permitted) return
         policyExecutor.execute {
             var name: String? = null; var bitmap: android.graphics.Bitmap? = null
             try {
@@ -320,7 +332,7 @@ class InCallActivity : AppCompatActivity() {
                     }
                 }
             } catch (_: Exception) { }
-            runOnUiThread { if (!isFinishing && lookupKey == number) { contactName = name; contactPhoto = bitmap; updateUi() } }
+            runOnUiThread { if (!isFinishing && lookupKey == key) { contactName = name; contactPhoto = bitmap; updateUi() } }
         }
     }
 
@@ -336,7 +348,11 @@ class InCallActivity : AppCompatActivity() {
         lookupContact(visibleNumber)
         val disp = contactName?.takeIf { it.isNotBlank() } ?: c.details?.callerDisplayName?.takeIf { it.isNotBlank() } ?: if (allowed) num else getString(R.string.call_unknown)
         nameTv.text = disp
-        if (contactPhoto != null) avatar.setImageBitmap(contactPhoto) else avatar.setImageResource(android.R.drawable.sym_def_app_icon)
+        numberTv.text = if (allowed && num != disp) num else ""
+        numberTv.visibility = if (numberTv.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        avatarInitial.text = disp.trim().take(1).uppercase().ifBlank { "?" }
+        if (contactPhoto != null) { avatar.visibility = View.VISIBLE; avatar.setImageBitmap(contactPhoto) }
+        else { avatar.setImageDrawable(null); avatar.visibility = View.GONE }
         val st = c.state
         holdBtn.isEnabled = st == Call.STATE_HOLDING || (st == Call.STATE_ACTIVE && c.details.can(Call.Details.CAPABILITY_HOLD))
         holdBtn.alpha = if (holdBtn.isEnabled) 1f else .4f
