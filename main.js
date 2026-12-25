@@ -834,7 +834,7 @@ ipcMain.handle('fs:list', async (_, p) => {
     for (let i = 0; i < entries.length; i += 64) {
       const batch = await Promise.all(entries.slice(i, i + 64).map(async e => {
         let stat = null; try { stat = await fs.promises.stat(path.join(p, e.name)); } catch {}
-        return { n: e.name, d: e.isDirectory() || !!(stat && stat.isDirectory()), s: stat && !stat.isDirectory() ? stat.size : 0, m: stat ? stat.mtimeMs : 0 };
+        return { n: e.name, d: e.isDirectory() || !!(stat && stat.isDirectory()), s: stat && !stat.isDirectory() ? stat.size : 0, m: stat ? stat.mtimeMs : 0, c: stat ? stat.birthtimeMs : 0 };
       })); items.push(...batch);
     }
     return { items };

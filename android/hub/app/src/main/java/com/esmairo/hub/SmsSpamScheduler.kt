@@ -19,7 +19,19 @@ object SmsSpamScheduler {
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun queue(c: Context) = try { JSONArray(prefs(c).getString("queue", "[]")) } catch (_: Exception) { JSONArray() }
     private fun rules(c: Context) = try { JSONObject(prefs(c).getString("rules", "{}")) } catch (_: Exception) { JSONObject() }
-    private fun address(s: String) = s.trim().lowercase(java.util.Locale.ROOT)
+    private fun address(s: String): String {
+        val raw = s.trim().lowercase(java.util.Locale.ROOT)
+        // Numeric senders may arrive with Persian digits, spacing or an Iranian country prefix.
+        // Preserve alphanumeric sender IDs exactly apart from case/whitespace.
+        if (raw.any { it.isLetter() }) return raw
+        val digits = buildString { for (ch in raw) { val n = Character.digit(ch, 10); if (n >= 0) append(n) } }
+        if (digits.isEmpty()) return raw
+        return when {
+            digits.startsWith("0098") && digits.length == 14 -> "0" + digits.drop(4)
+            digits.startsWith("98") && digits.length == 12 -> "0" + digits.drop(2)
+            else -> digits
+        }
+    }
     private fun defaultSms(c: Context) = Telephony.Sms.getDefaultSmsPackage(c) == c.packageName
     private fun pending(c: Context) = PendingIntent.getBroadcast(c, 82491, Intent(c, SmsSpamAlarmReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun arm(c: Context, notBefore: Long = 0L) {
@@ -66,7 +78,13 @@ object SmsSpamScheduler {
         } catch (_: Exception) { JSONObject().put("ok", false) }
     }
     @Synchronized fun incoming(c: Context, id: Long, sender: String) {
-        val mins = rules(c).optLong(address(sender), 0L)
+        val r = rules(c)
+        val normalized = address(sender)
+        var mins = r.optLong(normalized, 0L)
+        if (mins == 0L) {
+            val keys = r.keys()
+            while (keys.hasNext()) { val key = keys.next(); if (address(key) == normalized) { mins = r.optLong(key, 0L); break } }
+        }
         if (mins in 1L..43200L && defaultSms(c)) schedule(c, JSONArray().put(id.toString()), mins)
     }
     @Synchronized fun cancel(c: Context, id: Long): JSONObject {

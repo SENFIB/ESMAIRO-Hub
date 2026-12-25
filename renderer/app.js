@@ -1145,7 +1145,9 @@ function widgetEl(w) {
   if (w.h) body.style.height = w.h + 'px';
   let h0 = 0; body.addEventListener('mousedown', () => { h0 = body.offsetHeight; });
   body.addEventListener('mouseup', () => { const n = Math.round(body.offsetHeight); if (h0 && Math.abs(n - h0) > 3) { w.h = n; save(); } });
-  const ctl = [sel(VIEWS.map(v => [v, t('v_' + v)]), w.view, v => { w.view = v; save(); render(); })];
+  const peers = D.widgets.filter(x => (Number(x.col) || 0) === (Number(w.col) || 0));
+  const shift = delta => { const target = peers[peers.indexOf(w) + delta]; if (!target) return; const a = D.widgets.indexOf(w), b = D.widgets.indexOf(target); [D.widgets[a], D.widgets[b]] = [D.widgets[b], D.widgets[a]]; save(); render(); };
+  const ctl = [h('button', {type:'button', title: D.s.lang === 'fa' ? 'انتقال به بالا' : 'Move up', onclick:()=>shift(-1)}, '↑'), h('button', {type:'button', title: D.s.lang === 'fa' ? 'انتقال به پایین' : 'Move down', onclick:()=>shift(1)}, '↓'), sel(VIEWS.map(v => [v, t('v_' + v)]), w.view, v => { w.view = v; save(); render(); })];
   if (w.kind !== 'frequent') ctl.push(sel(SORTS.map(v => [v, t('o_' + v)]), w.sort, v => { w.sort = v; save(); render(); }));
   if (w.kind !== 'frequent') ctl.push(h('button', { title: t('showHidden'), onclick: () => { w.showHidden = !w.showHidden; save(); render(); } }, '👁'));
   if (w.kind === 'group') ctl.push(h('button', { title: t('rename'), onclick: async () => { const n = await ask(t('rename'), w.title); if (n) { w.title = n; save(); render(); } } }, '✎'),
@@ -1207,7 +1209,7 @@ function launcherHero() {
   return h('div', { class: 'launch-hero' },
     h('div', { class: 'launch-hero-l' },
       h('b', {}, '✦ ' + gr, LAUNCHER_INFO.isDefault ? h('span', { class: 'lv-pill cool' }, '⌂ Launcher') : null),
-      h('small', {}, t('lh_sub'))
+      h('small', {}, D.s.lang === 'fa' ? ['توانا بود هر که دانا بود — فردوسی', 'ز نیرو بود مرد را راستی — فردوسی', 'به نام خداوند جان و خرد — فردوسی'][new Date().getDate() % 3] : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
     ),
     h('div', { class: 'launch-vitals', id: 'hero-vitals' },
       ovT != null ? h('span', { class: 'lv-pill ' + tempCls(ovT), onclick: () => { tab = 'monitor'; render(); } }, '🌡 ' + temp(ovT)) : null,
@@ -1271,14 +1273,16 @@ function dashboardOverview() {
 let homeMonth = new Date(), homeLayoutEditing = false, homeExpanded = null;
 function homePanels() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
-  const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes'];
+  const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes', ...TOOLS_ITEMS.map(x => 'tool:' + x[0]), ...D.items.filter(Boolean).map(x => 'app:' + x.id)];
   const labels = { search: t('search'), calendar: t('calendar'), pray: t('pray'), weather: t('weather'), todo: t('todo'), notes: t('notes') };
+  for (const [key] of TOOLS_ITEMS) labels['tool:' + key] = t(key);
+  for (const item of D.items) if (item) labels['app:' + item.id] = dn(item);
   const update = () => { save(); render(); };
   // Eight positions in two rows allow widgets above and on either side of search.
   if (!D.homeLayout || typeof D.homeLayout !== 'object') D.homeLayout = { slots: ['search', 'calendar', 'pray', 'weather', null, null], collapsed: {} };
   if (!Array.isArray(D.homeLayout.slots)) D.homeLayout.slots = ['search', 'calendar', 'pray', 'weather', null, null];
   const seen = new Set();
-  D.homeLayout.slots = Array.from({length: 8}, (_, i) => { const k = D.homeLayout.slots[i]; if (!all.includes(k) || seen.has(k)) return null; seen.add(k); return k; });
+  D.homeLayout.slots = Array.from({length: Math.max(8, D.homeLayout.slots.length)}, (_, i) => { const k = D.homeLayout.slots[i]; if (!all.includes(k) || seen.has(k)) return null; seen.add(k); return k; });
   if (!D.homeLayout.collapsed || typeof D.homeLayout.collapsed !== 'object') D.homeLayout.collapsed = {};
   if (!D.homeLayout.fourTileMigrated) {
     const original = ['search','calendar','pray','weather',null,null];
@@ -1340,6 +1344,8 @@ function homePanels() {
   const premium = isLicensed();
   if (!premium) homeExpanded = null;
   const icons = {search:'browser',calendar:'calendar',pray:'pray',weather:'weather',todo:'checklist',notes:'note'};
+  for (const [key, ic] of TOOLS_ITEMS) icons['tool:' + key] = ic;
+  for (const item of D.items) if (item) icons['app:' + item.id] = 'apps';
   const summary = key => {
     if (key === 'calendar') return new Intl.DateTimeFormat(D.s.lang === 'fa' ? 'fa-IR' : D.s.lang === 'ar' ? 'ar-SA' : 'en-US', {day:'numeric',month:'short'}).format(new Date());
     if (key === 'weather') { const c = D.weather && D.weather.cache && D.weather.cache.d && D.weather.cache.d.current; return c && Number.isFinite(Number(c.temperature_2m)) ? temp(c.temperature_2m) : '—'; }
@@ -1365,7 +1371,7 @@ function homePanels() {
     }
     slot.append(h('section', { class:'home-tile', draggable:'true', 'data-widget':key,
       ondragstart:e => { e.dataTransfer.setData('text/esmairo-slot', String(i)); e.dataTransfer.effectAllowed = 'move'; } },
-      h('button', {class:'home-tile-main', onclick:()=>openSlot(i,homeLayoutEditing), 'aria-label':labels[key]},
+      h('button', {class:'home-tile-main', onclick:()=>{ if (homeLayoutEditing) return openSlot(i,true); if (key.startsWith('tool:')) return key === 'tool:explorer' ? openExplorer() : openTool(key.slice(5)); if (key.startsWith('app:')) { const item = D.items.find(x=>x.id===key.slice(4)); if (item) launch(item); return; } openSlot(i,false); }, 'aria-label':labels[key]},
         h('span',{class:'home-tile-icon'},uiEl(icons[key])), h('strong',{class:'home-tile-label'},labels[key]), h('small',{class:'home-tile-summary'},summary(key)))));
     return slot;
   };
@@ -1389,7 +1395,7 @@ function homePanels() {
         h('div',{class:'home-widget-dialog-head'},h('b',{},key ? labels[key] : L('Add widget','افزودن ابزار','إضافة أداة')),h('button',{class:'home-widget-close','aria-label':L('Close','بستن','إغلاق'),onclick:dismiss},'×')),body));
   }
   return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;homeExpanded=null;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null,
-    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, [0,1].map(slotView)), h('div', {class:'home-slot-column'}, [2,3,4,5,6,7].map(slotView))), overlay);
+    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, slots.slice(0,2).map((_,i)=>slotView(i))), h('div', {class:'home-slot-column'}, slots.slice(2).map((_,i)=>slotView(i+2)))), premium && homeLayoutEditing ? h('button',{type:'button',onclick:()=>{slots.push(null,null,null,null);update();}},L('Add row','افزودن ردیف','إضافة صف')) : null, overlay);
 
 }
 function dashboardShortcuts() {
@@ -1479,6 +1485,7 @@ function libraryView() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const count = IS_ANDROID ? 1 : D.cols;
   const cols = h('div', { class:'cols library-columns', 'data-columns':count });
+  const librarySearch = h('input', {type:'search', placeholder:t('search'), 'aria-label':t('search'), oninput:e=>{ const term=e.target.value.trim().toLocaleLowerCase(); cols.querySelectorAll('[data-iid]').forEach(el=>{ const item=D.items.find(x=>x.id===el.dataset.iid); el.style.display = !term || (item && (dn(item)+' '+(item.path||'')).toLocaleLowerCase().includes(term)) ? '' : 'none'; }); }});
   for (let c = 0; c < count; c++) {
     if (c && !IS_ANDROID) cols.append(splitter(c - 1));
     cols.append(h('div', { class:'col', 'data-col':c, style:`flex:${Number(D.widths[c]) || 1} 1 0` },
@@ -1489,7 +1496,7 @@ function libraryView() {
   return h('div', {class:'library-page'},
     h('div', {class:'library-hero'}, h('div',{},h('small',{},L('ORGANIZE YOUR SPACE','فضای خودت را مرتب کن','نظّم مساحتك')),h('h1',{},t('library')),h('p',{},L('Apps, games and collections — organized your way.','برنامه‌ها، بازی‌ها و مجموعه‌ها؛ با چیدمان دلخواه تو.','تطبيقاتك وألعابك ومجموعاتك كما تريد.'))), h('span',{class:'library-hero-icon'},uiEl('apps'))),
     quota,
-    h('div', {class:'library-toolbar'},h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
+    h('div', {class:'library-toolbar'},librarySearch,h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
       IS_ANDROID ? h('span',{class:'library-mobile-note'},L('One column on phone','نمایش تک‌ستونی در گوشی','عمود واحد على الهاتف')) : h('div',{class:'library-columns-picker'},h('span',{},t('cols')),colBtns()),
       h('button',{onclick:() => {const all=D.widgets.every(w=>w.collapsed);D.widgets.forEach(w=>{w.collapsed=!all;});save();render();},title:L('Expand / collapse sections','باز و بسته کردن بخش‌ها','طي الأقسام')},'⇕'),
       h('button',{onclick:resetLayout},t('resetlayout'))), cols);
@@ -2625,7 +2632,7 @@ async function rescanMedia(k) {
 }
 function removeAt(k, i) {
   const M = D.media[k];
-  if (i === M.i) { savePos(k, true); stopEl(k); MP[k].pend = null; M.i = -1; save(); render(); return; }
+  if (i === M.i) { savePos(k, true); stopEl(k); MP[k].pend = null; M.list.splice(i, 1); M.i = -1; save(); render(); return; }
   if (i < M.i) M.i--;
   M.list.splice(i, 1); save(); refreshPl(k);
 }
@@ -2954,7 +2961,9 @@ function renderPlTree(k) {
         onclick: () => { if (k === 'video' && S.native && f.i === M.i) api.inlineVideoCommand('play', 0); else playIdx(k, f.i); }
       },
         h('span', { class: 'nm', title: f.p }, (on ? '▶ ' : '') + f.name),
-        h('button', { onclick: e => { e.stopPropagation(); removeAt(k, f.i); } }, '✕')
+        !IS_ANDROID && api.fsList ? h('button', {title:D.s.lang === 'fa' ? 'جزئیات فایل' : 'File details', onclick:async e=>{e.stopPropagation(); const r=await api.fsList(dirOf(f.p)); const entry=r && r.items && r.items.find(x=>x.n===f.name); if(!entry){toast((r&&r.error)||'File unavailable');return;} alert(f.name+'\n'+(D.s.lang==='fa'?'حجم: ':'Size: ')+B(entry.s)+'\n'+(D.s.lang==='fa'?'ویرایش: ':'Modified: ')+(entry.m ? new Date(entry.m).toLocaleString() : '—')+'\n'+(D.s.lang==='fa'?'ایجاد: ':'Created: ')+(entry.c ? new Date(entry.c).toLocaleString() : '—'));}}, 'ⓘ') : null,
+        !IS_ANDROID && api.fsAction ? h('button', {title:D.s.lang === 'fa' ? 'انتقال فایل اصلی به سطل بازیافت' : 'Move original file to recycle bin', onclick:async e=>{e.stopPropagation(); if(!await yes((D.s.lang==='fa'?'فایل اصلی به سطل بازیافت منتقل شود؟ ':'Move the original file to the recycle bin? ')+f.name))return; if(D.media[k].list[D.media[k].i]===f.p){stopEl(k); D.media[k].i=-1;} const r=await api.fsAction('trash',f.p); if(!r || !r.ok){toast((r&&r.error)||'Failed');return;} const i=D.media[k].list.indexOf(f.p); if(i>=0)removeAt(k,i);}}, '🗑') : null,
+        h('button', {title:D.s.lang === 'fa' ? 'حذف فقط از فهرست' : 'Remove from playlist only', onclick: e => { e.stopPropagation(); removeAt(k, f.i); } }, '✕')
       ));
     }
   };
