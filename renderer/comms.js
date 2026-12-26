@@ -15,7 +15,32 @@
     backup: '<path d="M5 5h14v14H5zM8 5v5h8V5M8 19v-6h8v6"/>',
     extract: '<path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/>'
   };
-  const icon = (h, name) => h('span', {class:'cm-icon', 'aria-hidden':'true', html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + iconPaths[name] + '</svg>'});
+  // Icon packs contain different drawings, not merely different backgrounds.
+  const iconPacks = {
+    line: iconPaths,
+    soft: {
+      phone:'<path d="M5 4c1.5-1 3-1 4 .5l1.2 2c.5 1 .2 1.8-.6 2.5l-.8.7a15 15 0 0 0 5.5 5.5l.7-.8c.7-.8 1.5-1.1 2.5-.6l2 1.2c1.5 1 1.5 2.5.5 4-1.2 1.8-3 2.3-5 1.5C9 18.8 5.2 15 3.5 9 2.7 7 3.2 5.2 5 4z"/>',
+      message:'<path d="M4 11.5C4 7.4 7.5 4 12 4s8 3.4 8 7.5S16.5 19 12 19c-1.2 0-2.4-.2-3.3-.7L5 20l.9-3.4A7.1 7.1 0 0 1 4 11.5z"/><path d="M8 11h8M8 14h5"/>',
+      dial:'<circle cx="7" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="17" cy="6" r="1.6"/><circle cx="7" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="17" cy="12" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
+      history:'<path d="M4 12a8 8 0 1 0 2-5M4 4v4h4M12 7v5l3 2"/>',
+      contacts:'<rect x="4" y="3" width="16" height="18" rx="5"/><circle cx="12" cy="9" r="2.3"/><path d="M8 17c.7-2 2-3 4-3s3.3 1 4 3"/>',
+      extract:'<rect x="4" y="3" width="16" height="18" rx="4"/><path d="M8 8h8M8 12h8M8 16h4"/>',
+      backup:'<path d="M5 19h14a3 3 0 0 0 0-6h-.5A6.5 6.5 0 0 0 6 11a4 4 0 0 0-1 8zM12 9v7m-3-3 3 3 3-3"/>'
+    },
+    bold: {
+      phone:'<path d="M6 3 4 4c-2 1-1 5 2 9s7 7 10 8c2 1 4 0 5-2l-4-4-3 2c-2-1-5-4-6-6l2-3z"/>',
+      message:'<path d="M3 4h18v13H9l-5 4v-4H3z"/><path d="M7 9h10M7 13h7"/>',
+      dial:'<path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/>',
+      history:'<path d="M4 5v5h5M4 10a9 9 0 1 1 1 7M12 6v6l4 3"/>',
+      contacts:'<path d="M5 3h14v18H5zM3 7h4M3 12h4M3 17h4"/><circle cx="12" cy="9" r="2"/><path d="M8 18c0-3 8-3 8 0"/>',
+      extract:'<path d="M4 3h12l4 4v14H4zM15 3v5h5M7 11h10M7 15h10"/>',
+      backup:'<path d="M4 4h14l2 2v14H4zM7 4v6h10V4M7 20v-7h10v7"/>'
+    }
+  };
+  const icon = (h, name) => {
+    const svg = pack => '<svg class="cm-pack-'+pack+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(pack==='bold'?'2.5':'1.8')+'" stroke-linecap="round" stroke-linejoin="round">' + ((iconPacks[pack] && iconPacks[pack][name]) || iconPaths[name] || '') + '</svg>';
+    return h('span', {class:'cm-icon', 'aria-hidden':'true', html:svg('line')+svg('soft')+svg('bold')});
+  };
   const FA_DIG = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIG = '٠١٢٣٤٥٦٧٨٩';
   const toEnDigits = s => String(s || '')
@@ -349,13 +374,13 @@
   function commsMenu(h, root, kind, lang, actions) {
     const L = (en,fa,ar) => lang === 'fa' ? fa : lang === 'ar' ? ar : en;
     const key = 'escomms_appearance_' + kind + '_v1';
-    const defaults = {accent:kind === 'phone' ? '#a8c7fa' : '#b7a5f3', shape:'rounded', surface:'auto'};
+    const defaults = {accent:kind === 'phone' ? '#a8c7fa' : '#b7a5f3', pack:'line', surface:'auto'};
     const raw = getLs(key, {});
-    const settings = {accent:/^#[0-9a-f]{6}$/i.test(raw.accent || '') ? raw.accent : defaults.accent, shape:['rounded','circle','square','plain'].includes(raw.shape) ? raw.shape : defaults.shape, surface:['auto','light','dark'].includes(raw.surface) ? raw.surface : defaults.surface};
-    const apply = () => {root.style.setProperty('--cm-accent',settings.accent); root.dataset.iconShape = settings.shape; root.dataset.surface = settings.surface; setLs(key,settings);};
+    const settings = {accent:/^#[0-9a-f]{6}$/i.test(raw.accent || '') ? raw.accent : defaults.accent, pack:['line','soft','bold'].includes(raw.pack) ? raw.pack : defaults.pack, surface:['auto','light','dark'].includes(raw.surface) ? raw.surface : defaults.surface};
+    const apply = () => {root.style.setProperty('--cm-accent',settings.accent); root.dataset.iconPack = settings.pack; root.dataset.iconShape = 'plain'; root.querySelectorAll('[data-pack]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pack===settings.pack))); root.dataset.surface = settings.surface; setLs(key,settings);};
     apply();
     const color = h('input',{type:'color',value:settings.accent,'aria-label':L('Accent color','رنگ تأکیدی','اللون الرئيسي'),oninput:e=>{settings.accent=e.target.value;apply();}});
-    const shapes = h('div',{class:'cm-style-options'},[['rounded',L('Rounded','گرد','مستدير')],['circle',L('Circle','دایره','دائرة')],['square',L('Square','مربع','مربع')],['plain',L('Simple','ساده','بسيط')]].map(([value,label])=>h('button',{type:'button',class:'cm-style-choice','data-shape':value,'aria-label':label,onclick:()=>{settings.shape=value;apply();}},h('span',{},'✦'),h('small',{},label))));
+    const packs = h('div',{class:'cm-style-options cm-icon-packs'},[['line',L('Line','خطی','خطي')],['soft',L('Soft','ملایم','ناعم')],['bold',L('Bold','پررنگ','عريض')]].map(([value,label])=>h('button',{type:'button',class:'cm-style-choice','data-pack':value,'aria-label':label,'aria-pressed':String(settings.pack===value),onclick:()=>{settings.pack=value;apply();}},h('span',{class:'cm-pack-preview','data-icon-pack':value},icon(h,kind==='phone'?'phone':'message')),h('small',{},label))));
     return h('details',{class:'cm-drawer'},
       h('summary',{'aria-label':L('Open menu','باز کردن منو','فتح القائمة')},h('span',{'aria-hidden':'true',class:'cm-hamburger'},icon(h,'menu')),h('span',{},L('Menu','منو','القائمة'))),
       h('div',{class:'cm-drawer-panel'},h('h3',{},L('Quick access','دسترسی سریع','الوصول السريع')),
@@ -363,8 +388,8 @@
         h('details',{class:'cm-theme-settings'},h('summary',{},L('Appearance and icons','تم و آیکن‌ها','المظهر والأيقونات')),
           h('label',{class:'cm-color-setting'},L('Accent color','رنگ تأکیدی','اللون الرئيسي'),color),
           h('label',{class:'cm-color-setting'},L('Surface','زمینه','الخلفية'),h('select',{'aria-label':L('Surface','زمینه','الخلفية'),onchange:e=>{settings.surface=e.target.value;apply();}},[['auto',L('System','سیستم','النظام')],['light',L('Light','روشن','فاتح')],['dark',L('Dark','تیره','داكن')]].map(([value,label])=>h('option',{value,selected:settings.surface===value},label)))) ,
-          h('p',{},L('Icon style in this section','مدل آیکن‌های این بخش','نمط أيقونات هذا القسم')),shapes,
-          h('button',{type:'button',class:'cm-theme-reset',onclick:()=>{settings.accent=defaults.accent;settings.shape=defaults.shape;settings.surface=defaults.surface;color.value=settings.accent;apply();const surface=root.querySelector('.cm-color-setting select');if(surface)surface.value=settings.surface;}},L('Restore defaults','بازگردانی پیش‌فرض','استعادة الافتراضي')))));
+          h('p',{},L('Icon style in this section','مدل آیکن‌های این بخش','نمط أيقونات هذا القسم')),packs,
+          h('button',{type:'button',class:'cm-theme-reset',onclick:()=>{settings.accent=defaults.accent;settings.pack=defaults.pack;settings.surface=defaults.surface;color.value=settings.accent;apply();const surface=root.querySelector('.cm-color-setting select');if(surface)surface.value=settings.surface;}},L('Restore defaults','بازگردانی پیش‌فرض','استعادة الافتراضي')))));
   }
 
   // ===================== 1) ESMAIRO PHONE =====================

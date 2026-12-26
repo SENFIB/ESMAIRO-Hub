@@ -507,9 +507,10 @@ const FOLDER_PALETTE = [
 ];
 
 const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browser', 'esdoc', 'essheet', 'esslide', 'esbase', 'eslink', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar', 'bell'];
+T.player = ['Player', 'پخش‌کننده', 'المشغّل'];
 const CORE_TOOLS = [
   ['esphone', 'esphone', 'sys'], ['essms', 'essms', 'sys'],
-  ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
+  ['video', 'video', 'media'], ['browser', 'browser', 'web'],
   ['downloads', 'downloads', 'web'], ['mail', 'mail', 'web'], ['explorer', 'folderSm', 'sys'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
   ['eslink', 'eslink', 'sys'],
@@ -533,7 +534,8 @@ const mediaTitleOf = p => {
 const NAV_HIST = [];
 let _lastTab = 'home', _backExitTs = 0;
 const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).filter(x => !CORE_TOOLS.some(core => core[0] === x[0]))];
-const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
+// Keep the legacy music route available for old shortcuts while exposing one player.
+const TOOL_KEYS = new Set([...TOOLS_ITEMS.map(x => x[0]), 'music']);
 const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
 const TOOL_CATS = ['all', 'prod', 'media', 'web', 'dev', 'math', 'sec', 'sys'];
 let toolCat = 'all', toolQ = '', ctSubTool = null;
@@ -589,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.0';
+let APP_VER = '3.0.1';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -716,6 +718,9 @@ function applyLoaded(o) {
   const d = DEF();
   D = { ...d, ...o, s: { ...d.s, ...(o.s || {}), sensors: { ...d.s.sensors, ...((o.s || {}).sensors || {}) } }, tv: { ...(o.tv || {}) } };
   if (!Array.isArray(D.items)) D.items = []; if (!Array.isArray(D.widgets) || !D.widgets.length) D.widgets = d.widgets;
+  // Keep old music shortcuts and custom-tab entries pointing at the unified player.
+  if (D.homeLayout && Array.isArray(D.homeLayout.slots)) D.homeLayout.slots = D.homeLayout.slots.map(k => k === 'tool:music' ? 'tool:video' : k);
+  if (Array.isArray(D.customTabs)) D.customTabs.forEach(ct => { if (ct && Array.isArray(ct.toolKeys)) ct.toolKeys = [...new Set(ct.toolKeys.map(k => k === 'music' ? 'video' : k))]; });
   D.media = { ...d.media, ...(D.media || {}) };
   ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], folders: [], i: -1 }; if (!Array.isArray(D.media[k].folders)) D.media[k].folders = []; }); D.media.pos = D.media.pos || {};
   D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(3, Math.max(1, D.cols | 0 || 3));
@@ -1277,7 +1282,7 @@ function homePanels() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes', ...TOOLS_ITEMS.map(x => 'tool:' + x[0]), ...D.items.filter(Boolean).map(x => 'app:' + x.id)];
   const labels = { search: t('search'), calendar: t('calendar'), pray: t('pray'), weather: t('weather'), todo: t('todo'), notes: t('notes') };
-  for (const [key] of TOOLS_ITEMS) labels['tool:' + key] = t(key);
+  for (const [key] of TOOLS_ITEMS) labels['tool:' + key] = t(key === 'video' ? 'player' : key);
   for (const item of D.items) if (item) labels['app:' + item.id] = dn(item);
   const update = () => { save(); render(); };
   // Eight positions in two rows allow widgets above and on either side of search.
@@ -1410,12 +1415,12 @@ function homePanels() {
 }
 function dashboardShortcuts() {
   const entries = [
-    ['browser', 'browser'], ['explorer', 'folderSm'], ['music', 'music'],
+    ['browser', 'browser'], ['explorer', 'folderSm'],
     ['video', 'video'], ['downloads', 'downloads'], ['mail', 'mail'], ['notes', 'note'], ['todo', 'checklist']
   ];
   return h('section', { class: 'dashboard-shortcuts', 'aria-label': D.s.lang === 'fa' ? 'دسترسی سریع' : D.s.lang === 'ar' ? 'وصول سريع' : 'Quick access' },
     entries.map(([key, icon]) => h('button', { class: 'dashboard-shortcut', onclick: () => key === 'explorer' ? openExplorer() : openTool(key) },
-      uiEl(icon), h('span', {}, t(key)))));
+      uiEl(icon), h('span', {}, t(key === 'video' ? 'player' : key)))));
 }
 async function shelfChooser(kind) {
   const lang = D.s.lang, game = kind === 'games';
@@ -1627,7 +1632,7 @@ async function createCustomTabModal(existingCt = null) {
           if (selTools.has(tk)) { selTools.delete(tk); b.classList.remove('on'); }
           else { selTools.add(tk); b.classList.add('on'); }
         }
-      }, uiEl(ic), ' ', t(tk));
+      }, uiEl(ic), ' ', t(tk === 'video' ? 'player' : tk));
       return b;
     })
   );
@@ -2190,8 +2195,7 @@ function attachMediaListeners(k, el) {
     if (S.rep === 'one') { seekTrue(k, 0); el.play().catch(() => {}); return; }
     const autoOn = D.s.autoNext !== false;
     if (!autoOn && S.rep !== 'all') { updUI(k); return; }
-    let n = M.i + 1; if (S.shuf && M.list.length > 1) { do n = Math.floor(Math.random() * M.list.length); while (n === M.i); }
-    if (n < M.list.length) playIdx(k, n); else if (S.rep === 'all') playIdx(k, 0); else updUI(k);
+    if (!mixedMediaStep(k, 1, S.rep === 'all')) updUI(k);
   });
   if (k === 'video') {
     // Do NOT toggle play/pause on single click — user explicitly requested clicking on video does nothing!
@@ -2210,13 +2214,8 @@ function activeMediaKey() {
   if (MP.video.el) return 'video';
   return null;
 }
-function mediaStep(k, d) {
-  const M = D.media[k]; if (!M || !M.list.length) return;
-  let n;
-  if (MP[k].shuf && M.list.length > 1) { do n = Math.floor(Math.random() * M.list.length); while (n === M.i); }
-  else n = (Math.max(M.i, 0) + d + M.list.length) % M.list.length;
-  playIdx(k, n);
-}
+function mediaStep(k, d) { mixedMediaStep(k, d, true); }
+
 function syncNativeMusic() {
   if (!IS_ANDROID || !api.musicSessionUpdate) return;
   const el = MP.music.el, M = D.media.music, cur = M && M.i >= 0 ? M.list[M.i] : null;
@@ -2624,11 +2623,11 @@ function noticeEl(k) {
 }
 const paintNotice = k => { const c = $('#n-' + k); if (c) { const n = noticeEl(k); c.replaceChildren(...(n ? [n] : [])); } };
 
-async function addMedia(k, paths) {
+async function addMedia(k, paths, quiet = false) {
   const M = D.media[k], have = new Set(M.list.map(mkey)); let n = 0;
   M.folders = Array.isArray(M.folders) ? M.folders : [];
   const fHave = new Set(M.folders.map(mkey));
-  toast('…');
+  if (!quiet) toast('…');
   const infos = await Promise.all(paths.map(p0 => api.info(p0).catch(() => ({}))));
   for (const i of infos) {
     if (!i || !i.kind || i.kind === 'url' || i.kind === 'cmd') continue;
@@ -2641,11 +2640,12 @@ async function addMedia(k, paths) {
       have.add(mkey(f)); M.list.push(f); n++;
     }
   }
-  if (!n) { toast(t('invalid')); return; }
+  if (!n) { if (!quiet) toast(t('invalid')); return 0; }
   save();
   // Never auto-start playback when adding files or folders — just queue them ready to play!
-  if (activeToolKey() === k) refreshPl(k);
-  toast('+' + locDigits(n));
+  if (['music','video'].includes(activeToolKey())) refreshPl(k);
+  if (!quiet) toast('+' + locDigits(n));
+  return n;
 }
 async function rescanMedia(k) {
   const M = D.media[k];
@@ -2732,7 +2732,7 @@ function scenePicker() {
 
 function ctlBar(k) {
   const S = MP[k], M = D.media[k], id = x => k + '-' + x, isV = k === 'video';
-  const step = d => () => { if (M.list.length) playIdx(k, (Math.max(M.i, 0) + d + M.list.length) % M.list.length); };
+  const step = d => () => mediaStep(k, d);
   const skip = s => () => { if (S.el || (isV && S.native)) seekTrue(k, trueCur(k) + s); };
   const seek = h('input', { id: id('seek'), class: 'seek', type: 'range', min: 0, max: 0, step: 'any', value: 0,
     oninput: e => { S.seeking = true; const ce = $('#' + id('cur')); if (ce) ce.textContent = locDigits(fmtT(e.target.value)); e.target.style.setProperty('--p', (+e.target.max ? e.target.value / e.target.max * 100 : 0) + '%'); },
@@ -3011,40 +3011,51 @@ function renderPlTree(k) {
   emitNode(root, 0, null);
   return out;
 }
+function mixedMediaItems() {
+  return ['music','video'].flatMap(kind => D.media[kind].list.map((path,index) => ({kind,index,path})));
+}
+function showPlayerKind(kind) {
+  if (ctSubTool && ctSubTool.ctId === tab && ['music','video'].includes(ctSubTool.tool)) {
+    ctSubTool.tool = kind; render();
+  } else if (tab === 'music' || tab === 'video') {
+    tab = kind; _lastTab = kind; render();
+  }
+}
+function selectMediaItem(kind, index) {
+  if (kind === 'video' && MP.video.native && D.media.video.i === index) {
+    if (MP.music.el && !MP.music.el.paused) { try { MP.music.el.pause(); } catch {} }
+    showPlayerKind(kind);
+    api.inlineVideoCommand('play', 0); return;
+  }
+  showPlayerKind(kind);
+  playIdx(kind,index);
+}
+
+function mixedMediaStep(kind, delta, wrap = true) {
+  const items = mixedMediaItems(); if (!items.length) return false;
+  const current = items.findIndex(x => x.kind === kind && x.index === D.media[kind].i);
+  let next = current < 0 ? 0 : current + delta;
+  if (MP[kind].shuf && items.length > 1) { do next = Math.floor(Math.random()*items.length); while (next === current); }
+  if (wrap) next = (next + items.length) % items.length;
+  if (next < 0 || next >= items.length) return false;
+  selectMediaItem(items[next].kind,items[next].index); return true;
+}
 function refreshPl(k) {
-  const box = document.getElementById('pl-list-' + k);
-  if (!box) return;
-  box.replaceChildren(...renderPlTree(k));
-  localizeTree(box);
+  const box = document.getElementById('pl-list-unified'); if (!box) return;
+  const q = (MP.music.q || '').trim().toLocaleLowerCase();
+  const count = document.querySelector('.media-toolbar-count');
+  if (count) count.textContent = locDigits(mixedMediaItems().length) + ' · ' + (D.s.lang === 'fa' ? 'فایل' : D.s.lang === 'ar' ? 'ملفات' : 'items');
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const items = mixedMediaItems().filter(x => !q || bn(x.path).toLocaleLowerCase().includes(q));
+  box.replaceChildren(...(items.length ? items.map(x => h('div',{class:'unified-media-row' + (x.kind === activeToolKey() && D.media[x.kind].i === x.index ? ' on' : '')},
+    h('button',{type:'button',class:'unified-media-play',title:x.path,onclick:()=>selectMediaItem(x.kind,x.index)},uiEl(x.kind === 'music'?'music':'video'),h('span',{},bn(x.path))),
+    h('button',{type:'button',class:'unified-media-remove','aria-label':L('Remove from playlist','حذف از فهرست پخش','إزالة من قائمة التشغيل')+' · '+bn(x.path),onclick:()=>removeAt(x.kind,x.index)},'×'))) : [h('div',{class:'empty'},t('mp_no_match'))]));
 }
 function plView(k) {
-  const S = MP[k]; S.col = S.col || new Set();
-  const srch = h('input', {
-    class: 'pl-search',
-    type: 'search',
-    'aria-label': t('mp_search'),
-    placeholder: t('mp_search'),
-    value: S.q || '',
-    oninput: e => { S.q = e.target.value; refreshPl(k); }
-  });
-  const head = h('div', { class: 'pl-head' },
-    srch,
-    h('div', { class: 'pl-btns' },
-      h('button', {
-        title: t('mp_expand_all'),
-        onclick: () => { S.col.clear(); refreshPl(k); }
-      }, uiEl('expandAll'), ' ', t('mp_expand_all')),
-      h('button', {
-        title: t('mp_collapse_all'),
-        onclick: () => {
-          const keys = S._dirKeys || buildMediaTree(D.media[k].list, '').allDirKeys;
-          keys.forEach(x => S.col.add(x));
-          refreshPl(k);
-        }
-      }, uiEl('collapseAll'), ' ', t('mp_collapse_all'))
-    )
-  );
-  return h('div', { class: 'pl card', id: 'pl-' + k }, head, h('div', { id: 'pl-list-' + k, class: 'pl-list' }, renderPlTree(k)));
+  const input = h('input',{class:'pl-search',type:'search','aria-label':t('mp_search'),placeholder:t('mp_search'),value:MP.music.q || '',oninput:e=>{MP.music.q=e.target.value;refreshPl(k);}});
+  const box = h('div',{class:'pl card unified-playlist',id:'pl-'+k},h('div',{class:'pl-head'},input),h('div',{id:'pl-list-unified',class:'pl-list'}));
+  setTimeout(()=>refreshPl(k),0);
+  return box;
 }
 
 const FXMAP = [[/rain|lofi|chill|study|jazz|coffee|piano|sad|slow|باران|غم|تنهایی/i, 'lofi'], [/night|city|neon|club|dance|disco|remix|شب|شهر/i, 'skyline'], [/synth|retro|80s|drive|wave/i, 'synth'], [/space|star|cosmic|orbit|moon|universe|ستاره|فضا|ماه/i, 'galaxy'], [/solar|planet/i, 'solar'], [/fly|sky|cloud|wing|plane|air|travel|آسمان|پرواز/i, 'plane'], [/snow|winter|north|aurora|ice|cold|برف|زمستان/i, 'aurora'], [/sea|ocean|beach|summer|sunset|دریا|ساحل|غروب/i, 'ocean'], [/bass|drop|edm|rave|hip|rap|trap|beat|electro|techno/i, 'eq'], [/love|romantic|spring|flower|sakura|rose|heart|عشق|دل|بهار|گل/i, 'sakura'], [/dream|psyche|trip|lava|fire/i, 'lava'], [/code|hack|matrix|cyber|digital|robot/i, 'matrix'], [/forest|fairy|magic|firefly|nature|folk|acoustic|جنگل|طبیعت/i, 'fireflies'], [/deep|dive|blue|whale|water|عمق/i, 'deep'], [/speed|fast|warp|race|run|power|rock|metal/i, 'warp']];
@@ -3058,18 +3069,17 @@ function mediaView(k) {
   const pl = plView(k);
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const top = h('div', { class: 'bar2 media-toolbar' },
-    h('div',{class:'media-toolbar-heading'},h('small',{},'ESMAIRO MEDIA'),h('strong',{},t(k)),h('span',{},locDigits(M.list.length) + ' · ' + L('items','فایل','ملفات'))),
+    h('div',{class:'media-toolbar-heading'},h('small',{},'ESMAIRO MEDIA'),h('strong',{},t('player')),h('span',{class:'media-toolbar-count'},locDigits(mixedMediaItems().length) + ' · ' + L('items','فایل','ملفات'))),
     h('div',{class:'media-toolbar-actions'},
-      h('button', { class: 'pr', onclick: async () => { const f = await api.pick(k === 'video' ? 'video' : 'audio'); if (f) addMedia(k, f); } }, '＋ ' + t('mp_files')),
-      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) addMedia(k, f); } }, uiEl('folderSm'), ' ', t('mp_folder')),
-      h('button', { title: t('mp_refresh'), onclick: () => rescanMedia(k) }, uiEl('refresh'), ' ', t('mp_refresh'))),
+      h('button', { class: 'pr', onclick: async () => { const f = await api.pick('audio'); if (f) await addMedia('music', f); } }, '＋ ' + L('Audio','موسیقی','الصوت')),
+      h('button', { onclick: async () => { const f = await api.pick('video'); if (f) await addMedia('video', f); } }, '＋ ' + L('Video','ویدئو','الفيديو')),
+      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) { const n = await addMedia('music', f, true) + await addMedia('video', f, true); toast(n ? '+' + locDigits(n) : t('invalid')); } } }, uiEl('folderSm'), ' ', t('mp_folder'))),
     h('details',{class:'media-more'},h('summary',{},L('More options','گزینه‌های بیشتر','خيارات إضافية')),
       h('div',{class:'media-more-actions'},
-        h('button', { onclick: () => { S.col.clear(); refreshPl(k); } }, uiEl('expandAll'), ' ', t('mp_expand_all')),
-        h('button', { onclick: () => { const keys = S._dirKeys || buildMediaTree(M.list, '').allDirKeys; keys.forEach(x => S.col.add(x)); refreshPl(k); } }, uiEl('collapseAll'), ' ', t('mp_collapse_all')),
+        h('button', { onclick: async () => { await rescanMedia('music'); await rescanMedia('video'); } }, uiEl('refresh'), ' ', t('mp_refresh')),
         k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
         k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
-        h('button', { onclick: async () => { if (M.list.length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست پخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة التشغيل؟ لن تُحذف الملفات الأصلية.'))) return; savePos(k, true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear')))));
+        h('button', { onclick: async () => { if (mixedMediaItems().length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست پخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة التشغيل؟ لن تُحذف الملفات الأصلية.'))) return; for (const type of ['music','video']) { savePos(type,true); stopEl(type); MP[type].pend = null; MP[type].col.clear(); MP[type].q = ''; D.media[type].list = []; D.media[type].folders = []; D.media[type].i = -1; } save(); render(); } }, t('mp_clear')))));
   const err = S.err && !S.switching ? h('div', { class: 'card row', style: 'justify-content:space-between;align-items:center' },
     h('span', {}, t('nofmt')),
     h('button', { class: 'pr', onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, IS_ANDROID ? ('▶ ' + t('open_phone_player')) : t('opendef'))
@@ -4009,6 +4019,7 @@ const LOGO = '<img src="logo.png" width="32" height="32" class="app-brand-logo" 
 function openTool(k) {
   if (k === 'explorer') { openExplorer(); return; }
   if (!FREE_TOOL_KEYS.has(k) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
+  if (k === 'video' && MP.music.el && !MP.music.el.paused) k = 'music';
   tab = k; q = ''; render();
 }
 function freeProCompare() {
@@ -4061,7 +4072,7 @@ async function pinToolShortcut(key) {
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   if (!FREE_TOOL_KEYS.has(key) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
   try {
-    const r = await api.pinToolShortcut(key, t(key));
+    const r = await api.pinToolShortcut(key, t(key === 'video' || key === 'music' ? 'player' : key));
     if (r && r.ok) { toast(L('Confirm the shortcut in your launcher.', 'درخواست افزودن میان‌بر را در صفحه اصلی تأیید کنید.', 'أكد إضافة الاختصار في الشاشة الرئيسية.')); return; }
     // Some launchers do not implement Android pinning. For licensed users,
     // offer a non-destructive fallback in the Hub's own customizable home.
@@ -4093,12 +4104,12 @@ function renderToolsGridCards() {
       itemLocked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro')
         : (itemFree ? h('span', { class: 'tlock', style: 'background:rgba(16,185,129,.18);color:#10b981;border-color:#10b981' }, t('free_badge')) : null),
       h('span', { class: 'tic' }, uiEl(ic)),
-      h('b', {}, t(k)),
+      h('b', {}, t(k === 'video' ? 'player' : k)),
       h('small', {class:'tool-card-category'}, t('tcat_' + cat))
     );
     if (!IS_ANDROID || !api.pinToolShortcut) return card;
     const label = D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut';
-    return h('div',{class:'tool-card-wrap'},card,h('button',{class:'tool-pin', type:'button', title:label + ' · ' + t(k), 'aria-label':label + ' · ' + t(k), onclick:()=>pinToolShortcut(k)},'＋'));
+    return h('div',{class:'tool-card-wrap'},card,h('button',{class:'tool-pin', type:'button', title:label + ' · ' + t(k === 'video' ? 'player' : k), 'aria-label':label + ' · ' + t(k === 'video' ? 'player' : k), onclick:()=>pinToolShortcut(k)},'＋'));
   }) : [h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('b_empty'))];
 }
 function toolsView() {
@@ -4412,7 +4423,7 @@ function render() {
   root.classList.toggle('comms-standalone', standaloneComms);
   const backBar = inSubTool && !standaloneTool ? h('div', { class: 'tool-back-bar' },
     h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { class:'back-arrow back-chevron', 'aria-hidden':'true' }), t('tools_back')),
-    h('b', {}, t(tab)),
+    h('b', {}, t(tab === 'video' || tab === 'music' ? 'player' : tab)),
     IS_ANDROID && api.pinToolShortcut ? h('button', {class:'tool-add-shortcut', type:'button', onclick:()=>pinToolShortcut(tab)}, h('span',{'aria-hidden':'true'},'＋'), D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut') : null,
     toolFullscreenButton()
   ) : null;
@@ -4565,8 +4576,7 @@ window.__esmairoInlineVideoEnded = () => {
   if (!s.native) return;
   if (m.i >= 0 && m.list[m.i]) { delete D.media.pos[mkey(m.list[m.i])]; save(); }
   if (s.rep === 'one') playIdx('video', m.i);
-  else if (D.s.autoNext !== false && m.i + 1 < m.list.length) playIdx('video', m.i + 1);
-  else if (s.rep === 'all' && m.list.length) playIdx('video', 0);
+  else if (D.s.autoNext !== false || s.rep === 'all') mixedMediaStep('video', 1, s.rep === 'all');
 };
 addEventListener('resize', positionInlineVideo);
 document.addEventListener('scroll', positionInlineVideo, true);

@@ -49,6 +49,6 @@ test('tool shortcuts and contact photos are constrained to local validated data'
   assert.match(native, /isRequestPinShortcutSupported/);
   assert.match(native, /__esmairo_contact_photo/);
   assert.match(native, /READ_CONTACTS[\s\S]*openContactPhotoInputStream/);
-  assert.match(app, /pinToolShortcut\(key, t\(key\)\)/);
+  assert.match(app, /pinToolShortcut\(key, t\(key === 'video' \|\| key === 'music' \? 'player' : key\)\)/);
   assert.match(app, /__esmairoShortcutRoot === tab && TOOL_KEYS\.has\(tab\)/);
 });

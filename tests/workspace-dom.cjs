@@ -81,7 +81,8 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.equal(w.document.querySelectorAll('.colbtn').length, 0);
     assert.ok(w.document.querySelector('.item-actions'));
     w.__esmairoGoHome();
-    assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 8);
+    assert.equal(w.document.querySelectorAll('.dashboard-shortcut').length, 7);
+    assert.equal([...w.document.querySelectorAll('.dashboard-shortcut')].filter(e=>/Player/.test(e.textContent)).length,1);
     assert.match(w.document.querySelector('#dashboard-clock').textContent, /\d/);
     assert.doesNotMatch(w.document.querySelector('.dashboard-stage').textContent, /Finish project|My real note/);
     assert.equal(w.document.querySelectorAll('.home-widgets').length, 1);
@@ -239,6 +240,9 @@ test('Android video keeps its decoder while navigating and persists playback pos
     }
     await tick(); await tick();
     const {D,MP,playIdx}=w.__videoTest;
+    w.HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
+    w.HTMLMediaElement.prototype.pause = function() {};
+    w.HTMLMediaElement.prototype.load = function() {};
     D.media.video.list.push('/movie.mp4');
     w.__esmairoOpenTab('video'); playIdx('video',0);
     assert.equal(calls.filter(c=>c[0]==='open').length,1);
@@ -258,7 +262,7 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.equal(calls.filter(c=>c[0]==='stop').length,0);
     w.__esmairoOpenTab('video');
     assert.equal(calls.filter(c=>c[0]==='open').length,1);
-    const row=w.document.querySelector('#pl-list-video .pi'); assert.ok(row); row.click();
+    await tick(); const row=w.document.querySelector('#pl-list-unified .unified-media-play'); assert.ok(row); row.click();
     assert.equal(calls.filter(c=>c[0]==='open').length,1);
     assert.equal(calls.at(-1)[0],'play');
     playIdx('video',0);
@@ -266,6 +270,14 @@ test('Android video keeps its decoder while navigating and persists playback pos
     w.document.querySelector('#n-video .mnotice .pr').click();
     assert.ok(calls.some(c=>c[0]==='seek' && c[1]===122));
     assert.equal(calls.at(-1)[0],'play');
+    // Audio and video appear in the same list and an ended audio advances to video.
+    D.media.music.list.push('/song.mp3'); w.__esmairoOpenTab('video'); w.__videoTest.playIdx('video',0); await tick();
+    const mixed = [...w.document.querySelectorAll('#pl-list-unified .unified-media-play')];
+    assert.equal(mixed.length,2); assert.ok(mixed.some(b=>b.textContent.includes('song.mp3'))); assert.ok(mixed.some(b=>b.textContent.includes('movie.mp4')));
+    mixed.find(b=>b.textContent.includes('song.mp3')).click(); await tick();
+    assert.ok(w.document.querySelector('#ap'), 'audio opens in the shared player');
+    MP.music.el.dispatchEvent(new w.Event('ended')); await tick();
+    assert.ok(w.document.querySelector('#vw'), 'mixed queue advances from audio to video');
     incoming={tool:'esphone',number:'+123456789',body:''};
     await w.__esmairoConsumeCommsIntent(); await tick();
     assert.equal(w.document.querySelector('.cm-dial-in').value, '+123456789');

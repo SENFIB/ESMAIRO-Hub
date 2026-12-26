@@ -15,6 +15,7 @@ function setup() {
     const el = w.document.createElement(tag);
     for (const [key, value] of Object.entries(attrs)) {
       if (key === 'class') el.className = value;
+      else if (key === 'html') el.innerHTML = value;
       else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
       else if (value !== false && value != null) el.setAttribute(key, value === true ? '' : value);
     }
@@ -685,15 +686,20 @@ test('communications menus keep separate appearance preferences and navigation',
     const phone=x.main.querySelector('.cm-phone');
     assert.ok(phone.querySelector('.cm-drawer summary'));
     const color=phone.querySelector('input[type=color]'); color.value='#123456'; color.dispatchEvent(new x.w.Event('input',{bubbles:true}));
-    phone.querySelector('[data-shape=circle]').click();
-    assert.equal(phone.dataset.iconShape,'circle');
+    phone.querySelector('[data-pack=soft]').click();
+    assert.equal(phone.dataset.iconPack,'soft');
+    assert.equal(phone.querySelector('[data-pack=soft]').getAttribute('aria-pressed'),'true');
+    const icon=phone.querySelector('.cm-primary-tabs .cm-icon');
+    assert.notEqual(icon.querySelector('.cm-pack-soft').innerHTML,icon.querySelector('.cm-pack-line').innerHTML, 'pack changes the drawing');
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
     const sms=x.main.querySelector('.cm-sms'); assert.ok(sms.querySelector('.cm-drawer'));
     assert.notEqual(sms.style.getPropertyValue('--cm-accent'),'#123456');
+    assert.equal(sms.dataset.iconPack,'line'); sms.querySelector('[data-pack=bold]').click();
+    assert.equal(sms.dataset.iconPack,'bold');
     assert.equal(sms.querySelector('.cm-hero-mark'),null);
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
     assert.equal(x.main.querySelector('.cm-phone').style.getPropertyValue('--cm-accent'),'#123456');
-    assert.equal(x.main.querySelector('.cm-phone').dataset.iconShape,'circle');
+    assert.equal(x.main.querySelector('.cm-phone').dataset.iconPack,'soft');
   } finally {x.close();}
 });
 

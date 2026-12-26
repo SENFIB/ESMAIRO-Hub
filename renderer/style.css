@@ -1678,3 +1678,9 @@ html.tool-workspace-full #app main .explorer-mobile{flex:1;min-height:0}
 html.tool-workspace-full #app main .explorer-layout{min-height:100%}
 html.tool-workspace-full #app main .tool-back-bar>b,
 html.tool-workspace-full #app main .tool-back-bar>.tool-add-shortcut{display:none}
+.unified-playlist .pl-list{display:flex;flex-direction:column;gap:4px;padding:6px}
+.unified-media-row{display:flex;align-items:center;gap:4px;border-radius:10px;min-width:0}
+.unified-media-row.on{background:color-mix(in srgb,var(--ac) 16%,var(--pn))}
+.unified-media-play{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:start;background:transparent;border:0;box-shadow:none;padding:9px}
+.unified-media-play span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unified-media-remove{flex:none;min-width:36px;min-height:36px}
