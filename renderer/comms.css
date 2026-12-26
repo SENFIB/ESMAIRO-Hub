@@ -309,3 +309,19 @@ html[data-t=light] .cm-wrap[data-surface=auto],.cm-wrap[data-surface=light]{--cm
 /* Explicit per-section surfaces override the app-wide light/dark selection. */
 html .cm-wrap[data-surface=light]{--cm-surface:#f8f9fd;--cm-card:#edf1f7;--cm-border:#d4dce7;--cm-muted:#526171;--cm-ink:#182331}
 html .cm-wrap[data-surface=dark]{--cm-surface:#15191f;--cm-card:#20262e;--cm-border:#39414c;--cm-muted:#b7c3d1;--cm-ink:#eff3fa}
+
+/* Call actions remain usable in narrow and RTL layouts. */
+.cm-call-entry{min-width:0;border:1px solid var(--cm-border);border-radius:16px;background:var(--cm-card)}
+.cm-wrap .cm-call-record{border:0;background:transparent}
+.cm-call-save,.cm-thread-save{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;font-weight:700;color:var(--cm-ui-accent);white-space:nowrap}
+.cm-call-number{unicode-bidi:plaintext;text-align:start}
+.cm-call-more{padding:0 12px 8px;color:var(--cm-muted);font-size:12px}
+.cm-call-more summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.cm-call-more-actions{display:flex;flex-wrap:wrap;gap:6px}
+.cm-call-more-actions button{display:inline-flex;align-items:center;gap:5px;min-height:40px}
+@media(max-width:440px){.cm-call-save span{display:none}.cm-call-save{min-width:40px;padding:6px}.cm-call-record .cm-av{width:36px;height:36px}.cm-wrap .cm-call-record{gap:6px;padding:10px 8px}}
+/* Management control: a distinct settings glyph and a compact disclosure badge. */
+.cm-wrap .cm-actions-menu>summary{gap:8px;color:var(--cm-ink)}
+.cm-wrap .cm-actions-menu>summary>.cm-icon{color:var(--cm-ui-accent)}
+.cm-wrap .cm-actions-menu>summary::after{width:20px;height:20px;border:0;border-radius:50%;transform:none;opacity:1;background:color-mix(in srgb,var(--cm-accent) 15%,var(--cm-card));mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M5.8 8.2a1 1 0 0 1 1.4 0l4.8 4.8 4.8-4.8a1 1 0 1 1 1.4 1.4l-5.5 5.5a1 1 0 0 1-1.4 0L5.8 9.6a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E") center/16px no-repeat;background-color:var(--cm-ui-accent)}
+.cm-wrap .cm-actions-menu[open]>summary::after{transform:rotate(180deg)}

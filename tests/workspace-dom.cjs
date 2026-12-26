@@ -29,6 +29,8 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
       w.eval(source);
     }
     await tick(); await tick();
+    assert.equal(w.document.querySelector('.home-library-link'),null);
+    assert.ok(w.document.querySelector('.home-power'), 'desktop power menu remains available');
     const state = w.__workspaceTest.D;
     // Opening or cancelling the language picker must never change the language.
     const languageButton = () => w.document.querySelector('header .lang-pill:not(.mp-pill)');

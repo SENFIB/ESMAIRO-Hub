@@ -2105,7 +2105,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/2.17 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.0 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                         conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2404,7 +2404,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '2.9.0', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.0', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -2547,6 +2547,7 @@ class HubWebActivity : AppCompatActivity() {
     getCachedWallpaper: () => okP(parse(B.getCachedWallpaperJson(), { ok: false })),
     clearCachedWallpaper: () => okP(parse(B.clearCachedWallpaper(), { ok: true })),
     powerAct: (a) => okP(parse(B.powerAct(String(a || '')), { ok: false })),
+    checkPowerRoot: () => { try { B.checkPowerRoot(); } catch {} },
     wol: (mac) => okP(parse(B.wol(String(mac || '')), { ok: false })),
     getSims: () => okP(parse(B.getSimsJson(), [])),
     phonePermStatus: () => okP(parse(B.phonePermStatus(), { contacts: false, writeContacts: false, callLog: false, callPhone: false, sms: false })),
@@ -2976,6 +2977,24 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun checkPowerRoot() {
+            // Test the privilege actually granted to this app, without blocking the WebView.
+            Thread {
+                var granted = false
+                var process: Process? = null
+                try {
+                    process = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
+                    if (process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) {
+                        val uid = process.inputStream.bufferedReader().use { it.readLine() }
+                        granted = process.exitValue() == 0 && uid?.trim() == "0"
+                    }
+                } catch (_: Exception) { }
+                finally { process?.destroy() }
+                webView?.post { webView?.evaluateJavascript("window.__esmairoPowerRootChanged && window.__esmairoPowerRootChanged($granted);", null) }
+            }.start()
+        }
+
+        @JavascriptInterface
         fun powerAct(action: String): String = performPower(action).toString()
 
         @JavascriptInterface
@@ -3107,12 +3126,14 @@ class HubWebActivity : AppCompatActivity() {
                             CallLog.Calls.PHONE_ACCOUNT_ID
                         )
                         val order = "${CallLog.Calls.DATE} DESC"
-                        var proj = base + arrayOf("subscription_id", "sim_slot_index")
+                        var proj = base + arrayOf(CallLog.Calls.NUMBER_PRESENTATION, "subscription_id", "sim_slot_index")
                         var cc: android.database.Cursor? = null
                         try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null }
+                        if (cc == null) { proj = base + arrayOf(CallLog.Calls.NUMBER_PRESENTATION); try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
                         if (cc == null) { proj = base; try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
                         val slotMap = subToSlotMap()
                         cc?.use { c ->
+                            val presentationIdx = proj.indexOf(CallLog.Calls.NUMBER_PRESENTATION)
                             val simIdx = proj.indexOf("subscription_id")
                             val slotIdx = proj.indexOf("sim_slot_index")
                             while (c.moveToNext()) {
@@ -3127,7 +3148,9 @@ class HubWebActivity : AppCompatActivity() {
                                 var slot = -1
                                 if (slotIdx >= 0) { try { if (!c.isNull(slotIdx)) slot = c.getInt(slotIdx) } catch (_: Exception) { } }
                                 if (slot < 0 && subId > 0) slot = slotMap[subId] ?: -1
-                                arr.put(JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur).put("sim", subId).put("slot", slot))
+                                val item = JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur).put("sim", subId).put("slot", slot)
+                                if (presentationIdx >= 0 && !c.isNull(presentationIdx)) item.put("presentation", c.getInt(presentationIdx))
+                                arr.put(item)
                             }
                         }
                     }
@@ -3796,11 +3819,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.17.0"
-            } catch (_: Exception) { "2.17.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.0"
+            } catch (_: Exception) { "3.0.0" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/2.17")
+                .put("ua", "ESMAIROHubAndroid/3.0.0")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -3853,7 +3876,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/2.17 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.0 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()

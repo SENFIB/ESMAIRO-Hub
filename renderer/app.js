@@ -589,7 +589,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '2.0.0';
+let APP_VER = '3.0.0';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -780,6 +780,12 @@ const closeMenu = () => document.querySelectorAll('.cm').forEach(x => x.remove()
 
 // ---------- icons ----------
 const IC = new Map();
+// Installed-app entries saved by older versions may not have their Android icon.
+let androidAppsForIcons = null;
+function androidInstalledIcon(id) {
+  if (!androidAppsForIcons) androidAppsForIcons = Promise.resolve().then(() => api.apps()).catch(() => { androidAppsForIcons = null; return []; });
+  return androidAppsForIcons.then(apps => { const app = (apps || []).find(a => a.id === id || a.path === id); return app && app.icon || null; });
+}
 const GL = {
   telegram: '<rect width="48" height="48" rx="11" fill="#27a7e7"/><path fill="#fff" d="M10 23l27-11-4.5 24-7.5-5.5-4 4v-7l12-11-15 9z"/>',
   instagram: '<defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#feda75"/><stop offset=".4" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs><rect width="48" height="48" rx="11" fill="url(#g)"/><rect x="12" y="12" width="24" height="24" rx="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="6" fill="none" stroke="#fff" stroke-width="3"/><circle cx="31" cy="17" r="1.8" fill="#fff"/>',
@@ -819,7 +825,7 @@ function icon(it, sz) {
   let key = null, fn = null;
   if (pop && pop.exe) { key = 'x:' + pop.exe; fn = () => api.icon(pop.exe); }
   else if (pop && pop.appid) { key = 'a:' + pop.appid; fn = () => api.iconApp(pop.appid); }
-  else if (it.type === 'store') { key = 'a:' + it.path; fn = () => api.iconApp(it.path); }
+  else if (it.type === 'store') { key = 'a:' + it.path; fn = () => IS_ANDROID ? androidInstalledIcon(it.path) : api.iconApp(it.path); }
   else if ((it.type === 'app' || it.type === 'folder') && it.path) { key = 'x:' + it.path; fn = () => api.icon(it.path); }
   if (!key) { badge(); return e; }
   if (IC.has(key)) { IC.get(key) ? img(IC.get(key)) : badge(); } else { badge(); fn().then(u => { IC.set(key, u); if (u) img(u); }); }
@@ -1118,7 +1124,7 @@ async function pickStore() {
 async function addStore(a, wid, opts = {}) {
   if (!guardLimit()) return;
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
-  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites' || !!opts.fav, game: !!opts.game, added: Date.now(), last: 0, count: 0 }); save(); render();
+  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, icon: IS_ANDROID && a.icon ? a.icon : null, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites' || !!opts.fav, game: !!opts.game, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
 async function addDlg(opts = {}) {
   if (!guardLimit()) return;
@@ -1443,7 +1449,15 @@ function homeCollections() {
   };
   return h('div', {class:'home-shelves'}, shelf('favorites','favs',t('favs'),L('YOUR PICKS','منتخب‌های شما','مختاراتك')), shelf('games','games',t('games'),L('PLAY SPACE','دنیای بازی','عالم الألعاب')));
 }
+let androidRootPower = false;
+window.__esmairoPowerRootChanged = granted => {
+  const next = granted === true;
+  if (next === androidRootPower) return;
+  androidRootPower = next;
+  if (tab === 'home') render();
+};
 function powerMenu(e) {
+  if (IS_ANDROID && !androidRootPower) return;
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const actions = [
     ['shutdown', L('Shut down', 'خاموش کردن', 'إيقاف التشغيل')],
@@ -1453,7 +1467,7 @@ function powerMenu(e) {
   ];
   popMenu(e, actions.map(([action, label]) => [label, async () => {
     if (!await yes(L('Confirm: ', 'تأیید: ', 'تأكيد: ') + label + '?')) return;
-    try { const r = await api.powerAct(action); toast(r && r.ok ? L('Command sent', 'دستور ارسال شد', 'تم إرسال الأمر') : r && r.reason === 'need_root' ? L('Android requires root for this action.', 'این عملیات در اندروید به روت نیاز دارد.', 'يتطلب هذا الإجراء صلاحية الروت.') : L('Action unavailable: ', 'عملیات در دسترس نیست: ', 'الإجراء غير متاح: ') + ((r && (r.reason || r.error)) || '')); }
+    try { const r = await api.powerAct(action); if (IS_ANDROID && r && r.reason === 'need_root') window.__esmairoPowerRootChanged(false); toast(r && r.ok ? L('Command sent', 'دستور ارسال شد', 'تم إرسال الأمر') : r && r.reason === 'need_root' ? L('Android requires root for this action.', 'این عملیات در اندروید به روت نیاز دارد.', 'يتطلب هذا الإجراء صلاحية الروت.') : L('Action unavailable: ', 'عملیات در دسترس نیست: ', 'الإجراء غير متاح: ') + ((r && (r.reason || r.error)) || '')); }
     catch (err) { toast(String(err.message || err)); }
   }]));
 }
@@ -1489,7 +1503,7 @@ function workspacePageHeader(title, description, iconName) {
 function home() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', {class:'dashboard home-v2'},
-    h('div', {class:'home-intro'}, h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'),h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗'))),
+    !IS_ANDROID || androidRootPower ? h('div', {class:'home-intro'}, h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'))) : null,
     launcherHero(),
     dashboardOverview(), homeCollections(),
     h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()));
@@ -3340,7 +3354,7 @@ function fsView(c) {
     count.textContent=locDigits(f.items.length)+' / '+locDigits(f.items.length);
     list.replaceChildren(...f.items.map(it => {
         const full = joinP(f.path, it.n), open = () => { if (it.d) go(full); else openFsFile(full); };
-        const menu = e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [D.s.lang === 'fa' ? 'کپی فایل / پوشه' : 'Copy file / folder', () => { fsClipboard = full; toast('✓'); }], [D.s.lang === 'fa' ? 'تغییر نام' : 'Rename', async () => { const n = await ask(t('rename'), it.n); if (n && n !== it.n) act('rename', full, n); }], [D.s.lang === 'fa' ? 'انتقال به سطل بازیافت' : 'Move to recycle bin', async () => { if (await yes((D.s.lang === 'fa' ? 'انتقال به سطل بازیافت؟' : 'Move to recycle bin?') + ' ' + it.n)) act('trash', full); }], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); };
+        const menu = e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [D.s.lang === 'fa' ? 'کپی فایل / پوشه' : 'Copy file / folder', () => { fsClipboard = full; toast('✓'); }], [D.s.lang === 'fa' ? 'تغییر نام' : 'Rename', async () => { const n = await ask(t('rename'), it.n); if (n && n !== it.n) act('rename', full, n); }], [D.s.lang === 'fa' ? 'انتقال به سطل بازیافت' : 'Move to recycle bin', async () => { if (await yes((D.s.lang === 'fa' ? 'انتقال به سطل بازیافت؟' : 'Move to recycle bin?') + ' ' + it.n)) act('trash', full); }], [L('Hide (Windows)','مخفی کردن (ویندوز)','إخفاء (ويندوز)'), () => act('hide', full)], [L('Unhide (Windows)','نمایان کردن (ویندوز)','إظهار (ويندوز)'), () => act('unhide', full)], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); };
         return h('tr', { 'data-name':it.n, onclick: open, oncontextmenu: menu },
           h('td', {}, h('span', { class: 'fs-file-icon', 'aria-hidden':'true' }, it.d ? uiEl('folderSm') : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), h('span',{class:'fs-file-name'},it.n)), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)), h('td', {}, h('button', { class: 'rb sm', title:L('Actions','عملیات','الإجراءات'), 'aria-label':L('Actions for ','عملیات برای ','إجراءات لـ ')+it.n, onclick: e => { e.stopPropagation(); menu(e); } }, '⋯')));
       }));
@@ -4571,6 +4585,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 // ---------- start ----------
 mq.onchange = () => render();
 boot = await api.boot();
+if (IS_ANDROID && typeof api.checkPowerRoot === 'function') { try { api.checkPowerRoot(); } catch {} }
 if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5, maxFreeGroups: boot.maxFreeGroups || 1 };
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
@@ -4719,6 +4734,9 @@ if (IS_ANDROID) {
     const dy = e.changedTouches[0].clientY - _gsY;
     const W = window.innerWidth, H = window.innerHeight;
     if (_gsY > H - 76 && dy < -56 && Math.abs(dx) < 52) {
+      // A list scroll inside Phone/SMS must never be interpreted as launcher Home.
+      // The OS Home gesture remains under Android's control.
+      if (['esphone', 'essms'].includes(activeToolKey())) return;
       if (tab !== 'home') { tab = 'home'; render(); }
       else { tab = 'tools'; render(); }
       return;

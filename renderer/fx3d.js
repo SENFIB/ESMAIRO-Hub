@@ -352,10 +352,53 @@
   /* ---------- اتصال به سیستم صحنه‌ها ---------- */
   const META3 = FAMS.map((nm, f) => ({ k: 'x3d' + f, name: nm, fa: FAMS_FA[f] || nm, ar: FAMS_AR[f] || nm }));
 
+  // Appended after existing effects so saved scene indices remain stable.
+  const EXTRA = [
+    {k:'polar_orbits',name:'Polar Orbits',fa:'مدارهای قطبی',ar:'المدارات القطبية'},
+    {k:'glass_waves',name:'Glass Waves',fa:'امواج شیشه‌ای',ar:'الأمواج الزجاجية'}
+  ];
+  function makeExtra(canvas, idx, playing) {
+    let alive = true, raf = 0, last = 0, t = 0;
+    const paint = () => {
+      const w = Math.max(240, Math.min(720, Math.round((canvas.clientWidth || 600) * .65)));
+      const h = Math.max(120, Math.round((canvas.clientHeight || 300) * .65));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      const g = canvas.getContext('2d'); if (!g) return;
+      g.fillStyle = '#060d20'; g.fillRect(0,0,w,h);
+      if (idx === 0) {
+        const r = Math.min(w,h)*.32;
+        for (let j=0;j<7;j++) {
+          g.save(); g.translate(w/2,h/2); g.rotate(j*Math.PI/7+t*.12);
+          g.strokeStyle = `hsla(${175+j*20},90%,65%,.55)`; g.lineWidth = 1.6;
+          g.beginPath(); g.ellipse(0,0,r,r*(.22+j*.035),0,0,TAU); g.stroke();
+          const a=t*(.5+j*.08)+j; g.fillStyle = `hsl(${175+j*20},95%,75%)`;
+          g.beginPath(); g.arc(r*Math.cos(a),r*(.22+j*.035)*Math.sin(a),3,0,TAU); g.fill(); g.restore();
+        }
+      } else {
+        for (let j=0;j<9;j++) {
+          g.beginPath(); g.strokeStyle = `hsla(${185+j*13},90%,65%,.5)`; g.lineWidth = 2;
+          for (let x=0;x<=w;x+=5) { const y=h*(.2+j*.075)+Math.sin(x*.012+t*(.5+j*.06)+j)*h*.045+Math.sin(x*.025-t*.7+j)*h*.018; x ? g.lineTo(x,y) : g.moveTo(x,y); }
+          g.stroke();
+        }
+      }
+    };
+    const frame = now => {
+      raf = 0; if (!alive || !canvas.isConnected) return;
+      if (document.hidden || !(typeof playing === 'function' ? playing() : playing)) {
+        last = 0; raf = setTimeout(() => { if (alive) raf = requestAnimationFrame(frame); },1000); return;
+      }
+      if (last) t += Math.min(.06,(now-last)/1000); last = now;
+      paint(); raf = requestAnimationFrame(frame);
+    };
+    paint(); raf = requestAnimationFrame(frame);
+    const destroy = () => { alive = false; clearTimeout(raf); cancelAnimationFrame(raf); };
+    return Object.assign(destroy,{destroy});
+  }
   window.SENFX = {
-    count: BASEN + N3U,
-    meta: [...BASE.meta, ...META3],
+    count: BASEN + N3U + EXTRA.length,
+    meta: [...BASE.meta, ...META3, ...EXTRA],
     create(canvas, spec, playing) {
+      if (typeof spec === 'number' && spec >= BASEN + N3U && spec < BASEN + N3U + EXTRA.length) return makeExtra(canvas, spec - BASEN - N3U, playing);
       if (typeof spec === 'number' && spec >= BASEN && spec < BASEN + N3U) return make((spec - BASEN) * PV, canvas, playing);
       return BASE.create(canvas, spec, playing);
     }

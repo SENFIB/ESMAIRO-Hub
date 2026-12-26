@@ -101,8 +101,10 @@ ipcMain.handle('icon', async (_, p) => {
   try {
     p = env(p); let tgt = p;
     if (/\.lnk$/i.test(p)) { try { const l = shell.readShortcutLink(p); if (l.icon && /\.(ico|exe)$/i.test(l.icon) && !l.iconIndex && fs.existsSync(env(l.icon))) tgt = env(l.icon); else if (l.target) tgt = env(l.target); } catch {} }
-    let i = null; try { i = await nativeImage.createThumbnailFromPath(tgt, { width: 256, height: 256 }); } catch {}
-    if (!i || i.isEmpty()) i = await app.getFileIcon(tgt, { size: 'large' });
+    // Shell icons are more reliable than document thumbnails for applications and shortcuts.
+    let i = null; try { i = await app.getFileIcon(tgt, { size: 'large' }); } catch {}
+    if (!i || i.isEmpty()) { try { i = await nativeImage.createThumbnailFromPath(tgt, { width: 256, height: 256 }); } catch {} }
+    if (!i) return null;
     return i.isEmpty() ? null : i.toDataURL();
   } catch { return null; }
 });
@@ -851,6 +853,12 @@ ipcMain.handle('fs:action', async (_, action, source, arg) => {
       if (action === 'mkdir') await fs.promises.mkdir(target);
       else { try { await fs.promises.lstat(target); throw new Error('Destination already exists'); } catch (e) { if (e.code !== 'ENOENT') throw e; } await fs.promises.rename(src, target); }
     } else if (action === 'trash') await shell.trashItem(src);
+    else if (action === 'hide' || action === 'unhide') {
+      if (process.platform !== 'win32') throw new Error('Hidden attributes are supported on Windows only');
+      // execFile passes the path as a literal argument; no shell or wildcards are interpreted here.
+      if (/[?*]/.test(src)) throw new Error('Invalid path');
+      await new Promise((resolve, reject) => cp.execFile('attrib.exe', [action === 'hide' ? '+h' : '-h', src], { windowsHide: true, timeout: 10000 }, (err, stdout, stderr) => err ? reject(new Error(String(stderr || stdout || err.message).trim())) : resolve()));
+    }
     else if (action === 'copy') {
       if (typeof arg !== 'string' || !path.isAbsolute(arg)) throw new Error('Invalid destination');
       const dest = path.join(path.resolve(arg), path.basename(src));

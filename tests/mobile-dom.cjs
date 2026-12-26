@@ -102,7 +102,7 @@ test('chat input retains a draft when changing SIM and after selecting messages'
 test('Android shell preserves scroll on refresh and flushes pending changes on background', async () => {
   const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', { url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
-  let saved = 0, branding, pinnedTool, pinUnsupported = false;
+  let saved = 0, branding, pinnedTool, pinUnsupported = false, rootChecks = 0;
   w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
   w.EsmairoAndroidHub = {};
   w.api = new Proxy({
@@ -113,6 +113,9 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     boot: async () => ({ pop: [], license: { licensed: true }, appVersion: '2.17.0' }),
     load: async () => null,
     launcherGetMode: async () => ({ mode: 'app', isDefault: false, platform: 'android' }),
+    checkPowerRoot: () => { rootChecks++; },
+    phonePermStatus: async () => ({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),
+    getContacts: async () => [], getCallLogs: async () => [], getSmsList: async () => [], getSims: async () => [],
     dmList: async () => ({ jobs: [], cfg: {}, speedHist: [] }),
     monStatic: async () => ({}), monLive: async () => null, pricingRefresh: async () => null,
     json: async () => ({ error: 'offline' })
@@ -120,11 +123,36 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
   try {
     for (const file of ['fx.js', 'scenes.js', 'fx3d.js', 'tools.js', 'office.js', 'link.js', 'comms.js', 'app.js']) {
       let src = readFileSync(join(__dirname, '../renderer', file), 'utf8');
-      if (file === 'app.js') src = src.replace(/\}\)\(\);\s*$/, 'window.__testMedia = { MP, render, toggleFsEl };\n})();');
+      if (file === 'app.js') src = src.replace(/\}\)\(\);\s*$/, 'window.__testMedia = { MP, render, toggleFsEl, icon, addStore };\n})();');
       w.eval(src);
     }
     await tick(); await tick();
     assert.ok(w.document.querySelector('#app main'), 'shell should render');
+    assert.equal(rootChecks,1);
+    assert.equal(w.document.querySelector('.home-library-link'),null);
+    assert.equal(w.document.querySelector('.home-power'),null, 'unverified root is hidden');
+    w.__esmairoPowerRootChanged(true);
+    assert.ok(w.document.querySelector('.home-power'), 'root-granted phone shows power menu');
+    w.__esmairoPowerRootChanged(false);
+    assert.equal(w.document.querySelector('.home-power'),null, 'root-denied phone hides power menu');
+    // A normal upward scroll at the bottom of a communication tool is not Home.
+    const swipeUp = () => {
+      const target = w.document.querySelector('#app main');
+      const start = new w.Event('touchstart', {bubbles:true});
+      Object.defineProperty(start, 'touches', {value:[{clientX:100,clientY:w.innerHeight-30}]});
+      target.dispatchEvent(start);
+      const end = new w.Event('touchend', {bubbles:true});
+      Object.defineProperty(end, 'changedTouches', {value:[{clientX:100,clientY:w.innerHeight-110}]});
+      target.dispatchEvent(end);
+    };
+    for (const key of ['esphone','essms']) {
+      w.__esmairoOpenTab(key); await tick(); await tick(); swipeUp();
+      assert.ok(w.document.querySelector(key === 'esphone' ? '.cm-phone' : '.cm-sms'), key + ' remains open after swipe');
+    }
+    w.api.apps = async () => [{id:'com.example.game',name:'Game',icon:'https://example.test/icon.png'}];
+    const legacyIcon = w.__testMedia.icon({type:'store',path:'com.example.game',name:'Game'},48);
+    await tick(); await tick();
+    assert.equal(legacyIcon.querySelector('img').getAttribute('src'),'https://example.test/icon.png');
     w.__esmairoOpenTab('tools');
     const pin = [...w.document.querySelectorAll('.tool-pin')].find(el => /Date Converter/i.test(el.getAttribute('aria-label')));
     assert.ok(pin, 'calendar has a shortcut action'); pin.click(); await tick();
@@ -158,6 +186,7 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     }
     w.__esmairoOpenTab('essheet');
     assert.ok(w.document.documentElement.classList.contains('tool-workspace-full'), 'tools default to fullscreen');
+    assert.ok(w.document.querySelector('[data-rc="99,25"]'), 'new sheet starts with 100 rows and 26 columns');
     w.document.querySelector('.tool-full-toggle').click();
     assert.ok(!w.document.documentElement.classList.contains('tool-workspace-full'));
     w.document.querySelector('.tool-full-toggle').click();
@@ -741,4 +770,46 @@ test('communications headers provide a consistent menu and retain primary naviga
       assert.ok(header.querySelector('.cm-theme-settings'));
     }
   } finally {x.close();}
+});
+
+test('call history saves unknown numbers and suppresses private or invalid numbers', async () => {
+  const x = setup(), saved = [], opened = [];
+  try {
+    x.w.api.addContactNative = (...args) => saved.push(args);
+    x.w.__esmairoOpenTab = tab => opened.push(tab);
+    x.w.api.getCallLogs = async () => [
+      {id:'a',number:'+98 912 555 1234',type:1,date:5,presentation:1},
+      {id:'b',number:'09120000001',type:1,date:4,presentation:1},
+      {id:'c',number:'123456789',type:1,date:3,presentation:2},
+      {id:'d',number:'-2',type:1,date:2},
+      {id:'e',number:'Private',type:1,date:1}
+    ];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
+    const rows = x.main.querySelectorAll('.cm-call-entry');
+    assert.equal(rows.length,5);
+    rows[0].querySelector('.cm-call-save').click();
+    assert.deepEqual(saved,[['','+98 912 555 1234']]);
+    assert.equal(rows[1].querySelector('.cm-call-save'),null);
+    for (const row of [...rows].slice(2)) {
+      assert.equal(row.querySelector('.cm-call-save'),null);
+      assert.equal(row.querySelector('.cm-round-sm.call'),null);
+      assert.match(row.textContent,/Private or unavailable/);
+    }
+    const sms = [...rows[0].querySelectorAll('button')].find(b => b.textContent.trim() === 'SMS');
+    assert.ok(sms); sms.click();
+    assert.deepEqual(opened,['essms']);
+    assert.equal(x.w.__esmairoCommsDraft.number,'+98 912 555 1234');
+  } finally { x.close(); }
+});
+
+test('SMS thread offers contact saving only for a usable unknown number', async () => {
+  const x = setup(), saved = [];
+  try {
+    x.w.api.addContactNative = (...args) => saved.push(args);
+    x.w.api.getSmsList = async () => [{id:'1',threadId:'1',address:'09135551234',body:'Hi',date:1,type:1}];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    x.main.querySelector('.cm-thread-save').click();
+    assert.deepEqual(saved,[['','09135551234']]);
+  } finally { x.close(); }
 });

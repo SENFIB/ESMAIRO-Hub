@@ -76,7 +76,10 @@ module.exports = function ({ app, ipcMain, shell, clipboard, getWin, log, UA }) 
   function fail(j, msg) { if (j.status !== 'downloading') return; abortAll(j); closeFd(j); j.status = 'error'; j.error = String(msg); j.speed = 0; push(); save(); pump(); }
   function pause(j) { if (j.status === 'completed') return; abortAll(j); closeFd(j); j.status = 'paused'; j.speed = 0; push(); save(); pump(); }
   function prepare(j) {
-    if (!j.dirSet || !j.dir) { j.cat = j.catSet ? j.cat : catOf(j.name); j.dir = path.join(cfg.dir, j.cat); }
+    // The chosen directory is the destination itself; categories are UI labels only.
+    // Keep an already-started job in its original directory so its .sen data can resume.
+    j.cat = j.catSet ? j.cat : catOf(j.name);
+    if (!(j.part && j.dir)) j.dir = j.dirSet && j.dir ? j.dir : cfg.dir;
     fs.mkdirSync(j.dir, { recursive: true });
     j.part = path.join(j.dir, j.name + '.sen');
     if (j.got > 0 && !fs.existsSync(j.part)) { j.segs = []; j.got = 0; }
