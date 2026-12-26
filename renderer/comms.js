@@ -27,6 +27,24 @@
       extract:'<rect x="4" y="3" width="16" height="18" rx="4"/><path d="M8 8h8M8 12h8M8 16h4"/>',
       backup:'<path d="M5 19h14a3 3 0 0 0 0-6h-.5A6.5 6.5 0 0 0 6 11a4 4 0 0 0-1 8zM12 9v7m-3-3 3 3 3-3"/>'
     },
+    minimal: {
+      phone:'<path d="M5 4c-1 4 1 8 4 11s7 5 11 4l1-3-4-2-2 2c-3-1-6-4-7-7l2-2-2-4z"/>',
+      message:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h6"/>',
+      dial:'<path d="M6 5h.1M12 5h.1M18 5h.1M6 11h.1M12 11h.1M18 11h.1M6 17h.1M12 17h.1M18 17h.1" stroke-width="4"/>',
+      history:'<path d="M4 12a8 8 0 1 0 8-8M4 5v7h7M12 7v5l4 3"/>',
+      contacts:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>',
+      backup:'<path d="M4 15v4h16v-4M12 4v11m-4-4 4 4 4-4"/>',
+      extract:'<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>'
+    },
+    vivid: {
+      phone:'<path fill="currentColor" fill-opacity=".20" d="M5 3c-2 2-1 7 3 12s9 7 12 5l1-4-4-2-2 2c-3-1-6-4-7-7l2-2-2-4z"/><path d="M5 3c-2 2-1 7 3 12s9 7 12 5l1-4-4-2-2 2c-3-1-6-4-7-7l2-2-2-4z"/>',
+      message:'<path fill="currentColor" fill-opacity=".20" d="M3 6c0-2 2-3 4-3h10c2 0 4 1 4 3v9c0 2-2 3-4 3h-5l-5 3v-3c-2 0-4-1-4-3z"/><path d="M3 6c0-2 2-3 4-3h10c2 0 4 1 4 3v9c0 2-2 3-4 3h-5l-5 3v-3c-2 0-4-1-4-3zM7 8h10M7 12h7"/>',
+      dial:'<rect fill="currentColor" fill-opacity=".18" x="3" y="3" width="18" height="18" rx="5"/><path d="M7 7h.1M12 7h.1M17 7h.1M7 12h.1M12 12h.1M17 12h.1M7 17h.1M12 17h.1M17 17h.1" stroke-width="3"/>',
+      history:'<circle fill="currentColor" fill-opacity=".18" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>',
+      contacts:'<path fill="currentColor" fill-opacity=".18" d="M4 4h16v16H4z"/><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="9" r="2.5"/><path d="M7.5 17c1-3 8-3 9 0"/>',
+      backup:'<path fill="currentColor" fill-opacity=".18" d="M4 16a4 4 0 0 1 3-4 5 5 0 0 1 10-1 4 4 0 1 1 1 8H7a3 3 0 0 1-3-3z"/><path d="M4 16a4 4 0 0 1 3-4 5 5 0 0 1 10-1 4 4 0 1 1 1 8H7a3 3 0 0 1-3-3zM12 9v7m-3-3 3 3 3-3"/>',
+      extract:'<rect fill="currentColor" fill-opacity=".18" x="4" y="3" width="16" height="18" rx="3"/><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'
+    },
     bold: {
       phone:'<path d="M6 3 4 4c-2 1-1 5 2 9s7 7 10 8c2 1 4 0 5-2l-4-4-3 2c-2-1-5-4-6-6l2-3z"/>',
       message:'<path d="M3 4h18v13H9l-5 4v-4H3z"/><path d="M7 9h10M7 13h7"/>',
@@ -39,7 +57,7 @@
   };
   const icon = (h, name) => {
     const svg = pack => '<svg class="cm-pack-'+pack+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(pack==='bold'?'2.5':'1.8')+'" stroke-linecap="round" stroke-linejoin="round">' + ((iconPacks[pack] && iconPacks[pack][name]) || iconPaths[name] || '') + '</svg>';
-    return h('span', {class:'cm-icon', 'aria-hidden':'true', html:svg('line')+svg('soft')+svg('bold')});
+    return h('span', {class:'cm-icon', 'aria-hidden':'true', html:svg('line')+svg('soft')+svg('bold')+svg('minimal')+svg('vivid')});
   };
   const FA_DIG = '۰۱۲۳۴۵۶۷۸۹';
   const AR_DIG = '٠١٢٣٤٥٦٧٨٩';
@@ -376,11 +394,11 @@
     const key = 'escomms_appearance_' + kind + '_v1';
     const defaults = {accent:kind === 'phone' ? '#a8c7fa' : '#b7a5f3', pack:'line', surface:'auto'};
     const raw = getLs(key, {});
-    const settings = {accent:/^#[0-9a-f]{6}$/i.test(raw.accent || '') ? raw.accent : defaults.accent, pack:['line','soft','bold'].includes(raw.pack) ? raw.pack : defaults.pack, surface:['auto','light','dark'].includes(raw.surface) ? raw.surface : defaults.surface};
+    const settings = {accent:/^#[0-9a-f]{6}$/i.test(raw.accent || '') ? raw.accent : defaults.accent, pack:['line','soft','bold','minimal','vivid'].includes(raw.pack) ? raw.pack : defaults.pack, surface:['auto','light','dark'].includes(raw.surface) ? raw.surface : defaults.surface};
     const apply = () => {root.style.setProperty('--cm-accent',settings.accent); root.dataset.iconPack = settings.pack; root.dataset.iconShape = 'plain'; root.querySelectorAll('[data-pack]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pack===settings.pack))); root.dataset.surface = settings.surface; setLs(key,settings);};
     apply();
     const color = h('input',{type:'color',value:settings.accent,'aria-label':L('Accent color','رنگ تأکیدی','اللون الرئيسي'),oninput:e=>{settings.accent=e.target.value;apply();}});
-    const packs = h('div',{class:'cm-style-options cm-icon-packs'},[['line',L('Line','خطی','خطي')],['soft',L('Soft','ملایم','ناعم')],['bold',L('Bold','پررنگ','عريض')]].map(([value,label])=>h('button',{type:'button',class:'cm-style-choice','data-pack':value,'aria-label':label,'aria-pressed':String(settings.pack===value),onclick:()=>{settings.pack=value;apply();}},h('span',{class:'cm-pack-preview','data-icon-pack':value},icon(h,kind==='phone'?'phone':'message')),h('small',{},label))));
+    const packs = h('div',{class:'cm-style-options cm-icon-packs'},[['line',L('Line','خطی','خطي')],['soft',L('Soft','ملایم','ناعم')],['bold',L('Bold','پررنگ','عريض')],['minimal',L('Minimal','مینیمال','بسيط')],['vivid',L('Vivid','دورنگ','ثنائي اللون')]].map(([value,label])=>h('button',{type:'button',class:'cm-style-choice','data-pack':value,'aria-label':label,'aria-pressed':String(settings.pack===value),onclick:()=>{settings.pack=value;apply();}},h('span',{class:'cm-pack-preview','data-icon-pack':value},icon(h,kind==='phone'?'phone':'message')),h('small',{},label))));
     return h('details',{class:'cm-drawer'},
       h('summary',{'aria-label':L('Open menu','باز کردن منو','فتح القائمة')},h('span',{'aria-hidden':'true',class:'cm-hamburger'},icon(h,'menu')),h('span',{},L('Menu','منو','القائمة'))),
       h('div',{class:'cm-drawer-panel'},h('h3',{},L('Quick access','دسترسی سریع','الوصول السريع')),

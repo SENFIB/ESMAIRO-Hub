@@ -248,8 +248,8 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.equal(calls.filter(c=>c[0]==='open').length,1);
     assert.ok(w.document.querySelector('.media-toolbar-heading'));
     assert.ok(w.document.querySelector('.pl-search').getAttribute('aria-label'));
-    w.document.querySelector('.media-more summary').click();
-    const clear = [...w.document.querySelectorAll('.media-more button')].find(b => /Clear list/.test(b.textContent));
+    assert.equal(w.document.querySelector('.media-more'),null, 'player controls are directly visible');
+    const clear = w.document.querySelector('.player-clear');
     assert.ok(clear); clear.click();
     assert.equal(D.media.video.list.length,1, 'playlist remains until deletion is confirmed');
     w.document.querySelector('.ov .ma button').click(); await tick();
@@ -278,6 +278,16 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.ok(w.document.querySelector('#ap'), 'audio opens in the shared player');
     MP.music.el.dispatchEvent(new w.Event('ended')); await tick();
     assert.ok(w.document.querySelector('#vw'), 'mixed queue advances from audio to video');
+    D.media.music.list.push('/Media/Albums/A/one.mp3','/Media/Albums/B/two.mp3');
+    w.__esmairoOpenTab('home'); w.__esmairoOpenTab('video'); await tick();
+    assert.ok(w.document.querySelector('.unified-folder'), 'mixed playlist has folder groups');
+    assert.ok(w.document.querySelector('#pl-list-unified').textContent.includes('one.mp3'));
+    w.document.querySelector('.player-collapse-all').click();
+    assert.ok(!w.document.querySelector('#pl-list-unified').textContent.includes('one.mp3'), 'collapse all hides folder contents');
+    assert.ok([...w.document.querySelectorAll('.unified-folder')].every(b=>b.getAttribute('aria-expanded')==='false'));
+    w.document.querySelector('.player-expand-all').click();
+    assert.ok(w.document.querySelector('#pl-list-unified').textContent.includes('one.mp3'), 'expand all restores contents');
+    assert.ok(w.document.querySelector('#pl-list-unified').textContent.includes('two.mp3'));
     incoming={tool:'esphone',number:'+123456789',body:''};
     await w.__esmairoConsumeCommsIntent(); await tick();
     assert.equal(w.document.querySelector('.cm-dial-in').value, '+123456789');

@@ -696,6 +696,13 @@ test('communications menus keep separate appearance preferences and navigation',
     assert.notEqual(sms.style.getPropertyValue('--cm-accent'),'#123456');
     assert.equal(sms.dataset.iconPack,'line'); sms.querySelector('[data-pack=bold]').click();
     assert.equal(sms.dataset.iconPack,'bold');
+    assert.equal(sms.querySelectorAll('.cm-icon-packs [data-pack]').length,5);
+    sms.querySelector('[data-pack=vivid]').click();
+    assert.equal(sms.dataset.iconPack,'vivid');
+    const smsIcon=sms.querySelector('.cm-primary-tabs .cm-icon');
+    assert.notEqual(smsIcon.querySelector('.cm-pack-vivid').innerHTML,smsIcon.querySelector('.cm-pack-line').innerHTML);
+    sms.querySelector('[data-pack=minimal]').click();
+    assert.equal(sms.dataset.iconPack,'minimal');
     assert.equal(sms.querySelector('.cm-hero-mark'),null);
     x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderPhone(x.ctx)); await tick(); await tick();
     assert.equal(x.main.querySelector('.cm-phone').style.getPropertyValue('--cm-accent'),'#123456');

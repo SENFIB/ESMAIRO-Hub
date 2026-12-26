@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.1';
+let APP_VER = '3.0.2';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -3043,14 +3043,34 @@ function mixedMediaStep(kind, delta, wrap = true) {
 function refreshPl(k) {
   const box = document.getElementById('pl-list-unified'); if (!box) return;
   const q = (MP.music.q || '').trim().toLocaleLowerCase();
+  const all = mixedMediaItems(), tree = buildMediaTree(all.map(x => x.path), q);
   const count = document.querySelector('.media-toolbar-count');
-  if (count) count.textContent = locDigits(mixedMediaItems().length) + ' · ' + (D.s.lang === 'fa' ? 'فایل' : D.s.lang === 'ar' ? 'ملفات' : 'items');
+  if (count) count.textContent = locDigits(all.length) + ' · ' + (D.s.lang === 'fa' ? 'فایل' : D.s.lang === 'ar' ? 'ملفات' : 'items');
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
-  const items = mixedMediaItems().filter(x => !q || bn(x.path).toLocaleLowerCase().includes(q));
-  box.replaceChildren(...(items.length ? items.map(x => h('div',{class:'unified-media-row' + (x.kind === activeToolKey() && D.media[x.kind].i === x.index ? ' on' : '')},
-    h('button',{type:'button',class:'unified-media-play',title:x.path,onclick:()=>selectMediaItem(x.kind,x.index)},uiEl(x.kind === 'music'?'music':'video'),h('span',{},bn(x.path))),
-    h('button',{type:'button',class:'unified-media-remove','aria-label':L('Remove from playlist','حذف از فهرست پخش','إزالة من قائمة التشغيل')+' · '+bn(x.path),onclick:()=>removeAt(x.kind,x.index)},'×'))) : [h('div',{class:'empty'},t('mp_no_match'))]));
+  const closed = MP.music.col, out = [];
+  const emit = (node, depth) => {
+    for (const dir of node.dirs.values()) {
+      const folded = closed.has(dir.key), label = (folded ? L('Open folder','باز کردن پوشه','فتح المجلد') : L('Close folder','بستن پوشه','إغلاق المجلد')) + ' · ' + dir.name;
+      out.push(h('button',{type:'button',class:'unified-folder',style:`--folder-depth:${Math.min(depth,12)}`,'aria-label':label,'aria-expanded':String(!folded),onclick:()=>{if(folded)closed.delete(dir.key);else closed.add(dir.key);refreshPl(k);}},
+        uiEl('folderSm'),h('span',{class:'unified-folder-name',title:dir.key},dir.name),h('small',{},locDigits(dir.count)),h('span',{class:'unified-folder-disclosure','aria-hidden':'true'})));
+      if (!folded) emit(dir,depth+1);
+    }
+    for (const file of node.files) {
+      const x = all[file.i]; if (!x) continue;
+      out.push(h('div',{class:'unified-media-row' + (x.kind === activeToolKey() && D.media[x.kind].i === x.index ? ' on' : ''),style:`--folder-depth:${Math.min(depth,12)}`},
+        h('button',{type:'button',class:'unified-media-play',title:x.path,onclick:()=>selectMediaItem(x.kind,x.index)},uiEl(x.kind === 'music'?'music':'video'),h('span',{},file.name)),
+        h('button',{type:'button',class:'unified-media-remove','aria-label':L('Remove from playlist','حذف از فهرست پخش','إزالة من قائمة التشغيل')+' · '+file.name,onclick:()=>removeAt(x.kind,x.index)},'×')));
+    }
+  };
+  emit(tree.root,0);
+  box.replaceChildren(...(out.length ? out : [h('div',{class:'empty'},t('mp_no_match'))]));
 }
+function setPlayerFolders(expand) {
+  MP.music.col.clear();
+  if (!expand) buildMediaTree(mixedMediaItems().map(x => x.path), MP.music.q || '').allDirKeys.forEach(key => MP.music.col.add(key));
+  refreshPl(activeToolKey());
+}
+
 function plView(k) {
   const input = h('input',{class:'pl-search',type:'search','aria-label':t('mp_search'),placeholder:t('mp_search'),value:MP.music.q || '',oninput:e=>{MP.music.q=e.target.value;refreshPl(k);}});
   const box = h('div',{class:'pl card unified-playlist',id:'pl-'+k},h('div',{class:'pl-head'},input),h('div',{id:'pl-list-unified',class:'pl-list'}));
@@ -3073,13 +3093,13 @@ function mediaView(k) {
     h('div',{class:'media-toolbar-actions'},
       h('button', { class: 'pr', onclick: async () => { const f = await api.pick('audio'); if (f) await addMedia('music', f); } }, '＋ ' + L('Audio','موسیقی','الصوت')),
       h('button', { onclick: async () => { const f = await api.pick('video'); if (f) await addMedia('video', f); } }, '＋ ' + L('Video','ویدئو','الفيديو')),
-      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) { const n = await addMedia('music', f, true) + await addMedia('video', f, true); toast(n ? '+' + locDigits(n) : t('invalid')); } } }, uiEl('folderSm'), ' ', t('mp_folder'))),
-    h('details',{class:'media-more'},h('summary',{},L('More options','گزینه‌های بیشتر','خيارات إضافية')),
-      h('div',{class:'media-more-actions'},
-        h('button', { onclick: async () => { await rescanMedia('music'); await rescanMedia('video'); } }, uiEl('refresh'), ' ', t('mp_refresh')),
-        k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
-        k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
-        h('button', { onclick: async () => { if (mixedMediaItems().length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست پخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة التشغيل؟ لن تُحذف الملفات الأصلية.'))) return; for (const type of ['music','video']) { savePos(type,true); stopEl(type); MP[type].pend = null; MP[type].col.clear(); MP[type].q = ''; D.media[type].list = []; D.media[type].folders = []; D.media[type].i = -1; } save(); render(); } }, t('mp_clear')))));
+      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) { const n = await addMedia('music', f, true) + await addMedia('video', f, true); toast(n ? '+' + locDigits(n) : t('invalid')); } } }, uiEl('folderSm'), ' ', t('mp_folder')),
+      h('button', {class:'player-expand-all',onclick:()=>setPlayerFolders(true)},uiEl('expandAll'),' ',t('mp_expand_all')),
+      h('button', {class:'player-collapse-all',onclick:()=>setPlayerFolders(false)},uiEl('collapseAll'),' ',t('mp_collapse_all')),
+      h('button', { onclick: async () => { await rescanMedia('music'); await rescanMedia('video'); } }, uiEl('refresh'), ' ', t('mp_refresh')),
+      k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
+      k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
+      h('button', {class:'player-clear',onclick: async () => { if (mixedMediaItems().length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست پخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة التشغيل؟ لن تُحذف الملفات الأصلية.'))) return; for (const type of ['music','video']) { savePos(type,true); stopEl(type); MP[type].pend = null; MP[type].col.clear(); MP[type].q = ''; D.media[type].list = []; D.media[type].folders = []; D.media[type].i = -1; } save(); render(); } }, t('mp_clear'))));
   const err = S.err && !S.switching ? h('div', { class: 'card row', style: 'justify-content:space-between;align-items:center' },
     h('span', {}, t('nofmt')),
     h('button', { class: 'pr', onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, IS_ANDROID ? ('▶ ' + t('open_phone_player')) : t('opendef'))
