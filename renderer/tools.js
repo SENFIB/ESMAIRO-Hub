@@ -970,7 +970,7 @@
         },
         coffee: {
           title:L('How to use symbolic coffee reading','روش گرفتن فال قهوه نمادین','طريقة قراءة القهوة الرمزية'),
-          description:L('Traditional coffee readings consider patterns left in a real cup; this feature only presents a symbolic illustration.','در فال سنتی، نقش ته‌نشین قهوه در فنجان واقعی بررسی می‌شود؛ این بخش فقط نمادی برای سرگرمی نشان می‌دهد.','تعتمد القراءة التقليدية على أشكال رواسب فنجان حقيقي؛ أما هنا فتعرض رموز للتسلية فقط.'),
+          description:L('Traditional coffee readings consider patterns left in a real cup; this feature only presents a symbolic illustration.','در فال سنتی، نقش ته‌نشین قهوه در فنجان واقعی بررسی می‌شود؛ این بخش فقط نمادی برای تأمل نشان می‌دهد.','تعتمد القراءة التقليدية على أشكال رواسب فنجان حقيقي؛ أما هنا فتعرض رموز للتأمل فقط.'),
           steps:[
             L('Think of a question or simply take a quiet moment.','به یک پرسش فکر کن یا فقط لحظه‌ای آرام بگیر.','فكر في سؤال أو خذ لحظة هدوء.'),
             L('Tap one of the three cups to reveal a randomly selected symbol.','یکی از سه فنجان را لمس کن تا یک نماد تصادفی نمایش داده شود.','المس أحد الفناجين الثلاثة لإظهار رمز يُختار عشوائياً.'),
@@ -1031,7 +1031,7 @@
           guideView,
           reveal || choices,
           reveal && mode !== 'daily' ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
-          h('p',{class:'fortune-disclaimer'},L('Symbolic entertainment, not a prediction or a substitute for professional or religious advice.','برداشت‌ها نمادین و برای سرگرمی‌اند؛ پیشگویی یا جایگزین مشورت تخصصی و دینی نیستند.','للتسلية والتأمل فقط؛ ليست تنبؤاً أو بديلاً عن المشورة المتخصصة أو الدينية.'))
+          h('p',{class:'fortune-disclaimer'},L('Symbolic readings are not predictions or a substitute for professional or religious advice.','برداشت‌ها نمادین‌اند و جایگزین مشورت تخصصی و دینی نیستند.','قراءات رمزية وليست بديلاً عن المشورة المتخصصة أو الدينية.'))
         ].filter(Boolean));
       };
       paint(); return root;

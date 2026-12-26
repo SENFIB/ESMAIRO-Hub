@@ -257,6 +257,8 @@ const path = require('node:path');
  });
  for (const file of ['style.css','office.css','link.css','comms.css']) await desktop.addStyleTag({path:path.join(__dirname,'../renderer',file)});
  for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await desktop.addScriptTag({path:path.join(__dirname,'../renderer',file)});
+ if (await desktop.locator('#hero-vitals').count()) throw Error('duplicate system information in greeting');
+ if (await desktop.locator('.launch-hero').innerText().then(t=>/صرفاً سرگرمی/.test(t))) throw Error('greeting has unwanted entertainment suffix');
  await desktop.evaluate(()=>window.__esmairoOpenTab('explorer'));
  await desktop.locator('.explorer-side-item').filter({hasText:'Documents'}).click();
  await desktop.locator('.fs-search').waitFor();

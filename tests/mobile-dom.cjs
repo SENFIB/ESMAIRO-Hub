@@ -467,7 +467,8 @@ test('fortune has working symbolic readings and religious disclaimer', () => {
     const ctx = {...x.ctx, lang:'fa'};
     assert.ok(x.w.ESMAIRO_TOOLS.META.some(m => m[0] === 'fortune'));
     x.main.replaceChildren(x.w.ESMAIRO_TOOLS.renderTool('fortune', ctx));
-    assert.match(x.main.textContent, /سرگرمی/);
+    assert.match(x.main.textContent, /نمادین/);
+    assert.doesNotMatch(x.main.textContent, /سرگرمی/);
     clickText(x.main, 'گشودن فال حافظ');
     assert.ok(x.main.querySelector('.fortune-verse')); assert.match(x.main.textContent, /برداشت/);
     assert.doesNotMatch(x.main.querySelector('.fortune-room').textContent, /null|undefined/);

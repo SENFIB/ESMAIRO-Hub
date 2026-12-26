@@ -8,12 +8,14 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 test('dashboard opens a separate desktop file manager and preserves browser tabs', async () => {
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
   const w = dom.window;
+  w.localStorage.setItem('eh_home_message_index', '3'); // Next message is the tarot greeting.
   w.localStorage.setItem('eh_tool_todos', JSON.stringify([{t:'Finish project',done:false}]));
   w.localStorage.setItem('eh_tool_notes', JSON.stringify([{title:'My real note',at:10}]));
   w.matchMedia = () => ({ matches:false, addListener(){}, removeListener(){} });
-  let licenseChanged;
+  let licenseChanged, monChanged;
   w.api = new Proxy({
     onLicenseChanged: fn => { licenseChanged = fn; },
+    onMon: fn => { monChanged = fn; },
     boot: async () => ({ pop:[], license:{licensed:true}, appVersion:'2.17.0' }), load: async () => null,
     launcherGetMode: async () => ({mode:'app',isDefault:false,platform:'win32'}),
     dmList: async () => ({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
@@ -43,6 +45,13 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     assert.equal(w.document.documentElement.lang, 'fa');
     assert.equal(w.document.documentElement.dir, 'rtl');
     assert.match(languageButton().textContent, /فارسی/);
+    const hero=w.document.querySelector('.launch-hero');
+    assert.match(hero.textContent,/تاروت، ستاره/);
+    assert.doesNotMatch(hero.textContent,/سرگرمی/);
+    monChanged({overallT:45,cpu:32,gpu:{load:21},appRamBytes:1048576,ram:{used:50,total:100},batt:{pct:70}});
+    assert.ok(!w.document.querySelector('#hero-vitals'));
+    assert.doesNotMatch(hero.textContent,/CPU|GPU|RAM|🌡|🔋/);
+    assert.match(w.document.querySelector('header #chips').textContent,/CPU/);
     languageButton().click();
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape', bubbles:true})); await tick();
     assert.equal(state.s.lang, 'fa');

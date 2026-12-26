@@ -1212,35 +1212,10 @@ function launcherHero() {
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const hr = new Date().getHours();
   const gr = hr < 5 ? L('Good night','شب خوش','ليلة سعيدة') : hr < 12 ? L('Good morning','صبح بخیر','صباح الخير') : hr < 15 ? L('Good afternoon','ظهر بخیر','نهارك سعيد') : hr < 19 ? L('Good afternoon','عصر بخیر','مساء الخير') : L('Good evening','شب بخیر','مساء الخير');
-  const m = mon || {};
-  const ramPct = m.ram && m.ram.total ? Math.round((m.ram.used / m.ram.total) * 100) : null;
-  const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
-  const appMb = m.appRamBytes ? Math.round(m.appRamBytes / 1048576) : null;
-  const wpNow = (D.look && D.look.wp) || 'aurora';
-  const cycleWp = () => {
-    const wpCfg = D.look && D.look.wpCfg;
-    if (wpCfg && (wpCfg.mode === 'auto' || wpCfg.mode === 'fixed') && window.ESMAIRO_WP) {
-      window.ESMAIRO_WP.refreshNow({ h, D, save, api, isAndroid: IS_ANDROID, toast, render }, { ui: true });
-      return;
-    }
-    const idx = Math.max(0, WPS.findIndex(x => x[0] === wpNow));
-    D.look.wp = WPS[(idx + 1) % WPS.length][0];
-    save(); applyLook(); render();
-  };
   return h('div', { class: 'launch-hero' },
     h('div', { class: 'launch-hero-l' },
       h('b', {}, '✦ ' + gr, LAUNCHER_INFO.isDefault ? h('span', { class: 'lv-pill cool' }, '⌂ Launcher') : null),
-      h('small', {}, D.s.lang === 'fa' ? homeMessage[1] + (['coffee','tarot'].includes(homeMessage[0]) ? ' · صرفاً سرگرمی' : '') : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
-    ),
-    h('div', { class: 'launch-vitals', id: 'hero-vitals' },
-      ovT != null ? h('span', { class: 'lv-pill ' + tempCls(ovT), onclick: () => { tab = 'monitor'; render(); } }, '🌡 ' + temp(ovT)) : null,
-      m.cpu != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'CPU ' + pc(m.cpu)) : null,
-      m.gpu && m.gpu.load != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'GPU ' + pc(m.gpu.load)) : null,
-      appMb != null ? h('span', { class: 'lv-pill cool', title: 'ESMAIRO Hub RAM', onclick: () => { tab = 'monitor'; render(); } }, 'App ' + appMb + ' MB') : null,
-      ramPct != null ? h('span', { class: 'lv-pill', title: IS_ANDROID ? 'Total Phone RAM' : 'System RAM', onclick: () => { tab = 'monitor'; render(); } }, (IS_ANDROID ? 'Phone ' : 'RAM ') + ramPct + '%') : null,
-      m.batt && m.batt.pct != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, (m.batt.charging ? '⚡ ' : '🔋 ') + m.batt.pct + '%') : null,
-      h('button', { class: 'lv-pill', onclick: cycleWp }, '🎨 ' + t('lm_wp_cycle')),
-      !IS_ANDROID && LAUNCHER_INFO.mode === 'shell' ? h('button', { class: 'lv-pill', onclick: () => api.openExplorer && api.openExplorer() }, '⊞ ' + t('lm_open_exp')) : null
+      h('small', {}, D.s.lang === 'fa' ? homeMessage[1] : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
     )
   );
 }
@@ -1831,16 +1806,6 @@ function paintMon() {
   };
   if (ch) { ch.replaceChildren(...makePills(false)); localizeTree(ch); }
   if (mv) { mv.replaceChildren(...makePills(true)); localizeTree(mv); }
-  const hv = $('#hero-vitals');
-  if (hv && tab === 'home') {
-    const wpBtn = hv.querySelector('button.lv-pill');
-    const expBtn = hv.querySelectorAll('button.lv-pill')[1] || null;
-    const nodes = makePills(true).map(el => { el.className = 'lv-pill' + (el.className ? ' ' + el.className : ''); el.onclick = () => { tab = 'monitor'; render(); }; return el; });
-    if (wpBtn) nodes.push(wpBtn);
-    if (expBtn) nodes.push(expBtn);
-    hv.replaceChildren(...nodes);
-    localizeTree(hv);
-  }
   const p = $('#mpanel'); if (p) { p.replaceChildren(...cards()); localizeTree(p); }
   const g = $('#mtab'); if (g) { g.replaceChildren(...cards()); localizeTree(g); }
 }
