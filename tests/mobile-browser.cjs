@@ -45,7 +45,7 @@ const path = require('node:path');
    await page.waitForFunction(() => { const e=document.querySelector('.cm-msg-list');return e && e.scrollHeight-e.clientHeight-e.scrollTop<3; });
    if(await list.locator('.cm-message-content > .cm-msg').count()!==count)throw Error('thread count '+count);
    if(count===40) {
-     await list.evaluate(e=>{e.scrollTop=0;e.dispatchEvent(new Event('scroll'));});
+     await list.evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:-500}));e.scrollTop=0;e.dispatchEvent(new Event('scroll'));});
      await page.waitForTimeout(80);
      if(await page.locator('.cm-jump-latest').isHidden())throw Error('latest button hidden when reading older');
      await page.evaluate(()=>{threadMessages.push({id:'new',threadId:'thread-40',address:'09120000000',body:'new arrival',date:1000,type:1});window.__esmairoCommsChanged('sms');});

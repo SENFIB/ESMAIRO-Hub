@@ -715,12 +715,16 @@
       const jump = root.querySelector('.cm-jump-latest');
       const updateButton = () => { if (jump) jump.hidden = state.following; };
       const bottom = () => { if (list.isConnected && state.following) list.scrollTop = list.scrollHeight; };
+      let userActiveUntil = 0;
       const scroll = () => {
-        if (state.initializing) return;
+        if (state.initializing || Date.now() > userActiveUntil) return;
+        // Layout changes can generate scroll events too; only an actual user
+        // gesture may turn following off. Extend through momentum scrolling.
+        userActiveUntil = Date.now() + 1200;
         state.following = nearBottom(list);
         rememberList(list); updateButton();
       };
-      const userIntent = () => { state.initializing = false; };
+      const userIntent = () => { state.initializing = false; userActiveUntil = Date.now() + 1200; };
       list.addEventListener('scroll', scroll, {passive:true});
       for (const event of ['wheel','touchstart','pointerdown','keydown']) list.addEventListener(event, userIntent, {passive:true});
       const onLoad = () => frame(bottom);
@@ -731,7 +735,7 @@
         const content = list.querySelector('.cm-message-content');
         if (content) observer.observe(content);
       }
-      if (jump) jump.onclick = () => { state.following = true; state.initializing = false; bottom(); rememberList(list); updateButton(); };
+      if (jump) jump.onclick = () => { userActiveUntil = 0; state.following = true; state.initializing = false; bottom(); rememberList(list); updateButton(); };
       list._scrollCleanup = () => { if (observer) observer.disconnect(); list.removeEventListener('load', onLoad, true); };
       updateButton();
       // Two frames ensure insertion and layout have happened on WebView and Electron.
