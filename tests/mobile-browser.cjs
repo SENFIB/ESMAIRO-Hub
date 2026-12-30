@@ -256,7 +256,8 @@ const path = require('node:path');
  await shell.locator('.cm-wrap').waitFor();
  for (const theme of ['light','dark']) {
    const sms = await shell.evaluate(theme => {document.documentElement.dataset.t=theme; const root=document.querySelector('.cm-sms');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, hero:!!root.querySelector('.cm-hero-mark'), tabs:root.querySelectorAll('.cm-tab').length};},theme);
-   if (sms.overflow > 1 || sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
+   if (sms.overflow > 1 || sms.hero || sms.tabs < 2) throw Error('messaging layout: '+JSON.stringify(sms));
+   if (await shell.locator('.cm-sms').innerText().then(t => /Smart Paste|تشخیص سریع/.test(t))) throw Error('old detection screen is still exposed');
  }
  await shell.evaluate(()=>window.__esmairoOpenTab('fortune'));
  for (const width of [320,360,430]) {
