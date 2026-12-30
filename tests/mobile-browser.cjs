@@ -304,4 +304,4 @@ const path = require('node:path');
  if (await desktop.locator('.br-start-hero').count()!==1) throw Error('desktop browser start page missing');
  await desktop.close();
  await browser.close();
-})().catch(e=>{console.error('::error::' + String(e.message || e).replace(/\n/g, ' '));process.exit(1)});
+})().catch(e=>{console.error('::error::' + String(e.stack || e).replace(/%/g, '%25').replace(/\n/g, '%0A').replace(/\r/g, '%0D'));process.exit(1)});
