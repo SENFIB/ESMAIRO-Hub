@@ -380,3 +380,5 @@ html .cm-wrap[data-surface=dark]{--cm-surface:#15191f;--cm-card:#20262e;--cm-bor
 .cm-sms .cm-thread-wrap>.cm-composer input{min-height:42px;padding:8px 14px;border:1px solid var(--cm-border)!important;border-radius:14px;background:var(--cm-surface)!important}
 @media(min-width:900px){.cm-sms .cm-thread-wrap{max-width:1060px;width:100%;align-self:center}.cm-sms .cm-msg-list{max-height:62vh;min-height:360px;padding-inline:clamp(24px,5vw,64px)}}
 @media(max-width:480px){.cm-sms .cm-thread-wrap>.cm-bar{padding:9px;gap:5px}.cm-sms .cm-msg-list{padding:14px 10px}.cm-sms .cm-message-content>.cm-msg{max-width:94%}.cm-sms .cm-thread-wrap>.cm-composer{padding:9px}}
+/* Do not shrink the observed content box: attachment growth must resize it. */
+.cm-message-content{flex:none}
