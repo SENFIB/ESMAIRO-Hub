@@ -2330,8 +2330,8 @@ class HubWebActivity : AppCompatActivity() {
   const listRequests = Object.create(null);
   function loadNativeList(key, callback, start) {
     if (listRequests[key]) return listRequests[key];
-    let finish;
-    const promise = new Promise(resolve => { finish = resolve; });
+    let finish, fail;
+    const promise = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     listRequests[key] = promise;
     let done = false;
     const complete = value => {
@@ -2340,12 +2340,13 @@ class HubWebActivity : AppCompatActivity() {
       clearTimeout(timer);
       delete listRequests[key];
       window[callback] = null;
-      finish(Array.isArray(value) ? value : []);
+      if (key === 'sms' && !Array.isArray(value)) fail(new Error('SMS provider unavailable'));
+      else finish(Array.isArray(value) ? value : []);
     };
-    const timer = setTimeout(() => complete([]), 30000);
+    const timer = setTimeout(() => complete(key === 'sms' ? null : []), 30000);
     const id = key + Date.now() + '_' + Math.random().toString(36).slice(2);
     window[callback] = (requestId, value) => { if (requestId === id) complete(value); };
-    try { start(id); } catch { complete([]); }
+    try { start(id); } catch { complete(key === 'sms' ? null : []); }
     return promise;
   }
   const jsonWaiters = Object.create(null);
@@ -3179,6 +3180,7 @@ class HubWebActivity : AppCompatActivity() {
         fun loadSmsAsync(requestId: String) {
             Thread {
                 val arr = JSONArray()
+                var failed = false
                 try {
                     if (checkSelfPermission(android.Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
                         val base = arrayOf(
@@ -3195,8 +3197,9 @@ class HubWebActivity : AppCompatActivity() {
                         // Ask for available columns, then fall back to the portable base projection.
                         var cc: android.database.Cursor? = try { contentResolver.query(Telephony.Sms.CONTENT_URI, null, null, null, order) } catch (_: Exception) { null }
                         if (cc == null) cc = try { contentResolver.query(Telephony.Sms.CONTENT_URI, base, null, null, order) } catch (_: Exception) { null }
+                        if (cc == null) throw IllegalStateException("SMS provider returned no cursor")
                         val slotMap = subToSlotMap()
-                        cc?.use { c ->
+                        cc.use { c ->
                             fun indexOf(vararg names: String): Int = names.map { c.getColumnIndex(it) }.firstOrNull { it >= 0 } ?: -1
                             fun number(index: Int): Int = try { if (index >= 0 && !c.isNull(index)) c.getInt(index) else -1 } catch (_: Exception) { -1 }
                             fun text(name: String): String { val i = c.getColumnIndex(name); return if (i >= 0 && !c.isNull(i)) c.getString(i) ?: "" else "" }
@@ -3223,11 +3226,12 @@ class HubWebActivity : AppCompatActivity() {
                                 )
                             }
                         }
-                    }
+                    } else failed = true
                 } catch (e: Exception) {
+                    failed = true
                     Log.e(TAG, "loadSmsAsync failed", e)
                 }
-                val json = arr.toString()
+                val json = if (failed) "null" else arr.toString()
                 webView?.post {
                     webView?.evaluateJavascript("window.__esmairoSmsDone && window.__esmairoSmsDone(${JSONObject.quote(requestId)}, $json);", null)
                 }

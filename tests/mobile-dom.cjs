@@ -876,3 +876,37 @@ test('SMS thread offers contact saving only for a usable unknown number', async 
     assert.deepEqual(saved,[['','09135551234']]);
   } finally { x.close(); }
 });
+
+test('SMS loading errors are visible and retry preserves existing data', async () => {
+  const x = setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 100);
+    x.w.api.getSmsList = async () => { throw new Error('provider unavailable'); };
+    x.w.__esmairoCommsChanged('sms');
+    await new Promise(resolve => setTimeout(resolve, 180));
+    assert.match(x.main.querySelector('[role=alert]').textContent, /Could not load messages/);
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 100);
+    x.w.api.getSmsList = async () => x.messages;
+    clickText(x.main, 'Retry');
+    await tick(); await tick();
+    assert.equal(x.main.querySelector('[role=alert]'), null);
+    assert.equal(x.main.querySelectorAll('.cm-list > .cm-msg').length, 100);
+  } finally { x.close(); }
+});
+
+test('Persian message sender names and counts are directionally isolated', async () => {
+  const x = setup();
+  try {
+    x.ctx.lang = 'fa';
+    x.messages[0].address = '+989121234567';
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    const title = x.main.querySelector('.cm-list .cm-info b');
+    assert.equal(title.querySelector('bdi[dir=auto]').textContent, '+989121234567');
+    assert.equal(title.querySelector('bdi[dir=ltr]').textContent, '(1)');
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    assert.equal(x.main.querySelector('.cm-thread-peer').getAttribute('dir'), 'auto');
+  } finally { x.close(); }
+});

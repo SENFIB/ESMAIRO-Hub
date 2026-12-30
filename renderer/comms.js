@@ -526,7 +526,7 @@
       if (subTab === 'dial') {
         const hitLbl = h('div', { class: 'cm-dial-hit' });
         const disp = h('input', {
-          class: 'cm-dial-in', type: 'tel', inputmode: 'none', value: dialNum, placeholder: ' ',
+          class: 'cm-dial-in', type: 'tel', dir:'ltr', inputmode: 'none', value: dialNum, placeholder: ' ',
           oninput: e => { dialNum = e.target.value; drawMatches(); }
         });
         const matchesBox = h('div', { class: 'cm-list', style: 'margin-top:10px;width:100%' });
@@ -749,7 +749,7 @@
     let detectOn = getLs(LS_DETECT, true);
     let perms = { sms: false, sendSms: false, contacts: false };
     let hiddenIds = new Set((getLs(LS_HIDDEN_SMS, []) || []).map(String));
-    let pendingDel = null;
+    let pendingDel = null, smsLoadError = false;
     let smsAll = [], sims = [], defSmsSim = getLs(LS_SMS_SIM, -1), smsFilter = -2, contactsMap = new Map(), searchQ = '', activeThread = null, composingNew = false, selMsgIds = new Set(), pasteText = '', loaded = false;
     if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'essms') { newRecipient = window.__esmairoCommsDraft.number; newMessage = window.__esmairoCommsDraft.body; composingNew = true; window.__esmairoCommsDraft = null; }
     let rootBack = () => {
@@ -843,7 +843,7 @@
         (list || []).forEach(c => { const tail = toEnDigits(c.number).replace(/\D/g, '').slice(-9); if (tail.length >= 7) contactsMap.set(tail, c.name); });
       }));
       await Promise.all(tasks);
-      loaded = true;
+      loaded = true; smsLoadError = false;
       const focused = document.activeElement;
       if (root.contains(focused) && composingNew && /^(INPUT|TEXTAREA)$/.test(focused.tagName)) return;
       if (activeThread && !composingNew) {
@@ -865,7 +865,7 @@
     const loadAll = () => {
       if (activeLoad) { reloadQueued = true; return activeLoad; }
       activeLoad = (async () => { do { reloadQueued = false; await loadOnce(); } while (reloadQueued && root.isConnected); })()
-        .catch(() => {}).finally(() => { activeLoad = null; });
+        .catch(() => { smsLoadError = true; if (root.isConnected) draw(); }).finally(() => { activeLoad = null; });
       return activeLoad;
     };
     let refreshTimer = null;
@@ -958,7 +958,7 @@
       const senderInput = h('input', {type:'text', dir:'auto', value:sender, placeholder:spamL('Phone number or sender name','شماره یا نام فرستنده','رقم أو اسم المرسل'), 'aria-label':spamL('Sender','فرستنده','المرسل')});
       const panel = h('div', {class:'cm-spam-panel'},
         h('div',{class:'cm-spam-head'},h('h3',{},spamL('Spam & scheduled deletion','اسپم و حذف زمان‌دار','الرسائل المزعجة والحذف المجدول')),h('button',{onclick:()=>overlay.remove(),'aria-label':spamL('Close','بستن','إغلاق')},'✕')),
-        h('p',{},spamL('Only messages you select or future incoming messages from a sender you designate will be deleted permanently. Android may delay the scheduled time.', 'فقط پیام‌های انتخاب‌شده یا پیام‌های ورودی آینده از فرستنده‌ای که مشخص می‌کنید، دائمی حذف می‌شوند. اندروید ممکن است زمان حذف را به تأخیر بیندازد.', 'سيتم حذف الرسائل المحددة أو رسائل المرسل الذي تحدده نهائياً. قد يؤخر أندرويد الموعد.')),
+        h('p',{},state.safetyPaused ? spamL('This is scheduled deletion, not spam blocking. Creating new rules is unavailable.','این بخش حذف زمان‌دار است، نه مسدودسازی اسپم. ثبت قانون جدید در دسترس نیست.','هذه ميزة حذف مجدول وليست حظرًا للرسائل المزعجة. إنشاء قواعد جديدة غير متاح.') : spamL('Selected or future messages may be deleted permanently. Android may delay deletion.','پیام‌های انتخابی یا آینده ممکن است دائمی حذف شوند. اندروید ممکن است حذف را به تأخیر بیندازد.','قد تُحذف الرسائل المحددة أو المستقبلية نهائياً وقد يتأخر الحذف.')),
         state.safetyPaused ? h('p',{role:'alert'},spamL('Automatic deletion is paused for safety: sensitive-message protection and recovery are not yet available. Existing pending items are preserved and can be cancelled. Local deletion does not remove backups or copies on other devices.', 'حذف خودکار برای ایمنی متوقف است: محافظت پیام‌های حساس و بازیابی هنوز آماده نیست. موارد در انتظار حفظ شده‌اند و قابل لغو هستند. حذف محلی نسخه‌های پشتیبان یا سایر دستگاه‌ها را حذف نمی‌کند.', 'الحذف التلقائي متوقف للأمان؛ حماية الرسائل الحساسة والاستعادة غير متاحتين بعد. يمكن إلغاء العناصر المعلقة. الحذف المحلي لا يحذف النسخ الاحتياطية أو الأجهزة الأخرى.')) : null,
         h('label',{},spamL('Delete after (1 minute to 30 days)','حذف پس از (۱ دقیقه تا ۳۰ روز)','الحذف بعد (دقيقة إلى ٣٠ يوماً)'),h('div',{class:'cm-spam-duration'},duration,unit)),
         h('div',{class:'cm-spam-presets'},[[1,'1 '+spamL('min','دقیقه','دقيقة')],[60,'1 '+spamL('hour','ساعت','ساعة')],[1440,'1 '+spamL('day','روز','يوم')],[10080,'7 '+spamL('days','روز','أيام')],[43200,'30 '+spamL('days','روز','يوماً')]].map(([n,label])=>h('button',{type:'button',onclick:()=>{ if(n>=1440 && n%1440===0){unit.value='1440';duration.value=String(n/1440);} else if(n>=60 && n%60===0){unit.value='60';duration.value=String(n/60);} else {unit.value='1';duration.value=String(n);} }},label))),
@@ -1002,6 +1002,7 @@
         h('button', { class: 'cm-sim-pill' + (smsFilter === -2 ? ' on' : ''), onclick: () => { smsFilter = -2; draw(); } }, tr(lang, 'sim_all')),
         ...sims.map((s, si) => h('button', { class: 'cm-sim-pill' + (si > 0 ? ' s2' : '') + (smsFilter === s.subId ? ' on' : ''), onclick: () => { smsFilter = s.subId; draw(); } }, s.label))
       ) : null;
+      const loadError = smsLoadError ? h('div', {class:'cm-perm', role:'alert'}, h('span', {}, lang === 'fa' ? 'بارگذاری پیام‌ها انجام نشد؛ ممکن است اطلاعات نمایش‌داده‌شده قدیمی باشد.' : lang === 'ar' ? 'تعذر تحميل الرسائل؛ قد تكون البيانات المعروضة قديمة.' : 'Could not load messages; displayed information may be out of date.'), h('button', {type:'button', onclick:()=>loadAll()}, lang === 'fa' ? 'تلاش دوباره' : lang === 'ar' ? 'إعادة المحاولة' : 'Retry')) : null;
       const mmsWarning = isAndroid() && perms.isDefaultSms ? h('div', {class:'cm-perm cm-mms-warning', role:'alert'}, lang === 'fa' ? 'هشدار: این برنامه هنوز پیام چندرسانه‌ای (MMS) را دریافت نمی‌کند. برای جلوگیری از دست‌رفتن MMS، برنامه پیامک پشتیبانی‌شده را در تنظیمات اندروید پیش‌فرض کنید.' : lang === 'ar' ? 'تنبيه: هذا التطبيق لا يستقبل رسائل MMS بعد. لتجنب فقدانها، اختر تطبيق رسائل يدعم MMS كتطبيق افتراضي في إعدادات أندرويد.' : 'Warning: this app does not yet receive MMS. To avoid missing MMS, choose an MMS-capable default messaging app in Android settings.') : null;
       const defSmsBanner = pendingDel ? h('div', { class: 'cm-del-bar' },
         h('span', {}, '⚠️ ' + tr(lang, 'need_def_sms')),
@@ -1079,7 +1080,7 @@
         body = h('div', { class: 'cm-thread-wrap' },
           h('div', { class: 'cm-bar' },
             h('button', { onclick: () => { activeThread = null; selMsgIds.clear(); draw(); } }, tr(lang, 'back_threads')),
-            h('b', { class:'cm-thread-peer', style: 'flex:1' }, nameFor(peerAddr)),
+            h('b', { class:'cm-thread-peer', dir:'auto', style: 'flex:1' }, nameFor(peerAddr)),
             usablePhoneNumber(peerAddr) && isAndroid() && window.api && typeof window.api.addContactNative === 'function' && nameFor(peerAddr) === peerAddr ? h('button', {type:'button',class:'cm-thread-save',onclick:()=>saveNumber(usablePhoneNumber(peerAddr))},icon(h,'contacts'),spamL('Save number','ذخیره شماره','حفظ الرقم')) : null,
             isAndroid() && window.api.smsSpamState ? h('button', {class:'cm-spam-open', onclick:()=>spamManager(peerAddr, [...selMsgIds].map(String).filter(id=>/^\d+$/.test(id)))}, '◷ '+spamL('Spam & auto-delete','اسپم و حذف زمان‌دار','المزعج والحذف المجدول')) : null,
             window.api.placeCall ? h('button', { class: 'cm-round-sm call', 'aria-label': tr(lang, 'call'), onclick: () => callFromSms(peerAddr) }, icon(h, 'phone')) : null,
@@ -1143,7 +1144,7 @@
             return h('div', { class: 'cm-msg full', style: 'cursor:pointer', onclick: () => { activeThread = g.key; draw(); } },
               h('div', { class: 'cm-card', style: 'border:0;padding:0;background:transparent' },
                 h('div', { class: 'cm-av', style: `background:${avColor(dispName)}` }, (dispName || '?')[0].toUpperCase()),
-                h('div', { class: 'cm-info' }, h('b', {}, `${dispName} (${g.count})`), h('small', { dir: 'auto' }, String(g.latest.body || '').slice(0, 110))),
+                h('div', { class: 'cm-info' }, h('b', {}, h('bdi', {dir:'auto'}, dispName), ' ', h('bdi', {dir:'ltr'}, `(${g.count})`)), h('small', { dir: 'auto' }, String(g.latest.body || '').slice(0, 110))),
                 ...(g.sims ? [...g.sims].filter(x => x >= 0).map(x => {
                   const st = makeSimLabel(sims, x, -1);
                   return st ? h('small', { class: 'cm-sim-tag' + (sims.findIndex(y => Number(y.subId) === x) > 0 ? ' s2' : ''), style: 'flex:none' }, st) : null;
@@ -1173,7 +1174,7 @@
         if (current && next) { current.replaceWith(next); return; }
       }
       detachList();
-      root.replaceChildren(...[hero, simStrip, deskNote, permBanner, mmsWarning, defSmsBanner, body].filter(Boolean));
+      root.replaceChildren(...[hero, simStrip, deskNote, permBanner, loadError, mmsWarning, defSmsBanner, body].filter(Boolean));
       if (activeThread && !composingNew) attachList(root.querySelector('.cm-msg-list'), activeThread);
     };
 

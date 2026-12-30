@@ -85,6 +85,12 @@ test('Android native list requests share work and ignore stale responses', async
   assert.equal(settled, false);
   win.contactsDone(ids[1], ['current']);
   assert.deepEqual(await c, ['current']);
+  const sms = context.loadNativeList('sms', 'smsDone', id => ids.push(id));
+  win.smsDone(ids[2], null);
+  await assert.rejects(sms, /SMS provider unavailable/);
+  const smsRetry = context.loadNativeList('sms', 'smsDone', id => ids.push(id));
+  win.smsDone(ids[3], []);
+  assert.deepEqual(await smsRetry, []);
 });
 
 test('weather ignores stale location responses and fetches the new location', async () => {

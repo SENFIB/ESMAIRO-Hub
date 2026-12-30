@@ -62,3 +62,12 @@ test('automatic SMS deletion fails closed while safeguards are incomplete', () =
   assert.match(s, /fun execute\([\s\S]*?if \(SAFETY_PAUSED\) \{ arm\(c\); return \}/);
   assert.match(s, /SAFETY_PAUSED && minutes != 0L/);
 });
+
+test('notification identities use the complete SMS ID and multipart callbacks are idempotent', () => {
+  assert.match(sms, /notificationTag\(id: Long\) = "sms:\$id"/);
+  assert.match(sms, /cancel\(notificationTag\(id\), 0\)/);
+  assert.match(sms, /notify\(notificationTag\(id\), 0/);
+  assert.match(sms, /part !in 0 until total/);
+  assert.match(sms, /completed\.optInt\(i, -1\) == part\) return/);
+  assert.match(sms, /total - completed\.length\(\)/);
+});

@@ -32,8 +32,9 @@ object SmsNotification {
     private const val ACTION_SENT = "com.esmairo.hub.sms.SENT"
     private fun manager(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private fun uri(id: Long) = ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id)
-    private fun notificationId(id: Long) = (id xor (id ushr 32)).toInt()
-    private fun cancel(c: Context, id: Long) = manager(c).cancel("sms", notificationId(id))
+    // Use the full provider ID in the tag: folding a Long into an Int can collide.
+    private fun notificationTag(id: Long) = "sms:$id"
+    private fun cancel(c: Context, id: Long) = manager(c).cancel(notificationTag(id), 0)
     private fun action(c: Context, id: Long, type: String, mutable: Boolean = false): PendingIntent {
         val i = Intent(c, SmsNotificationActionReceiver::class.java).setAction(type)
             .setData(Uri.parse("esmairo-sms://message/$id/$type"))
@@ -63,7 +64,8 @@ object SmsNotification {
                 b.addAction(0, c.getString(R.string.sms_notify_read), action(c, id, ACTION_READ))
                 b.addAction(0, c.getString(R.string.sms_notify_delete), action(c, id, ACTION_DELETE))
             }
-            nm.notify("sms", id?.let(::notificationId) ?: (System.currentTimeMillis() and 0x7fffffff).toInt(), b.build())
+            if (id != null) nm.notify(notificationTag(id), 0, b.build())
+            else nm.notify("sms:unstored:${UUID.randomUUID()}", 0, b.build())
         } catch (_: Exception) { }
     }
     private fun error(c: Context, message: Int) = Toast.makeText(c, message, Toast.LENGTH_LONG).show()
@@ -89,7 +91,7 @@ object SmsNotification {
         val parts = sms.divideMessage(text)
         if (parts.isEmpty() || parts.size > 50) return error(c, R.string.sms_notify_failed)
         val job = UUID.randomUUID().toString()
-        val state = JSONObject().put("id", id).put("address", address).put("text", text).put("left", parts.size).put("failed", false)
+        val state = JSONObject().put("id", id).put("address", address).put("text", text).put("left", parts.size).put("total", parts.size).put("completed", org.json.JSONArray()).put("failed", false)
         if (!c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(job, state.toString()).commit()) return error(c, R.string.sms_notify_failed)
         val callbacks = ArrayList<PendingIntent>()
         for (i in parts.indices) {
@@ -104,8 +106,14 @@ object SmsNotification {
         val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = prefs.getString(job, null) ?: return
         val state = try { JSONObject(raw) } catch (_: Exception) { return }
-        val left = state.optInt("left") - 1
-        state.put("left", left).put("failed", state.optBoolean("failed") || result != Activity.RESULT_OK)
+        val part = intent.data?.pathSegments?.getOrNull(1)?.toIntOrNull() ?: return
+        val total = state.optInt("total", 0)
+        if (part !in 0 until total) return
+        val completed = state.optJSONArray("completed") ?: return
+        for (i in 0 until completed.length()) if (completed.optInt(i, -1) == part) return
+        completed.put(part)
+        val left = total - completed.length()
+        state.put("completed", completed).put("left", left).put("failed", state.optBoolean("failed") || result != Activity.RESULT_OK)
         if (left > 0) { prefs.edit().putString(job, state.toString()).commit(); return }
         prefs.edit().remove(job).commit()
         if (state.optBoolean("failed")) { error(c, R.string.sms_notify_failed); return }
