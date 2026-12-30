@@ -3966,7 +3966,7 @@ function dmView() {
   const sidebar = h('aside', { class: 'dm-side card' },
     sideBtn('all', 'downloads', t('f_all'), jobs.length),
     sideBtn('active', 'monitor', t('dm_downloading'), activeCnt),
-    sideBtn('queued', 'history', t('dm_queued'), queuedCnt),
+    sideBtn('queued', 'clock', t('dm_queued'), queuedCnt),
     sideBtn('done', 'check', t('dm_completed'), doneCnt),
     sideBtn('fail', 'settings', t('dm_error'), errCnt),
     h('div', { class: 'nav-sep' }),
