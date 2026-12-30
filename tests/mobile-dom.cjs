@@ -797,11 +797,41 @@ test('communications headers provide a consistent menu and retain primary naviga
       const header=x.main.querySelector('.cm-hero');
       assert.ok(header.querySelector('.cm-topline .cm-drawer summary[aria-label]'));
       assert.ok(header.querySelector('.cm-topline .cm-hero-copy h2'));
-      assert.ok(header.querySelectorAll('.cm-primary-tabs .cm-tab').length >= 3);
+      assert.ok(header.querySelectorAll('.cm-primary-tabs .cm-tab').length >= (render === x.w.ESMAIRO_COMMS.renderSms ? 2 : 3));
       header.querySelector('.cm-drawer summary').click();
       assert.equal(header.querySelector('.cm-drawer').open,true);
       assert.ok(header.querySelector('.cm-theme-settings'));
     }
+  } finally {x.close();}
+});
+
+test('message recognition is contextual and copying is explicit', async () => {
+  const x = setup(); const copied = [];
+  try {
+    x.messages.splice(0,x.messages.length,{id:'1',threadId:'1',address:'09121234567',body:'IBAN GB82 WEST 1234 5698 7654 32',date:1,type:1});
+    x.w.api.clipWrite = async value => { copied.push(value); return true; };
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    assert.doesNotMatch(x.main.textContent, /Smart Paste|تشخیص سریع/);
+    assert.equal(x.main.querySelector('.cm-list .cm-chips'),null, 'inbox previews do not reveal actions');
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    const details=x.main.querySelector('.cm-message-details');
+    assert.ok(details); assert.equal(details.open,false); assert.deepEqual(copied,[]);
+    details.querySelector('summary').click();
+    assert.equal(details.open,true);
+    clickText(details,'Copy IBAN'); await tick();
+    assert.deepEqual(copied,['GB82WEST12345698765432']);
+  } finally {x.close();}
+});
+
+test('draft recognition works without a separate detection screen', async () => {
+  const x=setup();
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    clickText(x.main,'＋ New SMS');
+    input(x.w,x.main.querySelector('textarea'),'Card: 4111 1111 1111 1111');
+    const details=x.main.querySelector('.cm-draft-details .cm-message-details');
+    assert.ok(details); assert.equal(details.open,false);
+    assert.match(details.textContent,/4111-1111-1111-1111/);
   } finally {x.close();}
 });
 

@@ -1274,6 +1274,15 @@ class HubWebActivity : AppCompatActivity() {
         return true
     }
 
+    // Activity aliases are explicit launcher destinations, not separate installed packages.
+    private fun moduleAliasTab(input: Intent?): String? = when (input?.component?.className) {
+        "$packageName.MessagesLauncher" -> "essms"
+        "$packageName.PhoneLauncher" -> "esphone"
+        "$packageName.BrowserLauncher" -> "browser"
+        "$packageName.DownloadsLauncher" -> "downloads"
+        else -> null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         queueCommsIntent(intent)
@@ -1324,8 +1333,9 @@ class HubWebActivity : AppCompatActivity() {
         // v2.16: re-validate stored license online on boot (30-day grace / clock-tamper policy)
         licenseExecutor.execute { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }
 
-        val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
-        val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && startTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
+        val aliasTab = moduleAliasTab(intent)
+        val startTab = aliasTab ?: intent.getStringExtra(EXTRA_TAB) ?: ""
+        val shortcut = (aliasTab != null || intent.action?.startsWith("com.esmairo.hub.OPEN_") == true) && startTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
         intent.removeExtra(EXTRA_TAB)
         refreshCommsShortcutIcons()
         val targetUrl = if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" + (if (shortcut) "&shortcut=1" else "") else BASE_URL
@@ -1336,7 +1346,7 @@ class HubWebActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         try {
             val manager = getSystemService(ShortcutManager::class.java) ?: return
-            val updates = listOf("esphone" to R.drawable.comms_phone_art, "essms" to R.drawable.comms_sms_art).map { (tool, icon) ->
+            val updates = listOf("esphone" to R.mipmap.ic_module_phone, "essms" to R.mipmap.ic_module_messages).map { (tool, icon) ->
                 ShortcutInfo.Builder(this, "comms_" + tool).setIcon(Icon.createWithResource(this, icon)).build()
             }
             manager.updateShortcuts(updates)
@@ -1637,7 +1647,8 @@ class HubWebActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         try {
-            val extraTab = intent.getStringExtra(EXTRA_TAB)
+            val aliasTab = moduleAliasTab(intent)
+            val extraTab = aliasTab ?: intent.getStringExtra(EXTRA_TAB)
             intent.removeExtra(EXTRA_TAB)
             if (queueCommsIntent(intent)) {
                 webView?.post { webView?.evaluateJavascript("window.__esmairoConsumeCommsIntent&&window.__esmairoConsumeCommsIntent();", null) }
@@ -1647,7 +1658,7 @@ class HubWebActivity : AppCompatActivity() {
             when {
                 !extraTab.isNullOrBlank() -> {
                     queueShortcutTab(extraTab)
-                    val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && extraTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
+                    val shortcut = (aliasTab != null || intent.action?.startsWith("com.esmairo.hub.OPEN_") == true) && extraTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
                     val root = if (shortcut) JSONObject.quote(extraTab) else "null"
                     webView?.post { webView?.evaluateJavascript("window.__esmairoShortcutRoot=$root;window.__esmairoConsumeShortcut&&window.__esmairoConsumeShortcut();", null) }
                 }
@@ -2105,7 +2116,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.5 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.6 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                         conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2404,7 +2415,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.5', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.6', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -3402,8 +3413,10 @@ class HubWebActivity : AppCompatActivity() {
                 else {
                     val title = label.trim().take(40).ifBlank { "ESMAIRO Hub" }
                     val icon = when (tool) {
-                        "esphone" -> Icon.createWithResource(this@HubWebActivity, R.drawable.comms_phone_art)
-                        "essms" -> Icon.createWithResource(this@HubWebActivity, R.drawable.comms_sms_art)
+                        "esphone" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_phone)
+                        "essms" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_messages)
+                        "browser" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_browser)
+                        "downloads" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_downloads)
                         else -> {
                             val palette = intArrayOf(Color.rgb(36, 83, 158), Color.rgb(12, 113, 113), Color.rgb(101, 70, 155), Color.rgb(156, 81, 67), Color.rgb(34, 112, 85))
                             val base = palette[Math.floorMod(tool.hashCode(), palette.size)]
@@ -3445,7 +3458,7 @@ class HubWebActivity : AppCompatActivity() {
                         "ar" -> if (tool == "esphone") "هاتف ESMAIRO" else "رسائل ESMAIRO"
                         else -> if (tool == "esphone") "ESMAIRO Phone" else "ESMAIRO Messages"
                     }
-                    val icon = if (tool == "esphone") R.drawable.comms_phone_art else R.drawable.comms_sms_art
+                    val icon = if (tool == "esphone") R.mipmap.ic_module_phone else R.mipmap.ic_module_messages
                     val launch = Intent(this@HubWebActivity, HubWebActivity::class.java).apply {
                         action = "com.esmairo.hub.OPEN_" + tool.uppercase()
                         putExtra(EXTRA_TAB, tool)
@@ -3819,11 +3832,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.5"
-            } catch (_: Exception) { "3.0.5" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.6"
+            } catch (_: Exception) { "3.0.6" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/3.0.5")
+                .put("ua", "ESMAIROHubAndroid/3.0.6")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -3876,7 +3889,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.5 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.6 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()

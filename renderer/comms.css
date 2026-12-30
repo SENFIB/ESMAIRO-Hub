@@ -382,3 +382,24 @@ html .cm-wrap[data-surface=dark]{--cm-surface:#15191f;--cm-card:#20262e;--cm-bor
 @media(max-width:480px){.cm-sms .cm-thread-wrap>.cm-bar{padding:9px;gap:5px}.cm-sms .cm-msg-list{padding:14px 10px}.cm-sms .cm-message-content>.cm-msg{max-width:94%}.cm-sms .cm-thread-wrap>.cm-composer{padding:9px}}
 /* Do not shrink the observed content box: attachment growth must resize it. */
 .cm-message-content{flex:none}
+/* Message details remain private until explicitly opened. */
+.cm-message-details{align-self:flex-start;max-width:100%;margin-top:2px}
+.cm-message-details>summary{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 9px;border:1px solid var(--cm-border);border-radius:9px;color:var(--cm-ui-accent);font-size:11px;font-weight:700;cursor:pointer;list-style:none}
+.cm-message-details>summary::-webkit-details-marker{display:none}.cm-message-details>summary .cm-icon{width:16px;height:16px}.cm-message-details .cm-chips{margin-top:7px;border-top:0}
+.cm-message-details>summary:focus-visible{outline:2px solid var(--cm-ui-accent);outline-offset:2px}
+/* Separate desktop workspaces: a dialer rail and an editorial inbox. */
+.cm-sms .cm-list{gap:0;overflow:hidden;border:1px solid var(--cm-border);border-radius:16px;background:var(--cm-card)}
+.cm-sms .cm-list>.cm-msg.full{margin:0;padding:4px 8px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none;border-bottom:1px solid var(--cm-border)!important}
+.cm-sms .cm-list>.cm-msg.full:last-child{border-bottom:0!important}.cm-sms .cm-list>.cm-msg.full:hover{background:color-mix(in srgb,var(--cm-accent) 8%,var(--cm-card))!important}
+.cm-sms .cm-list .cm-card{min-height:68px;padding:10px 8px}.cm-sms .cm-list .cm-info b{font-size:14px}.cm-sms .cm-list .cm-info small{margin-top:5px;font-size:12px}
+.cm-phone .cm-dial-shell{border:0;box-shadow:none;background:transparent}.cm-phone .cm-dial-screen{border-bottom:1px solid var(--cm-border);padding-bottom:15px}
+.cm-phone .cm-dial-grid{max-width:330px;gap:6px 12px}.cm-phone .cm-key{width:min(100%,84px);height:66px;border-radius:15px!important;box-shadow:none;background:transparent;border-color:transparent}
+.cm-phone .cm-key:hover,.cm-phone .cm-key:focus-visible{background:color-mix(in srgb,var(--cm-accent) 13%,var(--cm-card));border-color:var(--cm-border)}
+@media(min-width:900px){
+ .cm-wrap.cm-phone{max-width:1180px;display:grid;grid-template-columns:240px minmax(0,1fr);align-items:start;column-gap:24px}
+ .cm-phone>.cm-hero{grid-column:1;grid-row:1 / span 4;display:flex;flex-direction:column;align-items:stretch;position:sticky;top:0;padding:18px 12px;min-height:420px}
+ .cm-phone>.cm-hero .cm-topline{align-items:flex-start}.cm-phone>.cm-hero .cm-primary-tabs{display:flex;flex-direction:column;align-items:stretch;width:100%;background:transparent}
+ .cm-phone>.cm-hero .cm-primary-tabs .cm-tab{width:100%;justify-content:flex-start}.cm-phone>:not(.cm-hero){grid-column:2;min-width:0}
+ .cm-phone .cm-dial-shell{max-width:440px;min-height:500px;justify-content:center}.cm-sms .cm-list{max-width:1060px;width:100%;align-self:center}
+}
+@media(max-width:480px){.cm-sms .cm-list .cm-card{min-height:62px}.cm-phone .cm-dial-grid{gap:3px 8px}.cm-phone .cm-key{height:58px}}

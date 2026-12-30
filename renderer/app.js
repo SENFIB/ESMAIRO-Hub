@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.5';
+let APP_VER = '3.0.6';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -3426,7 +3426,9 @@ function dialEl() {
     ondragstart: () => { BR.dd = i; }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); e.stopPropagation(); dialMove(BR.dd, i); } },
     h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 40, height: 40 }), h('span', { class: 'nm' }, x.t));
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
-  return h('div',{class:'br-start'},h('div',{class:'br-start-hero'},h('span',{class:'br-start-icon'},uiEl('browser')),h('small',{},'ESMAIRO BROWSER'),h('h2',{},L('A better place to browse','فضایی بهتر برای وب‌گردی','مكان أفضل للتصفح')),h('p',{},L('Search or enter an address above, or choose a shortcut below.','بالا جست‌وجو کن یا نشانی بنویس؛ یا یکی از میان‌برهای زیر را انتخاب کن.','ابحث أو أدخل عنواناً أعلاه، أو اختر اختصاراً أدناه.'))),h('div',{class:'br-start-label'},L('Your shortcuts','میان‌برهای شما','اختصاراتك')),h('div', { class: 'dial' }, dialList().map(tile), h('button', { type:'button', class: 'tile br-dial-add', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, uiEl('plus')), h('span', { class: 'nm' }, t('add')))));
+  return h('div',{class:'br-start br-desktop-start'},
+    h('div',{class:'br-start-hero'},h('span',{class:'br-start-icon'},uiEl('browser')),h('small',{},'ESMAIRO BROWSER'),h('h2',{},L('The web, on your terms','وب، به سبک شما','الويب بطريقتك')),h('p',{},L('Find your way from the address bar, or return to a favorite destination.','از نوار نشانی جست‌وجو کنید یا به یکی از مقصدهای محبوب خود برگردید.','ابحث من شريط العنوان أو عد إلى إحدى وجهاتك المفضلة.'))),
+    h('section',{class:'br-destinations'},h('div',{class:'br-start-label'},L('Your destinations','مقصدهای شما','وجهاتك')),h('div', { class: 'dial' }, dialList().map(tile), h('button', { type:'button', class: 'tile br-dial-add', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, uiEl('plus')), h('span', { class: 'nm' }, t('add'))))));
 }
 // ----- painting -----
 function androidBrowserPane() {
@@ -3955,24 +3957,24 @@ function dmView() {
   const statCard = (lbl, val, cls = '') => h('div', { class: 'dm-stat ' + cls }, h('small', {}, lbl), h('b', {}, locDigits(val)));
   const stats = h('div', { class: 'dm-stats' },
     statCard(t('dm_downloading'), activeCnt, 'ac'),
-    statCard('⚡', totSpd ? B(totSpd) + '/s' : '0 B/s', 'sp'),
+    statCard(L('Current speed','سرعت فعلی','السرعة الحالية'), totSpd ? B(totSpd) + '/s' : '0 B/s', 'sp'),
     statCard(t('dm_queued'), queuedCnt),
     statCard(t('dm_completed'), doneCnt, 'ok')
   );
   const sideBtn = (id, ic, lbl, cnt) => h('button', { class: 'dm-side-btn' + (DMS.f === id ? ' on' : ''), 'aria-pressed':String(DMS.f === id), onclick: () => { DMS.f = id; render(); } },
-    h('span', {}, ic + ' ' + lbl), h('small', {}, locDigits(cnt)));
+    h('span', {class:'dm-side-label'}, uiEl(ic), h('span',{},lbl)), h('small', {}, locDigits(cnt)));
   const sidebar = h('aside', { class: 'dm-side card' },
-    sideBtn('all', '📥', t('f_all'), jobs.length),
-    sideBtn('active', '⚡', t('dm_downloading'), activeCnt),
-    sideBtn('queued', '⏳', t('dm_queued'), queuedCnt),
-    sideBtn('done', '✅', t('dm_completed'), doneCnt),
-    sideBtn('fail', '⚠️', t('dm_error'), errCnt),
+    sideBtn('all', 'downloads', t('f_all'), jobs.length),
+    sideBtn('active', 'monitor', t('dm_downloading'), activeCnt),
+    sideBtn('queued', 'history', t('dm_queued'), queuedCnt),
+    sideBtn('done', 'check', t('dm_completed'), doneCnt),
+    sideBtn('fail', 'settings', t('dm_error'), errCnt),
     h('div', { class: 'nav-sep' }),
-    sideBtn('cat:Video', '🎬', t('dm_cat_video'), catCnt('Video')),
-    sideBtn('cat:Music', '🎵', t('dm_cat_music'), catCnt('Music')),
-    sideBtn('cat:Compressed', '🗜️', t('dm_cat_arch'), catCnt('Compressed')),
-    sideBtn('cat:Documents', '📄', t('dm_cat_docs'), catCnt('Documents')),
-    sideBtn('cat:Programs', '⚙️', t('dm_cat_prog'), catCnt('Programs'))
+    sideBtn('cat:Video', 'video', t('dm_cat_video'), catCnt('Video')),
+    sideBtn('cat:Music', 'music', t('dm_cat_music'), catCnt('Music')),
+    sideBtn('cat:Compressed', 'folders', t('dm_cat_arch'), catCnt('Compressed')),
+    sideBtn('cat:Documents', 'note', t('dm_cat_docs'), catCnt('Documents')),
+    sideBtn('cat:Programs', 'apps', t('dm_cat_prog'), catCnt('Programs'))
   );
   const srch = h('input', { type: 'search', 'aria-label':t('dm_search'), placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:240px;flex:1', oninput: e => { DMS.q = e.target.value; paintDm(); } });
   const bar = h('div', { class: 'dm-toolbar card' },
@@ -3991,11 +3993,11 @@ function dmView() {
   dmSig = ''; setTimeout(paintDm, 0);
   return h('div', { class: 'dm-wrap' },
     workspacePageHeader(t('downloads'), t('sec_desc_dm'), 'downloads'),
-    stats,
-    bar,
     h('div', { class: 'dm-shell' },
       sidebar,
       h('div', { class: 'dm-main' },
+        stats,
+        bar,
         h('div', { class: 'card dm-spark-card' }, h('canvas', { id: 'dmspark', class: 'dm-spark', width: 800, height: 52 }), schedInfo),
         h('div', { class: 'card dm-list-card', id: 'dml' })
       )

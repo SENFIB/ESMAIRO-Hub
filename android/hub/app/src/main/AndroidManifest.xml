@@ -104,6 +104,26 @@
             </intent-filter>
         </activity>
 
+        <activity-alias android:name=".MessagesLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_messages" android:label="@string/module_messages">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
+        <activity-alias android:name=".PhoneLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_phone" android:label="@string/module_phone">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
+        <activity-alias android:name=".BrowserLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_browser" android:label="@string/module_browser">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
+        <activity-alias android:name=".DownloadsLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_downloads" android:label="@string/module_downloads">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
         <receiver
             android:name=".SmsDeliverReceiver"
             android:exported="true"

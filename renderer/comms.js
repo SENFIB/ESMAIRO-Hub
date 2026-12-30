@@ -92,9 +92,9 @@
   const STR = {
     en: {
       ph_title: 'ESMAIRO Phone', ph_sub: 'In-app dialer, contacts, call history & backup',
-      sms_title: 'Smart SMS', sms_sub: 'Direct SMS, smart Card / Shaba / Phone detector & backup',
+      sms_title: 'Messages', sms_sub: 'Your conversations, in one place',
       tab_dial: 'Keypad', tab_contacts: 'Contacts', tab_calls: 'Recents',
-      tab_inbox: 'Chats', tab_extract: 'Smart Paste', tab_backups: 'Backups',
+      tab_inbox: 'Chats', tab_backups: 'Backups',
       grant_perm: 'Grant Access', app_info: 'App Info (Restricted)',
       perm_phone_desc: 'Allow Phone, Contacts & Call Log access for in-app calling.',
       perm_sms_desc: 'Allow SMS read & send permissions to view/send messages right inside ESMAIRO Hub.',
@@ -104,10 +104,10 @@
       copy_ir: 'Copy IBAN', copy_noir: 'Copy without country code', copy_otp: 'Copy code',
       sel_all: 'All', sel_none: 'Clear', bk_sel: 'Backup', bk_all: 'Backup all',
       bk_restore: 'Restore', bk_saved: 'Backup saved ✓', bk_empty: 'No saved backups yet.',
-      detect_on: 'Detect: ON', detect_off: 'Detect: OFF',
+      detect_on: 'Message suggestions: on', detect_off: 'Message suggestions: off',
       new_sms: 'New SMS', add_contact: 'Add', paste_ph: 'Paste text with a card, IR Shaba, phone number, or OTP code…',
       no_entities: 'No card, Shaba, phone number, or code detected.',
-      desktop_note: 'Calling/SMS work on Android. Smart Paste & Backups work here too!',
+      desktop_note: 'Calling and SMS require the Android app. You can still inspect text in a draft.',
       card_lbl: 'Card', shaba_lbl: 'IBAN', phone_lbl: 'Phone', otp_lbl: 'Code',
       type_in: 'In', type_out: 'Out', type_miss: 'Missed',
       back_threads: 'Chats', msg_ph: 'Write SMS…', num_ph: 'Recipient number (e.g. 0912…)',
@@ -120,9 +120,9 @@
     },
     fa: {
       ph_title: 'تماس ESMAIRO', ph_sub: 'شماره‌گیر مدرن داخلی، تماس مستقیم، مخاطبین و بکاپ',
-      sms_title: 'پیامک هوشمند ESMAIRO', sms_sub: 'ارسال/خواندن مستقیم پیامک، تشخیص کارت/شبا/شماره و بکاپ تکی',
+      sms_title: 'پیام‌ها', sms_sub: 'همهٔ گفتگوهای شما در یک جا',
       tab_dial: 'شماره‌گیر', tab_contacts: 'مخاطبین', tab_calls: 'تماس‌ها',
-      tab_inbox: 'پیامک‌ها', tab_extract: 'تشخیص سریع', tab_backups: 'بکاپ‌ها',
+      tab_inbox: 'پیامک‌ها', tab_backups: 'بکاپ‌ها',
       grant_perm: 'دادن دسترسی', app_info: 'تنظیمات برنامه',
       perm_phone_desc: 'برای تماس مستقیم داخل برنامه، مخاطبین و سابقه تماس دسترسی بدهید.',
       perm_sms_desc: 'برای خواندن و ارسال مستقیم پیامک داخل برنامه، دسترسی پیامک را فعال کنید.',
@@ -132,10 +132,10 @@
       copy_ir: 'کپی شماره کامل', copy_noir: 'کپی بدون کد کشور', copy_otp: 'کپی کد',
       sel_all: 'همه', sel_none: 'لغو', bk_sel: 'بکاپ', bk_all: 'بکاپ همه',
       bk_restore: 'بازیابی', bk_saved: 'ذخیره شد ✓', bk_empty: 'هنوز بکاپی ذخیره نشده.',
-      detect_on: 'تشخیص: روشن', detect_off: 'تشخیص: خاموش',
+      detect_on: 'پیشنهادهای پیام: روشن', detect_off: 'پیشنهادهای پیام: خاموش',
       new_sms: 'پیام جدید', add_contact: 'جدید', paste_ph: 'هر متنی که شماره کارت، شبا (IR...)، شماره تماس یا کد دارد پیست کنید…',
       no_entities: 'کارت، شبا، شماره تماس یا کدی شناسایی نشد.',
-      desktop_note: 'تماس و پیامک روی نسخه اندروید فعال است. تشخیص سریع همینجا هم کار می‌کند!',
+      desktop_note: 'تماس و پیامک به نسخهٔ اندروید نیاز دارند. بررسی متن در پیش‌نویس اینجا هم در دسترس است.',
       card_lbl: 'کارت', shaba_lbl: 'IBAN / شبا', phone_lbl: 'شماره', otp_lbl: 'کد',
       type_in: 'ورودی', type_out: 'خروجی', type_miss: 'ازدست‌رفته',
       back_threads: 'گفتگوها', msg_ph: 'پیام خود را بنویسید…', num_ph: 'شماره گیرنده (مثلاً 0912…)',
@@ -148,9 +148,9 @@
     },
     ar: {
       ph_title: 'هاتف ESMAIRO', ph_sub: 'لوحة اتصال حديثة ومكالمات مباشرة ونسخ احتياطي',
-      sms_title: 'رسائل ESMAIRO', sms_sub: 'إرسال وقراءة مباشرة مع كشف البطاقات والشبا وOTP',
+      sms_title: 'الرسائل', sms_sub: 'كل محادثاتك في مكان واحد',
       tab_dial: 'لوحة', tab_contacts: 'الجهات', tab_calls: 'السجل',
-      tab_inbox: 'المحادثات', tab_extract: 'استخراج', tab_backups: 'النسخ',
+      tab_inbox: 'المحادثات', tab_backups: 'النسخ',
       grant_perm: 'منح الإذن', app_info: 'معلومات التطبيق',
       perm_phone_desc: 'اسمح بالوصول للهاتف وجهات الاتصال والسجل للاتصال المباشر.',
       perm_sms_desc: 'اسمح بقراءة وإرسال الرسائل داخل التطبيق مباشرة.',
@@ -160,10 +160,10 @@
       copy_ir: 'نسخ IBAN', copy_noir: 'نسخ دون رمز البلد', copy_otp: 'نسخ الرمز',
       sel_all: 'الكل', sel_none: 'إلغاء', bk_sel: 'نسخ', bk_all: 'نسخ الكل',
       bk_restore: 'استعادة', bk_saved: 'تم الحفظ ✓', bk_empty: 'لا توجد نسخ بعد.',
-      detect_on: 'الكشف: تشغيل', detect_off: 'الكشف: إيقاف',
+      detect_on: 'اقتراحات الرسائل: مفعلة', detect_off: 'اقتراحات الرسائل: متوقفة',
       new_sms: 'رسالة جديدة', add_contact: 'جديد', paste_ph: 'الصق أي نص به بطاقة أو شبا أو هاتف أو رمز…',
       no_entities: 'لم يُكتشف شيء.',
-      desktop_note: 'الاتصال والرسائل على أندرويد. الاستخراج متاح هنا أيضاً!',
+      desktop_note: 'الاتصال والرسائل على أندرويد. يمكنك مراجعة النص في مسودة هنا.',
       card_lbl: 'بطاقة', shaba_lbl: 'شبا', phone_lbl: 'هاتف', otp_lbl: 'رمز',
       type_in: 'واردة', type_out: 'صادرة', type_miss: 'فائتة',
       back_threads: 'المحادثات', msg_ph: 'اكتب رسالتك…', num_ph: 'رقم المستلم…',
@@ -745,7 +745,7 @@
         state.initializing = false; rememberList(list); updateButton();
       }));
     }
-    let subTab = isAndroid() ? 'inbox' : 'extract';
+    let subTab = 'inbox';
     let detectOn = getLs(LS_DETECT, true);
     let perms = { sms: false, sendSms: false, contacts: false };
     let hiddenIds = new Set((getLs(LS_HIDDEN_SMS, []) || []).map(String));
@@ -755,7 +755,7 @@
     let rootBack = () => {
       const spam = root.querySelector('.cm-spam-overlay'); if (spam) { spam.remove(); return true; }
       if (composingNew || activeThread) { composingNew = false; activeThread = null; selMsgIds.clear(); draw(); return true; }
-      if (subTab !== (isAndroid() ? 'inbox' : 'extract')) { subTab = isAndroid() ? 'inbox' : 'extract'; draw(); return true; }
+      if (subTab !== 'inbox') { subTab = 'inbox'; draw(); return true; }
       return false;
     };
     const saveHidden = () => setLs(LS_HIDDEN_SMS, [...hiddenIds].slice(-1000));
@@ -896,6 +896,14 @@
     const smsSimButtons = compact => sims.length > 1 ? h('div', {class:'cm-sms-sim-select', role:'group', 'aria-label':lang === 'fa' ? 'سیم‌کارت ارسال' : lang === 'ar' ? 'شريحة الإرسال' : 'Sending SIM'},
       sims.map((s, i) => h('button', {type:'button',class:'cm-sim-pill' + (i > 0 ? ' s2' : '') + (Number(s.subId) === Number(defSmsSim) ? ' on' : ''), 'aria-pressed':String(Number(s.subId) === Number(defSmsSim)), title:s.label, onclick:()=>{ defSmsSim = s.subId; setLs(LS_SMS_SIM, defSmsSim); draw(); }}, compact ? 'SIM ' + s.slotNum : s.label))) : null;
     const callFromSms = number => placeWithSimChoice(h, root, sims, number, getLs(LS_CALL_SIM, -1), lang, true);
+    // Suggestions stay collapsed until the user chooses to inspect this message.
+    const messageDetails = text => {
+      if (!detectOn) return null;
+      const content = entityChipsEl(h, text, lang, toast, true, callFromSms);
+      if (!content) return null;
+      const label = lang === 'fa' ? 'گزینه‌های پیام' : lang === 'ar' ? 'خيارات الرسالة' : 'Message actions';
+      return h('details',{class:'cm-message-details'},h('summary',{'aria-label':label},icon(h,'manage'),h('span',{},label)),content);
+    };
 
     const sendDirect = async (toNum, text) => {
       const clean = String(toNum || '').trim();
@@ -974,7 +982,7 @@
         h('div',{class:'cm-topline'},
           h('div',{class:'cm-hero-copy'},h('small',{class:'cm-eyebrow'},'ESMAIRO'),h('h2',{},tr(lang,'sms_title')),h('p',{},tr(lang,'sms_sub'))),
           commsMenu(h,root,'sms',lang,[
-          ...[['inbox',tr(lang,'tab_inbox')],['extract',tr(lang,'tab_extract')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;activeThread=null;composingNew=false;selMsgIds.clear();draw();}},label)),
+          ...[['inbox',tr(lang,'tab_inbox')],['backups',tr(lang,'tab_backups')]].map(([id,label])=>h('button',{type:'button',onclick:()=>{subTab=id;activeThread=null;composingNew=false;selMsgIds.clear();draw();}},label)),
           isAndroid() && window.api.getStoredMms ? h('button',{class:'cm-mms-stored',type:'button',onclick:()=>{subTab='mms';activeThread=null;composingNew=false;storedMms=null;mmsLoading=true;draw();window.api.getStoredMms().then(items=>{storedMms=Array.isArray(items)?items:[];}).catch(()=>{storedMms=[{error:true}];}).finally(()=>{mmsLoading=false;if(root.isConnected && subTab==='mms')draw();});}},spamL('Stored MMS','MMS ذخیره‌شده','رسائل MMS المحفوظة')) : null,
           isAndroid() && window.api.smsSpamState ? h('button',{class:'cm-spam-shortcut',onclick:()=>spamManager()},spamL('Scheduled deletion','حذف زمان‌دار','الحذف المجدول')) : null,
           h('button', { 'aria-pressed':String(detectOn), onclick: () => { detectOn = !detectOn; setLs(LS_DETECT, detectOn); draw(); } }, detectOn ? tr(lang, 'detect_on') : tr(lang, 'detect_off')),
@@ -982,7 +990,7 @@
         ])),
         isAndroid() && !perms.isDefaultSms && window.api.setDefaultSms ? h('div',{class:'cm-hero-actions'},h('button',{class:'cm-default-pill',onclick:()=>{window.api.setDefaultSms();setTimeout(loadAll,1500);}},tr(lang,'set_def_sms'))) : null,
         h('div', { class: 'cm-tabs cm-primary-tabs' },
-          [['inbox', `${tr(lang, 'tab_inbox')} (${smsAll.length})`, 'message'], ['extract', tr(lang, 'tab_extract'), 'extract'], ['backups', tr(lang, 'tab_backups'), 'backup']].map(([id, lbl, ic]) =>
+          [['inbox', `${tr(lang, 'tab_inbox')} (${smsAll.length})`, 'message'], ['backups', tr(lang, 'tab_backups'), 'backup']].map(([id, lbl, ic]) =>
             h('button', { class: 'cm-tab' + (subTab === id ? ' on' : ''), 'aria-pressed':String(subTab === id), onclick: () => { subTab = id; activeThread = null; composingNew = false; selMsgIds.clear(); draw(); } }, icon(h,ic), h('span',{},lbl))
           )
         )
@@ -1024,22 +1032,6 @@
           items.filter(m=>!m.error).map(m=>h('article',{class:'cm-mms-card'},h('div',{class:'cm-mms-meta'},h('b',{},m.box===2 ? spamL('Sent','ارسالی','مرسلة') : spamL('Received','دریافتی','مستلمة')),h('time',{},fmtDateTime(m.date))),
             m.subject ? h('strong',{dir:'auto'},m.subject) : null,
             (Array.isArray(m.parts)?m.parts:[]).map(part=>part.type==='text' ? h('p',{dir:'auto'},part.text || '') : part.type==='attachment' && /^\d+$/.test(String(part.id)) ? h('button',{type:'button',onclick:()=>window.api.openStoredMmsPart(String(part.id))},spamL('Open attachment','باز کردن پیوست','فتح المرفق')+' · '+String(part.mime || '')) : null))));
-      } else if (subTab === 'extract') {
-        const resHost = h('div', { style: 'margin-top:8px' });
-        const ta = h('textarea', {
-          rows: '5', placeholder: tr(lang, 'paste_ph'),
-          style: 'width:100%;padding:12px;border-radius:14px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);font:inherit;resize:vertical',
-          oninput: e => { pasteText = e.target.value; paintExt(); }
-        }, pasteText);
-        const paintExt = () => { const ch = entityChipsEl(h, pasteText, lang, toast, true, callFromSms); resHost.replaceChildren(ch || h('small', { style: 'color:var(--mu)' }, tr(lang, 'no_entities'))); };
-        paintExt();
-        body = h('div', { class: 'cm-msg full' },
-          ta,
-          h('div', { class: 'row' },
-            h('button', { onclick: async () => { try { pasteText = String(await (window.api.clipRead ? window.api.clipRead() : navigator.clipboard.readText()) || ''); ta.value = pasteText; paintExt(); } catch {} } }, '📋 Paste'),
-            h('button', { onclick: () => { pasteText = ''; ta.value = ''; paintExt(); } }, '✕')
-          ), resHost
-        );
       } else if (subTab === 'backups') {
         const bks = getLs(LS_SMS_BK, []);
         body = h('div', { class: 'cm-backup-drawer' },
@@ -1056,13 +1048,16 @@
         );
       } else if (composingNew) {
         const toIn = h('input', { type: 'tel', dir: 'ltr', placeholder: tr(lang, 'num_ph'), value: newRecipient, oninput: e => { newRecipient = e.target.value; } });
-        const msgIn = h('textarea', { rows: '4', dir: 'auto', placeholder: tr(lang, 'msg_ph'), oninput: e => { newMessage = e.target.value; }, style: 'width:100%;padding:12px;border-radius:14px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);font:inherit' }, newMessage);
+        const draftDetails = h('div', {class:'cm-draft-details'});
+        const refreshDraftDetails = () => { const details = messageDetails(newMessage); draftDetails.replaceChildren(...(details ? [details] : [])); };
+        const msgIn = h('textarea', { rows: '4', dir: 'auto', placeholder: tr(lang, 'msg_ph'), oninput: e => { newMessage = e.target.value; refreshDraftDetails(); }, style: 'width:100%;padding:12px;border-radius:14px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);font:inherit' }, newMessage);
+        refreshDraftDetails();
         body = h('div', { class: 'cm-msg full' },
           h('div', { class: 'cm-bar', style: 'border:0;padding:0;background:transparent' },
             h('button', { onclick: () => { composingNew = false; draw(); } }, tr(lang, 'back_threads')),
             h('b', {}, tr(lang, 'new_sms'))
           ),
-          toIn, msgIn,
+          toIn, msgIn, draftDetails,
           h('div', { class: 'row' },
             smsSimButtons(false),
             h('button', { class: 'pr', onclick: async () => { const to = toIn.value, message = msgIn.value; if (await sendDirect(to, message)) { if (newRecipient === to && newMessage === message) { newRecipient = ''; newMessage = ''; composingNew = false; } draw(); } } }, '➤ ' + tr(lang, 'send'))
@@ -1095,7 +1090,7 @@
           ),
           h('div', { class: 'cm-msg-list', tabindex:'0', 'aria-label':spamL('Conversation messages','پیام‌های گفتگو','رسائل المحادثة') }, h('div', {class:'cm-message-content'}, msgs.map(m => {
             const on = selMsgIds.has(m.id);
-            const chips = detectOn ? entityChipsEl(h, m.body, lang, toast, true, callFromSms) : null;
+            const chips = messageDetails(m.body);
             return h('div', { class: 'cm-msg' + (m.type === 2 ? ' sent' : '') + (on ? ' sel' : '') },
               h('div', { class: 'cm-msg-top' },
                 h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selMsgIds.add(m.id); else selMsgIds.delete(m.id); draw(); } }),
@@ -1145,7 +1140,6 @@
           ),
           h('div', { class: 'cm-list' }, sorted.slice(0, smsLimit).map(g => {
             const dispName = nameFor(g.address);
-            const chips = detectOn ? entityChipsEl(h, g.latest.body, lang, toast, true, callFromSms) : null;
             return h('div', { class: 'cm-msg full', style: 'cursor:pointer', onclick: () => { activeThread = g.key; draw(); } },
               h('div', { class: 'cm-card', style: 'border:0;padding:0;background:transparent' },
                 h('div', { class: 'cm-av', style: `background:${avColor(dispName)}` }, (dispName || '?')[0].toUpperCase()),
@@ -1157,8 +1151,7 @@
                 smsIdentityUnknown(g.latest) ? h('small', { class:'cm-sim-tag' }, tr(lang, 'sim_unknown')) : null,
                 h('small', { style: 'color:var(--mu);font-size:11px;flex:none' }, fmtDateTime(g.latest.date)),
                 h('button', { class: 'cm-round-sm del', title: tr(lang, 'del_thread'), onclick: e => { e.stopPropagation(); deleteThread(g.key, g.address); } }, icon(h, 'trash'))
-              ),
-              chips
+              )
             );
           }), sorted.length > smsLimit ? h('button', { onclick: () => { smsLimit += 100; draw(true); } }, tr(lang, 'more') + ` (${smsLimit}/${sorted.length})`) : null)
         );
