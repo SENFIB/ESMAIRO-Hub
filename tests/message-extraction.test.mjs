@@ -17,18 +17,23 @@ test('card extraction validates checksum, boundaries and normalized digits', () 
   assert.equal(extract('4111 1111 1111 1111 456').cards.length, 0);
 });
 
-test('Iranian IBAN copies exactly 24 digits including leading zeroes', () => {
-  const digits = '012345678901234567890123';
-  for (const value of ['IR' + digits, 'ir 0123-4567 8901/2345 6789_0123', 'IR۰۱۲۳۴۵۶۷۸۹۰۱۲۳۴۵۶۷۸۹۰۱۲۳']) {
-    const result = extract('شبا: ' + value);
-    assert.equal(result.shabas.length, 1);
-    assert.equal(result.shabas[0].withIr, 'IR' + digits);
-    assert.equal(result.shabas[0].withoutIr, digits);
+test('international IBANs require country length and MOD-97 checksum', () => {
+  const values = [
+    ['IR820540102680020817909002','ir 8205-4010 2680/0208 1790_9002'],
+    ['DE89370400440532013000','de89 3704 0044 0532 0130 00'],
+    ['GB82WEST12345698765432','gb82-west-1234-5698-7654-32'],
+    ['FR1420041010050500013M02606','FR14 2004 1010 0505 0001 3M02 606']
+  ];
+  for (const [normalized, input] of values) {
+    const result = extract('IBAN: ' + input + ', thanks');
+    assert.equal(result.shabas.length, 1, input);
+    assert.equal(result.shabas[0].withIr, normalized);
+    assert.equal(result.shabas[0].withoutIr, normalized.slice(2));
     assert.equal(result.cards.length, 0);
-    assert.equal(result.phones.length, 0);
   }
-  for (const value of ['IR123456789012', 'IR01234567890123456789012', 'IR0123456789012345678901234', 'IR012345678901234567890123 99']) {
-    assert.equal(extract(value).shabas.length, 0);
+  assert.equal(extract('IR۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲').shabas[0].withIr,values[0][0]);
+  for (const invalid of ['DE89370400440532013001', 'GB82WEST1234569876543', 'ZZ89370400440532013000', 'FR1420041010050500013M02606X', 'IR820540102680020817909002 99']) {
+    assert.equal(extract(invalid).shabas.length, 0, invalid);
   }
 });
 

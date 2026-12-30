@@ -56,7 +56,8 @@ const comms = readFileSync(new URL('../renderer/comms.js', import.meta.url), 'ut
 test('phone and SMS search replace only results instead of the focused input', () => {
   assert.equal((comms.match(/searchQ = e\.target\.value; (?:phoneLimit|smsLimit) = 100; draw\(true\)/g) || []).length, 3);
   assert.equal((comms.match(/current\.replaceWith\(next\); return;/g) || []).length, 2);
-  assert.match(comms, /next\.scrollTop = atBottom \? next\.scrollHeight : previousTop/);
+  assert.match(comms, /detachList\(\);\s*current\.replaceWith\(next\);\s*attachList\(next, activeThread\)/);
+  assert.match(comms, /state\.following = nearBottom\(list\)/);
 });
 
 test('Android native list requests share work and ignore stale responses', async () => {

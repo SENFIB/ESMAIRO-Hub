@@ -101,14 +101,14 @@
       perm_sms_tip: 'Android 13/14 sideload note: if Grant is blocked, tap App Info → top ⋮ menu → Allow restricted settings.',
       set_def_dialer: 'Set Default Phone', is_def_dialer: 'Default Phone ✓',
       more: 'Show more', search: 'Search…', call: 'Call', sms: 'SMS', copy_digits: 'Copy digits',
-      copy_ir: 'Copy with IR', copy_noir: 'Copy without IR', copy_otp: 'Copy code',
+      copy_ir: 'Copy IBAN', copy_noir: 'Copy without country code', copy_otp: 'Copy code',
       sel_all: 'All', sel_none: 'Clear', bk_sel: 'Backup', bk_all: 'Backup all',
       bk_restore: 'Restore', bk_saved: 'Backup saved ✓', bk_empty: 'No saved backups yet.',
       detect_on: 'Detect: ON', detect_off: 'Detect: OFF',
       new_sms: 'New SMS', add_contact: 'Add', paste_ph: 'Paste text with a card, IR Shaba, phone number, or OTP code…',
       no_entities: 'No card, Shaba, phone number, or code detected.',
       desktop_note: 'Calling/SMS work on Android. Smart Paste & Backups work here too!',
-      card_lbl: 'Card', shaba_lbl: 'Shaba', phone_lbl: 'Phone', otp_lbl: 'Code',
+      card_lbl: 'Card', shaba_lbl: 'IBAN', phone_lbl: 'Phone', otp_lbl: 'Code',
       type_in: 'In', type_out: 'Out', type_miss: 'Missed',
       back_threads: 'Chats', msg_ph: 'Write SMS…', num_ph: 'Recipient number (e.g. 0912…)',
       sms_sent: 'SMS sent ✓', sms_fail: 'SMS failed — check permission/SIM', copied: 'Copied ✓', send: 'Send',
@@ -129,14 +129,14 @@
       perm_sms_tip: 'نکته اندروید ۱۳ و ۱۴: اگر دکمه دسترسی باز نشد، روی «تنظیمات برنامه» بزنید ← سه‌نقطه بالا ← Allow restricted settings.',
       set_def_dialer: 'تنظیم تماس پیش‌فرض', is_def_dialer: 'تماس پیش‌فرض فعال ✓',
       more: 'نمایش بیشتر', search: 'جستجو…', call: 'تماس', sms: 'پیامک', copy_digits: 'کپی فقط اعداد',
-      copy_ir: 'کپی با IR', copy_noir: 'کپی بدون IR', copy_otp: 'کپی کد',
+      copy_ir: 'کپی شماره کامل', copy_noir: 'کپی بدون کد کشور', copy_otp: 'کپی کد',
       sel_all: 'همه', sel_none: 'لغو', bk_sel: 'بکاپ', bk_all: 'بکاپ همه',
       bk_restore: 'بازیابی', bk_saved: 'ذخیره شد ✓', bk_empty: 'هنوز بکاپی ذخیره نشده.',
       detect_on: 'تشخیص: روشن', detect_off: 'تشخیص: خاموش',
       new_sms: 'پیام جدید', add_contact: 'جدید', paste_ph: 'هر متنی که شماره کارت، شبا (IR...)، شماره تماس یا کد دارد پیست کنید…',
       no_entities: 'کارت، شبا، شماره تماس یا کدی شناسایی نشد.',
       desktop_note: 'تماس و پیامک روی نسخه اندروید فعال است. تشخیص سریع همینجا هم کار می‌کند!',
-      card_lbl: 'کارت', shaba_lbl: 'شبا', phone_lbl: 'شماره', otp_lbl: 'کد',
+      card_lbl: 'کارت', shaba_lbl: 'IBAN / شبا', phone_lbl: 'شماره', otp_lbl: 'کد',
       type_in: 'ورودی', type_out: 'خروجی', type_miss: 'ازدست‌رفته',
       back_threads: 'گفتگوها', msg_ph: 'پیام خود را بنویسید…', num_ph: 'شماره گیرنده (مثلاً 0912…)',
       sms_sent: 'پیامک ارسال شد ✓', sms_fail: 'ارسال نشد — دسترسی/سیم‌کارت را بررسی کنید', copied: 'کپی شد ✓', send: 'ارسال',
@@ -157,7 +157,7 @@
       perm_sms_tip: 'في أندرويد 13/14: إذا لم يظهر الإذن اضغط معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيدة.',
       set_def_dialer: 'تعيين كافتراضي', is_def_dialer: 'الهاتف الافتراضي ✓',
       more: 'عرض المزيد', search: 'بحث…', call: 'اتصال', sms: 'رسالة', copy_digits: 'الأرقام فقط',
-      copy_ir: 'مع IR', copy_noir: 'بدون IR', copy_otp: 'نسخ الرمز',
+      copy_ir: 'نسخ IBAN', copy_noir: 'نسخ دون رمز البلد', copy_otp: 'نسخ الرمز',
       sel_all: 'الكل', sel_none: 'إلغاء', bk_sel: 'نسخ', bk_all: 'نسخ الكل',
       bk_restore: 'استعادة', bk_saved: 'تم الحفظ ✓', bk_empty: 'لا توجد نسخ بعد.',
       detect_on: 'الكشف: تشغيل', detect_off: 'الكشف: إيقاف',
@@ -196,19 +196,39 @@
     const consumedRanges = [];
     const overlaps = (s, e) => consumedRanges.some(([a, b]) => s < b && e > a);
 
-    // Match the full numeric run: accepting a prefix of a longer sequence could
-    // copy the wrong account number. IR IBANs contain exactly 24 digits.
-    const shabaRe = /(?<![A-Za-z0-9])IR[ \t.\-_/]*(?:\d[ \t.\-_/]*)+/gi;
+    // Registry lengths, including country and check digits. Unknown countries are
+    // rejected rather than guessing. The checksum is ISO 13616 MOD-97.
+    const ibanLengths = {AD:24,AE:23,AL:28,AT:20,AZ:28,BA:20,BE:16,BG:22,BH:22,BR:29,BY:28,CH:21,CR:22,CY:28,CZ:24,DE:22,DK:18,DO:28,EE:20,EG:29,ES:24,FI:18,FO:18,FR:27,GB:22,GE:22,GI:23,GL:18,GR:27,GT:28,HR:21,HU:28,IE:22,IL:23,IQ:23,IR:26,IS:26,IT:27,JO:30,KW:30,KZ:20,LB:28,LC:32,LI:21,LT:20,LU:20,LV:21,LY:25,MC:27,MD:24,ME:22,MK:19,MR:27,MT:31,MU:30,NL:18,NO:15,PK:24,PL:28,PS:29,PT:25,QA:29,RO:24,RS:22,SA:24,SC:31,SD:18,SE:24,SI:19,SK:24,SM:27,SO:23,ST:25,SV:28,TL:23,TN:24,TR:26,UA:29,VA:22,VG:24,XK:20};
+    function validIban(value) {
+      if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(value) || ibanLengths[value.slice(0,2)] !== value.length) return false;
+      let remainder = 0;
+      for (const c of value.slice(4) + value.slice(0,4)) {
+        const expanded = c >= 'A' && c <= 'Z' ? String(c.charCodeAt(0) - 55) : c;
+        for (const digit of expanded) remainder = (remainder * 10 + Number(digit)) % 97;
+      }
+      return remainder === 1;
+    }
+    const prefixRe = /(?<![A-Za-z0-9])([A-Za-z]{2})[ \t.\-_/]*([0-9]{2})/g;
     let m;
-    while ((m = shabaRe.exec(text)) !== null) {
-      const raw = m[0].trim().replace(/[.\-_/]+$/, '').trim();
-      const digits = raw.slice(2).replace(/\D/g, '');
-      consumedRanges.push([m.index, m.index + m[0].length]);
-      if (digits.length !== 24) continue;
-      const withIr = 'IR' + digits;
-      if (!seen.has('shaba:' + withIr)) {
-        seen.add('shaba:' + withIr);
-        out.shabas.push({ raw, withIr, withoutIr: digits });
+    while ((m = prefixRe.exec(text)) !== null) {
+      const country = m[1].toUpperCase(), length = ibanLengths[country];
+      if (!length) continue;
+      let value = country + m[2], end = prefixRe.lastIndex;
+      while (value.length < length && end < text.length) {
+        const c = text[end];
+        if (/[A-Za-z0-9]/.test(c)) { value += c.toUpperCase(); end++; }
+        else if (/[ \t.\-_/]/.test(c) && /[A-Za-z0-9]/.test(text[end+1] || '')) end++;
+        else break;
+      }
+      // Do not accept a prefix of a longer uninterrupted account identifier.
+      if (/[A-Za-z0-9]/.test(text[end] || '') || /^[ \t.\-_/]+[0-9]/.test(text.slice(end))) continue;
+      if (value.length !== length || !validIban(value)) continue;
+      const raw = text.slice(m.index, end);
+      consumedRanges.push([m.index, end]);
+      prefixRe.lastIndex = end;
+      if (!seen.has('iban:' + value)) {
+        seen.add('iban:' + value);
+        out.shabas.push({ raw, withIr: value, withoutIr: value.slice(2) });
       }
     }
 
@@ -666,12 +686,61 @@
     return root;
   }
 
+  // Kept for the lifetime of the renderer so returning to Messages preserves reading position.
+  const smsReadingPositions = new Map();
   // ===================== 2) ESMAIRO SMART SMS =====================
   function renderSms(ctx) {
     const { h, toast, lang } = ctx;
     const root = h('div', { class: 'cm-wrap cm-sms' });
     let smsLimit = 100, sendBusy = false, newRecipient = '', newMessage = '', storedMms = null, mmsLoading = false;
     const threadDrafts = new Map();
+    const frame = fn => (window.requestAnimationFrame || (cb => setTimeout(cb, 0)))(fn);
+    const nearBottom = el => el.scrollHeight - el.scrollTop - el.clientHeight <= 48;
+    function rememberList(list) {
+      if (!list || !list._threadKey) return;
+      const state = list._scrollState;
+      if (state) smsReadingPositions.set(list._threadKey, {top:list.scrollTop, following:state.following});
+    }
+    function detachList() {
+      const list = root.querySelector('.cm-msg-list');
+      if (!list) return;
+      rememberList(list);
+      if (list._scrollCleanup) list._scrollCleanup();
+    }
+    function attachList(list, threadKey) {
+      if (!list) return;
+      const saved = smsReadingPositions.get(threadKey);
+      const state = {following: !saved || saved.following, initializing:true};
+      list._threadKey = threadKey; list._scrollState = state;
+      const jump = root.querySelector('.cm-jump-latest');
+      const updateButton = () => { if (jump) jump.hidden = state.following; };
+      const bottom = () => { if (list.isConnected && state.following) list.scrollTop = list.scrollHeight; };
+      const scroll = () => {
+        if (state.initializing) return;
+        state.following = nearBottom(list);
+        rememberList(list); updateButton();
+      };
+      const userIntent = () => { state.initializing = false; };
+      list.addEventListener('scroll', scroll, {passive:true});
+      for (const event of ['wheel','touchstart','pointerdown','keydown']) list.addEventListener(event, userIntent, {passive:true});
+      const onLoad = () => frame(bottom);
+      list.addEventListener('load', onLoad, true);
+      let observer;
+      if (window.ResizeObserver) {
+        observer = new ResizeObserver(() => { if (!list.isConnected) { observer.disconnect(); return; } frame(bottom); });
+        const content = list.querySelector('.cm-message-content');
+        if (content) observer.observe(content);
+      }
+      if (jump) jump.onclick = () => { state.following = true; state.initializing = false; bottom(); rememberList(list); updateButton(); };
+      list._scrollCleanup = () => { if (observer) observer.disconnect(); list.removeEventListener('load', onLoad, true); };
+      updateButton();
+      // Two frames ensure insertion and layout have happened on WebView and Electron.
+      frame(() => frame(() => {
+        if (!list.isConnected || !state.initializing) return;
+        if (state.following) bottom(); else list.scrollTop = saved.top;
+        state.initializing = false; rememberList(list); updateButton();
+      }));
+    }
     let subTab = isAndroid() ? 'inbox' : 'extract';
     let detectOn = getLs(LS_DETECT, true);
     let perms = { sms: false, sendSms: false, contacts: false };
@@ -1020,7 +1089,7 @@
             selMsgIds.size ? h('button', { class: 'pr', onclick: () => backupMsgs(smsAll.filter(m => selMsgIds.has(m.id)), 'pick') }, `💾 (${selMsgIds.size})`) : null,
             selMsgIds.size ? h('button', { class: 'cm-del-btn', onclick: () => deleteMsgs([...selMsgIds]) }, `🗑 (${selMsgIds.size})`) : null
           ),
-          h('div', { class: 'cm-msg-list' }, msgs.map(m => {
+          h('div', { class: 'cm-msg-list', tabindex:'0', 'aria-label':spamL('Conversation messages','پیام‌های گفتگو','رسائل المحادثة') }, h('div', {class:'cm-message-content'}, msgs.map(m => {
             const on = selMsgIds.has(m.id);
             const chips = detectOn ? entityChipsEl(h, m.body, lang, toast, true, callFromSms) : null;
             return h('div', { class: 'cm-msg' + (m.type === 2 ? ' sent' : '') + (on ? ' sel' : '') },
@@ -1034,7 +1103,8 @@
               h('div', { class: 'cm-msg-body', dir: 'auto' }, m.body),
               chips
             );
-          })),
+          }))),
+          h('button', {type:'button', class:'cm-jump-latest', hidden:true, 'aria-label':spamL('Jump to latest message','رفتن به جدیدترین پیام','الانتقال إلى أحدث رسالة')}, '↓ ' + spamL('Latest','جدیدترین','الأحدث')),
           h('div', { class: 'cm-composer' },
             smsSimButtons(true),
             msgIn,
@@ -1094,10 +1164,9 @@
         const current = root.querySelector('.cm-msg-list');
         const next = body && body.querySelector('.cm-msg-list');
         if (current && next) {
-          const atBottom = current.scrollHeight - current.scrollTop - current.clientHeight < 40;
-          const previousTop = current.scrollTop;
+          detachList();
           current.replaceWith(next);
-          next.scrollTop = atBottom ? next.scrollHeight : previousTop;
+          attachList(next, activeThread);
           return;
         }
       }
@@ -1106,7 +1175,9 @@
         const next = body && body.querySelector('.cm-list');
         if (current && next) { current.replaceWith(next); return; }
       }
+      detachList();
       root.replaceChildren(...[hero, simStrip, deskNote, permBanner, mmsWarning, defSmsBanner, body].filter(Boolean));
+      if (activeThread && !composingNew) attachList(root.querySelector('.cm-msg-list'), activeThread);
     };
 
     draw();

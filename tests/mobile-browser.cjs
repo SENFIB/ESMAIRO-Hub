@@ -32,6 +32,38 @@ const path = require('node:path');
  const s=page.locator('input[type=search]');await s.focus();await s.fill('message 14');
  if(!(await s.evaluate(e=>e===document.activeElement)))throw Error('sms lost focus');
  if(await page.locator('.cm-list > .cm-msg').count()!==11)throw Error('sms filter');
+ // Use actual browser layout rather than jsdom's zero-size scroll metrics.
+ for (const count of [10,40,100,500]) {
+   await page.evaluate(count => {
+     window.threadMessages=Array.from({length:count},(_,i)=>({id:String(i),threadId:'thread-'+count,address:'09120000000',body:'message '+i,date:i+1,type:1}));
+     window.api.getSmsList=async()=>window.threadMessages.slice();
+     document.querySelector('main').replaceChildren(ESMAIRO_COMMS.renderSms({h,toast:()=>{},lang:'en'}));
+   },count);
+   await page.locator('.cm-list > .cm-msg').first().waitFor();
+   await page.locator('.cm-list > .cm-msg').first().click();
+   const list=page.locator('.cm-msg-list');
+   await page.waitForFunction(() => { const e=document.querySelector('.cm-msg-list');return e && e.scrollHeight-e.clientHeight-e.scrollTop<3; });
+   if(await list.locator('.cm-message-content > .cm-msg').count()!==count)throw Error('thread count '+count);
+   if(count===40) {
+     await list.evaluate(e=>{e.scrollTop=0;e.dispatchEvent(new Event('scroll'));});
+     await page.waitForTimeout(80);
+     if(await page.locator('.cm-jump-latest').isHidden())throw Error('latest button hidden when reading older');
+     await page.evaluate(()=>{threadMessages.push({id:'new',threadId:'thread-40',address:'09120000000',body:'new arrival',date:1000,type:1});window.__esmairoCommsChanged('sms');});
+     await page.waitForFunction(()=>document.querySelector('.cm-msg-list')?.textContent.includes('new arrival'));
+     if(await list.evaluate(e=>e.scrollTop)>5)throw Error('new message pulled reader away from older messages');
+     await page.locator('.cm-thread-wrap .cm-bar button').first().click();
+     await page.locator('.cm-list > .cm-msg').first().click();
+     await page.waitForTimeout(100);
+     if(await list.evaluate(e=>e.scrollTop)>5)throw Error('reading position not restored');
+     await page.locator('.cm-jump-latest').click();
+     await page.waitForFunction(()=>{const e=document.querySelector('.cm-msg-list');return e.scrollHeight-e.clientHeight-e.scrollTop<3;});
+     await page.evaluate(()=>{threadMessages.push({id:'new2',threadId:'thread-40',address:'09120000000',body:'latest arrival',date:1001,type:1});window.__esmairoCommsChanged('sms');});
+     await page.waitForFunction(()=>document.querySelector('.cm-msg-list')?.textContent.includes('latest arrival'));
+     await page.waitForFunction(()=>{const e=document.querySelector('.cm-msg-list');return e.scrollHeight-e.clientHeight-e.scrollTop<3;});
+     await list.evaluate(e=>{const d=document.createElement('div');d.style.height='300px';e.querySelector('.cm-message-content').append(d);});
+     await page.waitForFunction(()=>{const e=document.querySelector('.cm-msg-list');return e.scrollHeight-e.clientHeight-e.scrollTop<3;});
+   }
+ }
  const errors=await page.evaluate(()=>window.errors);if(errors.length)throw Error(errors.join('\n'));
  console.log('Phone contacts/SMS real-browser touch smoke: passed');
  // Exercise the real shell, layout and navigation with a mocked Android bridge.
