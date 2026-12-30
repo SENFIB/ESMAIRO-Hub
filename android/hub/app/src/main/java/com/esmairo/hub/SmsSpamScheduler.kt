@@ -13,6 +13,9 @@ import org.json.JSONObject
 
 /** Explicitly opted-in permanent deletions. Queue survives process death and reboot. */
 object SmsSpamScheduler {
+    // Existing rules cannot safely distinguish sensitive messages or offer recovery.
+    // Fail closed until those protections are implemented; preserve the queue for review.
+    private const val SAFETY_PAUSED = true
     private const val PREFS = "sms_spam_v1"
     private const val MIN = 60_000L
     private const val MAX = 43_200L * MIN
@@ -37,6 +40,7 @@ object SmsSpamScheduler {
     private fun arm(c: Context, notBefore: Long = 0L) {
         val a = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val p = pending(c); a.cancel(p)
+        if (SAFETY_PAUSED) return
         val q = queue(c)
         var next = Long.MAX_VALUE
         for (i in 0 until q.length()) next = minOf(next, q.optJSONObject(i)?.optLong("due", Long.MAX_VALUE) ?: Long.MAX_VALUE)
@@ -48,10 +52,11 @@ object SmsSpamScheduler {
         } catch (_: SecurityException) { a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p) }
     }
     @Synchronized fun reschedule(c: Context) { try { arm(c) } catch (_: Exception) { } }
-    @Synchronized fun state(c: Context): JSONObject = JSONObject().put("rules", rules(c)).put("queue", queue(c)).put("isDefault", defaultSms(c))
+    @Synchronized fun state(c: Context): JSONObject = JSONObject().put("rules", rules(c)).put("queue", queue(c)).put("isDefault", defaultSms(c)).put("safetyPaused", SAFETY_PAUSED)
     @Synchronized fun setRule(c: Context, sender: String, minutes: Long): JSONObject {
         val key = address(sender)
-        if (!defaultSms(c)) return JSONObject().put("ok", false).put("needDefaultSms", true)
+        if (SAFETY_PAUSED && minutes != 0L) return JSONObject().put("ok", false).put("safetyPaused", true)
+        if (!defaultSms(c) && minutes != 0L) return JSONObject().put("ok", false).put("needDefaultSms", true)
         if (key.isEmpty() || key.length > 200 || (minutes != 0L && minutes !in 1L..43200L)) return JSONObject().put("ok", false)
         val r = rules(c)
         if (minutes == 0L) r.remove(key) else r.put(key, minutes)
@@ -69,6 +74,7 @@ object SmsSpamScheduler {
         return false
     }
     @Synchronized fun schedule(c: Context, ids: JSONArray, minutes: Long): JSONObject {
+        if (SAFETY_PAUSED) return JSONObject().put("ok", false).put("safetyPaused", true)
         if (!defaultSms(c)) return JSONObject().put("ok", false).put("needDefaultSms", true)
         if (minutes !in 1L..43200L || ids.length() > 500) return JSONObject().put("ok", false)
         return try {
@@ -80,6 +86,7 @@ object SmsSpamScheduler {
         } catch (_: Exception) { JSONObject().put("ok", false) }
     }
     @Synchronized fun incoming(c: Context, id: Long, sender: String) {
+        if (SAFETY_PAUSED) return
         val r = rules(c)
         val normalized = address(sender)
         var mins = r.optLong(normalized, 0L)
@@ -97,6 +104,7 @@ object SmsSpamScheduler {
         return JSONObject().put("ok", ok)
     }
     @Synchronized fun execute(c: Context) {
+        if (SAFETY_PAUSED) { arm(c); return }
         val q = queue(c); val remaining = JSONArray(); var retry = false; val now = System.currentTimeMillis()
         for (i in 0 until q.length()) {
             val o = q.optJSONObject(i) ?: continue

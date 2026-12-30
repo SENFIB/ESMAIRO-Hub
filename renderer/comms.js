@@ -177,6 +177,18 @@
   };
   const tr = (lang, k) => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
 
+  // Luhn only validates the checksum; it does not establish that a card exists.
+  function isCardNumber(digits) {
+    if (!/^\d{13,19}$/.test(digits) || /^(\d)\1+$/.test(digits)) return false;
+    let sum = 0, double = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let n = digits.charCodeAt(i) - 48;
+      if (double) { n *= 2; if (n > 9) n -= 9; }
+      sum += n; double = !double;
+    }
+    return sum % 10 === 0;
+  }
+
   function extractEntities(rawText) {
     const text = toEnDigits(rawText);
     const out = { shabas: [], cards: [], phones: [], otps: [] };
@@ -184,31 +196,34 @@
     const consumedRanges = [];
     const overlaps = (s, e) => consumedRanges.some(([a, b]) => s < b && e > a);
 
-    const shabaRe = /\b(IR)[\s.\-_/]*((?:\d[\s.\-_/]*){12,24})/gi;
+    // Match the full numeric run: accepting a prefix of a longer sequence could
+    // copy the wrong account number. IR IBANs contain exactly 24 digits.
+    const shabaRe = /(?<![A-Za-z0-9])IR[ \t.\-_/]*(?:\d[ \t.\-_/]*)+/gi;
     let m;
     while ((m = shabaRe.exec(text)) !== null) {
+      const raw = m[0].trim().replace(/[.\-_/]+$/, '').trim();
+      const digits = raw.slice(2).replace(/\D/g, '');
       consumedRanges.push([m.index, m.index + m[0].length]);
-      const digits = m[2].replace(/\D/g, '');
-      if (digits.length >= 12 && digits.length <= 24) {
-        const withIr = 'IR' + digits;
-        if (!seen.has('shaba:' + withIr)) {
-          seen.add('shaba:' + withIr);
-          out.shabas.push({ raw: m[0].trim(), withIr, withoutIr: digits });
-        }
+      if (digits.length !== 24) continue;
+      const withIr = 'IR' + digits;
+      if (!seen.has('shaba:' + withIr)) {
+        seen.add('shaba:' + withIr);
+        out.shabas.push({ raw, withIr, withoutIr: digits });
       }
     }
 
-    const cardRe = /(?<![A-Za-z\d])(?:\d[\s.\-_/]?){14,15}\d(?![\d])/g;
+    const cardRe = /(?<![A-Za-z0-9])\d(?:[ \t.\-_/]?\d){12,18}(?![A-Za-z0-9])/g;
     while ((m = cardRe.exec(text)) !== null) {
       if (overlaps(m.index, m.index + m[0].length)) continue;
       const digits = m[0].replace(/\D/g, '');
-      if (digits.length === 16 || digits.length === 15) {
-        if (!seen.has('card:' + digits)) {
-          seen.add('card:' + digits);
-          const grouped = digits.length === 16 ? digits.replace(/(.{4})/g, '$1-').slice(0, -1) : digits;
-          out.cards.push({ raw: m[0].trim(), digitsOnly: digits, grouped });
-          consumedRanges.push([m.index, m.index + m[0].length]);
-        }
+      // Reject a prefix or suffix of a longer numeric run, even across separators.
+      const before = text.slice(0, m.index), after = text.slice(m.index + m[0].length);
+      if (/[0-9][ \t.\-_/]+$/.test(before) || /^[ \t.\-_/]+[0-9]/.test(after)) continue;
+      if (isCardNumber(digits) && !seen.has('card:' + digits)) {
+        seen.add('card:' + digits);
+        const grouped = digits.length === 16 ? digits.replace(/(.{4})/g, '$1-').slice(0, -1) : digits;
+        out.cards.push({ raw: m[0], digitsOnly: digits, grouped });
+        consumedRanges.push([m.index, m.index + m[0].length]);
       }
     }
 
@@ -248,10 +263,13 @@
 
   async function copyVal(txt, toast, lang) {
     try {
-      if (window.api && window.api.clipWrite) await window.api.clipWrite(String(txt));
-      else if (navigator.clipboard) await navigator.clipboard.writeText(String(txt));
-      toast(tr(lang, 'copied') + ' ' + txt);
-    } catch { toast(String(txt)); }
+      if (window.api && window.api.clipWrite) {
+        const result = await window.api.clipWrite(String(txt));
+        if (result === false) throw new Error('Clipboard unavailable');
+      } else if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(String(txt));
+      else throw new Error('Clipboard unavailable');
+      toast(tr(lang, 'copied'));
+    } catch { toast(lang === 'fa' ? 'کپی انجام نشد' : lang === 'ar' ? 'تعذر النسخ' : 'Copy failed'); }
   }
 
   async function saveBackupFile(filename, content, mime, toast, lang) {
@@ -860,13 +878,14 @@
       const panel = h('div', {class:'cm-spam-panel'},
         h('div',{class:'cm-spam-head'},h('h3',{},spamL('Spam & scheduled deletion','اسپم و حذف زمان‌دار','الرسائل المزعجة والحذف المجدول')),h('button',{onclick:()=>overlay.remove(),'aria-label':spamL('Close','بستن','إغلاق')},'✕')),
         h('p',{},spamL('Only messages you select or future incoming messages from a sender you designate will be deleted permanently. Android may delay the scheduled time.', 'فقط پیام‌های انتخاب‌شده یا پیام‌های ورودی آینده از فرستنده‌ای که مشخص می‌کنید، دائمی حذف می‌شوند. اندروید ممکن است زمان حذف را به تأخیر بیندازد.', 'سيتم حذف الرسائل المحددة أو رسائل المرسل الذي تحدده نهائياً. قد يؤخر أندرويد الموعد.')),
+        state.safetyPaused ? h('p',{role:'alert'},spamL('Automatic deletion is paused for safety: sensitive-message protection and recovery are not yet available. Existing pending items are preserved and can be cancelled. Local deletion does not remove backups or copies on other devices.', 'حذف خودکار برای ایمنی متوقف است: محافظت پیام‌های حساس و بازیابی هنوز آماده نیست. موارد در انتظار حفظ شده‌اند و قابل لغو هستند. حذف محلی نسخه‌های پشتیبان یا سایر دستگاه‌ها را حذف نمی‌کند.', 'الحذف التلقائي متوقف للأمان؛ حماية الرسائل الحساسة والاستعادة غير متاحتين بعد. يمكن إلغاء العناصر المعلقة. الحذف المحلي لا يحذف النسخ الاحتياطية أو الأجهزة الأخرى.')) : null,
         h('label',{},spamL('Delete after (1 minute to 30 days)','حذف پس از (۱ دقیقه تا ۳۰ روز)','الحذف بعد (دقيقة إلى ٣٠ يوماً)'),h('div',{class:'cm-spam-duration'},duration,unit)),
         h('div',{class:'cm-spam-presets'},[[1,'1 '+spamL('min','دقیقه','دقيقة')],[60,'1 '+spamL('hour','ساعت','ساعة')],[1440,'1 '+spamL('day','روز','يوم')],[10080,'7 '+spamL('days','روز','أيام')],[43200,'30 '+spamL('days','روز','يوماً')]].map(([n,label])=>h('button',{type:'button',onclick:()=>{ if(n>=1440 && n%1440===0){unit.value='1440';duration.value=String(n/1440);} else if(n>=60 && n%60===0){unit.value='60';duration.value=String(n/60);} else {unit.value='1';duration.value=String(n);} }},label))),
         !state.isDefault ? h('div',{class:'cm-perm'},h('span',{},tr(lang,'need_def_sms')),h('button',{onclick:()=>{if(window.api.setDefaultSms)window.api.setDefaultSms();}},tr(lang,'set_def_sms'))) : null,
         h('label',{},spamL('Sender for future messages','فرستنده پیام‌های آینده','مرسل الرسائل المستقبلية'),senderInput),
         h('div',{class:'cm-spam-actions'},
-          selectedIds.length ? h('button',{class:'pr',onclick:async()=>{const n=minutes();if(n==null)return;if(!window.confirm(spamL('Permanently delete the selected messages after this delay?','پیام‌های انتخاب‌شده پس از این زمان دائمی حذف شوند؟','حذف الرسائل المحددة نهائياً بعد هذه المدة؟')))return;report(await window.api.smsSpamSchedule(selectedIds,n));}},spamL('Schedule selected','زمان‌بندی انتخاب‌شده‌ها','جدولة المحدد')) : null,
-          h('button',{onclick:async()=>{const n=minutes(), who=senderInput.value.trim();if(n==null)return;if(!who){toast(spamL('Enter a sender.','شماره یا نام فرستنده را وارد کنید.','أدخل المرسل.'));return;}if(!window.confirm(spamL('Future incoming messages from this sender will be permanently deleted. Continue?','پیام‌های ورودی آینده این فرستنده دائمی حذف می‌شوند. ادامه می‌دهید؟','ستحذف رسائل هذا المرسل الواردة مستقبلاً نهائياً. هل تتابع؟')))return;report(await window.api.smsSpamRule(who,n));}},spamL('Mark sender as spam','ثبت فرستنده به‌عنوان اسپم','تحديد المرسل كمزعج')),
+          selectedIds.length && !state.safetyPaused ? h('button',{class:'pr',onclick:async()=>{const n=minutes();if(n==null)return;if(!window.confirm(spamL('Permanently delete the selected messages after this delay?','پیام‌های انتخاب‌شده پس از این زمان دائمی حذف شوند؟','حذف الرسائل المحددة نهائياً بعد هذه المدة؟')))return;report(await window.api.smsSpamSchedule(selectedIds,n));}},spamL('Schedule selected','زمان‌بندی انتخاب‌شده‌ها','جدولة المحدد')) : null,
+          !state.safetyPaused ? h('button',{onclick:async()=>{const n=minutes(), who=senderInput.value.trim();if(n==null)return;if(!who){toast(spamL('Enter a sender.','شماره یا نام فرستنده را وارد کنید.','أدخل المرسل.'));return;}if(!window.confirm(spamL('Future incoming messages from this sender will be permanently deleted. Continue?','پیام‌های ورودی آینده این فرستنده دائمی حذف می‌شوند. ادامه می‌دهید؟','ستحذف رسائل هذا المرسل الواردة مستقبلاً نهائياً. هل تتابع؟')))return;report(await window.api.smsSpamRule(who,n));}},spamL('Mark sender as spam','ثبت فرستنده به‌عنوان اسپم','تحديد المرسل كمزعج')) : null,
           sender && rules[key] ? h('button',{onclick:async()=>report(await window.api.smsSpamRule(sender,0))},spamL('Remove sender rule','حذف قانون فرستنده','إزالة قاعدة المرسل')) : null),
         sender ? h('small',{},spamL('Sender: ','فرستنده: ','المرسل: ')+sender+(rules[key] ? ' · '+rules[key]+' min' : '')) : null,
         h('h4',{},spamL('Spam sender rules','قوانین فرستنده‌های اسپم','قواعد المرسلين المزعجين')),

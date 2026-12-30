@@ -52,3 +52,13 @@ test('tool shortcuts and contact photos are constrained to local validated data'
   assert.match(app, /pinToolShortcut\(key, t\(key === 'video' \|\| key === 'music' \? 'player' : key\)\)/);
   assert.match(app, /__esmairoShortcutRoot === tab && TOOL_KEYS\.has\(tab\)/);
 });
+
+test('automatic SMS deletion fails closed while safeguards are incomplete', () => {
+  const s = read('../android/hub/app/src/main/java/com/esmairo/hub/SmsSpamScheduler.kt');
+  assert.match(s, /private const val SAFETY_PAUSED = true/);
+  assert.match(s, /a\.cancel\(p\)[\s\S]*if \(SAFETY_PAUSED\) return/);
+  assert.match(s, /fun schedule\([\s\S]*?if \(SAFETY_PAUSED\) return/);
+  assert.match(s, /fun incoming\([\s\S]*?if \(SAFETY_PAUSED\) return/);
+  assert.match(s, /fun execute\([\s\S]*?if \(SAFETY_PAUSED\) \{ arm\(c\); return \}/);
+  assert.match(s, /SAFETY_PAUSED && minutes != 0L/);
+});

@@ -358,6 +358,23 @@ test('SMS spam manager schedules only selected messages, manages sender rules an
   } finally { x.close(); }
 });
 
+test('paused auto deletion shows a warning and permits cancellation without creating rules', async () => {
+  const x = setup();
+  try {
+    let cancelled;
+    x.w.api.smsSpamState = async () => ({isDefault:false, safetyPaused:true, rules:{old:60}, queue:[{id:99,address:'Old',due:Date.now()}]});
+    x.w.api.smsSpamCancel = async id => { cancelled = id; return {ok:true}; };
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx));
+    await tick(); await tick();
+    x.main.querySelector('.cm-spam-shortcut').click(); await tick();
+    const panel = x.main.querySelector('.cm-spam-panel');
+    assert.match(panel.querySelector('[role=alert]').textContent, /paused for safety/);
+    assert.ok(![...panel.querySelectorAll('button')].some(b => /Mark sender as spam|Schedule selected/.test(b.textContent)));
+    clickText(panel, 'Cancel'); await tick();
+    assert.equal(cancelled, '99');
+  } finally { x.close(); }
+});
+
 test('phone and SMS shortcuts ask the Android launcher without changing default roles', async () => {
   const x = setup();
   const requested = [], toasts = [];
