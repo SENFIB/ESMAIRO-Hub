@@ -1,3 +1,6 @@
+@font-face{font-family:Shabnam;src:url('fonts/shabnam-regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Shabnam;src:url('fonts/shabnam-medium.woff2') format('woff2');font-weight:500 600;font-display:swap}
+@font-face{font-family:Shabnam;src:url('fonts/shabnam-bold.woff2') format('woff2');font-weight:700 900;font-display:swap}
 @font-face{font-family:'Estedad';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/estedad-latin-400-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Estedad';font-style:normal;font-weight:500;font-display:swap;src:url('fonts/estedad-latin-500-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Estedad';font-style:normal;font-weight:600;font-display:swap;src:url('fonts/estedad-latin-600-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -158,7 +161,7 @@ html.has-photo-wp[data-t=dark] .mob-vitals{background:rgba(10,16,30,.82) !import
 .lm-opt.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,var(--pn))}
 .lm-opt b{font-size:13px}.lm-opt small{font-size:11.5px;color:var(--mu);line-height:1.45}
 @media(max-width:600px){.launch-hero{padding:12px 13px;gap:10px}.launch-hero-l b{font-size:15px}.lv-pill{font-size:11px;padding:4px 8px}}
-[dir=rtl] body{font-family:'Estedad','Segoe UI',Tahoma,sans-serif}
+body,[dir=rtl] body{font-family:Shabnam,'Segoe UI',Tahoma,sans-serif}
 code,pre,input,[dir=ltr],.lic-key-input{font-feature-settings:"locl" 0}
 
 /* ===== Sleek Custom Theme-Adaptive Scrollbars ===== */
@@ -1697,3 +1700,19 @@ html.tool-workspace-full #app main .tool-back-bar>.tool-add-shortcut{display:non
 .unified-media-row{padding-inline-start:calc(var(--folder-depth,0) * 12px)}
 @media(max-width:720px){.media-toolbar-actions{justify-content:flex-start;flex:1 1 100%}.media-toolbar-actions button{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.unified-folder-disclosure{transition:none}}
+/* ESMAIRO workspace rail: four destinations, not a second copy of the app list. */
+.home-applications{padding:clamp(16px,2.6vw,26px);border:1px solid var(--bd);background:var(--pn);border-radius:18px;min-width:0}
+.home-applications-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.home-applications-heading small{display:block;color:var(--ac);font-size:10px;font-weight:800;letter-spacing:.16em;direction:ltr;text-align:start}
+.home-applications-heading h2{font-size:clamp(17px,2vw,22px);margin:4px 0 0;color:var(--tx)}
+.home-applications-heading>span{font-size:10px;color:var(--mu);font-weight:700;letter-spacing:.06em}
+.home-applications-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.home-application{display:flex;align-items:center;gap:12px;min-width:0;min-height:92px;padding:16px;text-align:start;border:0;border-inline-end:1px solid var(--bd);border-radius:0;background:transparent;color:var(--tx);box-shadow:none;cursor:pointer}
+.home-application:last-child{border-inline-end:0}.home-application:hover{background:color-mix(in srgb,var(--ac) 7%,var(--pn));transform:none}
+.home-application-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:color-mix(in srgb,var(--app-tone) 14%,var(--pn));color:var(--app-tone)}
+.home-application.app-essms{--app-tone:#168d7d}.home-application.app-esphone{--app-tone:#3c80c9}.home-application.app-browser{--app-tone:#8d65c9}.home-application.app-downloads{--app-tone:#c07b36}
+html[data-t=dark] .home-application.app-essms{--app-tone:#66d2c0}html[data-t=dark] .home-application.app-esphone{--app-tone:#83beff}html[data-t=dark] .home-application.app-browser{--app-tone:#c0a4ff}html[data-t=dark] .home-application.app-downloads{--app-tone:#efb872}
+.home-application-copy{min-width:0;display:grid;gap:4px}.home-application-copy b,.home-application-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home-application-copy b{font-size:13px}.home-application-copy small{font-size:11px;color:var(--mu)}
+.home-application-arrow{margin-inline-start:auto;align-self:start;color:var(--mu);font-size:14px}.home-application:focus-visible{position:relative;outline:2px solid var(--ac);outline-offset:-3px;z-index:1}
+@media(max-width:1000px){.home-applications-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-application:nth-child(2){border-inline-end:0}.home-application:nth-child(-n+2){border-bottom:1px solid var(--bd)}}
+@media(max-width:480px){.home-applications{padding:14px}.home-applications-heading>span{display:none}.home-application{gap:8px;min-height:76px;padding:10px}.home-application-icon{width:36px;height:36px}.home-application-copy b{font-size:12px}.home-application-copy small{font-size:10px}.home-application-arrow{display:none}}

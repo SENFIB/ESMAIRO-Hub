@@ -573,7 +573,7 @@ const DEF = () => ({
     { id: 'favorites', kind: 'favorites', col: 1, view: 's', sort: 'custom', h: 0 },
     { id: 'games', kind: 'games', col: 2, view: 's', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: IS_ANDROID ? 0 : 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
+  s: { lang: 'fa', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: IS_ANDROID ? 0 : 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
 });
 const DEFAULT_PRICING = {
   plans: [1, 3, 6, 9, 12],
@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.4';
+let APP_VER = '3.0.5';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -1413,6 +1413,24 @@ function homePanels() {
     })(), overlay);
 
 }
+// A direct, keyboard-accessible workspace switcher. All actions use the same
+// tool routing and license checks as the existing navigation.
+function dashboardApplications() {
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const entries = [
+    ['essms', L('Messages','پیام‌ها','الرسائل'), L('Conversations and SMS','گفتگوها و پیامک','المحادثات والرسائل'), '<path d="M4 5.5h16v11H9l-5 3z"/><path d="M8 9.5h8M8 12.5h5"/>'],
+    ['esphone', L('Phone','تلفن','الهاتف'), L('Calls and contacts','تماس‌ها و مخاطبان','المكالمات وجهات الاتصال'), '<path d="M6 3.5 9 3l2 4-2 2a14 14 0 0 0 6 6l2-2 4 2-.5 3c-.3 1.5-1.6 2.4-3.1 2C10 18.5 5.5 14 4 6.6c-.3-1.5.5-2.8 2-3.1z"/>'],
+    ['browser', L('Browser','مرورگر','المتصفح'), L('Explore the web','کاوش در وب','تصفح الويب'), '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'],
+    ['downloads', L('Downloads','دانلودها','التنزيلات'), L('Your download queue','صف دانلودهای شما','قائمة التنزيلات'), '<path d="M12 3v12m-4-4 4 4 4-4M5 18v3h14v-3"/>']
+  ];
+  return h('section',{class:'home-applications','aria-label':L('Applications','برنامه‌ها','التطبيقات')},
+    h('div',{class:'home-applications-heading'},h('div',{},h('small',{},'ESMAIRO'),h('h2',{},L('Your workspace','فضای کار شما','مساحة عملك'))),h('span',{},L('FOUR ESSENTIALS','چهار ابزار کاربردی','أربع أدوات أساسية'))),
+    h('div',{class:'home-applications-grid'},entries.map(([key,title,subtitle,paths]) =>
+      h('button',{type:'button',class:'home-application app-'+key,'data-app':key,onclick:()=>openTool(key)},
+        h('span',{class:'home-application-icon',html:sIcon(paths,26,1.65)}),
+        h('span',{class:'home-application-copy'},h('b',{},title),h('small',{},subtitle)),
+        h('span',{class:'home-application-arrow','aria-hidden':'true'},'↗')))));
+}
 function dashboardShortcuts() {
   const entries = [
     ['browser', 'browser'], ['explorer', 'folderSm'],
@@ -1510,7 +1528,7 @@ function home() {
   return h('div', {class:'dashboard home-v2'},
     !IS_ANDROID || androidRootPower ? h('div', {class:'home-intro'}, h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'))) : null,
     launcherHero(),
-    dashboardOverview(), homeCollections(),
+    dashboardOverview(), dashboardApplications(), homeCollections(),
     h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()));
 }
 function libraryView() {

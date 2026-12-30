@@ -177,7 +177,7 @@ object LicenseStore {
 
     fun loadLang(context: Context): String {
         val code = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(LANG, "en") ?: "en"
+            .getString(LANG, "fa") ?: "fa"
         return if (code == "fa" || code == "ar") code else "en"
     }
 

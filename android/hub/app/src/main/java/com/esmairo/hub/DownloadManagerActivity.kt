@@ -375,7 +375,18 @@ class DownloadManagerActivity : AppCompatActivity() {
                     } catch (_: Exception) { Toast.makeText(this@DownloadManagerActivity, L("Cannot open file", "فایل باز نشد", "تعذر فتح الملف"), Toast.LENGTH_SHORT).show() }
                 }
             })
-            btns.addView(Button(this).apply { text = "🗑"; setOnClickListener { DownloadScheduler.deleteJob(this@DownloadManagerActivity, j.id, removeFile = true) } })
+            btns.addView(Button(this).apply {
+                text = L("Delete", "حذف", "حذف")
+                contentDescription = L("Delete download", "حذف دانلود", "حذف التنزيل")
+                setOnClickListener {
+                    AlertDialog.Builder(this@DownloadManagerActivity)
+                        .setTitle(L("Delete download?", "حذف دانلود؟", "حذف التنزيل؟"))
+                        .setMessage(L("The downloaded file will also be deleted.", "فایل دانلودشده نیز حذف می‌شود.", "سيتم حذف الملف الذي تم تنزيله أيضاً."))
+                        .setNegativeButton(L("Cancel", "انصراف", "إلغاء"), null)
+                        .setPositiveButton(L("Delete", "حذف", "حذف")) { _, _ -> DownloadScheduler.deleteJob(this@DownloadManagerActivity, j.id, removeFile = true) }
+                        .show()
+                }
+            })
             row.addView(btns)
             polish(row)
             jobsBox.addView(row)

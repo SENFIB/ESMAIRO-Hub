@@ -34,6 +34,13 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
     const state = w.__workspaceTest.D;
     // Opening or cancelling the language picker must never change the language.
     const languageButton = () => w.document.querySelector('header .lang-pill:not(.mp-pill)');
+    assert.equal(state.s.lang, 'fa', 'Persian is the default for new installations');
+    assert.equal(w.document.querySelectorAll('.home-application').length, 4);
+    assert.equal(w.document.querySelectorAll('.home-application svg').length, 4);
+    w.document.querySelector('.home-application[data-app=essms]').click(); await tick();
+    assert.ok(w.document.querySelector('.cm-sms'), 'Messages destination opens');
+    w.__esmairoGoHome();
+    languageButton().click(); w.document.querySelector('.language-choice[lang=en]').click(); await tick();
     assert.equal(state.s.lang, 'en');
     languageButton().click();
     assert.equal(state.s.lang, 'en');

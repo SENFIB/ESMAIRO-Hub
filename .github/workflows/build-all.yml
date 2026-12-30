@@ -65,8 +65,11 @@ jobs:
           $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
           $portable = @(Get-ChildItem 'dist/ESMAIRO-Hub-Portable-*.exe')
           if ($setup.Count -ne 1 -or $portable.Count -ne 1) { throw 'Expected one installer and one portable executable' }
+          if ($setup[0].Length -le 0 -or $portable[0].Length -le 0) { throw 'Refusing to publish an empty executable' }
+          $sums = @($setup[0], $portable[0]) | ForEach-Object { "$( (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() )  $( $_.Name )" }
+          $sums | Set-Content -Encoding ascii 'dist/SHA256SUMS-windows.txt'
           $tag = "windows-preview-$env:GITHUB_RUN_ID"
-          gh release create $tag --target $env:GITHUB_SHA --prerelease --title "Windows preview $env:GITHUB_RUN_ID" --notes "Test builds from $env:GITHUB_SHA. Windows x64; not a production release." $setup[0].FullName $portable[0].FullName
+          gh release create $tag --target $env:GITHUB_SHA --prerelease --title "Windows preview $env:GITHUB_RUN_ID" --notes "Test builds from $env:GITHUB_SHA. Windows x64; not a production release." $setup[0].FullName $portable[0].FullName 'dist/SHA256SUMS-windows.txt'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
@@ -168,7 +171,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="android-preview-${GITHUB_RUN_ID}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Android preview ${GITHUB_RUN_ID}" --notes "Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role." android/hub/app/build/outputs/esmairo/esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk
+          cd android/hub/app/build/outputs/esmairo
+          test -s esmairo-output.apk
+          sha256sum esmairo-output.apk > SHA256SUMS-android.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Android preview ${GITHUB_RUN_ID}" --notes "Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role." esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk SHA256SUMS-android.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Android-APK

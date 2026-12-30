@@ -129,6 +129,9 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     }
     await tick(); await tick();
     assert.ok(w.document.querySelector('#app main'), 'shell should render');
+    assert.equal(w.document.documentElement.lang, 'fa');
+    w.document.querySelector('header .lang-pill:not(.mp-pill)').click();
+    w.document.querySelector('.language-choice[lang=en]').click(); await tick();
     assert.equal(rootChecks,1);
     assert.equal(w.document.querySelector('.home-library-link'),null);
     assert.equal(w.document.querySelector('.home-power'),null, 'unverified root is hidden');
