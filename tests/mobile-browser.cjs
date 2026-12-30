@@ -299,7 +299,7 @@ const path = require('node:path');
  await desktop.locator('.explorer-side-item').filter({hasText:'Documents'}).click();
  await desktop.locator('.fs-search').waitFor();
  await desktop.locator('.fs-search').fill('report');
- if (await desktop.locator('tbody tr:visible').count()!==1 || !await desktop.locator('.fs-count').innerText().then(t=>t.includes('1 / 2'))) throw Error('desktop file filter');
+ if (await desktop.locator('tbody tr:visible').count()!==1 || !await desktop.locator('.fs-count').innerText().then(t=>t.includes('۱ / ۲') || t.includes('1 / 2'))) throw Error('desktop file filter');
  for (const theme of ['dark','light']) {
    const view=await desktop.evaluate(theme=>{document.documentElement.dataset.t=theme;const el=document.querySelector('#explorer-shell');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,width:el.getBoundingClientRect().width};},theme);
    if(view.overflow>1 || view.width>1100) throw Error('desktop explorer layout: '+JSON.stringify(view));
