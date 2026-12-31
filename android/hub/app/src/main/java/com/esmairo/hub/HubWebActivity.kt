@@ -2104,7 +2104,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.9 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.10 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                         conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2404,7 +2404,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.9', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.10', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -3824,11 +3824,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.9"
-            } catch (_: Exception) { "3.0.9" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.10"
+            } catch (_: Exception) { "3.0.10" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/3.0.9")
+                .put("ua", "ESMAIROHubAndroid/3.0.10")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -3881,7 +3881,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.9 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.10 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()

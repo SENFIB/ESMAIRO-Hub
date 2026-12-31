@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.9';
+let APP_VER = '3.0.10';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -2027,7 +2027,7 @@ const fileUrl = p => {
   let u = _furlC.get(p); if (!u) { u = 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()); if (_furlC.size > 4000) _furlC.clear(); _furlC.set(p, u); } return u;
 };
 const svg = (d, st) => `<svg viewBox="0 0 24 24" width="20" height="20" ${st ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}><path d="${d}"/></svg>`;
-const ICO = { play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
+const ICO = { stop: svg('M6 6h12v12H6z'), play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
   back: svg('M3 12a9 9 0 109-9M3 4v5h5', 1), fwd: svg('M21 12a9 9 0 11-9-9M21 4v5h-5', 1), vol: svg('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11', 1),
   fs: svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 1), shuf: svg('M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3', 1), rep: svg('M4 11V9a3 3 0 013-3h11M15 3l3 3-3 3M20 13v2a3 3 0 01-3 3H6M9 21l-3-3 3-3', 1), cc: svg('M4 5h16v12H8l-4 3zM8 10h8M8 13h5', 1),
   mute: svg('M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6', 1), pip: svg('M3 5h18v14H3zM12 12h7v5h-7z', 1), moon: svg('M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z', 1),
@@ -2113,8 +2113,8 @@ function stopExtAudio() {
 function stopEl(k) {
   const S = MP[k];
   if (IS_ANDROID && k === 'video' && S.native && api.inlineVideoStop) { document.documentElement.classList.remove('native-video-fullscreen'); api.inlineVideoFullscreen(false); api.inlineVideoStop(); S.native = false; S.duration = 0; S.nativeTime = 0; }
-  if (k === 'video') { if (api.streamStop) api.streamStop().catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
-  else { if (IS_ANDROID && api.musicSessionStop) api.musicSessionStop(); if (S.transcode && api.streamStop) api.streamStop().catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
+  if (k === 'video') { if (api.streamStop) api.streamStop('video').catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
+  else { if (IS_ANDROID && api.musicSessionStop) api.musicSessionStop(); if ((S.transcode || S.switching) && api.streamStop) api.streamStop('music').catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
   const oldEl = S.el; S.el = null;
   if (oldEl) { try { oldEl.pause(); oldEl.removeAttribute('src'); oldEl.load(); oldEl.remove(); } catch {} }
 }
@@ -2167,10 +2167,6 @@ function attachMediaListeners(k, el) {
   on('pause', () => { if (k === 'music') syncNativeMusic(); S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause();
     if (k === 'music' && activeToolKey() !== 'music') { const pp = document.getElementById('mp-pill'); if (pp) pp.remove(); } });
   on('play', () => {
-    // Playing Video pauses Music (and vice versa) — never two media players at once!
-    const other = k === 'video' ? 'music' : 'video';
-    if (other === 'video' && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0);
-  if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
     if (k === 'music' && activeToolKey() !== 'music' && !document.getElementById('mp-pill')) {
       const clkE = document.getElementById('clk');
       if (clkE && clkE.parentElement) clkE.insertAdjacentElement('afterend', mpPillEl());
@@ -2246,6 +2242,7 @@ window.__esmairoMusicAction = action => {
   const el = MP.music.el; if (!el) return;
   if (action === 'play') el.play().catch(() => {});
   else if (action === 'pause') el.pause();
+  else if (action === 'stop') stopMusicPlayback();
   else if (action === 'next') mediaStep('music', 1);
   else if (action === 'previous') mediaStep('music', -1);
   else if (action === 'forward') seekTrue('music', trueCur('music') + 10);
@@ -2256,18 +2253,26 @@ function updateMediaSession(k) {
   try {
     if (!('mediaSession' in navigator)) return;
     const M = D.media[k], cur = M && M.i >= 0 ? M.list[M.i] : null;
-    if (cur && typeof MediaMetadata !== 'undefined') {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: bn(cur), artist: 'ESMAIRO Hub' });
-    }
-    navigator.mediaSession.setActionHandler('play', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.play().catch(() => {}); });
-    navigator.mediaSession.setActionHandler('pause', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.pause(); });
-    navigator.mediaSession.setActionHandler('previoustrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, -1); });
-    navigator.mediaSession.setActionHandler('nexttrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, 1); });
-    const seekBy = delta => { const ak = activeMediaKey(); if (ak && MP[ak].el) seekTrue(ak, Math.max(0, trueCur(ak) + delta)); };
+    if (cur && typeof MediaMetadata !== 'undefined') navigator.mediaSession.metadata = new MediaMetadata({title:bn(cur)});
+    navigator.mediaSession.setActionHandler('play', () => { if (MP[k].el) MP[k].el.play().catch(() => {}); else if (D.media[k].i >= 0) playIdx(k, D.media[k].i); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (MP[k].el) MP[k].el.pause(); });
+    navigator.mediaSession.setActionHandler('previoustrack', () => mediaStep(k, -1));
+    navigator.mediaSession.setActionHandler('nexttrack', () => mediaStep(k, 1));
+    try { navigator.mediaSession.setActionHandler('stop', () => { if (k === 'music') stopMusicPlayback(); }); } catch {}
+    const seekBy = delta => { if (MP[k].el) seekTrue(k, Math.max(0, trueCur(k) + delta)); };
     try { navigator.mediaSession.setActionHandler('seekbackward', e => seekBy(-(e.seekOffset || 10))); } catch {}
     try { navigator.mediaSession.setActionHandler('seekforward', e => seekBy(e.seekOffset || 10)); } catch {}
-    try { navigator.mediaSession.setActionHandler('seekto', e => { const ak = activeMediaKey(); if (ak && Number.isFinite(e.seekTime)) seekTrue(ak, e.seekTime); }); } catch {}
+    try { navigator.mediaSession.setActionHandler('seekto', e => { if (Number.isFinite(e.seekTime)) seekTrue(k, e.seekTime); }); } catch {}
   } catch {}
+}
+function stopMusicPlayback() {
+  const S=MP.music, M=D.media.music, path=M.i >= 0 ? M.list[M.i] : null;
+  // Discard the decoder and transcoder, but retain the selected item and queue.
+  stopEl('music'); S.pend=null; S.seeking=false; S.err=null; S.lyrIdx=-1;
+  if (path) delete D.media.pos[mkey(path)];
+  save();
+  if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState='none'; } catch {} }
+  if (activeToolKey() === 'music') render(); else updUI('music');
 }
 
 async function loadTrackLyrics(p) {
@@ -2365,10 +2370,6 @@ function playIdx(k, i) {
   else { S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
   const isShowing = activeToolKey() === k;
   if (i < 0 || i >= M.list.length) { M.i = -1; save(); if (isShowing && !document.fullscreenElement) render(); return; }
-  // Pause opposite player immediately (Video stops Music and Music stops Video!)
-  const other = k === 'video' ? 'music' : 'video';
-  if (other === 'video' && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0);
-  if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
   if (IS_ANDROID && k === 'video' && typeof api.inlineVideoPlay === 'function') {
     S.native = true; S.nativePlaying = false;
@@ -2528,7 +2529,7 @@ async function startAudioStream(file, audioIdx, startSec, autoPlay) {
   S.switching = true;
   toast(t('aud_switching'));
   stopExtAudio();
-  const r = await api.streamStart(file, audioIdx, startSec);
+  const r = await api.streamStart(file, audioIdx, startSec, {mode:'video-audio'});
   if (!r || !r.ok) {
     S.switching = false;
     toast(t('aud_err'));
@@ -2558,7 +2559,7 @@ async function switchAudioTrack(audioIdx) {
   const wasPlaying = !el.paused;
   if (audioIdx < 0) {
     // Switch back to native direct file playback
-    await api.streamStop().catch(() => {});
+    await api.streamStop('video').catch(() => {});
     stopExtAudio();
     S.audioIdx = -1;
     S.streamOffset = 0;
@@ -2784,7 +2785,10 @@ function ctlBar(k) {
   const left = h('span', { id: id('left'), class: 'pill' }), end = h('span', { id: id('end'), class: 'pill' });
   const spd = h('button', { class: 'pillb', id: id('spd'), onclick: speedMenu }, locDigits((S.rate || 1) + '×'));
   const fsId = isV ? 'vw' : 'ap';
-  const playB = ib(((S.el && !S.el.paused) || (isV && S.native && S.nativePlaying)) ? ICO.pause : ICO.play, toggle, 'big', id('play'), 'Space');
+  const playB = ib(((S.el && !S.el.paused) || (isV && S.native && S.nativePlaying)) ? ICO.pause : ICO.play, toggle, 'big', id('play'), D.s.lang === 'fa' ? 'پخش یا مکث' : D.s.lang === 'ar' ? 'تشغيل أو إيقاف مؤقت' : 'Play or pause');
+  playB.setAttribute('aria-label', D.s.lang === 'fa' ? 'پخش یا مکث' : D.s.lang === 'ar' ? 'تشغيل أو إيقاف مؤقت' : 'Play or pause');
+  const stopB = !isV ? ib(ICO.stop, stopMusicPlayback, '', id('stop'), D.s.lang === 'fa' ? 'توقف' : D.s.lang === 'ar' ? 'إيقاف' : 'Stop') : null;
+  if (stopB) stopB.setAttribute('aria-label', D.s.lang === 'fa' ? 'توقف' : D.s.lang === 'ar' ? 'إيقاف' : 'Stop');
   const fsB = ib(ICO.fs, () => toggleFsEl(fsId), '', null, 'F');
   const moonB = ib(ICO.moon, sleepMenu, '', null, 'Sleep');
   const shufB = ib(ICO.shuf, e => { S.shuf = !S.shuf; e.currentTarget.classList.toggle('on', !!S.shuf); }, S.shuf ? 'on' : '', id('shuf'), 'Shuffle');
@@ -2807,7 +2811,7 @@ function ctlBar(k) {
     : [lyrBtn, spd, shufB, autoNextBtn, repBtn(), moonB, sceneBtn, fsB];
   return h('div', { class: 'ctl vc media-controls' + (isV ? '' : ' mus') }, sw,
     h('div', { class: 'media-control-row media-playback-row' },
-      h('div', { class: 'grp media-transport' }, ib(ICO.prev, step(-1), '', null, 'Prev'), playB, ib(ICO.next, step(1), '', null, 'Next'), ib(ICO.back, skip(-10), '', null, '-10s'), ib(ICO.fwd, skip(10), '', null, '+10s')),
+      h('div', { class: 'grp media-transport' }, ib(ICO.prev, step(-1), '', null, 'Prev'), playB, stopB, ib(ICO.next, step(1), '', null, 'Next'), ib(ICO.back, skip(-10), '', null, '-10s'), ib(ICO.fwd, skip(10), '', null, '+10s')),
       h('span', { class: 'tmx' }, cur, ' / ', tot), left, end),
     h('div', { class: 'media-control-row media-extra-row' },
       h('div', { class: 'grp volw' }, ib(ICO.vol, mute, '', id('mute'), 'Volume'), vol),
@@ -3040,7 +3044,6 @@ function showPlayerKind(kind) {
 }
 function selectMediaItem(kind, index) {
   if (kind === 'video' && MP.video.native && D.media.video.i === index) {
-    if (MP.music.el && !MP.music.el.paused) { try { MP.music.el.pause(); } catch {} }
     showPlayerKind(kind);
     api.inlineVideoCommand('play', 0); return;
   }

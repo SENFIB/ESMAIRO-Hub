@@ -16,7 +16,7 @@ test('Android browser exposes image actions without giving pages a bridge', () =
 test('media session seeks with supported playback seek function', () => {
   const app = read('renderer/app.js');
   assert.match(app, /setActionHandler\('seekbackward'/); assert.match(app, /setActionHandler\('seekforward'/);
-  assert.match(app, /seekTrue\(ak, e\.seekTime\)/);
+  assert.match(app, /seekTrue\(k, e\.seekTime\)/);
 });
 test('Android media notification exposes 10-second seek actions to Android 13 and earlier', () => {
   const native = read('android/hub/app/src/main/java/com/esmairo/hub/MusicNotification.kt');

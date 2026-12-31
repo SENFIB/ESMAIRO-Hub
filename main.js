@@ -424,13 +424,20 @@ ipcMain.handle('media:subs', async (_, file) => {
 
 // Local loopback HTTP streaming server for instant VLC-style embedded multi-audio track switching
 // AND universal FFmpeg codec fallback for unsupported audio/video formats (WMA, ALAC, AC3, DTS, APE, AIFF, HEVC, AVI, etc.)
-let streamServer = null, streamPort = 0, activeStreamProc = null, activeStreamCfg = null, _ffEnc = null;
-const killStreamProc = () => {
-  if (activeStreamProc) {
-    try { activeStreamProc.kill('SIGKILL'); } catch {}
-    activeStreamProc = null;
+let streamServer = null, streamPort = 0, streamServerPromise = null, _ffEnc = null;
+const streamSessions = new Map();
+const streamEpoch = {music:0, video:0};
+function killStreamProc(owner) {
+  for (const key of owner ? [owner] : ['music','video']) {
+    const entry = streamSessions.get(key);
+    if (entry?.proc) { try { entry.proc.kill('SIGKILL'); } catch {} entry.proc = null; }
   }
-};
+}
+function stopStream(owner) {
+  for (const key of owner ? [owner] : ['music','video']) {
+    streamEpoch[key]++; killStreamProc(key); streamSessions.delete(key);
+  }
+}
 function detectFfEncoders() {
   if (_ffEnc) return _ffEnc;
   const info = { mp3: false, aac: true, h264: false, pcm: true };
@@ -445,17 +452,14 @@ function detectFfEncoders() {
 }
 function ensureStreamServer() {
   if (streamServer && streamPort) return Promise.resolve(streamPort);
-  return new Promise((resolve, reject) => {
+  if (streamServerPromise) return streamServerPromise;
+  streamServerPromise = new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
       try {
         const u = new URL(req.url || '/', 'http://127.0.0.1');
         const m = /^\/s\/([a-f0-9]+)$/.exec(u.pathname);
-        if (!m || !activeStreamCfg || m[1] !== activeStreamCfg.token) {
-          res.statusCode = 403;
-          res.end('Forbidden');
-          return;
-        }
-        const cfg = activeStreamCfg;
+        const cfg = m && [...streamSessions.values()].find(x => x.token === m[1]);
+        if (!cfg) { res.statusCode = 403; res.end('Forbidden'); return; }
         const enc = detectFfEncoders();
         const mode = cfg.mode || 'video-audio';
         const isAudio = mode === 'audio';
@@ -473,7 +477,7 @@ function ensureStreamServer() {
         }
 
         const tSec = Math.max(0, Number(u.searchParams.get('t') ?? cfg.startSec) || 0);
-        killStreamProc();
+        killStreamProc(cfg.owner);
 
         let args = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-ignore_unknown'];
         if (tSec > 0.25) args.push('-ss', tSec.toFixed(2));
@@ -534,31 +538,32 @@ function ensureStreamServer() {
         res.setHeader('Connection', 'close');
 
         const proc = cp.spawn(FF, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-        activeStreamProc = proc;
+        cfg.proc = proc;
         let errTxt = '';
         proc.stderr.on('data', d => { if (errTxt.length < 4000) errTxt += d; });
         proc.stdout.pipe(res);
         proc.on('error', () => { try { if (!res.headersSent) res.statusCode = 500; res.end(); } catch {} });
         proc.on('close', code => {
-          if (activeStreamProc === proc) activeStreamProc = null;
+          if (cfg.proc === proc) cfg.proc = null;
           if (code !== 0 && code !== null && errTxt) log('stream ff exit ' + code + ': ' + errTxt.slice(0, 300));
           try { if (!res.writableEnded) res.end(); } catch {}
         });
         req.on('close', () => {
-          if (activeStreamProc === proc) killStreamProc();
+          if (cfg.proc === proc) killStreamProc(cfg.owner);
         });
       } catch (e) {
         log('stream srv ' + e.message);
         try { res.statusCode = 500; res.end(); } catch {}
       }
     });
-    srv.on('error', reject);
+    srv.on('error', err => { streamServerPromise = null; reject(err); });
     srv.listen(0, '127.0.0.1', () => {
       streamServer = srv;
       streamPort = srv.address().port;
       resolve(streamPort);
     });
   });
+  return streamServerPromise;
 }
 ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0, opts = {}) => {
   if (!FF) return { ok: false, error: 'noffmpeg' };
@@ -569,13 +574,16 @@ ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0
       : 'video-audio';
     const enc = detectFfEncoders();
     if (mode === 'video-compat' && !enc.h264) return { ok: false, error: 'noh264' };
-    killStreamProc();
+    const owner = mode === 'audio' ? 'music' : 'video';
+    stopStream(owner); const epoch = streamEpoch[owner];
     const port = await ensureStreamServer();
+    if (streamEpoch[owner] !== epoch) return {ok:false,error:'cancelled'};
     const token = crypto.randomBytes(16).toString('hex');
     const sec = Math.max(0, Number(startSec) || 0);
     const aIdx = Number.isInteger(audioIdx) ? audioIdx : -1;
-    activeStreamCfg = { token, file, audioIdx: aIdx, startSec: sec, mode };
+    streamSessions.set(owner, { owner, token, file, audioIdx: aIdx, startSec: sec, mode, proc:null });
     const p = await probeMedia(file);
+    if (streamEpoch[owner] !== epoch) return {ok:false,error:'cancelled'};
     return {
       ok: true,
       mode,
@@ -588,7 +596,7 @@ ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0
     return { ok: false, error: e.message };
   }
 });
-ipcMain.handle('media:stream-stop', () => { killStreamProc(); activeStreamCfg = null; return true; });
+ipcMain.handle('media:stream-stop', (_, owner) => { if (owner != null && !['music','video'].includes(owner)) return false; stopStream(owner); return true; });
 ipcMain.handle('media:pick-ext-audio', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'ac3', 'eac3'] }] });
   return r.canceled ? null : r.filePaths[0];
@@ -674,8 +682,7 @@ ipcMain.handle('lyrics:pick', async () => {
 // ---------- full factory reset (wipes ALL app data, folders list, lyrics, caches, sessions — never user's real media files) ----------
 ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
   try {
-    killStreamProc();
-    activeStreamCfg = null;
+    stopStream();
     probeCache.clear();
     subCache.clear();
     lyricsMap = {};
