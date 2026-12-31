@@ -68,13 +68,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Summarize first diagnostic errors
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $log = gh run view 52993322738 --repo "$env:GITHUB_REPOSITORY" --job 164081942876 --log 2>&1
-          $log | Where-Object { $_ -match 'Error:|Exception:|throw |SHA-256:|Prior build checksum|##\[error\]' } | Select-Object -Last 25 | ForEach-Object { Write-Host "::notice::$($_ -replace '%','%25' -replace '\r','' -replace '\n','%0A')" }
       - uses: actions/download-artifact@v4
         with:
           name: windows-installer-diagnostic-${{ github.run_id }}
