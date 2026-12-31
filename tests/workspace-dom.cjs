@@ -281,7 +281,9 @@ test('Android video keeps its decoder while navigating and persists playback pos
     w.__esmairoInlineVideoState({time:120,duration:600,playing:true});
     w.__esmairoInlineVideoState({time:122,duration:600,playing:false});
     assert.equal(Object.values(D.media.pos)[0].t,122);
+    const pausesBeforeNavigation = calls.filter(c=>c[0]==='pause').length;
     w.__esmairoOpenTab('home');
+    assert.equal(calls.filter(c=>c[0]==='pause').length, pausesBeforeNavigation, 'navigation does not pause native video');
     assert.equal(MP.video.native,true);
     assert.equal(calls.filter(c=>c[0]==='stop').length,0);
     w.__esmairoOpenTab('video');

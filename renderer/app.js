@@ -2249,10 +2249,12 @@ window.__esmairoMusicAction = action => {
   else if (action === 'rewind') seekTrue('music', trueCur('music') - 10);
   else if (action.startsWith('seek:')) { const value = Number(action.slice(5)); if (Number.isFinite(value)) seekTrue('music', value); }
 };
+let mediaSessionOwner = null;
 function updateMediaSession(k) {
   try {
     if (!('mediaSession' in navigator)) return;
     const M = D.media[k], cur = M && M.i >= 0 ? M.list[M.i] : null;
+    mediaSessionOwner = k;
     if (cur && typeof MediaMetadata !== 'undefined') navigator.mediaSession.metadata = new MediaMetadata({title:bn(cur)});
     navigator.mediaSession.setActionHandler('play', () => { if (MP[k].el) MP[k].el.play().catch(() => {}); else if (D.media[k].i >= 0) playIdx(k, D.media[k].i); });
     navigator.mediaSession.setActionHandler('pause', () => { if (MP[k].el) MP[k].el.pause(); });
@@ -2271,7 +2273,7 @@ function stopMusicPlayback() {
   stopEl('music'); S.pend=null; S.seeking=false; S.err=null; S.lyrIdx=-1;
   if (path) delete D.media.pos[mkey(path)];
   save();
-  if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState='none'; } catch {} }
+  if (mediaSessionOwner === 'music' && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState='none'; } catch {} mediaSessionOwner = null; }
   if (activeToolKey() === 'music') render(); else updUI('music');
 }
 
@@ -3168,7 +3170,9 @@ function adjustVol(k, delta) {
   showMediaHud(`🔊 ${Math.round(next * 100)}%`);
 }
 document.addEventListener('keydown', e => {
-  // Media transport keys work on ALL tabs
+  // Browser guests own their transport; do not redirect their keys to music.
+  if (activeToolKey() === 'browser') return;
+  // Media transport keys work on other app tabs.
   if (e.code === 'MediaTrackNext') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, 1); } return; }
   if (e.code === 'MediaTrackPrevious') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, -1); } return; }
   if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak === 'video' && MP.video.native) { e.preventDefault(); api.inlineVideoCommand(MP.video.nativePlaying ? 'pause' : 'play', 0); } else if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
@@ -4645,7 +4649,6 @@ function render() {
   const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
   if (((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
   if (IS_ANDROID && MP.video.native && activeToolKey() !== 'video') {
-    api.inlineVideoCommand('pause', 0);
     if (document.documentElement.classList.contains('native-video-fullscreen')) { document.documentElement.classList.remove('native-video-fullscreen'); api.inlineVideoFullscreen(false); }
   }
   if (tab !== 'music' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'music') && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
@@ -4946,6 +4949,7 @@ window.__esmairoConsumeCommsIntent = async () => {
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
 api.onPricingChanged(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; });
 api.onMediaKey(act => {
+  if (activeToolKey() === 'browser') return;
   const ak = activeMediaKey(); if (!ak) return;
   if (act === 'next') mediaStep(ak, 1);
   else if (act === 'prev') mediaStep(ak, -1);

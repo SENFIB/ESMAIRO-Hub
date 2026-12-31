@@ -29,3 +29,9 @@ test('Android media notification exposes 10-second seek actions to Android 13 an
   assert.match(app, /action === 'forward'\) seekTrue\('music', trueCur\('music'\) \+ 10\)/);
   assert.match(app, /action === 'rewind'\) seekTrue\('music', trueCur\('music'\) - 10\)/);
 });
+
+test('hardware keys are not globally stolen from other media sessions', () => {
+  const main = read('main.js');
+  assert.doesNotMatch(main, /globalShortcut\.register\(['"]Media(?:NextTrack|PreviousTrack|PlayPause)/);
+  assert.match(read('renderer/app.js'), /if \(activeToolKey\(\) === 'browser'\) return;/);
+});

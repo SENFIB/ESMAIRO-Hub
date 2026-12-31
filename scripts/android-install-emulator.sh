@@ -36,6 +36,17 @@ if [[ $clean == 0 ]]; then
   adb shell dumpsys package "$pkg" | grep -E 'versionCode=|versionName=' | head -n 4 || true
   if check_launcher_entries; then launcher_clean=0; fi
 fi
+launch=1
+if [[ $clean == 0 ]]; then
+  echo '===== launch latest APK on emulator ====='
+  adb logcat -c
+  launch_output=$(adb shell am start -W -n "$pkg/.HubWebActivity" 2>&1 | tr -d '\r')
+  echo "$launch_output"
+  sleep 8
+  pid=$(adb shell pidof "$pkg" | tr -d '\r')
+  if [[ "$launch_output" == *"Status: ok"* && -n "$pid" ]]; then launch=0; fi
+  echo "::notice title=Emulator launch::status=$launch pid=$pid"
+fi
 printf 'previous=%s upgrade=%s clean=%s\n' "$previous" "$upgrade" "$clean"
 for part in previous upgrade clean; do
   f="/tmp/esmairo-$part-install.log"
@@ -43,4 +54,4 @@ for part in previous upgrade clean; do
 done
 echo "::notice title=Emulator status::previous=$previous upgrade=$upgrade clean=$clean"
 printf 'launcher_upgrade=%s launcher_clean=%s\n' "$launcher_upgrade" "$launcher_clean"
-[[ $previous == 0 && $upgrade == 0 && $clean == 0 && $launcher_upgrade == 0 && $launcher_clean == 0 ]]
+[[ $previous == 0 && $upgrade == 0 && $clean == 0 && $launcher_upgrade == 0 && $launcher_clean == 0 && $launch == 0 ]]

@@ -1420,11 +1420,9 @@ app.whenReady().then(async () => {
   setInterval(refreshLocalLicenseState, 60000);
   refreshBranding().catch(() => {});
   create();
-  // Register hardware keyboard media keys (Next/Prev/Play-Pause) reliably
-  const sendMk = act => { try { if (win && !win.isDestroyed()) win.webContents.send('media:key', act); } catch {} };
-  try { globalShortcut.register('MediaNextTrack', () => sendMk('next')); } catch {}
-  try { globalShortcut.register('MediaPreviousTrack', () => sendMk('prev')); } catch {}
-  try { globalShortcut.register('MediaPlayPause', () => sendMk('playpause')); } catch {}
+  // Do not reserve hardware media keys globally: that steals them from browsers
+  // and unrelated applications. Chromium's media session routes OS controls to
+  // the selected session; focused renderer key handling remains available.
 });
 
 // ---------- ESMAIRO Link (Offline LAN / Wi-Fi / Hotspot Remote Control) ----------
