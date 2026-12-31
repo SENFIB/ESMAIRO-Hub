@@ -13,6 +13,7 @@ test('desktop composer sends only after explicit confirmation and retains draft 
     launcherGetMode:async()=>({mode:'app',platform:'win32'}),dmList:async()=>({jobs:[],cfg:{},speedHist:[]}),monStatic:async()=>({}),monLive:async()=>null,pricingRefresh:async()=>null,json:async()=>({error:'offline'}),
     emailList:async()=>({ok:true,data:[{id:'a',email:'a@example.com',provider:'google'}]}),
     emailInbox:async()=>({ok:true,data:[]}),
+    emailDraftGet:async()=>({ok:true,data:{to:'',subject:'',body:''}}), emailDraftSave:async()=>({ok:true,data:true}), emailFilesList:async()=>({ok:true,data:[]}),
     emailSend:async(id,draft)=>{calls.push([id,JSON.parse(JSON.stringify(draft))]);return fail?{ok:false,error:'Denied'}:{ok:true,data:{accepted:true}};}
   },{get(t,k){if(k in t)return t[k];return k.startsWith('on')?()=>{}:async()=>null;}});
   try {
@@ -24,7 +25,7 @@ test('desktop composer sends only after explicit confirmation and retains draft 
     await tick(); await tick(); w.__esmairoOpenTab('mail'); await tick(); await tick(); await tick();
     w.__mailTest.MAIL.selected='a'; w.__mailTest.paintMail();
     const button=[...w.document.querySelectorAll('.mail-client button')].find(b=>b.textContent.includes('نوشتن پیام'));
-    assert.ok(button); button.click();
+    assert.ok(button); button.click(); await tick(); await tick();
     const form=w.document.querySelector('.mail-compose'); assert.ok(form);
     const recipient=form.querySelector('input[type=email]'), subject=form.querySelector('input[type=text]'), body=form.querySelector('textarea');
     for(const [el,value] of [[recipient,'to@example.com'],[subject,'سلام'],[body,'متن آزمایشی']]) {el.value=value; el.dispatchEvent(new w.Event('input',{bubbles:true}));}

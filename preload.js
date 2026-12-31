@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer: r, webUtils } = require('electron');
 const i = n => (...a) => r.invoke(n, ...a);
 contextBridge.exposeInMainWorld('api', {
   load: i('data:load'), save: i('data:save'), icon: i('icon'), info: i('path:info'),
-  emailList: i('email:list'), emailConnect: i('email:connect'), emailInbox: i('email:inbox'), emailMessage: i('email:message'), emailSend: i('email:send'), emailSaveAttachment: i('email:save-attachment'), emailRemove: i('email:remove'),
+  emailList: i('email:list'), emailConnect: i('email:connect'), emailInbox: i('email:inbox'), emailMessage: i('email:message'), emailSend: i('email:send'), emailDraftGet: i('email:draft-get'), emailDraftSave: i('email:draft-save'), emailFilesList: i('email:files-list'), emailFilesPick: i('email:files-pick'), emailFilesRemove: i('email:files-remove'), emailSaveAttachment: i('email:save-attachment'), emailRemove: i('email:remove'),
   launch: i('launch'), pick: i('pick'), boot: i('boot'), jsonOpen: i('json:open'),
   jsonSave: i('json:save'), prefs: i('prefs'), openDate: i('opendate'), setTitle: i('app:title'),
   monCfg: i('mon:cfg'), monStatic: i('mon:static'),

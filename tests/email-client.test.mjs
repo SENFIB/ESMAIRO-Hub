@@ -152,3 +152,52 @@ test('send errors never report success and uncertain results warn against blind 
     await assert.rejects(c.send(a.id,d),/unknown.*Check Sent/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('local drafts survive restart, stay account-scoped and are removed with the account', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'esmairo-drafts-'));
+  try {
+    const opts={directory:dir,safeStorage:secure,shell:{},authorize:async()=>({code:'x',verifier:'v'}),request:async(url)=>{
+      if (url.includes('/token')) return res({access_token:'token',refresh_token:'refresh',expires_in:3600});
+      if (url.includes('/profile')) return res({emailAddress:'a@example.com'});
+      if (url.includes('/v1.0/me?')) return res({mail:'b@example.com'});
+      if (url.includes('/mailFolders/')) return res({value:[]});
+      if (url.includes('messages?')) return res({messages:[]});
+      throw Error('unexpected');
+    }};
+    const c=createEmailClient(opts), a=(await c.connect('google','id')).account, b=(await c.connect('microsoft','id')).account;
+    c.saveDraft(a.id,{to:'person@example.com',subject:'private subject',body:'متن محرمانه'});
+    c.saveDraft(b.id,{to:'',subject:'second',body:'other'});
+    const restarted=createEmailClient(opts);
+    assert.equal(restarted.draft(a.id).body,'متن محرمانه'); assert.equal(restarted.draft(b.id).subject,'second');
+    assert.doesNotMatch(readFileSync(join(dir,'email-vault.dat'),'utf8'),/private subject|محرمانه/);
+    await restarted.connect('google','id'); assert.equal(restarted.draft(a.id).subject,'private subject');
+    assert.throws(()=>restarted.saveDraft(a.id,{to:'',subject:'x',body:'x'.repeat(100001)}),/Invalid/);
+    restarted.remove(a.id); assert.throws(()=>restarted.draft(a.id),/not found/); assert.equal(restarted.draft(b.id).body,'other');
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('outgoing attachment format reaches each provider with correct account and bytes', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'esmairo-attachment-send-')); const sent=[];
+  try {
+    const opts={directory:dir,safeStorage:secure,shell:{},authorize:async()=>({code:'x',verifier:'v'}),request:async(url,options)=>{
+      if(url.includes('/token')) return res({access_token:url.includes('google')?'g':'m',refresh_token:'r',expires_in:3600});
+      if(url.includes('/profile')) return res({emailAddress:'a@example.com'});
+      if(url.includes('/v1.0/me?')) return res({mail:'b@example.com'});
+      if(url.includes('/mailFolders/')) return res({value:[]});
+      if(url.includes('messages?')) return res({messages:[]});
+      if(url.endsWith('/send')||url.endsWith('/sendMail')) {sent.push({url,options}); return {ok:true,status:url.endsWith('/sendMail')?202:200,json:async()=>({id:'sent'})};}
+      throw Error('unexpected');
+    }};
+    const c=createEmailClient(opts), g=(await c.connect('google','id')).account, m=(await c.connect('microsoft','id')).account;
+    const bytes=Buffer.from('sample content'), draft={to:'x@example.com',subject:'سلام',body:'body'};
+    await c.send(g.id,draft,[{name:'فایل.txt',bytes}]); await c.send(m.id,draft,[{name:'فایل.txt',bytes}]);
+    const raw=Buffer.from(JSON.parse(sent[0].options.body).raw,'base64url').toString();
+    assert.match(raw,/multipart\/mixed/); assert.match(raw,/filename\*=UTF-8''%D9%81/); assert.ok(raw.includes(bytes.toString('base64')));
+    const graph=JSON.parse(sent[1].options.body).message.attachments[0];
+    assert.equal(graph['@odata.type'],'#microsoft.graph.fileAttachment'); assert.equal(graph.name,'فایل.txt'); assert.deepEqual(Buffer.from(graph.contentBytes,'base64'),bytes);
+    assert.equal(sent[0].options.headers.Authorization,'Bearer g'); assert.equal(sent[1].options.headers.Authorization,'Bearer m');
+    await assert.rejects(c.send(g.id,draft,[{name:'bad\r\nheader',bytes}]),/Invalid attachment/);
+    await assert.rejects(c.send(g.id,draft,[{name:'too-large',bytes:Buffer.alloc(2*1024*1024+1)}]),/2 MiB/);
+    assert.equal(sent.length,2);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});

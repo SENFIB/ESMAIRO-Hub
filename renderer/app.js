@@ -3757,7 +3757,7 @@ function weatherView() {
 }
 
 // Desktop mail data is kept separately from the Hub profile and never contains tokens here.
-const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, folder:'inbox', search:'', searchInput:'', composing:false, draft:{to:'',subject:'',body:''}, draftsByAccount:Object.create(null), sendStatus:''};
+const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, folder:'inbox', search:'', searchInput:'', composing:false, draft:{to:'',subject:'',body:''}, draftsByAccount:Object.create(null), filesByAccount:Object.create(null), draftTimers:Object.create(null), draftSaves:Object.create(null), sendStatus:''};
 const mailText = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
 function paintMail() { if (activeToolKey() === 'mail') render(); }
 async function refreshEmailAccounts() {
@@ -3805,8 +3805,8 @@ async function connectEmail(provider) {
     if (!result?.ok || !result.data?.account) throw Error(result?.error || 'Could not connect.');
     const saved = await api.emailList();
     if (!saved?.ok || !Array.isArray(saved.data)) throw Error(saved?.error || 'Could not load saved accounts.');
-    if (MAIL.selected !== 'all') MAIL.draftsByAccount[MAIL.selected]=MAIL.draft;
-    MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.draft=MAIL.draftsByAccount[MAIL.selected] || {to:'',subject:'',body:''}; MAIL.reading = null; MAIL.folder='inbox'; MAIL.search=''; MAIL.searchInput='';
+    if (MAIL.selected !== 'all' && MAIL.composing) { MAIL.draftsByAccount[MAIL.selected]=MAIL.draft; flushEmailDraft(MAIL.selected).catch(()=>{}); }
+    MAIL.composing=false; MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.draft=MAIL.draftsByAccount[MAIL.selected] || {to:'',subject:'',body:''}; MAIL.reading = null; MAIL.folder='inbox'; MAIL.search=''; MAIL.searchInput='';
     MAIL.messages = (result.data.messages || []).map(m => ({...m,accountEmail:result.data.account.email}));
     MAIL.error = result.data.syncError || '';
   } catch (e) { MAIL.error = e.message || 'Could not connect.'; }
@@ -3823,15 +3823,70 @@ async function saveEmailAttachment(attachment) {
   } catch(e) { MAIL.error=e.message || 'Could not save attachment.'; }
   finally { MAIL.busy=false; paintMail(); }
 }
+function queueEmailDraft(id, snapshot) {
+  clearTimeout(MAIL.draftTimers[id]); delete MAIL.draftTimers[id];
+  const previous=MAIL.draftSaves[id] || Promise.resolve();
+  const next=previous.catch(()=>{}).then(async()=>{
+    const r=await api.emailDraftSave(id, snapshot);
+    if (!r?.ok) throw Error(r?.error || 'Could not save draft securely.');
+  });
+  MAIL.draftSaves[id]=next;
+  next.catch(e=>{ MAIL.error=e.message || 'Could not save draft securely.'; paintMail(); });
+  return next;
+}
+function scheduleEmailDraft() {
+  const id=MAIL.selected;
+  if (id === 'all') return;
+  MAIL.draftsByAccount[id]=MAIL.draft;
+  // Queue each edit immediately; callers can explicitly flush before closing or sending.
+  queueEmailDraft(id,{...MAIL.draftsByAccount[id]}).catch(()=>{});
+}
+function flushEmailDraft(id) {
+  if (!id || id === 'all' || !MAIL.draftsByAccount[id]) return Promise.resolve();
+  return queueEmailDraft(id,{...MAIL.draftsByAccount[id]});
+}
+async function toggleEmailComposer() {
+  const id=MAIL.selected;
+  if (id === 'all' || MAIL.busy) return;
+  if (MAIL.composing) { flushEmailDraft(id).catch(()=>{}); MAIL.composing=false; paintMail(); return; }
+  MAIL.busy=true; MAIL.error=''; MAIL.sendStatus=''; paintMail();
+  try {
+    if (!Object.hasOwn(MAIL.draftsByAccount,id)) {
+      const r=await api.emailDraftGet(id);
+      if (!r?.ok || !r.data) throw Error(r?.error || 'Could not load draft securely.');
+      MAIL.draftsByAccount[id]=r.data;
+    }
+    const files=await api.emailFilesList(id);
+    if (!files?.ok || !Array.isArray(files.data)) throw Error(files?.error || 'Could not load attachments.');
+    MAIL.filesByAccount[id]=files.data;
+    MAIL.draft=MAIL.draftsByAccount[id]; MAIL.composing=true;
+  } catch(e) { MAIL.error=e.message || 'Could not load composer.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
+async function editEmailFiles(removeId) {
+  const id=MAIL.selected; if (id === 'all' || MAIL.busy) return;
+  MAIL.busy=true; MAIL.error=''; paintMail();
+  try {
+    const r=removeId ? await api.emailFilesRemove(id,removeId) : await api.emailFilesPick(id);
+    if (!r?.ok || !Array.isArray(r.data)) throw Error(r?.error || 'Could not update attachments.');
+    MAIL.filesByAccount[id]=r.data;
+  } catch(e) { MAIL.error=e.message || 'Could not update attachments.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
 async function sendEmailDraft() {
   const account = MAIL.accounts.find(a => a.id === MAIL.selected);
   if (!account || MAIL.busy) return;
+  const draft = {...MAIL.draft};
   if (!await yes(mailText('Send this email from ', 'ارسال این ایمیل از ', 'إرسال الرسالة من ') + account.email + '?')) return;
+  if (MAIL.selected !== account.id || MAIL.busy) return;
   MAIL.busy = true; MAIL.error = ''; MAIL.sendStatus = ''; paintMail();
   try {
-    const r = await api.emailSend(account.id, {...MAIL.draft});
+    MAIL.draftsByAccount[account.id]=draft;
+    await flushEmailDraft(account.id);
+    const r = await api.emailSend(account.id, draft);
     if (!r?.ok || !r.data?.accepted) throw Error(r?.error || 'The provider did not accept the message.');
-    MAIL.draft = {to:'',subject:'',body:''}; MAIL.draftsByAccount[account.id]=MAIL.draft; MAIL.composing = false;
+    MAIL.draft = {to:'',subject:'',body:''}; MAIL.draftsByAccount[account.id]=MAIL.draft; MAIL.filesByAccount[account.id]=[]; MAIL.composing = false;
+    try { await flushEmailDraft(account.id); } catch { MAIL.error=mailText('Message accepted, but local draft could not be cleared. Check Sent before retrying.', 'پیام پذیرفته شد اما پیش‌نویس محلی پاک نشد. پیش از ارسال مجدد پوشهٔ ارسال‌شده را بررسی کنید.', 'تم قبول الرسالة لكن لم تُمسح المسودة. تحقق من المرسلة قبل إعادة المحاولة.'); }
     MAIL.sendStatus = mailText('Accepted by the provider; delivery is not confirmed.', 'پیام از طرف سرویس‌دهنده پذیرفته شد؛ تحویل به گیرنده تأیید نشده است.', 'قبل مزود الخدمة الرسالة؛ لم يتم تأكيد التسليم.');
   } catch (e) { MAIL.error = e.message || 'Could not send.'; }
   finally { MAIL.busy = false; paintMail(); }
@@ -3841,7 +3896,7 @@ function nativeMailView() {
   if (!MAIL.initialized) { MAIL.initialized = true; setTimeout(refreshEmailAccounts,0); }
   const chosen = MAIL.accounts.find(a => a.id === MAIL.selected);
   const folders = [['inbox',L('Inbox','ورودی','الوارد')],['sent',L('Sent','ارسال‌شده','المرسلة')],['drafts',L('Drafts','پیش‌نویس','المسودات')],['trash',L('Trash','حذف‌شده','المحذوفات')],['spam',L('Spam','هرزنامه','البريد المزعج')]];
-  const select = id => { if (MAIL.busy) return; if (MAIL.selected !== 'all') MAIL.draftsByAccount[MAIL.selected]=MAIL.draft; MAIL.selected=id; MAIL.draft=MAIL.draftsByAccount[id] || {to:'',subject:'',body:''}; MAIL.composing=false; MAIL.sendStatus=''; refreshEmailInbox(); };
+  const select = id => { if (MAIL.busy) return; if (MAIL.selected !== 'all' && MAIL.composing) { MAIL.draftsByAccount[MAIL.selected]=MAIL.draft; flushEmailDraft(MAIL.selected).catch(()=>{}); } MAIL.selected=id; MAIL.draft=MAIL.draftsByAccount[id] || {to:'',subject:'',body:''}; MAIL.composing=false; MAIL.sendStatus=''; refreshEmailInbox(); };
   return h('section',{class:'mail-client'},
     h('header',{class:'mail-client-head'},
       h('div',{},h('small',{},'ESMAIRO EMAIL'),h('h2',{},folders.find(x=>x[0]===MAIL.folder)?.[1] || L('Inbox','صندوق ورودی','البريد الوارد')),h('p',{},L('Windows preview','پیش‌نمایش ویندوز','معاينة ويندوز'))),
@@ -3853,20 +3908,22 @@ function nativeMailView() {
       h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('google')},L('Connect Google','اتصال Google','ربط Google')),
       h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('microsoft')},L('Connect Microsoft','اتصال Microsoft','ربط Microsoft')),
       chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{if(!await yes(L('Remove local account? Provider access is not revoked.','حساب محلی حذف شود؟ دسترسی نزد سرویس‌دهنده لغو نمی‌شود.','إزالة الحساب المحلي؟ لن يُلغى الوصول لدى المزود.')))return;const r=await api.emailRemove(chosen.id);if(!r?.ok){MAIL.error=r?.error || 'Could not remove account.';paintMail();return;}MAIL.selected='all';await refreshEmailAccounts();}},L('Remove account','حذف حساب','إزالة الحساب')) : null),
-    h('p',{class:'mail-notice',dir:'auto'},L('Experimental provider integration: first 25 messages only. Search syntax varies by provider. Sending attachments and offline access are not available.', 'اتصال آزمایشی به سرویس‌دهنده: فقط ۲۵ پیام نخست. شیوهٔ جستجو به سرویس‌دهنده بستگی دارد. ارسال پیوست و دسترسی آفلاین هنوز موجود نیست.', 'اتصال تجريبي: أول ٢٥ رسالة فقط. تختلف صيغة البحث حسب المزود. إرسال المرفقات والعمل دون اتصال غير متاحين.')),
+    h('p',{class:'mail-notice',dir:'auto'},L('Experimental provider integration: first 25 messages only. Search syntax varies by provider. Attachments are limited to 2 MiB and must be reselected after restart. Mailbox offline access is unavailable.', 'اتصال آزمایشی به سرویس‌دهنده: فقط ۲۵ پیام نخست. شیوهٔ جستجو به سرویس‌دهنده بستگی دارد. پیوست‌ها حداکثر ۲ مگابایت هستند و پس از بستن برنامه باید دوباره انتخاب شوند. صندوق آفلاین در دسترس نیست.', 'اتصال تجريبي: أول ٢٥ رسالة فقط. تختلف صيغة البحث حسب المزود. الحد الأقصى للمرفقات ٢ ميبيبايت ويلزم اختيارها بعد إعادة التشغيل. البريد دون اتصال غير متاح.')),
     h('nav',{class:'mail-folder-nav','aria-label':L('Mail folders','پوشه‌های ایمیل','مجلدات البريد')},folders.map(([id,label])=>h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.folder===id),onclick:()=>{MAIL.folder=id;refreshEmailInbox();}},label))),
     h('form',{class:'mail-search',onsubmit:e=>{e.preventDefault(); MAIL.search=MAIL.searchInput.trim();refreshEmailInbox();}},
       h('label',{for:'mail-search-field'},L('Search this folder','جستجو در این پوشه','البحث في هذا المجلد')),
       h('input',{id:'mail-search-field',type:'search',maxlength:200,dir:'auto',value:MAIL.searchInput,oninput:e=>{MAIL.searchInput=e.target.value;}}),
       h('button',{type:'submit',disabled:MAIL.busy},L('Search','جستجو','بحث'))),
-    chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:()=>{MAIL.composing=!MAIL.composing;MAIL.error='';MAIL.sendStatus='';paintMail();}},MAIL.composing ? L('Close composer','بستن نوشتن','إغلاق المحرر') : L('Compose','نوشتن پیام','رسالة جديدة')) : null,
+    chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:toggleEmailComposer},MAIL.composing ? L('Close composer','بستن نوشتن','إغلاق المحرر') : L('Compose','نوشتن پیام','رسالة جديدة')) : null,
     MAIL.sendStatus ? h('p',{class:'mail-status',role:'status'},MAIL.sendStatus) : null,
     MAIL.composing && chosen ? h('form',{class:'mail-compose',onsubmit:e=>{e.preventDefault();sendEmailDraft();}},
       h('p',{dir:'auto'},L('From: ','از: ','من: '),h('b',{dir:'ltr'},chosen.email)),
-      h('label',{},L('Recipient','گیرنده','المستلم'),h('input',{type:'email',dir:'ltr',required:true,maxlength:254,value:MAIL.draft.to,oninput:e=>{MAIL.draft.to=e.target.value;}})),
-      h('label',{},L('Subject','موضوع','الموضوع'),h('input',{type:'text',dir:'auto',maxlength:300,value:MAIL.draft.subject,oninput:e=>{MAIL.draft.subject=e.target.value;}})),
-      h('label',{},L('Message','متن پیام','الرسالة'),h('textarea',{dir:'auto',maxlength:100000,oninput:e=>{MAIL.draft.body=e.target.value;}},MAIL.draft.body)),
-      h('button',{type:'submit',disabled:MAIL.busy},L('Send','ارسال','إرسال'))) : null,
+      h('label',{},L('Recipient','گیرنده','المستلم'),h('input',{type:'email',dir:'ltr',required:true,maxlength:254,value:MAIL.draft.to,oninput:e=>{MAIL.draft.to=e.target.value;scheduleEmailDraft();}})),
+      h('label',{},L('Subject','موضوع','الموضوع'),h('input',{type:'text',dir:'auto',maxlength:300,value:MAIL.draft.subject,oninput:e=>{MAIL.draft.subject=e.target.value;scheduleEmailDraft();}})),
+      h('label',{},L('Message','متن پیام','الرسالة'),h('textarea',{dir:'auto',maxlength:100000,oninput:e=>{MAIL.draft.body=e.target.value;scheduleEmailDraft();}},MAIL.draft.body)),
+      h('div',{class:'mail-compose-files'}, h('button',{type:'button',disabled:MAIL.busy,onclick:()=>editEmailFiles()},L('Attach files','افزودن پیوست','إرفاق ملفات')),
+        (MAIL.filesByAccount[chosen.id] || []).map(f=>h('span',{class:'mail-compose-file'},h('span',{dir:'auto'},f.name+' · '+f.size+' B'),h('button',{type:'button',disabled:MAIL.busy,'aria-label':L('Remove attachment ','حذف پیوست ','إزالة المرفق ')+f.name,onclick:()=>editEmailFiles(f.id)},'×')))),
+      h('div',{class:'mail-compose-actions'},h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{try { await flushEmailDraft(chosen.id); MAIL.sendStatus=L('Draft saved locally and encrypted.','پیش‌نویس محلی رمزگذاری و ذخیره شد.','تم حفظ المسودة محلياً بشكل مشفر.'); } catch {} paintMail();}},L('Save draft','ذخیرهٔ پیش‌نویس','حفظ المسودة')),h('button',{type:'submit',disabled:MAIL.busy},L('Send','ارسال','إرسال')))) : null,
     MAIL.error ? h('div',{class:'mail-error',role:'alert',dir:'auto'},MAIL.error) : null,
     MAIL.busy ? h('p',{class:'mail-status',role:'status'},L('Connecting or synchronizing…','در حال اتصال یا همگام‌سازی…','جارٍ الاتصال أو المزامنة…')) : null,
     MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to messages','بازگشت به پیام‌ها','العودة إلى الرسائل')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body),

@@ -58,6 +58,23 @@ function decodeMailAttachment(data, provider, expectedSize, maxBytes = 15 * 1024
   return bytes;
 }
 
+const MAX_OUTGOING_ATTACHMENTS = 2 * 1024 * 1024;
+function validateLocalDraft(draft) {
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft) || typeof draft.to !== 'string' || draft.to.length > 254 || typeof draft.subject !== 'string' || draft.subject.length > 300 || typeof draft.body !== 'string' || draft.body.length > 100000 || draft.body.includes('\0')) throw new Error('Invalid local draft.');
+  return {to:draft.to, subject:draft.subject, body:draft.body};
+}
+function outgoingAttachments(files) {
+  if (!Array.isArray(files) || files.length > 10) throw new Error('Too many attachments.');
+  let total = 0;
+  return files.map(file => {
+    if (!file || typeof file.name !== 'string' || !file.name || file.name.length > 180 || /[\x00-\x1f\x7f/\\]/.test(file.name) || !Buffer.isBuffer(file.bytes)) throw new Error('Invalid attachment.');
+    if (encodeURIComponent(file.name).length > 600) throw new Error('Attachment filename is too long.');
+    total += file.bytes.length;
+    if (total > MAX_OUTGOING_ATTACHMENTS) throw new Error('Attachments exceed the 2 MiB limit.');
+    return {name:file.name, bytes:file.bytes};
+  });
+}
+
 function authorization(shell, provider, clientId) {
   const verifier = crypto.randomBytes(48).toString('base64url');
   const state = crypto.randomBytes(32).toString('base64url');
@@ -218,7 +235,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
     const bytes = decodeMailAttachment(data, a.provider, item.size, maxBytes);
     return {name:item.name, bytes};
   }
-  async function send(id, draft) {
+  async function send(id, draft, files = []) {
     const a = find(id);
     if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Invalid message.');
     const {to, subject, body} = draft;
@@ -226,6 +243,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
     if (typeof to !== 'string' || to.length > 254 || !/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(to)) throw new Error('Enter one valid recipient email address.');
     if (typeof subject !== 'string' || subject.length > 300 || /[\r\n\x00-\x1f\x7f]/.test(subject)) throw new Error('Invalid subject.');
     if (typeof body !== 'string' || body.length > 100000 || body.includes('\0')) throw new Error('Invalid message body.');
+    const attachments = outgoingAttachments(files);
     if (sending.has(id)) throw new Error('Another message is already being sent from this account.');
     sending.add(id);
     try {
@@ -240,12 +258,23 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       if (chunk) chunks.push(chunk);
       const encodedSubject = chunks.map(c => '=?UTF-8?B?' + Buffer.from(c, 'utf8').toString('base64') + '?=').join('\r\n ');
       const encodedBody = Buffer.from(body, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
-      const raw = ['To: ' + to, 'Subject: ' + encodedSubject, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody].join('\r\n');
+      let raw;
+      const headers = ['To: ' + to, 'Subject: ' + encodedSubject, 'MIME-Version: 1.0'];
+      if (!attachments.length) raw = [...headers, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody].join('\r\n');
+      else {
+        const boundary = 'esmairo_' + crypto.randomBytes(24).toString('hex');
+        const parts = [...headers, 'Content-Type: multipart/mixed; boundary="' + boundary + '"', '', '--' + boundary, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody];
+        for (const f of attachments) {
+          const name = encodeURIComponent(f.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+          parts.push('--' + boundary, 'Content-Type: application/octet-stream', "Content-Disposition: attachment; filename*=UTF-8''" + name, 'Content-Transfer-Encoding: base64', '', f.bytes.toString('base64').replace(/.{1,76}/g, '$&\r\n'));
+        }
+        parts.push('--' + boundary + '--', ''); raw = parts.join('\r\n');
+      }
       url = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
       payload = {raw:Buffer.from(raw, 'utf8').toString('base64url')};
     } else {
       url = 'https://graph.microsoft.com/v1.0/me/sendMail';
-      payload = {message:{subject, body:{contentType:'Text',content:body}, toRecipients:[{emailAddress:{address:to}}]}, saveToSentItems:true};
+      payload = {message:{subject, body:{contentType:'Text',content:body}, toRecipients:[{emailAddress:{address:to}}], ...(attachments.length ? {attachments:attachments.map(f=>({'@odata.type':'#microsoft.graph.fileAttachment',name:f.name,contentType:'application/octet-stream',contentBytes:f.bytes.toString('base64')}))} : {})}, saveToSentItems:true};
     }
     let response;
     try { response = await request(url, {method:'POST', headers:{Authorization:'Bearer ' + tk, 'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(20000)}); }
@@ -282,7 +311,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       const email = providerName === 'google' ? identity.emailAddress : (identity.mail || identity.userPrincipalName);
       if (typeof email !== 'string' || !email.includes('@')) throw new Error('Could not verify the email account identity.');
       const existing = load().find(x => x.provider === providerName && x.email.toLowerCase() === email.toLowerCase());
-      const account = {id:existing?.id || crypto.randomUUID(), provider:providerName, clientId:clientId.trim(), clientSecret, email, name:identity.displayName || email, accessToken:t.access_token, refreshToken:t.refresh_token, expiresAt:Date.now() + (Number(t.expires_in) || 3600) * 1000};
+      const account = {localDraft:existing?.localDraft || null, id:existing?.id || crypto.randomUUID(), provider:providerName, clientId:clientId.trim(), clientSecret, email, name:identity.displayName || email, accessToken:t.access_token, refreshToken:t.refresh_token, expiresAt:Date.now() + (Number(t.expires_in) || 3600) * 1000};
       // Preserve a recoverable authenticated account when initial sync fails.
       // The caller receives syncError and must not report a usable inbox yet.
       persist([...load().filter(x => x.id !== account.id), account]);
@@ -294,8 +323,10 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
     list: () => load().map(publicAccount), connect,
     inbox: async (id, folder = 'inbox', search = '') => { const a = find(id); return inboxWithToken(a, await token(a), folder, search); },
     message, send, attachment,
+    draft: id => { const a = find(id); return a.localDraft ? validateLocalDraft(a.localDraft) : {to:'',subject:'',body:''}; },
+    saveDraft: (id, draft) => { const d=validateLocalDraft(draft); find(id); persist(load().map(a => a.id === id ? {...a, localDraft:d} : a)); return true; },
     remove: id => { find(id); persist(load().filter(a => a.id !== id)); return true; },
     forget: () => { accounts = undefined; },
   };
 }
-module.exports = {createEmailClient, authorization, PROVIDERS, REDIRECT, mailboxUrl, decodeMailAttachment};
+module.exports = {createEmailClient, authorization, PROVIDERS, REDIRECT, mailboxUrl, decodeMailAttachment, outgoingAttachments, MAX_OUTGOING_ATTACHMENTS};

@@ -727,7 +727,48 @@ ipcMain.handle('email:list', () => mailResult(() => emailClient.list()));
 ipcMain.handle('email:connect', (_, provider, clientId) => mailResult(() => emailClient.connect(provider, clientId, provider === 'google' ? (process.env.ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET || '') : '')));
 ipcMain.handle('email:inbox', (_, id, folder, search) => mailResult(() => emailClient.inbox(id, folder, search)));
 ipcMain.handle('email:message', (_, id, messageId) => mailResult(() => emailClient.message(id, messageId)));
-ipcMain.handle('email:send', (_, id, draft) => mailResult(() => emailClient.send(id, draft)));
+// Staged outgoing files are chosen in a native dialog, remain in the main
+// process, and are scoped to a single account. Renderer cannot supply paths.
+const mailOutgoingFiles = new Map();
+const mailFileMeta = id => (mailOutgoingFiles.get(id) || []).map(f => ({id:f.id,name:f.name,size:f.bytes.length}));
+ipcMain.handle('email:draft-get', (_, id) => mailResult(() => emailClient.draft(id)));
+ipcMain.handle('email:draft-save', (_, id, draft) => mailResult(() => emailClient.saveDraft(id, draft)));
+ipcMain.handle('email:files-list', (_, id) => mailResult(() => { if (!emailClient.list().some(a => a.id === id)) throw new Error('Email account not found.'); return mailFileMeta(id); }));
+ipcMain.handle('email:files-pick', (_, id) => mailResult(async () => {
+  if (!emailClient.list().some(a => a.id === id)) throw new Error('Email account not found.');
+  const selection = await dialog.showOpenDialog(win, {properties:['openFile','multiSelections']});
+  if (selection.canceled) return mailFileMeta(id);
+  const next = (mailOutgoingFiles.get(id) || []).slice();
+  if (next.length + selection.filePaths.length > 10) throw new Error('At most 10 attachments are allowed.');
+  let total = next.reduce((n,f) => n + f.bytes.length, 0);
+  for (const filePath of selection.filePaths) {
+    const handle = await fs.promises.open(filePath, 'r');
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > 2 * 1024 * 1024 - total) throw new Error('Attachments must be files totalling at most 2 MiB.');
+      const bytes = Buffer.alloc(info.size + 1); let readBytes = 0;
+      while (readBytes < bytes.length) {
+        const result = await handle.read(bytes, readBytes, bytes.length - readBytes, readBytes);
+        if (!result.bytesRead) break;
+        readBytes += result.bytesRead;
+      }
+      if (readBytes !== info.size) throw new Error('Attachment changed while reading. Please select it again.');
+      const name = path.basename(filePath).replace(/[\x00-\x1f\x7f/\\]/g,'_').slice(0,180) || 'attachment';
+      total += info.size; next.push({id:crypto.randomUUID(),name,bytes:bytes.subarray(0, info.size)});
+    } finally { await handle.close(); }
+  }
+  mailOutgoingFiles.set(id,next); return mailFileMeta(id);
+}));
+ipcMain.handle('email:files-remove', (_, id, fileId) => mailResult(() => {
+  if (!emailClient.list().some(a => a.id === id)) throw new Error('Email account not found.');
+  if (typeof fileId !== 'string') throw new Error('Invalid attachment.');
+  mailOutgoingFiles.set(id,(mailOutgoingFiles.get(id) || []).filter(f => f.id !== fileId)); return mailFileMeta(id);
+}));
+ipcMain.handle('email:send', (_, id, draft) => mailResult(async () => {
+  const result = await emailClient.send(id, draft, mailOutgoingFiles.get(id) || []);
+  mailOutgoingFiles.delete(id);
+  return result;
+}));
 ipcMain.handle('email:save-attachment', (_, id, messageId, attachmentId) => mailResult(async () => {
   const file = await emailClient.attachment(id, messageId, attachmentId);
   // Never use a provider filename as a path or overwrite an existing file.
@@ -738,7 +779,7 @@ ipcMain.handle('email:save-attachment', (_, id, messageId, attachmentId) => mail
   catch (e) { if (e.code === 'EEXIST') throw new Error('File already exists; choose a different name.'); throw new Error('Could not save the attachment.'); }
   return {saved:true};
 }));
-ipcMain.handle('email:remove', (_, id) => mailResult(() => emailClient.remove(id)));
+ipcMain.handle('email:remove', (_, id) => mailResult(() => { const result=emailClient.remove(id); mailOutgoingFiles.delete(id); return result; }));
 
 const dm = require('./dm')({ app, ipcMain, shell, clipboard: require('electron').clipboard, getWin: () => win, log, UA });
 const psRun = (cmd, timeout = 25000) => new Promise(res => {
