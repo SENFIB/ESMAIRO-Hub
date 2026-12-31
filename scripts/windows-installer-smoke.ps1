@@ -12,7 +12,21 @@ function Run-Bounded([string]$exe, [string[]]$arguments, [int]$seconds) {
     throw "Process timed out after $seconds seconds: $exe"
   }
   $process.Refresh()
-  if ($process.ExitCode -ne 0) { throw "Process failed ($($process.ExitCode)): $exe" }
+  if ($process.ExitCode -ne 0) {
+    # Retain evidence about native faults instead of treating an access violation
+    # as an archive integrity error. The runner has no user machine information.
+    try {
+      Start-Sleep -Seconds 3
+      $name = [System.IO.Path]::GetFileName($exe)
+      $events = @(Get-WinEvent -FilterHashtable @{ LogName='Application'; Id=1000; StartTime=(Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Where-Object { $_.Message -like "*$name*" } | Select-Object -First 2)
+      foreach ($event in $events) {
+        $message = $event.Message.Replace("`r",'').Replace("`n",'%0A')
+        Write-Host "::notice title=Windows application fault::$message"
+      }
+      if ($events.Count -eq 0) { Write-Host '::notice title=Windows application fault::No matching event 1000 was available' }
+    } catch { Write-Host "::warning title=Windows fault diagnostics::$($_.Exception.Message)" }
+    throw "Process failed ($($process.ExitCode)): $exe"
+  }
 }
 # /S is NSIS silent mode; /D must be the final argument. Do not use /NCRC.
 Run-Bounded $installerPath @('/S', "/D=$InstallDir") 180
