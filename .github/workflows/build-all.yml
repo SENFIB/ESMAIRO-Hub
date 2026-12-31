@@ -2,6 +2,10 @@ name: Build all (App + Admin, Windows + Android)
 on:
   workflow_dispatch:
     inputs:
+      windows_install_diagnostics:
+        description: 'Build and verify Windows installer without publishing'
+        type: boolean
+        default: false
       android_install_diagnostics:
         description: 'Inspect published APKs and test Android installation only'
         type: boolean
@@ -26,8 +30,83 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  windows-diagnostic-build:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_install_diagnostics
+    permissions: { contents: read, actions: read }
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pillow
+      - run: python scripts/make_icon.py
+      - run: npm install
+      - run: npx electron-builder --win nsis --publish never
+      - name: Record build-output hash
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
+          if ($setup.Count -ne 1 -or $setup[0].Length -eq 0) { throw 'Expected one nonempty installer' }
+          $hash = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash.ToLowerInvariant()
+          "$hash  $($setup[0].Name)" | Set-Content -Encoding ascii dist/SHA256SUMS-build.txt
+          Write-Host "Build output SHA-256 $hash bytes $($setup[0].Length)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-diagnostic-${{ github.run_id }}
+          path: |
+            dist/ESMAIRO-Hub-Setup-*.exe
+            dist/SHA256SUMS-build.txt
+          if-no-files-found: error
+          retention-days: 7
+  windows-diagnostic-verify:
+    needs: windows-diagnostic-build
+    permissions: { contents: read, actions: read }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-diagnostic-${{ github.run_id }}
+          path: fresh
+      - name: Compare fresh build and CI artifact, then install, launch and uninstall
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem 'fresh/ESMAIRO-Hub-Setup-*.exe')
+          if ($setup.Count -ne 1) { throw 'Expected one fresh installer' }
+          $expected = (Get-Content fresh/SHA256SUMS-build.txt -Raw).Trim().Split(' ')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash.ToLowerInvariant()
+          Write-Host "Build SHA-256: $expected; downloaded CI artifact SHA-256: $actual; bytes: $($setup[0].Length)"
+          if ($actual -cne $expected) { throw 'Fresh build/CI artifact checksum mismatch' }
+          & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoSmoke"
+      - name: Compare previous release, its build checksum and CI artifact
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force old-release,old-artifact | Out-Null
+          gh release download windows-preview-52966203029 -R "$env:GITHUB_REPOSITORY" -p 'ESMAIRO-Hub-Setup-3.0.8.exe' -p 'SHA256SUMS-windows.txt' -D old-release
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download previous release assets' }
+          gh run download 52966203029 -R "$env:GITHUB_REPOSITORY" -n ESMAIRO-Hub-Installer -D old-artifact
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download previous run artifact' }
+          $name = 'ESMAIRO-Hub-Setup-3.0.8.exe'
+          $line = @(Get-Content old-release/SHA256SUMS-windows.txt | Where-Object { $_ -match [regex]::Escape($name) })
+          if ($line.Count -ne 1) { throw 'Missing or ambiguous old build checksum' }
+          $build = $line[0].Trim().Split(' ')[0].ToLowerInvariant()
+          $release = (Get-FileHash -Algorithm SHA256 "old-release/$name").Hash.ToLowerInvariant()
+          $artifact = (Get-FileHash -Algorithm SHA256 "old-artifact/$name").Hash.ToLowerInvariant()
+          $api = (gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/windows-preview-52966203029" --jq '.assets[] | select(.name=="ESMAIRO-Hub-Setup-3.0.8.exe") | .digest')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve release digest' }
+          Write-Host "Prior build checksum=$build; CI artifact=$artifact; downloaded release=$release; GitHub release digest=$api"
+          if ($build -cne $release -or $artifact -cne $release -or $api -cne "sha256:$release") { throw 'Previous installer checksum mismatch' }
+          & ./scripts/windows-installer-smoke.ps1 -Installer "old-release/$name" -InstallDir "$env:RUNNER_TEMP\EsmairoOldSmoke"
+
   android-install-diagnostics:
-    if: github.event_name == 'workflow_dispatch' && inputs.android_install_diagnostics
+    if: github.event_name == 'workflow_dispatch' && inputs.android_install_diagnostics && !inputs.windows_install_diagnostics
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -76,7 +155,7 @@ jobs:
 
   # ---------------- Admin panel tests ----------------
   admin-tests:
-    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +165,7 @@ jobs:
 
   # ---------------- Android-oriented DOM regression tests ----------------
   mobile-dom-tests:
-    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +184,7 @@ jobs:
 
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
-    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     permissions:
       contents: write
     runs-on: windows-latest
@@ -120,7 +199,8 @@ jobs:
       - run: npm install
       - run: npx electron-builder --win nsis portable --publish never
       - name: Publish separate Windows preview
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
+        # Release blocker: all mandatory acceptance gates are not yet verified.
+        if: ${{ false }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -145,7 +225,7 @@ jobs:
 
   # ---------------- Windows admin panel (thin Electron shell for admin/) ----------------
   admin-windows:
-    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -164,7 +244,7 @@ jobs:
 
   # ---------------- Android app (native Kotlin) ----------------
   app-android:
-    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.windows_install_diagnostics)
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -242,7 +322,8 @@ jobs:
           grep -q "package: name='com.esmairo.hub' versionCode='29' versionName='3.0.7'" "$RUNNER_TEMP/apk-badging.txt"
           grep -q "native-code:.*'arm64-v8a'.*'armeabi-v7a'.*'x86'.*'x86_64'" "$RUNNER_TEMP/apk-badging.txt"
       - name: Publish separate Android preview
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_android_preview
+        # Release blocker: all mandatory acceptance gates are not yet verified.
+        if: ${{ false }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -273,7 +354,7 @@ jobs:
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:
-    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -337,7 +418,8 @@ jobs:
 
   # ---------------- Publish direct download links (ALL Windows + Android builds) ----------------
   publish-release:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    # Never automatically publish until the full release acceptance suite exists and passes.
+    if: ${{ false }}
     needs: [app-windows, admin-windows, app-android, admin-android]
     runs-on: ubuntu-latest
     permissions:
