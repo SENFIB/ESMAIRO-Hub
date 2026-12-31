@@ -202,9 +202,27 @@ jobs:
       - run: python scripts/make_icon.py
       - run: npm install
       - run: npx electron-builder --win nsis portable --publish never
+      - name: Verify Windows preview executables before upload
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
+          $portable = @(Get-ChildItem 'dist/ESMAIRO-Hub-Portable-*.exe')
+          if ($setup.Count -ne 1 -or $portable.Count -ne 1 -or $setup[0].Length -eq 0 -or $portable[0].Length -eq 0) { throw 'Expected one nonempty installer and portable executable' }
+          foreach ($exe in @($setup[0],$portable[0])) {
+            $stream = [System.IO.File]::OpenRead($exe.FullName)
+            try { if ($stream.ReadByte() -ne 0x4d -or $stream.ReadByte() -ne 0x5a) { throw "Invalid PE signature: $($exe.Name)" } } finally { $stream.Dispose() }
+            & 7z t $exe.FullName | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Embedded archive integrity failed: $($exe.Name)" }
+            Write-Host "::notice title=Windows build hash::$($exe.Name) $($exe.Length) $((Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant())"
+          }
+          & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoPreviewSmoke"
+          $p = Start-Process -FilePath $portable[0].FullName -PassThru
+          try { Start-Sleep -Seconds 15; $p.Refresh(); if ($p.HasExited) { throw "Portable exited during launch: $($p.ExitCode)" }; Write-Host 'Portable process alive after 15 seconds.' }
+          finally { & taskkill /PID $p.Id /T /F 2>$null; $global:LASTEXITCODE=0 }
       - name: Publish separate Windows preview
-        # Release blocker: all mandatory acceptance gates are not yet verified.
-        if: ${{ false }}
+        # Explicitly requested test preview only; production release remains blocked.
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -216,8 +234,19 @@ jobs:
           $sums = @($setup[0], $portable[0]) | ForEach-Object { "$( (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() )  $( $_.Name )" }
           $sums | Set-Content -Encoding ascii 'dist/SHA256SUMS-windows.txt'
           $tag = "windows-preview-$env:GITHUB_RUN_ID"
-          gh release create $tag --target $env:GITHUB_SHA --prerelease --title "Windows preview $env:GITHUB_RUN_ID" --notes "Test builds from $env:GITHUB_SHA. Windows x64; not a production release." $setup[0].FullName $portable[0].FullName 'dist/SHA256SUMS-windows.txt'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release create $tag --target $env:GITHUB_SHA --draft --prerelease --title "Windows test preview $env:GITHUB_RUN_ID" --notes "Incomplete test builds from $env:GITHUB_SHA. Windows x64; not a production release. The originally reported installation issue has not been reproduced or fixed on the user's computer." $setup[0].FullName $portable[0].FullName 'dist/SHA256SUMS-windows.txt'
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to create draft release' }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/windows-preview-download" | Out-Null
+          foreach ($file in @($setup[0],$portable[0])) {
+            gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $file.Name --dir "$env:RUNNER_TEMP/windows-preview-download"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to download uploaded $($file.Name)" }
+            $buildHash=(Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
+            $downloadHash=(Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP/windows-preview-download/$($file.Name)").Hash.ToLowerInvariant()
+            if ($buildHash -cne $downloadHash) { throw "Uploaded file checksum mismatch: $($file.Name)" }
+            Write-Host "::notice title=Windows verified upload::$($file.Name) $downloadHash"
+          }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --prerelease
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish verified preview draft' }
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Installer
@@ -315,7 +344,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/esmairo-release.jks"
       - name: Verify Android diagnostic build matches existing package and signer
-        if: github.event_name == 'workflow_dispatch' && inputs.android_build_only
+        if: github.event_name == 'workflow_dispatch' && (inputs.android_build_only || inputs.publish_android_preview)
         run: |
           apk=android/hub/app/build/outputs/esmairo/esmairo-output.apk
           test -s "$apk"
@@ -323,11 +352,11 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
           grep -qi 'certificate SHA-256 digest: bdfcd23739e0de68d1c3113fa3f0087330ab636091be132d3bb3219a870b1871' "$RUNNER_TEMP/apk-signature.txt"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "package: name='com.esmairo.hub' versionCode='29' versionName='3.0.7'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.esmairo.hub' versionCode='31' versionName='3.0.9'" "$RUNNER_TEMP/apk-badging.txt"
           grep -q "native-code:.*'arm64-v8a'.*'armeabi-v7a'.*'x86'.*'x86_64'" "$RUNNER_TEMP/apk-badging.txt"
       - name: Publish separate Android preview
-        # Release blocker: all mandatory acceptance gates are not yet verified.
-        if: ${{ false }}
+        # Explicitly requested test preview only; production release remains blocked.
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_android_preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -342,7 +371,15 @@ jobs:
             title="Android preview ${GITHUB_RUN_ID}"
             notes="Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role."
           fi
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$title" --notes "$notes" esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk SHA256SUMS-android.txt
+          notes="$notes Incomplete test build; not verified on the user's physical device. Installation failure on that device is not resolved."
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "$title" --notes "$notes" esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk SHA256SUMS-android.txt
+          mkdir -p "$RUNNER_TEMP/android-preview-download"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern esmairo-output.apk --dir "$RUNNER_TEMP/android-preview-download"
+          expected=$(sha256sum esmairo-output.apk | cut -d ' ' -f1)
+          actual=$(sha256sum "$RUNNER_TEMP/android-preview-download/esmairo-output.apk" | cut -d ' ' -f1)
+          [[ "$expected" == "$actual" ]] || { echo 'Uploaded APK checksum mismatch'; exit 1; }
+          echo "::notice title=Android verified upload::$actual"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Android-APK
