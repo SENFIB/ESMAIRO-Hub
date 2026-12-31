@@ -206,6 +206,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
         shell: pwsh
         run: |
+          trap { Write-Host "::error title=Windows verification::$($_.Exception.Message)"; exit 1 }
           $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
           $portable = @(Get-ChildItem 'dist/ESMAIRO-Hub-Portable-*.exe')
           if ($setup.Count -ne 1 -or $portable.Count -ne 1 -or $setup[0].Length -eq 0 -or $portable[0].Length -eq 0) { throw 'Expected one nonempty installer and portable executable' }
@@ -217,6 +218,7 @@ jobs:
             Write-Host "::notice title=Windows build hash::$($exe.Name) $($exe.Length) $((Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant())"
           }
           & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoPreviewSmoke"
+          Write-Host '::notice title=Windows verification::Installer smoke passed; beginning portable launch'
           $p = Start-Process -FilePath $portable[0].FullName -PassThru
           try { Start-Sleep -Seconds 15; $p.Refresh(); if ($p.HasExited) { throw "Portable exited during launch: $($p.ExitCode)" }; Write-Host 'Portable process alive after 15 seconds.' }
           finally { & taskkill /PID $p.Id /T /F 2>$null; $global:LASTEXITCODE=0 }
