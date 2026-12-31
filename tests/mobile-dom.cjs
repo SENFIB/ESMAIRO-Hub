@@ -103,12 +103,12 @@ test('chat input retains a draft when changing SIM and after selecting messages'
 test('Android shell preserves scroll on refresh and flushes pending changes on background', async () => {
   const dom = new JSDOM('<!doctype html><html class="is-android"><body><div id="app"></div></body></html>', { url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
-  let saved = 0, branding, pinnedTool, pinUnsupported = false, rootChecks = 0;
+  let saved = 0, branding, pinnedTool, pinUnsupported = false, rootChecks = 0; const pinRequests = [];
   w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
   w.EsmairoAndroidHub = {};
   w.api = new Proxy({
     onBrandingChanged: fn => { branding = fn; },
-    pinToolShortcut: async (key, label) => { pinnedTool = [key, label]; return pinUnsupported ? {ok:false,error:'unsupported'} : {ok:true}; },
+    pinToolShortcut: async (key, label) => { pinnedTool = [key, label]; pinRequests.push(key); return pinUnsupported ? {ok:false,error:'unsupported'} : {ok:true}; },
     saveNow: async () => { saved++; },
     save: async () => { saved++; },
     boot: async () => ({ pop: [], license: { licensed: true }, appVersion: '2.17.0' }),
@@ -129,6 +129,12 @@ test('Android shell preserves scroll on refresh and flushes pending changes on b
     }
     await tick(); await tick();
     assert.ok(w.document.querySelector('#app main'), 'shell should render');
+    assert.deepEqual(pinRequests, [], 'opening the Hub requests no launcher shortcuts');
+    const modulePins = [...w.document.querySelectorAll('.home-module-pin')];
+    assert.deepEqual(modulePins.map(b => b.dataset.shortcut), ['essms','esphone','browser','downloads']);
+    assert.ok(modulePins.every(b => b.getAttribute('aria-label')));
+    for (const button of modulePins) { button.click(); await tick(); }
+    assert.deepEqual(pinRequests, ['essms','esphone','browser','downloads'], 'only explicit clicks request their respective shortcuts');
     assert.equal(w.document.documentElement.lang, 'fa');
     w.document.querySelector('header .lang-pill:not(.mp-pill)').click();
     w.document.querySelector('.language-choice[lang=en]').click(); await tick();

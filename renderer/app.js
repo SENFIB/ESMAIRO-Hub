@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.7';
+let APP_VER = '3.0.8';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -1429,7 +1429,9 @@ function dashboardApplications() {
       h('button',{type:'button',class:'home-application app-'+key,'data-app':key,onclick:()=>openTool(key)},
         h('span',{class:'home-application-icon',html:sIcon(paths,26,1.65)}),
         h('span',{class:'home-application-copy'},h('b',{},title),h('small',{},subtitle)),
-        h('span',{class:'home-application-arrow','aria-hidden':'true'},'↗')))));
+        h('span',{class:'home-application-arrow','aria-hidden':'true'},'↗')))),
+    IS_ANDROID && typeof api.pinToolShortcut === 'function' ? h('div',{class:'home-module-pins',role:'group','aria-label':L('Add launcher shortcut','افزودن میان‌بر به صفحهٔ اصلی','إضافة اختصار للشاشة الرئيسية')},
+      entries.map(([key,title])=>h('button',{type:'button',class:'home-module-pin','data-shortcut':key,'aria-label':L('Add launcher shortcut: ','افزودن میان‌بر به صفحهٔ اصلی: ','إضافة اختصار: ')+title,onclick:()=>pinToolShortcut(key)},h('span',{'aria-hidden':'true'},'＋'),title))) : null);
 }
 function dashboardShortcuts() {
   const entries = [
@@ -4198,7 +4200,7 @@ async function pinToolShortcut(key) {
     if (r && r.ok) { toast(L('Confirm the shortcut in your launcher.', 'درخواست افزودن میان‌بر را در صفحه اصلی تأیید کنید.', 'أكد إضافة الاختصار في الشاشة الرئيسية.')); return; }
     // Some launchers do not implement Android pinning. For licensed users,
     // offer a non-destructive fallback in the Hub's own customizable home.
-    if (r && r.error === 'unsupported' && isLicensed()) {
+    if (r && r.error === 'unsupported' && isLicensed() && !['essms','esphone','browser','downloads'].includes(key)) {
       if (!D.homeLayout || !Array.isArray(D.homeLayout.slots)) homePanels();
       const slots = D.homeLayout && D.homeLayout.slots;
       if (slots && slots.includes('tool:' + key)) { toast(L('Already on Hub home; your launcher does not support pinning.', 'این ابزار در خانه هاب هست؛ لانچر دستگاه از افزودن میان‌بر پشتیبانی نمی‌کند.', 'الأداة موجودة في واجهة هاب؛ المشغّل لا يدعم الاختصارات.')); return; }
