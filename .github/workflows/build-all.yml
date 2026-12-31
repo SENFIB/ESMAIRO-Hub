@@ -245,6 +245,18 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Embedded archive integrity failed: $($exe.Name)" }
             Write-Host "::notice title=Windows build hash::$($exe.Name) $($exe.Length) $((Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant())"
           }
+          # Verify the archive checker rejects a deliberately truncated copy;
+          # do not alter the release installer or disable NSIS CRC verification.
+          $corrupt = Join-Path $env:RUNNER_TEMP 'intentionally-truncated-installer.exe'
+          Copy-Item -LiteralPath $setup[0].FullName -Destination $corrupt
+          $f = [System.IO.File]::Open($corrupt, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write)
+          try { $f.SetLength($f.Length - 4096) } finally { $f.Dispose() }
+          & 7z t $corrupt | Out-Host
+          $corruptResult = $LASTEXITCODE
+          Remove-Item -LiteralPath $corrupt -Force
+          if ($corruptResult -eq 0) { throw 'Archive checker did not reject the truncated installer copy' }
+          $global:LASTEXITCODE = 0
+          Write-Host '::notice title=Windows integrity negative control::7-Zip rejected the truncated installer copy'
           & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoPreviewSmoke"
           Write-Host '::notice title=Windows verification::Installer smoke passed; beginning portable launch'
           $p = Start-Process -FilePath $portable[0].FullName -PassThru
@@ -382,7 +394,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
           grep -qi 'certificate SHA-256 digest: bdfcd23739e0de68d1c3113fa3f0087330ab636091be132d3bb3219a870b1871' "$RUNNER_TEMP/apk-signature.txt"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "package: name='com.esmairo.hub' versionCode='32' versionName='3.0.10'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.esmairo.hub' versionCode='33' versionName='3.0.11'" "$RUNNER_TEMP/apk-badging.txt"
           grep -q "native-code:.*'arm64-v8a'.*'armeabi-v7a'.*'x86'.*'x86_64'" "$RUNNER_TEMP/apk-badging.txt"
       - name: Publish separate Android preview
         # Explicitly requested test preview only; production release remains blocked.

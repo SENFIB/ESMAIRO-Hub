@@ -44,10 +44,23 @@
     try { ws = new WebSocket(String(url).trim().replace(/\/+$/, '') + '/ws?room=' + encodeURIComponent(String(room).trim())); }
     catch (e) { reject(e); return; }
     relayMod.url = String(url).trim(); relayMod.room = String(room).trim(); relayMod.ws = ws;
-    const to = setTimeout(() => { try { ws.close(); } catch {} if (relayMod.ws === ws) relayMod.ws = null; reject(new Error('timeout')); }, 12000);
-    ws.onopen = () => { clearTimeout(to); setRelayStatus('on'); resolve(ws); };
-    ws.onerror = () => { clearTimeout(to); };
+    let settled = false;
+    const fail = message => {
+      if (settled) return;
+      settled = true; clearTimeout(to);
+      if (relayMod.ws === ws) { relayMod.ws = null; setRelayStatus('off'); }
+      try { ws.close(); } catch {}
+      reject(new Error(message));
+    };
+    const to = setTimeout(() => fail('timeout'), 12000);
+    ws.onopen = () => {
+      if (relayMod.ws !== ws) { fail('closed'); return; }
+      if (settled) return;
+      settled = true; clearTimeout(to); setRelayStatus('on'); resolve(ws);
+    };
+    ws.onerror = () => fail('connection error');
     ws.onclose = () => {
+      if (!settled) fail('closed');
       clearTimeout(to);
       if (relayMod.ws === ws) {
         relayMod.ws = null; relayMod.host.active = false;
@@ -324,15 +337,19 @@
     );
 
     const doPower = async (action, remote) => {
+      if (remote && !conn.active) { toast(t('connect')); return; }
       if (!window.confirm(t('pwr_confirm') + '\n' + t(action === 'shutdown' ? 'pwr_off' : action === 'restart' ? 'pwr_re' : 'pwr_sleep'))) return;
       try {
         let j = null;
-        if (remote && conn.active) {
+        if (remote) {
+          // A disconnected remote action must never fall through to local power.
+          if (!conn.active) { toast(t('connect')); return; }
           const r = await linkFetch('/api/power', {
             method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` },
             body: JSON.stringify({ action })
           });
           j = await r.json().catch(() => null);
+          if (!r.ok) { toast('✗ ' + ((j && j.error) || 'Failed')); return; }
         } else if (typeof api.powerAct === 'function') {
           j = await api.powerAct(action);
         }
@@ -670,7 +687,7 @@
             h('button', { onclick: () => postInput({ type: 'key', key: 'win' }) }, 'Win/Home'),
             h('button', { onclick: () => postInput({ type: 'combo', keys: ['alt', 'tab'] }) }, 'Alt+Tab'),
             h('button', { onclick: async () => { if (!conn.active) return; try { const r = await linkFetch('/api/clip', { headers: { Authorization: `Bearer ${conn.token}` } }); const j = await r.json(); if (j && j.text) { await copyTxt(j.text); } } catch {} } }, '⤓ ' + t('pull_clip')),
-            h('button', { onclick: async () => { if (!conn.active) return; try { const txt = await (api.clipRead ? api.clipRead() : navigator.clipboard.readText()); await linkFetch('/api/clip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ text: String(txt || '') }) }); toast('✓ Sent'); } catch {} } }, '⤒ ' + t('push_clip')),
+            h('button', { onclick: async () => { if (!conn.active) return; try { const txt = await (api.clipRead ? api.clipRead() : navigator.clipboard.readText()); const r = await linkFetch('/api/clip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ text: String(txt || '') }) }); if (!r.ok) throw new Error('Clipboard transfer failed'); toast('✓ Sent'); } catch {} } }, '⤒ ' + t('push_clip')),
             h('button', { onclick: () => { if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); } }, '⛶ ' + t('fullscreen')),
             metricsEl
           ),

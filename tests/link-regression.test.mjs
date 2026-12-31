@@ -1,0 +1,41 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../renderer/link.js',import.meta.url),'utf8');
+function relayHarness() {
+  let socket;
+  class WebSocketStub { constructor(){socket=this;} close(){this.closed=true;} }
+  const sandbox={window:{},WebSocket:WebSocketStub,setTimeout,clearTimeout,console};
+  vm.runInNewContext(source.replace('window.ESMAIRO_LINK = { render, clearCleanup, relayClose };','window.__test = { relayConnect, relayClose, relayMod };'),sandbox);
+  return {test:sandbox.window.__test, socket:()=>socket};
+}
+test('relay connection rejects promptly on socket error or early close', async () => {
+  for(const event of ['onerror','onclose']) {
+    const h=relayHarness(), promise=h.test.relayConnect('wss://example.test','room',()=>{});
+    h.socket()[event]();
+    await assert.rejects(promise, /connection error|closed/);
+    assert.equal(h.test.relayMod.status,'off');
+  }
+});
+test('relay connection succeeds only on open and can be closed', async () => {
+  const h=relayHarness(), promise=h.test.relayConnect('wss://example.test','room',()=>{});
+  h.socket().onopen(); await promise;
+  assert.equal(h.test.relayMod.status,'on');
+  h.test.relayClose(); assert.equal(h.test.relayMod.status,'off');
+});
+test('remote power never falls back to the local machine on disconnect', async () => {
+  const start=source.indexOf('    const doPower = async (action, remote) => {');
+  const end=source.indexOf('\n\n    const powerCard',start);
+  assert.ok(start>=0 && end>start);
+  let localCalls=0, remoteCalls=0;
+  const conn={active:false,token:'test'};
+  const sandbox={conn,window:{confirm:()=>true},toast:()=>{},t:k=>k,api:{powerAct:async()=>{localCalls++;return {ok:true}}},linkFetch:async()=>{remoteCalls++;return {ok:true,json:async()=>({ok:true})}}};
+  const act=vm.runInNewContext(source.slice(start,end)+'\ndoPower',sandbox);
+  await act('shutdown',true);
+  assert.equal(localCalls,0);assert.equal(remoteCalls,0);
+  conn.active=true; sandbox.window.confirm=()=>{conn.active=false;return true};
+  await act('shutdown',true);
+  assert.equal(localCalls,0);assert.equal(remoteCalls,0);
+  await act('sleep',false);assert.equal(localCalls,1);
+});
