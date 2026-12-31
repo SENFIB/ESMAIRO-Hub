@@ -399,9 +399,9 @@
                 const url = urlIn.value.trim(), room = roomIn.value.trim().toUpperCase();
                 if (!url || !room) { toast(t('relay_url') + ' / ' + t('relay_room')); return; }
                 if (!hostState.running) { toast(t('host_first')); return; }
-                relayMod.host = { active: true, token: '', port: hostState.port || 48250 };
                 try {
                   await relayConnect(url, room, relayHostOnMessage);
+                  relayMod.host = { active: true, token: '', port: hostState.port || 48250 };
                   toast('✓ ' + t('relay_on'));
                 } catch (e) { relayMod.host.active = false; toast(t('relay_fail')); }
                 paintBody();

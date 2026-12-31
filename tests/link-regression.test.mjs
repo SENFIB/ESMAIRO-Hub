@@ -39,3 +39,10 @@ test('remote power never falls back to the local machine on disconnect', async (
   assert.equal(localCalls,0);assert.equal(remoteCalls,0);
   await act('sleep',false);assert.equal(localCalls,1);
 });
+test('host relay becomes active only after relayConnect closes any previous session', () => {
+  const start=source.indexOf('const relayHostCard =');
+  const end=source.indexOf('const paintHost =',start);
+  const section=source.slice(start,end);
+  assert.ok(section.indexOf('await relayConnect(url, room, relayHostOnMessage)') >= 0);
+  assert.ok(section.indexOf('relayMod.host = { active: true') > section.indexOf('await relayConnect(url, room, relayHostOnMessage)'));
+});
