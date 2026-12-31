@@ -121,7 +121,7 @@ const VK_MAP = {
   z: 0x5A, x: 0x58, c: 0x43, v: 0x56, p: 0x50, m: 0x4D
 };
 
-function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
+function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram, clock = () => Date.now() }) {
   let server = null;
   let port = DEFAULT_PORT;
   let pin = genPin();
@@ -212,13 +212,23 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     req.on('error', () => resolve({}));
   });
 
+  // A bearer credential is valid for at most one hour, including active sessions.
+  // This is only lifetime limiting, not protection from replay on plaintext HTTP.
+  const sessionValid = tok => {
+    const session = sessions.get(tok);
+    if (!session) return false;
+    const age = clock() - session.at;
+    if (age < 0 || age >= 60 * 60 * 1000) { sessions.delete(tok); return false; }
+    return true;
+  };
+
   const authToken = req => {
     const hdr = String(req.headers.authorization || '');
     const tok = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
-    if (tok && sessions.has(tok)) return tok;
+    if (tok && sessionValid(tok)) return tok;
     const u = new URL(req.url || '/', 'http://127.0.0.1');
     const qt = u.searchParams.get('t') || '';
-    if (qt && sessions.has(qt)) return qt;
+    if (qt && sessionValid(qt)) return qt;
     return null;
   };
 
@@ -247,7 +257,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
       if (generation !== credentialGeneration || !server) {
         return sendJson(res, 401, { ok: false, error: 'Pairing credentials changed' });
       }
-      const now = Date.now();
+      const now = clock();
       let pf = pairFails.get(remoteIp);
       if (!pf || now > pf.resetAt) pf = { count: 0, resetAt: now + 60000 };
       if (pf.count >= 5) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Wait 1 minute.' });
@@ -268,6 +278,11 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     if (!tok) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
     lastReqAt = Date.now();
 
+    if (path === '/api/unpair' && req.method === 'POST') {
+      sessions.delete(tok);
+      return sendJson(res, 200, { ok: true });
+    }
+
     if (path === '/api/info') {
       const b = getPrimaryBounds();
       return sendJson(res, 200, { ok: true, name: os.hostname(), platform: process.platform, w: b.w, h: b.h });
@@ -276,7 +291,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     if (path === '/api/frame') {
       try {
         const buf = await captureFrame(u.searchParams.get('w'), u.searchParams.get('q'));
-        if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+        if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
         if (!buf) return sendJson(res, 503, { ok: false, error: 'Screen capture unavailable' });
         res.writeHead(200, {
           'Content-Type': 'image/jpeg',
@@ -293,7 +308,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     if (path === '/api/clip') {
       if (req.method === 'POST') {
         const body = await readJsonBody(req);
-        if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+        if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
         if (typeof body.text === 'string') clipboard.writeText(body.text);
         return sendJson(res, 200, { ok: true });
       }
@@ -302,7 +317,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
 
     if (path === '/api/power' && req.method === 'POST') {
       const body = await readJsonBody(req);
-      if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+      if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       try {
         return sendJson(res, 200, powerExec(String(body.action || '')));
       } catch (e) {
@@ -312,7 +327,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
 
     if (path === '/api/input' && req.method === 'POST') {
       const body = await readJsonBody(req);
-      if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+      if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const b = getPrimaryBounds();
       const nx = Math.max(0, Math.min(1, Number(body.x) || 0));
       const ny = Math.max(0, Math.min(1, Number(body.y) || 0));
@@ -351,7 +366,9 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     return sendJson(res, 404, { ok: false, error: 'Not found' });
   };
 
-  const status = () => ({
+  const status = () => {
+    for (const tok of sessions.keys()) sessionValid(tok);
+    return ({
     running: Boolean(server),
     port,
     pin,
@@ -359,7 +376,8 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     ifaces: getLanIfaces(),
     clients: Array.from(sessions.values()),
     lastReqAt
-  });
+    });
+  };
 
   return {
     status,

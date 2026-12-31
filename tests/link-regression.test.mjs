@@ -46,3 +46,11 @@ test('host relay becomes active only after relayConnect closes any previous sess
   assert.ok(section.indexOf('await relayConnect(url, room, relayHostOnMessage)') >= 0);
   assert.ok(section.indexOf('relayMod.host = { active: true') > section.indexOf('await relayConnect(url, room, relayHostOnMessage)'));
 });
+test('disconnect explicitly revokes the token and handles authorization expiry', () => {
+  const ui=source.slice(source.indexOf('const doDisconnect = async'),source.indexOf('wrap.replaceChildren(',source.indexOf('const doDisconnect = async')));
+  assert.match(ui,/linkFetch\('\/api\/unpair'/);
+  assert.match(ui,/revocation was not confirmed/);
+  assert.match(ui,/relayMod\.ws === relaySocket/);
+  assert.match(source,/res\.status === 401 && generation === frameGeneration/);
+  assert.match(source,/Session expired or revoked; pair again/);
+});

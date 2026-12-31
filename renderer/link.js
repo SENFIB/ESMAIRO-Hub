@@ -113,7 +113,7 @@
       const method = String(m.method || 'GET').toUpperCase();
       const target = new URL(String(m.path || ''), 'http://127.0.0.1');
       const allowed = {
-        '/api/pair': ['POST'], '/api/info': ['GET'], '/api/frame': ['GET'],
+        '/api/pair': ['POST'], '/api/unpair': ['POST'], '/api/info': ['GET'], '/api/frame': ['GET'],
         '/api/clip': ['GET', 'POST'], '/api/input': ['POST'], '/api/power': ['POST']
       };
       if (target.origin !== 'http://127.0.0.1' || !allowed[target.pathname]?.includes(method)) {
@@ -555,6 +555,14 @@
         const t0 = Date.now();
         try {
           const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&_=${t0}`, { headers: { Authorization: `Bearer ${conn.token}` } });
+          if (res.status === 401 && generation === frameGeneration && conn.active) {
+            const relay = conn.net === 'internet';
+            conn.active = false; conn.token = ''; stopPolling();
+            if (relay) relayClose();
+            toast(lang === 'fa' ? 'نشست منقضی یا لغو شد؛ دوباره جفت شوید.' : lang === 'ar' ? 'انتهت الجلسة أو أُلغيت؛ أعد الاقتران.' : 'Session expired or revoked; pair again.');
+            paintBody();
+            return;
+          }
           if (!res.ok) throw new Error('Frame unavailable');
           {
             const blob = await res.blob();
@@ -631,12 +639,26 @@
         }
       };
 
-      const doDisconnect = () => {
+      const doDisconnect = async () => {
+        if (!conn.active) return;
+        // Capture the request before switching off the controller. If the network
+        // is already down the host may retain it until absolute session expiry.
+        const net = conn.net, relaySocket = relayMod.ws;
+        const request = linkFetch('/api/unpair', {method:'POST', headers:{Authorization:`Bearer ${conn.token}`}});
         conn.active = false;
         conn.token = '';
         stopPolling();
-        if (conn.net === 'internet') relayClose();
         paintBody();
+        let revoked = false;
+        let timer;
+        try {
+          const response = await Promise.race([
+            request, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 1500); })
+          ]);
+          revoked = response.ok;
+        } catch {} finally { clearTimeout(timer); }
+        if (net === 'internet' && relayMod.ws === relaySocket) relayClose();
+        if (!revoked) toast(lang === 'fa' ? 'قطع شد؛ لغو نشست در میزبان تأیید نشد.' : lang === 'ar' ? 'انقطع الاتصال؛ لم يتم تأكيد إلغاء الجلسة على المضيف.' : 'Disconnected; host session revocation was not confirmed.');
       };
 
       wrap.replaceChildren(

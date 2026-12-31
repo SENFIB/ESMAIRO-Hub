@@ -51,3 +51,11 @@ test('Android pairing rate-limit check and failure update share the same IP lock
   assert.match(block,/linkFailMap\.computeIfAbsent\(ip\)/);
   assert.match(block,/val tok = synchronized\(fails\) \{[\s\S]*fails\.size >= 5[\s\S]*synchronized\(linkPairLock\)[\s\S]*fails\.add\(now\)/);
 });
+
+test('Android Link sessions have absolute expiry and authenticated unpair', () => {
+  const s=read('android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  assert.match(s,/private fun linkSessionValid\(token: String\)/);
+  assert.match(s,/age < 0L \|\| age >= 60L \* 60L \* 1000L/);
+  assert.match(s,/if \(tok\.isEmpty\(\) \|\| !linkSessionValid\(tok\)\)/);
+  assert.match(s,/"\/api\/unpair" -> \{[\s\S]*method != "POST"[\s\S]*linkTokens\.remove\(tok\)/);
+});

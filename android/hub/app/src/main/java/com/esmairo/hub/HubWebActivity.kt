@@ -903,9 +903,19 @@ class HubWebActivity : AppCompatActivity() {
         return out
     }
 
+    private fun linkSessionValid(token: String): Boolean {
+        val at = linkTokens[token] ?: return false
+        val age = System.currentTimeMillis() - at
+        if (age < 0L || age >= 60L * 60L * 1000L) {
+            linkTokens.remove(token, at)
+            return false
+        }
+        return true
+    }
+
     private fun linkStatusObj(): JSONObject {
         val clients = JSONArray()
-        for ((_, at) in linkTokens) clients.put(JSONObject().put("at", at))
+        for ((token, at) in linkTokens) if (linkSessionValid(token)) clients.put(JSONObject().put("at", at))
         return JSONObject()
             .put("running", linkRunning)
             .put("port", linkPort)
@@ -1122,12 +1132,16 @@ class HubWebActivity : AppCompatActivity() {
 
             val authHdr = headers["authorization"] ?: ""
             val tok = if (authHdr.startsWith("Bearer ", true)) authHdr.substring(7).trim() else (query["t"] ?: "")
-            if (tok.isEmpty() || !linkTokens.containsKey(tok)) {
+            if (tok.isEmpty() || !linkSessionValid(tok)) {
                 sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
                 sock.close(); return
             }
 
             when (path) {
+                "/api/unpair" -> {
+                    if (method != "POST") sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
+                    else { linkTokens.remove(tok); sendJson(200, JSONObject().put("ok", true)) }
+                }
                 "/api/info" -> {
                     sendJson(200, JSONObject()
                         .put("ok", true)
@@ -1140,7 +1154,8 @@ class HubWebActivity : AppCompatActivity() {
                     val maxW = query["w"]?.toIntOrNull() ?: 720
                     val q = query["q"]?.toIntOrNull() ?: 60
                     val jpg = captureFrameJpeg(maxW, q)
-                    if (jpg != null) send(200, "OK", "image/jpeg", jpg)
+                    if (!linkSessionValid(tok)) sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                    else if (jpg != null) send(200, "OK", "image/jpeg", jpg)
                     else sendJson(503, JSONObject().put("ok", false).put("error", "frame_unavailable"))
                 }
                 "/api/clip" -> {
@@ -1148,7 +1163,7 @@ class HubWebActivity : AppCompatActivity() {
                         val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
                         val txt = j.optString("text", "")
                         runOnUiThread {
-                            if (!linkTokens.containsKey(tok)) return@runOnUiThread
+                            if (!linkSessionValid(tok)) return@runOnUiThread
                             try {
                                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
@@ -1179,7 +1194,7 @@ class HubWebActivity : AppCompatActivity() {
                     val nx = j.optDouble("x", 0.5).coerceIn(0.0, 1.0).toFloat()
                     val ny = j.optDouble("y", 0.5).coerceIn(0.0, 1.0).toFloat()
                     runOnUiThread {
-                        if (!linkTokens.containsKey(tok)) return@runOnUiThread
+                        if (!linkSessionValid(tok)) return@runOnUiThread
                         try {
                             val px = nx * rootFrame.width.coerceAtLeast(1)
                             val py = ny * rootFrame.height.coerceAtLeast(1)

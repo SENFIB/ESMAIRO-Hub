@@ -122,3 +122,19 @@ test('relay requests are authorized by the paired host rather than a host-create
     assert.equal(written,'authorized');
   } finally {await host.stop();}
 });
+
+test('session expires at one hour and explicit unpair revokes immediately',async()=>{
+  let now=1_000_000;
+  const host=createLinkHost({desktopCapturer:{},screen:{},clipboard:{},clock:()=>now}),port=await freePort();
+  try {
+    const state=await host.start(port),base=`http://127.0.0.1:${port}`;
+    const pair=async()=>{const r=await fetch(base+'/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})});return (await r.json()).token;};
+    const call=(path,token,method='GET')=>fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`}});
+    const token=await pair();assert.equal((await call('/api/info',token)).status,200);
+    now+=60*60*1000-1;assert.equal((await call('/api/info',token)).status,200);
+    now++;assert.equal((await call('/api/info',token)).status,401);assert.equal(host.status().clients.length,0);
+    const second=await pair();assert.equal((await call('/api/unpair',second,'POST')).status,200);
+    assert.equal((await call('/api/info',second)).status,401);
+    const third=await pair();now--;assert.equal((await call('/api/info',third)).status,401);
+  } finally {await host.stop();}
+});
