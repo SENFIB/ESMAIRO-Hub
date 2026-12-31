@@ -172,7 +172,9 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       const p = PROVIDERS[a.provider];
       const params = {client_id:a.clientId, refresh_token:a.refreshToken, grant_type:'refresh_token'};
       if (a.clientSecret) params.client_secret = a.clientSecret;
-      if (a.provider === 'microsoft') params.scope = a.grantedScope || 'offline_access User.Read Mail.Read Mail.Send';
+      // Old vaults lack scope metadata; omit the optional parameter so the provider
+      // refreshes the original grant rather than demanding an unconsented scope.
+      if (a.provider === 'microsoft' && a.grantedScope) params.scope = a.grantedScope;
       const t = await exchange(p, params);
       if (!t.access_token) throw new Error('The provider did not return an access token.');
       const updated = {...find(a.id), accessToken:t.access_token, refreshToken:t.refresh_token || a.refreshToken, expiresAt:Date.now() + (Number(t.expires_in) || 3600) * 1000};

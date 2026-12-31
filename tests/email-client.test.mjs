@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
@@ -228,5 +228,20 @@ test('message actions use provider APIs, account tokens, safe folders and reject
     assert.equal(calls[0][1].headers.Authorization,'Bearer g'); assert.equal(calls[1][1].headers.Authorization,'Bearer m');
     await assert.rejects(c.updateMessage(g.id,'x','permanent-delete'),/Invalid message action/);
     denied=true; await assert.rejects(c.updateMessage(g.id,'x','read'),/Reconnect/);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('legacy Microsoft grants refresh without requesting new unconsented permissions', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'esmairo-legacy-scope-')); let params;
+  try {
+    const old=[{id:'legacy',provider:'microsoft',email:'user@example.com',clientId:'id',refreshToken:'r',accessToken:'expired',expiresAt:0}];
+    writeFileSync(join(dir,'email-vault.dat'),secure.encryptString(JSON.stringify(old)));
+    const c=createEmailClient({directory:dir,safeStorage:secure,shell:{},request:async(url,opts)=>{
+      if(url.includes('/token')) {params=new URLSearchParams(opts.body); return res({access_token:'fresh',expires_in:3600});}
+      if(url.includes('/mailFolders/')) return res({value:[]});
+      throw Error('unexpected');
+    }});
+    assert.deepEqual(await c.inbox('legacy'),[]); assert.equal(params.has('scope'),false);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
