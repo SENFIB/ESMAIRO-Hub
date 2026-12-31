@@ -68,6 +68,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Summarize first diagnostic errors
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $log = gh run view 52993322738 --repo "$env:GITHUB_REPOSITORY" --job 164081942876 --log 2>&1
+          $log | Where-Object { $_ -match 'Error:|Exception:|throw |SHA-256:|Prior build checksum|##\[error\]' } | Select-Object -Last 25 | ForEach-Object { Write-Host "::notice::$($_ -replace '%','%25' -replace '\r','' -replace '\n','%0A')" }
       - uses: actions/download-artifact@v4
         with:
           name: windows-installer-diagnostic-${{ github.run_id }}
@@ -75,11 +82,12 @@ jobs:
       - name: Compare fresh build and CI artifact, then install, launch and uninstall
         shell: pwsh
         run: |
+          trap { Write-Host "::error title=Fresh installer diagnostic::$($_.Exception.Message)"; exit 1 }
           $setup = @(Get-ChildItem 'fresh/ESMAIRO-Hub-Setup-*.exe')
           if ($setup.Count -ne 1) { throw 'Expected one fresh installer' }
           $expected = (Get-Content fresh/SHA256SUMS-build.txt -Raw).Trim().Split(' ')[0]
           $actual = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash.ToLowerInvariant()
-          Write-Host "Build SHA-256: $expected; downloaded CI artifact SHA-256: $actual; bytes: $($setup[0].Length)"
+          Write-Host "::notice title=Fresh hashes::Build SHA-256: $expected; CI artifact SHA-256: $actual; bytes: $($setup[0].Length)"
           if ($actual -cne $expected) { throw 'Fresh build/CI artifact checksum mismatch' }
           & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoSmoke"
       - name: Compare previous release, its build checksum and CI artifact
@@ -88,6 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          trap { Write-Host "::error title=Previous installer diagnostic::$($_.Exception.Message)"; exit 1 }
           New-Item -ItemType Directory -Force old-release,old-artifact | Out-Null
           gh release download windows-preview-52966203029 -R "$env:GITHUB_REPOSITORY" -p 'ESMAIRO-Hub-Setup-3.0.8.exe' -p 'SHA256SUMS-windows.txt' -D old-release
           if ($LASTEXITCODE -ne 0) { throw 'Could not download previous release assets' }
@@ -101,7 +110,7 @@ jobs:
           $artifact = (Get-FileHash -Algorithm SHA256 "old-artifact/$name").Hash.ToLowerInvariant()
           $api = (gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/windows-preview-52966203029" --jq '.assets[] | select(.name=="ESMAIRO-Hub-Setup-3.0.8.exe") | .digest')
           if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve release digest' }
-          Write-Host "Prior build checksum=$build; CI artifact=$artifact; downloaded release=$release; GitHub release digest=$api"
+          Write-Host "::notice title=Previous hashes::Build checksum=$build; CI artifact=$artifact; downloaded release=$release; GitHub release digest=$api"
           if ($build -cne $release -or $artifact -cne $release -or $api -cne "sha256:$release") { throw 'Previous installer checksum mismatch' }
           & ./scripts/windows-installer-smoke.ps1 -Installer "old-release/$name" -InstallDir "$env:RUNNER_TEMP\EsmairoOldSmoke"
 
