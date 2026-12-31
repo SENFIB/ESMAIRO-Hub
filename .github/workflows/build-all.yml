@@ -186,6 +186,27 @@ jobs:
       - name: Test phone UI in Chrome touch emulation
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" CHROME_PATH="$(command -v google-chrome)" node tests/mobile-browser.cjs
 
+  # Playback is decoded by real Chromium on Windows, with a stubbed app bridge
+  # and a separate iframe guest; this is not an Electron or device media test.
+  windows-audio-regression:
+    if: github.event_name == 'workflow_dispatch' && !inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install isolated browser automation dependency
+        shell: pwsh
+        run: npm install --prefix "$env:RUNNER_TEMP/playback-tests" --no-save --no-package-lock playwright-core@1.66.1
+      - name: Run real Chromium audio decoder regression
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP/playback-tests/node_modules"
+          $env:CHROME_PATH = "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe"
+          node tests/playback-real.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
     if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
