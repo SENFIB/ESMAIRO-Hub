@@ -26,8 +26,8 @@ android {
         applicationId "com.esmairo.hub"
         minSdk 26
         targetSdk 34
-        versionCode 38
-        versionName "3.0.13"
+        versionCode 39
+        versionName "3.0.14"
     }
 
     def releaseStorePath = System.getenv("ANDROID_KEYSTORE_FILE")

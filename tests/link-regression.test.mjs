@@ -54,3 +54,17 @@ test('disconnect explicitly revokes the token and handles authorization expiry',
   assert.match(source,/res\.status === 401 && generation === frameGeneration/);
   assert.match(source,/Session expired or revoked; pair again/);
 });
+
+test('remote fetch fails closed after disconnect and cannot target a local relative URL',async()=>{
+  const start=source.indexOf('    const linkFetch = async (path, opts = {}) => {');
+  const end=source.indexOf('\n\n    const postInput',start);
+  assert.ok(start>=0 && end>start);
+  let calls=0;
+  const sandbox={conn:{active:false,token:'',net:'lan',baseUrl:''},fetch:async()=>{calls++;return{};},relayRequest:async()=>{calls++;return{};}};
+  const linkFetch=vm.runInNewContext(source.slice(start,end)+'\nlinkFetch',sandbox);
+  await assert.rejects(linkFetch('/api/power'),/No active paired destination/);assert.equal(calls,0);
+  sandbox.conn={active:true,token:'t',net:'lan',baseUrl:''};
+  await assert.rejects(linkFetch('/api/power'),/Invalid paired destination/);assert.equal(calls,0);
+  sandbox.conn={active:true,token:'t',net:'lan',baseUrl:'http://192.0.2.4:48250'};
+  await linkFetch('/api/info');assert.equal(calls,1);
+});

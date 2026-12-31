@@ -1140,7 +1140,7 @@ class HubWebActivity : AppCompatActivity() {
             when (path) {
                 "/api/unpair" -> {
                     if (method != "POST") sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
-                    else { linkTokens.remove(tok); sendJson(200, JSONObject().put("ok", true)) }
+                    else { synchronized(linkPairLock) { linkTokens.remove(tok) }; sendJson(200, JSONObject().put("ok", true)) }
                 }
                 "/api/info" -> {
                     sendJson(200, JSONObject()
@@ -1159,34 +1159,45 @@ class HubWebActivity : AppCompatActivity() {
                     else sendJson(503, JSONObject().put("ok", false).put("error", "frame_unavailable"))
                 }
                 "/api/clip" -> {
-                    if (method == "POST") {
-                        val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
-                        val txt = j.optString("text", "")
-                        runOnUiThread {
-                            if (!linkSessionValid(tok)) return@runOnUiThread
-                            try {
-                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
-                            } catch (_: Exception) { }
-                        }
-                        sendJson(200, JSONObject().put("ok", true))
+                    if (method != "GET" && method != "POST") {
+                        sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
                     } else {
-                        var clipTxt = ""
+                        val text = if (method == "POST") try { JSONObject(bodyStr).optString("text", "") } catch (_: Exception) { "" } else ""
                         val latch = CountDownLatch(1)
+                        val abandoned = java.util.concurrent.atomic.AtomicBoolean(false)
+                        var result = ""
+                        var applied = false
                         runOnUiThread {
                             try {
-                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipTxt = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                            } catch (_: Exception) { }
-                            latch.countDown()
+                                synchronized(linkPairLock) {
+                                    if (!abandoned.get() && linkSessionValid(tok)) {
+                                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        if (method == "POST") cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", text))
+                                        else result = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
+                                        applied = true
+                                    }
+                                }
+                            } catch (_: Exception) { } finally { latch.countDown() }
                         }
-                        try { latch.await(400, TimeUnit.MILLISECONDS) } catch (_: Exception) { }
-                        sendJson(200, JSONObject().put("ok", true).put("text", clipTxt))
+                        val completed = try { latch.await(1200, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt(); false
+                        }
+                        if (!completed) abandoned.set(true)
+                        when {
+                            !linkSessionValid(tok) -> sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                            !completed || !applied -> sendJson(503, JSONObject().put("ok", false).put("error", "clipboard_unavailable"))
+                            method == "GET" -> sendJson(200, JSONObject().put("ok", true).put("text", result))
+                            else -> sendJson(200, JSONObject().put("ok", true))
+                        }
                     }
                 }
                 "/api/power" -> {
-                    val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
-                    sendJson(200, performPower(j.optString("action", "")))
+                    if (method != "POST") sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
+                    else if (!linkSessionValid(tok)) sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                    else {
+                        val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+                        sendJson(200, performPower(j.optString("action", "")))
+                    }
                 }
                 "/api/input" -> {
                     val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
@@ -1224,7 +1235,7 @@ class HubWebActivity : AppCompatActivity() {
                                     if (txt.isNotEmpty()) {
                                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
-                                        Toast.makeText(this@HubWebActivity, "Copied: $txt", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(this@HubWebActivity, "Text copied", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -2120,7 +2131,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.13 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.14 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                         conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2420,7 +2431,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.13', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.14', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -3841,11 +3852,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.13"
-            } catch (_: Exception) { "3.0.13" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.14"
+            } catch (_: Exception) { "3.0.14" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/3.0.13")
+                .put("ua", "ESMAIROHubAndroid/3.0.14")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -3898,7 +3909,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.13 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.14 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()

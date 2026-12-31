@@ -138,3 +138,27 @@ test('session expires at one hour and explicit unpair revokes immediately',async
     const third=await pair();now--;assert.equal((await call('/api/info',third)).status,401);
   } finally {await host.stop();}
 });
+
+test('power command reports process results rather than assuming a spawned command succeeded',async()=>{
+  const {EventEmitter}=await import('node:events');
+  let mode='ok', calls=[];
+  const spawnProcess=(exe,args)=>{
+    calls.push({exe,args});
+    const child=new EventEmitter();child.unref=()=>{};
+    queueMicrotask(()=> mode==='error' ? child.emit('error',new Error('blocked')) : child.emit('exit',mode==='ok'?0:5,null));
+    return child;
+  };
+  const host=createLinkHost({desktopCapturer:{},screen:{},clipboard:{},spawnProcess}),port=await freePort();
+  try {
+    const state=await host.start(port), base=`http://127.0.0.1:${port}`;
+    const pair=await fetch(base+'/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:state.pin})}).then(r=>r.json());
+    const invoke=()=>fetch(base+'/api/power',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${pair.token}`},body:JSON.stringify({action:'shutdown'})});
+    const unauthorized=await fetch(base+'/api/power',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'shutdown'})});
+    assert.equal(unauthorized.status,401);assert.equal(calls.length,0);
+    mode='error';let response=await invoke();assert.equal(response.status,503);assert.equal((await response.json()).ok,false);
+    mode='nonzero';response=await invoke();assert.equal(response.status,503);assert.equal((await response.json()).error,'exit_5');
+    mode='ok';response=await invoke();assert.equal(response.status,200);assert.equal((await response.json()).accepted,true);
+    assert.equal(calls[0].exe,'shutdown');
+    assert.equal((await host.power('invalid')).ok,false);
+  } finally {await host.stop();}
+});

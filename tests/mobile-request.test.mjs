@@ -59,3 +59,15 @@ test('Android Link sessions have absolute expiry and authenticated unpair', () =
   assert.match(s,/if \(tok\.isEmpty\(\) \|\| !linkSessionValid\(tok\)\)/);
   assert.match(s,/"\/api\/unpair" -> \{[\s\S]*method != "POST"[\s\S]*linkTokens\.remove\(tok\)/);
 });
+
+test('Android clipboard requests acknowledge completed UI work and recheck authorization', () => {
+  const s=read('android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  const start=s.indexOf('"/api/clip" -> {'), end=s.indexOf('"/api/power" -> {',start);
+  const clip=s.slice(start,end);
+  assert.match(clip,/synchronized\(linkPairLock\)/);
+  assert.match(clip,/!abandoned\.get\(\) && linkSessionValid\(tok\)/);
+  assert.match(clip,/latch\.await\(1200, TimeUnit\.MILLISECONDS\)/);
+  assert.match(clip,/!completed \|\| !applied -> sendJson\(503/);
+  assert.match(clip,/!linkSessionValid\(tok\) -> sendJson\(401/);
+  assert.doesNotMatch(s,/"Copied: \$txt"/);
+});

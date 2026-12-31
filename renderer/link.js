@@ -278,7 +278,9 @@
     };
 
     const linkFetch = async (path, opts = {}) => {
-      if (conn.active && conn.net === 'internet') return relayRequest(opts.method || 'GET', path, opts);
+      if (!conn.active || !conn.token) throw new Error('No active paired destination');
+      if (conn.net === 'internet') return relayRequest(opts.method || 'GET', path, opts);
+      if (conn.net !== 'lan' || !/^http:\/\//.test(conn.baseUrl)) throw new Error('Invalid paired destination');
       return fetch(`${conn.baseUrl}${path}`, opts);
     };
 
@@ -608,7 +610,7 @@
               body: { pin, name: isAndroid ? 'Android Phone' : 'Windows PC' }
             });
             const j = await r.json();
-            if (!r.ok || !j || !j.ok) { toast((j && j.error) || 'Pairing failed'); return; }
+            if (!r.ok || !j || !j.ok || typeof j.token !== 'string' || !j.token) { relayClose(); toast((j && j.error) || 'Pairing failed'); return; }
             conn = { active: true, net: 'internet', baseUrl: '', token: j.token, peerName: j.name || room, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
             peers = [{ ip: 'relay:' + room, port: 0, name: j.name || room }, ...peers.filter(p => p.ip !== 'relay:' + room)];
             savePeers(peers);
@@ -628,7 +630,7 @@
             body: JSON.stringify({ pin, name: isAndroid ? 'Android Phone' : 'Windows PC' })
           });
           const j = await r.json();
-          if (!r.ok || !j.ok) { toast(j.error || 'Pairing failed'); return; }
+          if (!r.ok || !j || !j.ok || typeof j.token !== 'string' || !j.token) { toast((j && j.error) || 'Pairing failed'); return; }
           conn = { active: true, net: 'lan', baseUrl: base, token: j.token, peerName: j.name || ip, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
           peers = [{ ip, port, name: j.name || ip }, ...peers.filter(p => p.ip !== ip || p.port !== port)];
           savePeers(peers);

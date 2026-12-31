@@ -1432,6 +1432,6 @@ ipcMain.handle('link:start', (_, port) => linkHost.start(port));
 ipcMain.handle('link:stop', () => linkHost.stop());
 ipcMain.handle('link:regenPin', () => linkHost.regenPin());
 ipcMain.handle('link:ifaces', () => linkHost.ifaces());
-ipcMain.handle('power:act', (_, a) => { try { return linkHost.power(String(a || '')); } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('power:act', async (_, a) => { try { return await linkHost.power(String(a || '')); } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('wol', (_, mac) => { try { return linkHost.wol(String(mac || '')); } catch (e) { return { ok: false, error: e.message }; } });
 app.on('before-quit', () => { linkHost.stop().catch(() => {}); });

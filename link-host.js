@@ -33,14 +33,31 @@ function createMagicPacket(mac) {
   return packet;
 }
 
-function powerExec(act) {
-  if (act === 'shutdown') spawn('shutdown', ['/s', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'restart') spawn('shutdown', ['/r', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'sleep') spawn('powershell.exe', ['-NoProfile', '-Command', 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'hibernate') spawn('shutdown', ['/h'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'lock') spawn('rundll32.exe', ['user32.dll,LockWorkStation'], { detached: true, stdio: 'ignore' }).unref();
-  else throw new Error('unknown action');
-  return { ok: true, act };
+// OS process completion is evidence only that the command was accepted, not
+// that the machine ultimately shut down or resumed successfully.
+function powerExec(act, spawnProcess = spawn) {
+  const commands = {
+    shutdown: ['shutdown', ['/s', '/t', '15']],
+    restart: ['shutdown', ['/r', '/t', '15']],
+    sleep: ['powershell.exe', ['-NoProfile', '-Command', 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0']],
+    hibernate: ['shutdown', ['/h']],
+    lock: ['rundll32.exe', ['user32.dll,LockWorkStation']]
+  };
+  const command = Object.hasOwn(commands, act) ? commands[act] : null;
+  if (!command) return Promise.resolve({ ok: false, error: 'unknown_action' });
+  return new Promise(resolve => {
+    let child, done = false;
+    const finish = result => { if (!done) { done = true; clearTimeout(timer); resolve(result); } };
+    const timer = setTimeout(() => finish({ ok: false, error: 'result_unconfirmed' }), 10000);
+    try {
+      child = spawnProcess(command[0], command[1], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once('error', err => finish({ ok: false, error: err.message || 'spawn_failed' }));
+      child.once('exit', (code, signal) => finish(code === 0
+        ? { ok: true, act, accepted: true }
+        : { ok: false, error: signal ? `terminated_${signal}` : `exit_${code}` }));
+      child.unref();
+    } catch (err) { finish({ ok: false, error: err.message || 'spawn_failed' }); }
+  });
 }
 
 function genPin() {
@@ -121,7 +138,7 @@ const VK_MAP = {
   z: 0x5A, x: 0x58, c: 0x43, v: 0x56, p: 0x50, m: 0x4D
 };
 
-function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram, clock = () => Date.now() }) {
+function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram, clock = () => Date.now(), spawnProcess = spawn }) {
   let server = null;
   let port = DEFAULT_PORT;
   let pin = genPin();
@@ -319,7 +336,8 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram, clock
       const body = await readJsonBody(req);
       if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       try {
-        return sendJson(res, 200, powerExec(String(body.action || '')));
+        const result = await powerExec(String(body.action || ''), spawnProcess);
+        return sendJson(res, result.ok ? 200 : 503, result);
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message || 'bad action' });
       }
@@ -382,7 +400,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram, clock
   return {
     status,
     ifaces: getLanIfaces,
-    power: (act) => powerExec(String(act || '')),
+    power: (act) => powerExec(String(act || ''), spawnProcess),
     async wol(mac) {
       let pkt;
       try { pkt = createMagicPacket(mac); } catch { return { ok: false, error: 'bad_mac' }; }
