@@ -257,8 +257,17 @@ jobs:
           if ($corruptResult -eq 0) { throw 'Archive checker did not reject the truncated installer copy' }
           $global:LASTEXITCODE = 0
           Write-Host '::notice title=Windows integrity negative control::7-Zip rejected the truncated installer copy'
-          & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoPreviewSmoke"
-          Write-Host '::notice title=Windows verification::Installer smoke passed; beginning portable launch'
+          Write-Host "::notice title=Windows runner::OS=$([System.Environment]::OSVersion.VersionString); architecture=$env:PROCESSOR_ARCHITECTURE; image=$env:ImageOS $env:ImageVersion; node=$(node --version)"
+          & npx electron-builder --version
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to identify electron-builder version' }
+          # Repeat clean installs of the same verified bytes; never disable NSIS CRC.
+          $originalHash = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash
+          foreach ($iteration in 1..3) {
+            if ((Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash -ne $originalHash) { throw 'Installer changed between smoke attempts' }
+            Write-Host "::notice title=Windows repeat smoke::Clean install attempt $iteration of 3"
+            & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoPreviewSmoke$iteration"
+          }
+          Write-Host '::notice title=Windows verification::Repeated installer smoke passed; beginning portable launch'
           $p = Start-Process -FilePath $portable[0].FullName -PassThru
           try { Start-Sleep -Seconds 15; $p.Refresh(); if ($p.HasExited) { throw "Portable exited during launch: $($p.ExitCode)" }; Write-Host 'Portable process alive after 15 seconds.' }
           finally { & taskkill /PID $p.Id /T /F 2>$null; $global:LASTEXITCODE=0 }
@@ -394,7 +403,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
           grep -qi 'certificate SHA-256 digest: bdfcd23739e0de68d1c3113fa3f0087330ab636091be132d3bb3219a870b1871' "$RUNNER_TEMP/apk-signature.txt"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "package: name='com.esmairo.hub' versionCode='37' versionName='3.0.12'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.esmairo.hub' versionCode='38' versionName='3.0.13'" "$RUNNER_TEMP/apk-badging.txt"
           grep -q "native-code:.*'arm64-v8a'.*'armeabi-v7a'.*'x86'.*'x86_64'" "$RUNNER_TEMP/apk-badging.txt"
       - name: Publish separate Android preview
         # Explicitly requested test preview only; production release remains blocked.

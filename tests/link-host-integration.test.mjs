@@ -92,3 +92,33 @@ test('input commands cannot report success when injection helper is unavailable'
     assert.equal(writes,0);
   } finally {await host.stop();}
 });
+
+test('relay requests are authorized by the paired host rather than a host-created loopback session',async()=>{
+  const vm=await import('node:vm');
+  const source=readFileSync(new URL('../renderer/link.js',import.meta.url),'utf8');
+  let written='';
+  const host=createLinkHost({desktopCapturer:{getSources:async()=>[]},screen:{},clipboard:{writeText:x=>{written=x},readText:()=>written}}),port=await freePort();
+  try {
+    const state=await host.start(port), responses=[];
+    const sandbox={window:{},fetch,URL,Uint8Array,TextEncoder,TextDecoder,Blob,setTimeout,clearTimeout,btoa,atob,console};
+    vm.runInNewContext(source.replace('window.ESMAIRO_LINK = { render, clearCleanup, relayClose };','window.__test = { relayMod, relayHostOnMessage };'),sandbox);
+    const {relayMod,relayHostOnMessage}=sandbox.window.__test;
+    relayMod.host={active:true,port};relayMod.ws={readyState:1,send:s=>responses.push(JSON.parse(s))};
+    const send=async (path,method='GET',body,authorization)=>{
+      await relayHostOnMessage({t:'req',id:'test',path,method,ct:'application/json',b64:body?btoa(JSON.stringify(body)):'',authorization});
+      const res=responses.pop();return {status:res.status,body:JSON.parse(atob(res.b64))};
+    };
+    assert.equal((await send('/api/clip','POST',{text:'unauthorized'})).status,401);
+    assert.equal(written,'');
+    assert.equal((await send('/api/pair','POST',{pin:'wrong'})).status,403);
+    const paired=await send('/api/pair','POST',{pin:state.pin});
+    assert.equal(paired.status,200);const auth=`Bearer ${paired.body.token}`;
+    assert.equal((await send('/api/clip','POST',{text:'authorized'},auth)).status,200);
+    assert.equal(written,'authorized');
+    assert.equal((await send('//example.com/api/clip','POST',{text:'bad'},auth)).status,502);
+    assert.equal((await send('/api/power','GET',null,auth)).status,502);
+    host.regenPin();
+    assert.equal((await send('/api/clip','POST',{text:'revoked'},auth)).status,401);
+    assert.equal(written,'authorized');
+  } finally {await host.stop();}
+});

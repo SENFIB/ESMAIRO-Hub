@@ -75,10 +75,11 @@
   // Controller side: request/response over the relay
   const relayRequest = (method, path, opts = {}, timeoutMs = 25000) => new Promise((resolve, reject) => {
     const id = 'r' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-    let b64 = '', ct = '';
+    let b64 = '', ct = '', authorization = '';
     try {
       const hdrs = (opts && opts.headers) || {};
       ct = hdrs['Content-Type'] || hdrs['content-type'] || '';
+      authorization = hdrs.Authorization || hdrs.authorization || '';
       if (opts && opts.body != null) {
         const str = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
         b64 = b64FromBytes(new TextEncoder().encode(str));
@@ -99,7 +100,7 @@
       },
       reject: (e) => { clearTimeout(to); reject(e); }
     });
-    if (!relaySend({ t: 'req', id, method: method || 'GET', path, ct, b64 })) {
+    if (!relaySend({ t: 'req', id, method: method || 'GET', path, ct, b64, authorization })) {
       relayMod.pend.delete(id); clearTimeout(to); reject(new Error('relay offline'));
     }
   });
@@ -108,33 +109,26 @@
   const relayHostOnMessage = async (m) => {
     if (!m || m.t !== 'req') return;
     try {
+      if (!relayMod.host.active) throw new Error('host_inactive');
+      const method = String(m.method || 'GET').toUpperCase();
+      const target = new URL(String(m.path || ''), 'http://127.0.0.1');
+      const allowed = {
+        '/api/pair': ['POST'], '/api/info': ['GET'], '/api/frame': ['GET'],
+        '/api/clip': ['GET', 'POST'], '/api/input': ['POST'], '/api/power': ['POST']
+      };
+      if (target.origin !== 'http://127.0.0.1' || !allowed[target.pathname]?.includes(method)) {
+        throw new Error('invalid_destination');
+      }
+      // The remote controller must pair with the local host itself. Never use a
+      // host-created loopback token to authorize arbitrary messages from a room.
+      const headers = { 'Content-Type': m.ct || 'application/json' };
+      if (target.pathname !== '/api/pair' && typeof m.authorization === 'string') {
+        headers.Authorization = m.authorization;
+      }
       const port = relayMod.host.port || 48250;
-      const pairLocal = async () => {
-        const pr = await fetch(`http://127.0.0.1:${port}/api/pair`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin: relayMod.host.pin, name: 'Relay Loopback' })
-        });
-        const pj = await pr.json().catch(() => null);
-        if (pj && pj.ok) { relayMod.host.token = pj.token; return true; }
-        return false;
-      };
-      if (!relayMod.host.token && !(await pairLocal())) {
-        relaySend({ t: 'res', id: m.id, status: 401, ct: 'application/json', b64: b64FromBytes(new TextEncoder().encode(JSON.stringify({ ok: false, error: 'pair_failed' }))) });
-        return;
-      }
-      const doFetch = (tok) => {
-        const headers = { 'Content-Type': m.ct || 'application/json' };
-        if (tok) headers.Authorization = `Bearer ${tok}`;
-        return fetch(`http://127.0.0.1:${port}${m.path}`, {
-          method: m.method || 'GET', headers,
-          body: m.b64 ? bytesFromB64(m.b64) : undefined
-        });
-      };
-      let res = await doFetch(relayMod.host.token);
-      if (res.status === 401) {
-        relayMod.host.token = '';
-        if (await pairLocal()) res = await doFetch(relayMod.host.token);
-      }
+      const res = await fetch(`http://127.0.0.1:${port}${target.pathname}${target.search}`, {
+        method, headers, body: m.b64 ? bytesFromB64(m.b64) : undefined
+      });
       const buf = await res.arrayBuffer();
       relaySend({ t: 'res', id: m.id, status: res.status, ct: res.headers.get('content-type') || '', b64: b64FromBytes(new Uint8Array(buf)) });
     } catch (e) {
@@ -268,7 +262,12 @@
       if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
     };
 
-    const onRelayStatus = () => { try { paintBody(); } catch {} };
+    const onRelayStatus = () => {
+      if (relayMod.status === 'off' && conn.active && conn.net === 'internet') {
+        conn.active = false; conn.token = ''; stopPolling();
+      }
+      try { paintBody(); } catch {}
+    };
     relayStatusSubs.push(onRelayStatus);
 
     _cleanup = () => {
@@ -326,6 +325,7 @@
     };
 
     const transportCard = () => h('div', { class: 'lnk-card' },
+      h('div', { class: 'lnk-info-note', role: 'alert' }, lang === 'fa' ? 'هشدار امنیتی: اتصال مستقیم رمزگذاری نشده و relay رمزگذاری سرتاسری و تأیید هویت دستگاه ندارد. فقط در شبکه مورد اعتماد استفاده کنید.' : lang === 'ar' ? 'تحذير أمني: الاتصال المباشر غير مشفر ولا يوفر المرحل تشفيراً طرفياً أو تحققاً من هوية الجهاز. استخدم شبكة موثوقة فقط.' : 'Security warning: direct connections are unencrypted; relay has no end-to-end encryption or verified device identity. Use trusted networks only.'),
       h('h3', {}, '📡 ' + t('transport')),
       h('div', { class: 'lnk-transports' },
         ['wifi', 'hotspot', 'bt', 'internet'].map(k => h('button', {
@@ -399,7 +399,7 @@
                 const url = urlIn.value.trim(), room = roomIn.value.trim().toUpperCase();
                 if (!url || !room) { toast(t('relay_url') + ' / ' + t('relay_room')); return; }
                 if (!hostState.running) { toast(t('host_first')); return; }
-                relayMod.host = { active: true, token: '', port: hostState.port || 48250, pin: hostState.pin };
+                relayMod.host = { active: true, token: '', port: hostState.port || 48250 };
                 try {
                   await relayConnect(url, room, relayHostOnMessage);
                   toast('✓ ' + t('relay_on'));
@@ -554,7 +554,7 @@
         if (document.hidden) { frameTimer = setTimeout(pumpFrame, 1000); return; }
         const t0 = Date.now();
         try {
-          const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&t=${encodeURIComponent(conn.token)}&_=${t0}`);
+          const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&_=${t0}`, { headers: { Authorization: `Bearer ${conn.token}` } });
           if (!res.ok) throw new Error('Frame unavailable');
           {
             const blob = await res.blob();
@@ -633,6 +633,7 @@
 
       const doDisconnect = () => {
         conn.active = false;
+        conn.token = '';
         stopPolling();
         if (conn.net === 'internet') relayClose();
         paintBody();

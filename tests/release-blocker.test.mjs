@@ -15,3 +15,12 @@ test('installer smoke test never disables NSIS integrity checks', () => {
   assert.doesNotMatch(script.replace(/^\s*#.*$/gm,''), /\/NCRC/i);
   assert.match(script, /Uninstall ESMAIRO Hub\.exe/);
 });
+test('Windows preview repeats clean installs using unchanged verified installer bytes', () => {
+  const start=workflow.indexOf('- name: Verify Windows preview executables before upload');
+  const end=workflow.indexOf('- name: Publish separate Windows preview',start);
+  const step=workflow.slice(start,end);
+  assert.match(step,/foreach \(\$iteration in 1\.\.3\)/);
+  assert.match(step,/Get-FileHash -Algorithm SHA256/);
+  assert.match(step,/EsmairoPreviewSmoke\$iteration/);
+  assert.doesNotMatch(step.replace(/^\s*#.*$/gm,''),/\/NCRC/i);
+});

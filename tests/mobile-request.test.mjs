@@ -42,3 +42,12 @@ test('Android Link invalidates existing tokens on PIN rotation and server stop',
   assert.match(native, /if \(!linkRunning \|\| pinTry != linkPin\) null else/);
   assert.match(native, /synchronized\(linkPairLock\) \{ linkRunning = false; linkTokens\.clear\(\) \}/);
 });
+
+test('Android pairing rate-limit check and failure update share the same IP lock', () => {
+  const s = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt', import.meta.url), 'utf8');
+  const start=s.indexOf('if (path == "/api/pair" && method == "POST")');
+  const end=s.indexOf('val authHdr',start);
+  const block=s.slice(start,end);
+  assert.match(block,/linkFailMap\.computeIfAbsent\(ip\)/);
+  assert.match(block,/val tok = synchronized\(fails\) \{[\s\S]*fails\.size >= 5[\s\S]*synchronized\(linkPairLock\)[\s\S]*fails\.add\(now\)/);
+});
