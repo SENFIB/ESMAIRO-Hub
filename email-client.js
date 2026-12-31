@@ -1,5 +1,5 @@
 // Windows desktop mail: provider tokens never cross the renderer boundary.
-// This initial implementation is deliberately read-only and uses OS-backed encryption.
+// Tokens remain in OS-backed encrypted storage; provider operations stay in the main process.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -9,13 +9,13 @@ const REDIRECT = 'http://127.0.0.1:48763/callback';
 const PROVIDERS = {
   google: {
     auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/gmail.readonly',
+    scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send',
     identity: 'https://gmail.googleapis.com/gmail/v1/users/me/profile',
     list: 'https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=INBOX&maxResults=25',
   },
   microsoft: {
     auth: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    scope: 'offline_access User.Read Mail.Read',
+    scope: 'offline_access User.Read Mail.Read Mail.Send',
     identity: 'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName,displayName',
     list: 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=25&$select=id,subject,from,receivedDateTime,isRead,bodyPreview&$orderby=receivedDateTime%20desc',
   }
@@ -57,6 +57,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
   let accounts;
   let connecting = false;
   const refreshing = new Map();
+  const sending = new Set();
   function requireEncryption() {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure operating-system storage is unavailable.');
   }
@@ -143,6 +144,53 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
     visit(j.payload);
     return {id:messageId, accountId:id, subject:header('subject'), from:header('from'), date:header('date'), body:plainParts.join('\n').slice(0,500000), unavailable:plainParts.length === 0};
   }
+  async function send(id, draft) {
+    const a = find(id);
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Invalid message.');
+    const {to, subject, body} = draft;
+    // Restrict recipient to one ASCII mailbox: no headers, display names or injection.
+    if (typeof to !== 'string' || to.length > 254 || !/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(to)) throw new Error('Enter one valid recipient email address.');
+    if (typeof subject !== 'string' || subject.length > 300 || /[\r\n\x00-\x1f\x7f]/.test(subject)) throw new Error('Invalid subject.');
+    if (typeof body !== 'string' || body.length > 100000 || body.includes('\0')) throw new Error('Invalid message body.');
+    if (sending.has(id)) throw new Error('Another message is already being sent from this account.');
+    sending.add(id);
+    try {
+    const tk = await token(a);
+    let url, payload;
+    if (a.provider === 'google') {
+      const chunks = []; let chunk = '';
+      for (const char of subject) {
+        if (Buffer.byteLength(chunk + char, 'utf8') > 30) { chunks.push(chunk); chunk = ''; }
+        chunk += char;
+      }
+      if (chunk) chunks.push(chunk);
+      const encodedSubject = chunks.map(c => '=?UTF-8?B?' + Buffer.from(c, 'utf8').toString('base64') + '?=').join('\r\n ');
+      const encodedBody = Buffer.from(body, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
+      const raw = ['To: ' + to, 'Subject: ' + encodedSubject, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedBody].join('\r\n');
+      url = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+      payload = {raw:Buffer.from(raw, 'utf8').toString('base64url')};
+    } else {
+      url = 'https://graph.microsoft.com/v1.0/me/sendMail';
+      payload = {message:{subject, body:{contentType:'Text',content:body}, toRecipients:[{emailAddress:{address:to}}]}, saveToSentItems:true};
+    }
+    let response;
+    try { response = await request(url, {method:'POST', headers:{Authorization:'Bearer ' + tk, 'Content-Type':'application/json', Accept:'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(20000)}); }
+    catch { throw new Error('Send result is unknown due to a network error. Check Sent before retrying.'); }
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) throw new Error('Sending permission was denied. Reconnect this account and grant mail sending access.');
+      if (response.status >= 500) throw new Error('Send result is unknown due to a provider error. Check Sent before retrying.');
+      throw new Error('Email provider rejected the message (HTTP ' + response.status + ').');
+    }
+    if (a.provider === 'google') {
+      let result;
+      try { result = await response.json(); } catch { throw new Error('Send result is unknown. Check Sent before retrying.'); }
+      if (!result || typeof result.id !== 'string' || !result.id) throw new Error('Send result is unknown. Check Sent before retrying.');
+    } else if (response.status !== 202) {
+      throw new Error('Send result is unknown. Check Sent before retrying.');
+    }
+    return {accepted:true}; // Provider acceptance does not prove recipient delivery.
+    } finally { sending.delete(id); }
+  }
   async function connect(providerName, clientId, clientSecret = '') {
     const p = PROVIDERS[providerName];
     if (!p || typeof clientId !== 'string' || !clientId.trim() || clientId.length > 300 || typeof clientSecret !== 'string' || clientSecret.length > 1000) throw new Error('A valid provider and OAuth client ID are required.');
@@ -171,7 +219,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
   return {
     list: () => load().map(publicAccount), connect,
     inbox: async id => { const a = find(id); return inboxWithToken(a, await token(a)); },
-    message,
+    message, send,
     remove: id => { find(id); persist(load().filter(a => a.id !== id)); return true; },
     forget: () => { accounts = undefined; },
   };

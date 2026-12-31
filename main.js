@@ -727,6 +727,7 @@ ipcMain.handle('email:list', () => mailResult(() => emailClient.list()));
 ipcMain.handle('email:connect', (_, provider, clientId) => mailResult(() => emailClient.connect(provider, clientId, provider === 'google' ? (process.env.ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET || '') : '')));
 ipcMain.handle('email:inbox', (_, id) => mailResult(() => emailClient.inbox(id)));
 ipcMain.handle('email:message', (_, id, messageId) => mailResult(() => emailClient.message(id, messageId)));
+ipcMain.handle('email:send', (_, id, draft) => mailResult(() => emailClient.send(id, draft)));
 ipcMain.handle('email:remove', (_, id) => mailResult(() => emailClient.remove(id)));
 
 const dm = require('./dm')({ app, ipcMain, shell, clipboard: require('electron').clipboard, getWin: () => win, log, UA });

@@ -106,3 +106,49 @@ test('expired credentials refresh without changing account identity or duplicati
     assert.equal(c.list().length,1);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('provider send APIs use the selected account and preserve Unicode without header injection', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'esmairo-send-')); const sent=[];
+  try {
+    const c=createEmailClient({directory:dir,safeStorage:secure,shell:{},authorize:async()=>({code:'x',verifier:'v'}),request:async(url,opts)=>{
+      if (url.includes('/token')) return res({access_token:url.includes('google')?'g-token':'m-token',refresh_token:'refresh',expires_in:3600});
+      if (url.includes('/profile')) return res({emailAddress:'g@example.com'});
+      if (url.includes('/v1.0/me?')) return res({mail:'m@example.com'});
+      if (url.includes('messages?labelIds')) return res({messages:[]});
+      if (url.includes('/mailFolders/')) return res({value:[]});
+      if (url.endsWith('/messages/send') || url.endsWith('/sendMail')) { sent.push({url,opts}); return {ok:true,status:url.endsWith('/sendMail')?202:200,json:async()=>({id:'sent-id'})}; }
+      throw Error('unexpected endpoint');
+    }});
+    const g=(await c.connect('google','gid')).account, m=(await c.connect('microsoft','mid')).account;
+    const subject='سلام '.repeat(20), body='متن فارسی\nHello';
+    assert.deepEqual(await c.send(g.id,{to:'recipient@example.com',subject,body}),{accepted:true});
+    assert.deepEqual(await c.send(m.id,{to:'recipient@example.com',subject,body}),{accepted:true});
+    assert.equal(sent[0].opts.headers.Authorization,'Bearer g-token');
+    const raw=Buffer.from(JSON.parse(sent[0].opts.body).raw,'base64url').toString();
+    assert.match(raw,/^To: recipient@example\.com\r\n/);
+    const words=[...raw.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)].map(x=>Buffer.from(x[1],'base64').toString()).join('');
+    assert.equal(words,subject); assert.equal(Buffer.from(raw.split('\r\n\r\n')[1].replace(/\r\n/g,''),'base64').toString(),body);
+    const graph=JSON.parse(sent[1].opts.body); assert.equal(sent[1].opts.headers.Authorization,'Bearer m-token');
+    assert.equal(graph.message.body.content,body); assert.equal(graph.message.subject,subject); assert.equal(graph.message.toRecipients[0].emailAddress.address,'recipient@example.com');
+    await assert.rejects(c.send(g.id,{to:'x@example.com\r\nBcc: evil@example.com',subject:'x',body:'x'}),/recipient/);
+    await assert.rejects(c.send(g.id,{to:'x@example.com',subject:'x\r\nBcc: evil',body:'x'}),/subject/);
+    assert.equal(sent.length,2);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('send errors never report success and uncertain results warn against blind retry', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'esmairo-send-failure-')); let mode='denied';
+  try {
+    const c=createEmailClient({directory:dir,safeStorage:secure,shell:{},authorize:async()=>({code:'x',verifier:'v'}),request:async(url)=>{
+      if (url.includes('/token')) return res({access_token:'a',refresh_token:'r',expires_in:3600});
+      if (url.includes('/profile')) return res({emailAddress:'a@example.com'});
+      if (url.includes('messages?')) return res({messages:[]});
+      if (url.endsWith('/send')) { if(mode==='network') throw Error('offline'); return {ok:false,status:mode==='denied'?403:503}; }
+      throw Error('unexpected endpoint');
+    }});
+    const a=(await c.connect('google','id')).account, d={to:'r@example.com',subject:'x',body:'hi'};
+    await assert.rejects(c.send(a.id,d),/Reconnect/); mode='network';
+    await assert.rejects(c.send(a.id,d),/unknown.*Check Sent/); mode='server';
+    await assert.rejects(c.send(a.id,d),/unknown.*Check Sent/);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
