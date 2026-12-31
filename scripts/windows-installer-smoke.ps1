@@ -32,5 +32,9 @@ try {
   Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallDir, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 Run-Bounded $uninstaller @('/S') 180
-if (Test-Path -LiteralPath $app) { throw 'Application executable remains after uninstall' }
+# NSIS can copy the uninstaller to a temporary executable and return before
+# that child finishes. Wait for the observable outcome, not just the parent.
+$deadline = [DateTime]::UtcNow.AddSeconds(90)
+while ((Test-Path -LiteralPath $app) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Seconds 2 }
+if (Test-Path -LiteralPath $app) { throw 'Application executable remains 90 seconds after uninstall' }
 Write-Host 'Silent install, process launch and uninstall passed on this runner.'
