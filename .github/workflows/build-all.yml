@@ -6,6 +6,14 @@ on:
         description: 'Inspect published APKs and test Android installation only'
         type: boolean
         default: false
+      android_diagnostics_latest_tag:
+        description: 'Android release tag to inspect (empty means 3.0.7 reported APK)'
+        type: string
+        default: ''
+      android_build_only:
+        description: 'Build and publish Android preview only'
+        type: boolean
+        default: false
       publish_android_preview:
         description: 'Publish a separate Android test build'
         type: boolean
@@ -29,12 +37,17 @@ jobs:
       - name: Download the exact published APKs
         env:
           GH_TOKEN: ${{ github.token }}
+          LATEST_TAG: ${{ inputs.android_diagnostics_latest_tag }}
         run: |
           mkdir -p "$RUNNER_TEMP/apks/latest" "$RUNNER_TEMP/apks/previous" "$RUNNER_TEMP/apks/older"
-          gh release download android-preview-52939619805 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/latest"
+          tag="${LATEST_TAG:-android-preview-52939619805}"
+          [[ "$tag" =~ ^android-preview-[0-9]+$ ]] || { echo 'Invalid release tag'; exit 1; }
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/latest"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[]|select(.name=="esmairo-output.apk")|.digest')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'Missing release SHA-256'; exit 1; }
+          printf '%s  %s\n' "${digest#sha256:}" "$RUNNER_TEMP/apks/latest/esmairo-output.apk" | sha256sum -c -
           gh release download android-preview-52824078459 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/previous"
           gh release download android-preview-52803019159 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/older"
-          printf '%s  %s\n' 508dcc0057793fd1fd9c3cb83f33e6bfc342741ebac969f1ace154fd3da58583 "$RUNNER_TEMP/apks/latest/esmairo-output.apk" | sha256sum -c -
       - name: Inspect APK metadata, ZIP and signing
         run: bash scripts/android-apk-inspect.sh "$RUNNER_TEMP/apks"
       - name: Enable emulator hardware acceleration
@@ -51,10 +64,19 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/android-install-emulator.sh "$RUNNER_TEMP/apks"
+      - name: Test clean install and upgrade on Android 8 x86_64
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/android-install-emulator.sh "$RUNNER_TEMP/apks"
 
   # ---------------- Admin panel tests ----------------
   admin-tests:
-    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +86,7 @@ jobs:
 
   # ---------------- Android-oriented DOM regression tests ----------------
   mobile-dom-tests:
-    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +105,7 @@ jobs:
 
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
-    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
     permissions:
       contents: write
     runs-on: windows-latest
@@ -123,7 +145,7 @@ jobs:
 
   # ---------------- Windows admin panel (thin Electron shell for admin/) ----------------
   admin-windows:
-    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -208,6 +230,17 @@ jobs:
       - name: Cleanup temp keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/esmairo-release.jks"
+      - name: Verify Android diagnostic build matches existing package and signer
+        if: github.event_name == 'workflow_dispatch' && inputs.android_build_only
+        run: |
+          apk=android/hub/app/build/outputs/esmairo/esmairo-output.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
+          grep -qi 'certificate SHA-256 digest: bdfcd23739e0de68d1c3113fa3f0087330ab636091be132d3bb3219a870b1871' "$RUNNER_TEMP/apk-signature.txt"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.esmairo.hub' versionCode='29' versionName='3.0.7'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "native-code:.*'arm64-v8a'.*'armeabi-v7a'.*'x86'.*'x86_64'" "$RUNNER_TEMP/apk-badging.txt"
       - name: Publish separate Android preview
         if: github.event_name == 'workflow_dispatch' && inputs.publish_android_preview
         env:
@@ -217,7 +250,14 @@ jobs:
           cd android/hub/app/build/outputs/esmairo
           test -s esmairo-output.apk
           sha256sum esmairo-output.apk > SHA256SUMS-android.txt
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Android preview ${GITHUB_RUN_ID}" --notes "Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role." esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk SHA256SUMS-android.txt
+          if [ "${{ inputs.android_build_only }}" = "true" ]; then
+            title="Android install diagnostic ${GITHUB_RUN_ID}"
+            notes="Diagnostic rebuild from ${GITHUB_SHA}. Package and signer match the previous preview. The reported device installation failure has NOT been resolved or reproduced; this is not a confirmed fix."
+          else
+            title="Android preview ${GITHUB_RUN_ID}"
+            notes="Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role."
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$title" --notes "$notes" esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk SHA256SUMS-android.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Android-APK
@@ -233,7 +273,7 @@ jobs:
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:
-    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
