@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import http from 'node:http';
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+const require=createRequire(import.meta.url);
+const {createLinkHost,createMagicPacket}=require('../link-host.js');
+async function freePort(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
+test('Wake-on-LAN packet has the standard header and sixteen MAC repetitions',()=>{
+  const b=createMagicPacket('01:23:45:67:89:ab');assert.equal(b.length,102);
+  assert.equal(b.subarray(0,6).toString('hex'),'ffffffffffff');
+  for(let i=0;i<16;i++)assert.equal(b.subarray(6+i*6,12+i*6).toString('hex'),'0123456789ab');
+  assert.throws(()=>createMagicPacket('invalid'),/bad_mac/);
+  const android=readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt',import.meta.url),'utf8');
+  assert.match(android,/Arrays\.fill\(pkt, 0, 6, 0xFF\.toByte\(\)\)/);
+  assert.match(android,/for \(i in 0 until 16\) System\.arraycopy\(macBytes, 0, pkt, 6 \+ i \* 6, 6\)/);
+});
+test('Link sessions require pairing, are host-specific, revoke on PIN rotation and do not auto-read clipboard',async()=>{
+  let clipboardReads=0,text='';
+  const deps={desktopCapturer:{getSources:async()=>[]},screen:{getPrimaryDisplay:()=>({size:{width:1280,height:720},scaleFactor:1})},clipboard:{readText:()=>{clipboardReads++;return text;},writeText:value=>{text=value;}}};
+  const a=createLinkHost(deps),b=createLinkHost(deps),p1=await freePort(),p2=await freePort();
+  try {
+    const s1=await a.start(p1),s2=await b.start(p2);assert.equal(s1.ok,true);assert.equal(s2.ok,true);
+    const url=p=>`http://127.0.0.1:${p}`;
+    const req=(p,path,token,method='GET',body)=>fetch(url(p)+path,{method,headers:{...(token?{Authorization:`Bearer ${token}`} : {}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    assert.equal((await req(p1,'/api/info')).status,401);
+    assert.equal((await req(p1,'/api/info','not-a-token')).status,401);
+    assert.equal((await req(p1,'/api/pair',null,'POST',{pin:'not-a-pin'})).status,403);
+    const paired=await (await req(p1,'/api/pair',null,'POST',{pin:s1.pin,name:'test'})).json();assert.ok(paired.token);
+    const info=await (await req(p1,'/api/info',paired.token)).json();assert.equal(info.ok,true);assert.ok(!('clip' in info));assert.equal(clipboardReads,0);
+    assert.equal((await req(p2,'/api/info',paired.token)).status,401);
+    assert.equal((await req(p1,'/api/clip',paired.token,'POST',{text:'explicit'})).status,200);
+    assert.equal(text,'explicit');assert.equal(clipboardReads,0);
+    // Rotation while a request body is still arriving must revoke the request
+    // before its clipboard side effect is executed.
+    const body = JSON.stringify({text:'must-not-write'});
+    const stalled = http.request({host:'127.0.0.1',port:p1,path:'/api/clip',method:'POST',headers:{Authorization:`Bearer ${paired.token}`,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}});
+    const reply = new Promise((resolve,reject)=>{stalled.on('response',r=>{r.resume();r.on('end',()=>resolve(r.statusCode));});stalled.on('error',reject);});
+    stalled.flushHeaders();stalled.write(body.slice(0,1));
+    await new Promise(r=>setTimeout(r,30));
+    a.regenPin();stalled.end(body.slice(1));
+    assert.equal(await reply,401);assert.equal(text,'explicit');
+    assert.equal((await req(p1,'/api/info',paired.token)).status,401);
+  } finally {await a.stop();await b.stop();}
+});

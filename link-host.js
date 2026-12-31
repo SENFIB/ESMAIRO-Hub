@@ -24,6 +24,15 @@ function getLanIfaces() {
   return out;
 }
 
+function createMagicPacket(mac) {
+  const clean = String(mac || '').replace(/[^0-9a-fA-F]/g, '');
+  if (clean.length !== 12) throw new Error('bad_mac');
+  const address = Buffer.from(clean, 'hex');
+  const packet = Buffer.alloc(6 + 16 * address.length, 0xff);
+  for (let i = 0; i < 16; i++) address.copy(packet, 6 + i * address.length);
+  return packet;
+}
+
 function powerExec(act) {
   if (act === 'shutdown') spawn('shutdown', ['/s', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
   else if (act === 'restart') spawn('shutdown', ['/r', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
@@ -254,12 +263,13 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
 
     if (path === '/api/info') {
       const b = getPrimaryBounds();
-      return sendJson(res, 200, { ok: true, name: os.hostname(), platform: process.platform, w: b.w, h: b.h, clip: clipboard.readText().slice(0, 4000) });
+      return sendJson(res, 200, { ok: true, name: os.hostname(), platform: process.platform, w: b.w, h: b.h });
     }
 
     if (path === '/api/frame') {
       try {
         const buf = await captureFrame(u.searchParams.get('w'), u.searchParams.get('q'));
+        if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
         if (!buf) return sendJson(res, 503, { ok: false, error: 'Screen capture unavailable' });
         res.writeHead(200, {
           'Content-Type': 'image/jpeg',
@@ -276,6 +286,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     if (path === '/api/clip') {
       if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
         if (typeof body.text === 'string') clipboard.writeText(body.text);
         return sendJson(res, 200, { ok: true });
       }
@@ -284,6 +295,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
 
     if (path === '/api/power' && req.method === 'POST') {
       const body = await readJsonBody(req);
+      if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       try {
         return sendJson(res, 200, powerExec(String(body.action || '')));
       } catch (e) {
@@ -293,6 +305,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
 
     if (path === '/api/input' && req.method === 'POST') {
       const body = await readJsonBody(req);
+      if (!sessions.has(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const b = getPrimaryBounds();
       const nx = Math.max(0, Math.min(1, Number(body.x) || 0));
       const ny = Math.max(0, Math.min(1, Number(body.y) || 0));
@@ -342,12 +355,9 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     ifaces: getLanIfaces,
     power: (act) => powerExec(String(act || '')),
     wol(mac) {
-      const h = String(mac || '').replace(/[^0-9a-fA-F]/g, '');
-      if (h.length !== 12) return { ok: false, error: 'bad_mac' };
+      let pkt;
+      try { pkt = createMagicPacket(mac); } catch { return { ok: false, error: 'bad_mac' }; }
       try {
-        const pkt = Buffer.alloc(6 + 96);
-        Buffer.from(h, 'hex').copy(pkt, 0);
-        pkt.fill(0xff, 6);
         const s = dgram.createSocket('udp4');
         s.bind(() => {
           try { s.setBroadcast(true); } catch {}
@@ -393,4 +403,4 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
   };
 }
 
-module.exports = { createLinkHost, getLanIfaces, DEFAULT_PORT };
+module.exports = { createLinkHost, createMagicPacket, getLanIfaces, DEFAULT_PORT };

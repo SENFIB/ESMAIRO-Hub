@@ -259,11 +259,11 @@ test('Android video keeps its decoder while navigating and persists playback pos
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
       let source=readFileSync(join(__dirname,'../renderer',file),'utf8');
-      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx, mkey, activeMediaKey };\n})();');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx, posKey, migrateMediaPositions, activeMediaKey };\n})();');
       w.eval(source);
     }
     await tick(); await tick();
-    const {D,MP,playIdx,mkey,activeMediaKey}=w.__videoTest;
+    const {D,MP,playIdx,posKey,migrateMediaPositions,activeMediaKey}=w.__videoTest;
     w.HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
     w.HTMLMediaElement.prototype.pause = function() {};
     w.HTMLMediaElement.prototype.load = function() {};
@@ -319,11 +319,17 @@ test('Android video keeps its decoder while navigating and persists playback pos
     const stop = w.document.querySelector('#music-stop');
     assert.equal(stop.getAttribute('aria-label'), 'توقف');
     const selected = D.media.music.i;
-    D.media.pos[mkey(D.media.music.list[selected])] = {t:120,d:300};
+    const sameTrack = D.media.music.list[selected];
+    const migrated = migrateMediaPositions({[sameTrack]: {t:120,d:300}});
+    assert.equal(migrated[posKey('music', sameTrack)].t,120);
+    assert.equal(migrated[posKey('video', sameTrack)].t,120);
+    D.media.pos[posKey('music', sameTrack)] = {t:120,d:300};
+    D.media.pos[posKey('video', sameTrack)] = {t:99,d:300};
     stop.click();
     assert.equal(MP.music.el, null);
     assert.equal(D.media.music.i, selected);
-    assert.equal(D.media.pos[mkey(D.media.music.list[selected])], undefined);
+    assert.equal(D.media.pos[posKey('music', sameTrack)], undefined);
+    assert.equal(D.media.pos[posKey('video', sameTrack)].t,99, 'stopping music preserves the video resume position');
     assert.equal(calls.filter(c=>c[0]==='open').length, videoOpenCount);
     assert.equal(w.document.querySelector('#music-seek').value, '0');
     w.document.querySelector('#music-play').click();

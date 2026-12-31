@@ -722,7 +722,7 @@ function applyLoaded(o) {
   if (D.homeLayout && Array.isArray(D.homeLayout.slots)) D.homeLayout.slots = D.homeLayout.slots.map(k => k === 'tool:music' ? 'tool:video' : k);
   if (Array.isArray(D.customTabs)) D.customTabs.forEach(ct => { if (ct && Array.isArray(ct.toolKeys)) ct.toolKeys = [...new Set(ct.toolKeys.map(k => k === 'music' ? 'video' : k))]; });
   D.media = { ...d.media, ...(D.media || {}) };
-  ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], folders: [], i: -1 }; if (!Array.isArray(D.media[k].folders)) D.media[k].folders = []; }); D.media.pos = D.media.pos || {};
+  ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], folders: [], i: -1 }; if (!Array.isArray(D.media[k].folders)) D.media[k].folders = []; }); D.media.pos = migrateMediaPositions(D.media.pos);
   D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(3, Math.max(1, D.cols | 0 || 3));
   if (!D.s.cal) D.s.cal = 'auto';
   seed();
@@ -2020,6 +2020,21 @@ const mkey = p => String(p || '').toLowerCase(), bn = p => {
   }
   return s.split(/[\\/]/).pop();
 };
+// Older versions shared resume positions across both players. Preserve each
+// legacy position for both kinds, then maintain independent values thereafter.
+const posKey = (kind, path) => '@' + kind + ':' + mkey(path);
+function migrateMediaPositions(value) {
+  const pos = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  for (const [key, state] of Object.entries(pos)) {
+    if (key.startsWith('@music:') || key.startsWith('@video:')) continue;
+    for (const kind of ['music', 'video']) {
+      const dst = '@' + kind + ':' + key;
+      if (!(dst in pos)) pos[dst] = state && typeof state === 'object' ? {...state} : state;
+    }
+    delete pos[key];
+  }
+  return pos;
+}
 const fmtT = s => { s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fileUrl = p => {
   if (!p) return '';
@@ -2099,9 +2114,9 @@ function parseLrc(txt) {
 function savePos(k, force = false) {
   const S = MP[k], M = D.media[k], el = S.el; if ((!el && !(k === 'video' && S.native)) || S.pend || M.i < 0) return;
   const p = M.list[M.i], d = trueDur(k), c = trueCur(k); if (!p || !isFinite(d) || !d) return;
-  const prev = D.media.pos[mkey(p)];
+  const prev = D.media.pos[posKey(k, p)];
   if (!force && prev && Math.abs(prev.t - c) < 2) return;
-  if ((el && el.ended) || c < 5 || d - c < 10) delete D.media.pos[mkey(p)]; else D.media.pos[mkey(p)] = { t: c, d, at: Date.now() };
+  if ((el && el.ended) || c < 5 || d - c < 10) delete D.media.pos[posKey(k, p)]; else D.media.pos[posKey(k, p)] = { t: c, d, at: Date.now() };
   const ks = Object.keys(D.media.pos); if (ks.length > 500) ks.sort((a, b) => D.media.pos[a].at - D.media.pos[b].at).slice(0, ks.length - 500).forEach(x => delete D.media.pos[x]);
   save();
 }
@@ -2273,7 +2288,7 @@ function stopMusicPlayback() {
   const S=MP.music, M=D.media.music, path=M.i >= 0 ? M.list[M.i] : null;
   // Discard the decoder and transcoder, but retain the selected item and queue.
   stopEl('music'); S.pend=null; S.seeking=false; S.err=null; S.lyrIdx=-1;
-  if (path) delete D.media.pos[mkey(path)];
+  if (path) delete D.media.pos[posKey('music', path)];
   save();
   if (mediaSessionOwner === 'music' && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState='none'; } catch {} mediaSessionOwner = null; }
   if (activeToolKey() === 'music') render(); else updUI('music');
@@ -2377,7 +2392,7 @@ function playIdx(k, i) {
   M.i = i; const p = M.list[i]; save();
   if (IS_ANDROID && k === 'video' && typeof api.inlineVideoPlay === 'function') {
     S.native = true; S.nativePlaying = false;
-    const pos = D.media.pos[mkey(p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
+    const pos = D.media.pos[posKey(k, p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
     if (isShowing) render();
     api.inlineVideoPlay(fileUrl(p));
     requestAnimationFrame(() => positionInlineVideo());
@@ -2387,7 +2402,7 @@ function playIdx(k, i) {
   el.preload = 'auto';
   if (k === 'video') { el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); el.style.background = '#000'; }
   el.volume = S.vol == null ? 1 : S.vol; el.playbackRate = S.rate || 1; S.el = el;
-  const pos = D.media.pos[mkey(p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
+  const pos = D.media.pos[posKey(k, p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
   attachMediaListeners(k, el);
   // Mount video/audio element into DOM BEFORE setting src & calling play() so Chromium attaches a live compositor surface!
   if (isShowing) {
@@ -4831,7 +4846,7 @@ window.__esmairoInlineVideoState = state => {
 window.__esmairoInlineVideoEnded = () => {
   const m = D.media.video, s = MP.video;
   if (!s.native) return;
-  if (m.i >= 0 && m.list[m.i]) { delete D.media.pos[mkey(m.list[m.i])]; save(); }
+  if (m.i >= 0 && m.list[m.i]) { delete D.media.pos[posKey('video', m.list[m.i])]; save(); }
   if (s.rep === 'one') playIdx('video', m.i);
   else if (D.s.autoNext !== false || s.rep === 'all') mediaQueueStep('video', 1, s.rep === 'all');
 };

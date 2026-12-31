@@ -3006,8 +3006,8 @@ class HubWebActivity : AppCompatActivity() {
                 } else {
                     val macBytes = ByteArray(6) { i -> clean.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
                     val pkt = ByteArray(6 + 16 * 6)
-                    System.arraycopy(macBytes, 0, pkt, 0, 6)
-                    for (i in 6 until pkt.size) pkt[i] = 0xFF.toByte()
+                    java.util.Arrays.fill(pkt, 0, 6, 0xFF.toByte())
+                    for (i in 0 until 16) System.arraycopy(macBytes, 0, pkt, 6 + i * 6, 6)
                     java.net.DatagramSocket().use { s ->
                         s.broadcast = true
                         s.send(java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName("255.255.255.255"), 9))
