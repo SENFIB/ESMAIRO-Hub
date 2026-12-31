@@ -198,13 +198,20 @@ jobs:
         with: { node-version: 22 }
       - name: Install isolated browser automation dependency
         shell: pwsh
-        run: npm install --prefix "$env:RUNNER_TEMP/playback-tests" --no-save --no-package-lock playwright-core@1.66.1
+        run: npm install --prefix "$env:RUNNER_TEMP/playback-tests" --no-save --no-package-lock playwright-core@1.66.1 electron@33.4.11
       - name: Run real Chromium audio decoder regression
         shell: pwsh
         run: |
           $env:NODE_PATH = "$env:RUNNER_TEMP/playback-tests/node_modules"
           $env:CHROME_PATH = "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe"
           node tests/playback-real.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test actual Electron webview and internal audio
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP/playback-tests/node_modules"
+          node tests/playback-electron.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # ---------------- Windows app (Electron NSIS) ----------------
