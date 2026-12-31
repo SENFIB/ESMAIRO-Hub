@@ -259,11 +259,11 @@ test('Android video keeps its decoder while navigating and persists playback pos
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
       let source=readFileSync(join(__dirname,'../renderer',file),'utf8');
-      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx, mkey };\n})();');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx, mkey, activeMediaKey };\n})();');
       w.eval(source);
     }
     await tick(); await tick();
-    const {D,MP,playIdx,mkey}=w.__videoTest;
+    const {D,MP,playIdx,mkey,activeMediaKey}=w.__videoTest;
     w.HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
     w.HTMLMediaElement.prototype.pause = function() {};
     w.HTMLMediaElement.prototype.load = function() {};
@@ -336,6 +336,9 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.equal(D.media.music.i,1, 'shuffle remains within music');
     switchTo('Video'); await tick();
     assert.ok(w.document.querySelector('#vw'));
+    Object.defineProperty(MP.music.el, 'paused', {value:false, configurable:true});
+    assert.equal(activeMediaKey(), 'video', 'focused video transport does not target concurrently playing music');
+    delete MP.music.el.paused;
     assert.ok(w.document.querySelector('#pl-list-unified').textContent.includes('movie.mp4'));
     assert.ok(!w.document.querySelector('#pl-list-unified').textContent.includes('song.mp3'));
     MP.video.rep='all'; w.__esmairoInlineVideoEnded(); await tick();

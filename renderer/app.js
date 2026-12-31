@@ -2222,10 +2222,12 @@ function attachMediaListeners(k, el) {
 
 function activeMediaKey() {
   const ak = activeToolKey();
-  if (MP.music.el && !MP.music.el.paused && !MP.music.el.ended) return 'music';
-  if ((MP.video.native && MP.video.nativePlaying) || (MP.video.el && !MP.video.el.paused && !MP.video.el.ended)) return 'video';
+  // A transport key on a visible player targets that player, even when the
+  // other player is concurrently playing. Background fallback is unchanged.
   if (ak === 'video' && (MP.video.el || MP.video.native)) return 'video';
   if (ak === 'music' && MP.music.el) return 'music';
+  if (MP.music.el && !MP.music.el.paused && !MP.music.el.ended) return 'music';
+  if ((MP.video.native && MP.video.nativePlaying) || (MP.video.el && !MP.video.el.paused && !MP.video.el.ended)) return 'video';
   if (MP.music.el) return 'music';
   if (MP.video.el || MP.video.native) return 'video';
   return null;
