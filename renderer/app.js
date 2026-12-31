@@ -3757,7 +3757,7 @@ function weatherView() {
 }
 
 // Desktop mail data is kept separately from the Hub profile and never contains tokens here.
-const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, folder:'inbox', search:'', searchInput:'', composing:false, draft:{to:'',subject:'',body:''}, sendStatus:''};
+const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, folder:'inbox', search:'', searchInput:'', composing:false, draft:{to:'',subject:'',body:''}, draftsByAccount:Object.create(null), sendStatus:''};
 const mailText = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
 function paintMail() { if (activeToolKey() === 'mail') render(); }
 async function refreshEmailAccounts() {
@@ -3805,7 +3805,8 @@ async function connectEmail(provider) {
     if (!result?.ok || !result.data?.account) throw Error(result?.error || 'Could not connect.');
     const saved = await api.emailList();
     if (!saved?.ok || !Array.isArray(saved.data)) throw Error(saved?.error || 'Could not load saved accounts.');
-    MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.reading = null; MAIL.folder='inbox'; MAIL.search=''; MAIL.searchInput='';
+    if (MAIL.selected !== 'all') MAIL.draftsByAccount[MAIL.selected]=MAIL.draft;
+    MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.draft=MAIL.draftsByAccount[MAIL.selected] || {to:'',subject:'',body:''}; MAIL.reading = null; MAIL.folder='inbox'; MAIL.search=''; MAIL.searchInput='';
     MAIL.messages = (result.data.messages || []).map(m => ({...m,accountEmail:result.data.account.email}));
     MAIL.error = result.data.syncError || '';
   } catch (e) { MAIL.error = e.message || 'Could not connect.'; }
@@ -3830,7 +3831,7 @@ async function sendEmailDraft() {
   try {
     const r = await api.emailSend(account.id, {...MAIL.draft});
     if (!r?.ok || !r.data?.accepted) throw Error(r?.error || 'The provider did not accept the message.');
-    MAIL.draft = {to:'',subject:'',body:''}; MAIL.composing = false;
+    MAIL.draft = {to:'',subject:'',body:''}; MAIL.draftsByAccount[account.id]=MAIL.draft; MAIL.composing = false;
     MAIL.sendStatus = mailText('Accepted by the provider; delivery is not confirmed.', 'پیام از طرف سرویس‌دهنده پذیرفته شد؛ تحویل به گیرنده تأیید نشده است.', 'قبل مزود الخدمة الرسالة؛ لم يتم تأكيد التسليم.');
   } catch (e) { MAIL.error = e.message || 'Could not send.'; }
   finally { MAIL.busy = false; paintMail(); }
@@ -3840,7 +3841,7 @@ function nativeMailView() {
   if (!MAIL.initialized) { MAIL.initialized = true; setTimeout(refreshEmailAccounts,0); }
   const chosen = MAIL.accounts.find(a => a.id === MAIL.selected);
   const folders = [['inbox',L('Inbox','ورودی','الوارد')],['sent',L('Sent','ارسال‌شده','المرسلة')],['drafts',L('Drafts','پیش‌نویس','المسودات')],['trash',L('Trash','حذف‌شده','المحذوفات')],['spam',L('Spam','هرزنامه','البريد المزعج')]];
-  const select = id => { if (MAIL.busy) return; MAIL.selected=id; MAIL.composing=false; MAIL.sendStatus=''; refreshEmailInbox(); };
+  const select = id => { if (MAIL.busy) return; if (MAIL.selected !== 'all') MAIL.draftsByAccount[MAIL.selected]=MAIL.draft; MAIL.selected=id; MAIL.draft=MAIL.draftsByAccount[id] || {to:'',subject:'',body:''}; MAIL.composing=false; MAIL.sendStatus=''; refreshEmailInbox(); };
   return h('section',{class:'mail-client'},
     h('header',{class:'mail-client-head'},
       h('div',{},h('small',{},'ESMAIRO EMAIL'),h('h2',{},folders.find(x=>x[0]===MAIL.folder)?.[1] || L('Inbox','صندوق ورودی','البريد الوارد')),h('p',{},L('Windows preview','پیش‌نمایش ویندوز','معاينة ويندوز'))),
