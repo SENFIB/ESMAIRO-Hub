@@ -44,3 +44,17 @@ test('Link sessions require pairing, are host-specific, revoke on PIN rotation a
     assert.equal((await req(p1,'/api/info',paired.token)).status,401);
   } finally {await a.stop();await b.stop();}
 });
+
+test('wake request reports only accepted datagrams, not an assumed wake',async()=>{
+  const make=(failed)=>{
+    const packets=[];
+    const udp={createSocket:()=>({once(){},bind(cb){queueMicrotask(cb)},setBroadcast(){},send(pkt,offset,len,port,host,cb){packets.push({pkt:Buffer.from(pkt),port,host});queueMicrotask(()=>cb(failed?new Error('network denied'):null));},close(){}})};
+    return {host:createLinkHost({desktopCapturer:{},screen:{},clipboard:{},udp}),packets};
+  };
+  const good=make(false),bad=make(true);
+  assert.equal((await good.host.wol('01:23:45:67:89:ab')).ok,true);
+  assert.deepEqual(good.packets.map(x=>x.port),[9,7]);
+  assert.equal(good.packets[0].pkt.subarray(0,6).toString('hex'),'ffffffffffff');
+  const result=await bad.host.wol('01:23:45:67:89:ab');assert.equal(result.ok,false);assert.match(result.error,/network denied/);
+  assert.equal((await bad.host.wol('bad')).ok,false);
+});

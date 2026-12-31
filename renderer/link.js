@@ -374,7 +374,7 @@
             const mac = el ? el.value.trim() : '';
             if (!mac) { toast('AA:BB:CC:DD:EE:FF'); return; }
             if (typeof api.wol !== 'function') { toast('WOL: not available'); return; }
-            try { const r = await api.wol(mac); toast(r && r.ok ? '✓ ' + t('pwr_on') : '✗ ' + ((r && r.error) || 'WOL failed')); }
+            try { const r = await api.wol(mac); toast(r && r.ok ? t('pwr_sent') : '✗ ' + ((r && r.error) || 'WOL failed')); }
             catch (e) { toast('✗ ' + String(e)); }
           }
         }, '⚡ ' + t('pwr_on'))

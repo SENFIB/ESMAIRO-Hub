@@ -121,7 +121,7 @@ const VK_MAP = {
   z: 0x5A, x: 0x58, c: 0x43, v: 0x56, p: 0x50, m: 0x4D
 };
 
-function createLinkHost({ desktopCapturer, screen, clipboard }) {
+function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
   let server = null;
   let port = DEFAULT_PORT;
   let pin = genPin();
@@ -354,19 +354,34 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     status,
     ifaces: getLanIfaces,
     power: (act) => powerExec(String(act || '')),
-    wol(mac) {
+    async wol(mac) {
       let pkt;
       try { pkt = createMagicPacket(mac); } catch { return { ok: false, error: 'bad_mac' }; }
-      try {
-        const s = dgram.createSocket('udp4');
-        s.bind(() => {
-          try { s.setBroadcast(true); } catch {}
-          try { s.send(pkt, 0, pkt.length, 9, '255.255.255.255'); } catch {}
-          try { s.send(pkt, 0, pkt.length, 7, '255.255.255.255'); } catch {}
-          setTimeout(() => { try { s.close(); } catch {} }, 400);
-        });
-        return { ok: true };
-      } catch (e) { return { ok: false, error: e.message }; }
+      return new Promise(resolve => {
+        let socket, done = false, remaining = 2, sent = 0, lastError = '';
+        const finish = result => {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          try { if (socket) socket.close(); } catch {}
+          resolve(result);
+        };
+        const timer = setTimeout(() => finish({ ok: false, error: 'send_timeout' }), 5000);
+        try {
+          socket = udp.createSocket('udp4');
+          socket.once('error', err => finish({ ok: false, error: err.message || 'send_failed' }));
+          socket.bind(() => {
+            if (done) return;
+            try {
+              socket.setBroadcast(true);
+              for (const port of [9, 7]) socket.send(pkt, 0, pkt.length, port, '255.255.255.255', err => {
+                if (done) return;
+                if (err) lastError = err.message || 'send_failed'; else sent++;
+                if (--remaining === 0) finish(sent ? { ok: true } : { ok: false, error: lastError || 'send_failed' });
+              });
+            } catch (err) { finish({ ok: false, error: err.message || 'send_failed' }); }
+          });
+        } catch (err) { finish({ ok: false, error: err.message || 'send_failed' }); }
+      });
     },
     regenPin() {
       pin = genPin();
