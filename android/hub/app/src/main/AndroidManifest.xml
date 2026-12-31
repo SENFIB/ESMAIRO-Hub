@@ -61,6 +61,7 @@
         <receiver android:name=".CommsBackupReceiver" android:exported="false" />
         <receiver android:name=".CallNotificationReceiver" android:exported="false" />
         <receiver android:name=".SmsNotificationActionReceiver" android:exported="false" />
+        <receiver android:name=".SmsOutgoingReceiver" android:exported="false" />
         <receiver android:name=".MusicActionReceiver" android:exported="false" />
 
         <!-- Direct 1:1 Windows-Parity Full Suite Launcher -->

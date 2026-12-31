@@ -111,7 +111,7 @@
       card_lbl: 'Card', shaba_lbl: 'IBAN', phone_lbl: 'Phone', otp_lbl: 'Code',
       type_in: 'In', type_out: 'Out', type_miss: 'Missed',
       back_threads: 'Chats', msg_ph: 'Write SMS…', num_ph: 'Recipient number (e.g. 0912…)',
-      sms_sent: 'SMS sent ✓', sms_fail: 'SMS failed — check permission/SIM', copied: 'Copied ✓', send: 'Send',
+      sms_sent: 'SMS queued; waiting for the mobile network' , sms_fail: 'SMS failed — check permission/SIM', copied: 'Copied ✓', send: 'Send',
       set_def_sms: 'Set Default SMS', is_def_sms: 'Default SMS ✓',
       del_sms: 'Delete', del_thread: 'Delete chat', del_confirm: 'Delete selected SMS permanently?',
       del_thread_confirm: 'Delete this entire conversation?', sms_deleted: 'Deleted ✓', sms_del_fail: 'Could not delete SMS',
@@ -139,7 +139,7 @@
       card_lbl: 'کارت', shaba_lbl: 'IBAN / شبا', phone_lbl: 'شماره', otp_lbl: 'کد',
       type_in: 'ورودی', type_out: 'خروجی', type_miss: 'ازدست‌رفته',
       back_threads: 'گفتگوها', msg_ph: 'پیام خود را بنویسید…', num_ph: 'شماره گیرنده (مثلاً 0912…)',
-      sms_sent: 'پیامک ارسال شد ✓', sms_fail: 'ارسال نشد — دسترسی/سیم‌کارت را بررسی کنید', copied: 'کپی شد ✓', send: 'ارسال',
+      sms_sent: 'پیامک در صف ارسال شبکه قرار گرفت' , sms_fail: 'ارسال نشد — دسترسی/سیم‌کارت را بررسی کنید', copied: 'کپی شد ✓', send: 'ارسال',
       set_def_sms: 'تنظیم پیامک پیش‌فرض', is_def_sms: 'پیامک پیش‌فرض فعال ✓',
       del_sms: 'حذف', del_thread: 'حذف گفتگو', del_confirm: 'پیامک‌های انتخاب‌شده به‌طور دائم حذف شوند؟',
       del_thread_confirm: 'کل این گفتگو حذف شود؟', sms_deleted: 'حذف شد ✓', sms_del_fail: 'حذف پیامک انجام نشد',
@@ -167,7 +167,7 @@
       card_lbl: 'بطاقة', shaba_lbl: 'شبا', phone_lbl: 'هاتف', otp_lbl: 'رمز',
       type_in: 'واردة', type_out: 'صادرة', type_miss: 'فائتة',
       back_threads: 'المحادثات', msg_ph: 'اكتب رسالتك…', num_ph: 'رقم المستلم…',
-      sms_sent: 'تم الإرسال ✓', sms_fail: 'فشل الإرسال', copied: 'تم النسخ ✓', send: 'إرسال',
+      sms_sent: 'الرسالة في انتظار الإرسال عبر الشبكة' , sms_fail: 'فشل الإرسال', copied: 'تم النسخ ✓', send: 'إرسال',
       set_def_sms: 'تعيين كافتراضي للرسائل', is_def_sms: 'الرسائل الافتراضية ✓',
       del_sms: 'حذف', del_thread: 'حذف المحادثة', del_confirm: 'حذف الرسائل المحددة نهائياً؟',
       del_thread_confirm: 'حذف المحادثة بالكامل؟', sms_deleted: 'تم الحذف ✓', sms_del_fail: 'تعذر الحذف',
@@ -927,7 +927,6 @@
     const sendDirect = async (toNum, text) => {
       const clean = String(toNum || '').trim();
       const msg = String(text || '').trim();
-      const sendThread = activeThread || clean;
       if (!clean || !msg || sendBusy) return false;
       if (window.api && window.api.sendSmsDirect) {
         sendBusy = true;
@@ -936,11 +935,10 @@
       const r = await window.api.sendSmsDirect(clean, msg, chosenSub);
         if (r && r.ok) {
           toast(tr(lang, 'sms_sent'));
-          smsAll.unshift({ id: 'tmp_' + Date.now(), threadId: sendThread, address: clean, body: msg, date: Date.now(), type: 2, read: true, sim: chosenSub });
           setTimeout(loadAll, 1600);
           return true;
         }
-        if (r && r.error === 'perm_requested') { toast(tr(lang, 'perm_sms_desc')); return false; }
+        if (r && r.error === 'perm_requested') { toast(lang === 'fa' ? 'پس از دادن دسترسی، دوباره ارسال را بزنید.' : lang === 'ar' ? 'بعد منح الإذن، اضغط إرسال مجدداً.' : 'After granting permission, press Send again.'); return false; }
         } catch {} finally { sendBusy = false; }
       }
       toast(tr(lang, 'sms_fail'));
@@ -1111,10 +1109,12 @@
           h('div', { class: 'cm-msg-list', tabindex:'0', 'aria-label':spamL('Conversation messages','پیام‌های گفتگو','رسائل المحادثة') }, h('div', {class:'cm-message-content'}, msgs.map(m => {
             const on = selMsgIds.has(m.id);
             const chips = messageDetails(m.body);
-            return h('div', { class: 'cm-msg' + (m.type === 2 ? ' sent' : '') + (on ? ' sel' : '') },
+            const outgoing = [2, 4, 5, 6].includes(Number(m.type));
+            const state = Number(m.type) === 5 ? spamL('Failed','ناموفق','فشل') : [4, 6].includes(Number(m.type)) ? spamL('Pending','در انتظار','قيد الانتظار') : outgoing ? tr(lang, 'type_out') : tr(lang, 'type_in');
+            return h('div', { class: 'cm-msg' + (outgoing ? ' sent' : '') + (on ? ' sel' : '') },
               h('div', { class: 'cm-msg-top' },
                 h('input', { type: 'checkbox', class: 'cm-chk', checked: on, onchange: e => { if (e.target.checked) selMsgIds.add(m.id); else selMsgIds.delete(m.id); draw(); } }),
-                h('span', { style: 'flex:1' }, `${m.type === 2 ? tr(lang, 'type_out') : tr(lang, 'type_in')} · ${fmtDateTime(m.date)}` + (() => { const st = smsIdentityUnknown(m) ? '' : makeSimLabel(sims, simOf(m), m && m.slot != null ? Number(m.slot) : -1); return ` · ${st || tr(lang, 'sim_unknown')}`; })()),
+                h('span', { style: 'flex:1' }, `${state} · ${fmtDateTime(m.date)}` + (() => { const st = smsIdentityUnknown(m) ? '' : makeSimLabel(sims, simOf(m), m && m.slot != null ? Number(m.slot) : -1); return ` · ${st || tr(lang, 'sim_unknown')}`; })()),
                 h('button', { title: tr(lang, 'bk_sel'), onclick: () => backupMsgs([m], 'single') }, '💾'),
                 h('button', { title: 'Copy', onclick: () => copyVal(m.body, toast, lang) }, icon(h, 'copy')),
                 h('button', { class: 'cm-del-btn', title: tr(lang, 'del_sms'), onclick: () => deleteMsgs([m.id]) }, icon(h, 'trash'))

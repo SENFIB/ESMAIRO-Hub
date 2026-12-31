@@ -153,10 +153,7 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPermKey: String = ""
     private var pendingGeo: Boolean = false
     private var pendingCallNumber: String = ""
-    private var pendingSmsTo: String = ""
-    private var pendingSmsBody: String = ""
     private var pendingCallSubId: Int = -1
-    private var pendingSmsSubId: Int = -1
     private var musicNotification: MusicNotification? = null
     fun dispatchMusicAction(action: String) {
         runOnUiThread { webView?.evaluateJavascript("window.__esmairoMusicAction&&window.__esmairoMusicAction(${JSONObject.quote(action)})", null) }
@@ -360,15 +357,6 @@ class HubWebActivity : AppCompatActivity() {
         if (pc.isNotBlank() && checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
             doPlaceCallWithSim(pc, pcSub)
         }
-        val psTo = pendingSmsTo
-        val psBody = pendingSmsBody
-        val psSub = pendingSmsSubId
-        pendingSmsTo = ""
-        pendingSmsBody = ""
-        pendingSmsSubId = -1
-        if (psTo.isNotBlank() && psBody.isNotBlank() && checkSelfPermission(android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
-            doSendSms(psTo, psBody, psSub)
-        }
         registerSmsObserver()
         val status = buildPermStatusObj().toString()
         val safeK = JSONObject.quote(pk)
@@ -528,25 +516,7 @@ class HubWebActivity : AppCompatActivity() {
                     SmsManager.getDefault()
                 }
             }
-            val parts = sm.divideMessage(body)
-            if (parts.size > 1) sm.sendMultipartTextMessage(clean, null, parts, null, null)
-            else sm.sendTextMessage(clean, null, body, null, null)
-            if (isDefaultSmsApp()) {
-                try {
-                    val cv = ContentValues().apply {
-                        put(Telephony.Sms.ADDRESS, clean)
-                        put(Telephony.Sms.BODY, body)
-                        put(Telephony.Sms.DATE, System.currentTimeMillis())
-                        put(Telephony.Sms.READ, 1)
-                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-                        if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
-                    }
-                    contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, cv)
-                } catch (ie: Exception) {
-                    Log.e(TAG, "insert sent sms failed", ie)
-                }
-            }
-            true
+            SmsOutgoing.enqueue(this, sm, clean, body, subId)
         } catch (e: Exception) {
             Log.e(TAG, "doSendSms failed", e)
             false
@@ -3402,9 +3372,6 @@ class HubWebActivity : AppCompatActivity() {
             }
             if (checkSelfPermission(android.Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
                 runOnUiThread {
-                    pendingSmsTo = clean
-                    pendingSmsBody = body
-                    pendingSmsSubId = subId
                     pendingPermKey = "sms"
                     try {
                         commsPermLauncher.launch(arrayOf(android.Manifest.permission.SEND_SMS, android.Manifest.permission.READ_SMS, android.Manifest.permission.READ_PHONE_STATE))

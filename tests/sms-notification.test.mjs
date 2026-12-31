@@ -71,3 +71,21 @@ test('notification identities use the complete SMS ID and multipart callbacks ar
   assert.match(sms, /completed\.optInt\(i, -1\) == part\) return/);
   assert.match(sms, /total - completed\.length\(\)/);
 });
+
+test('outgoing SMS waits for idempotent per-part modem callbacks rather than claiming immediate send', () => {
+  const outgoing = read('../android/hub/app/src/main/java/com/esmairo/hub/SmsOutgoing.kt');
+  const native = read('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  const headless = read('../android/hub/app/src/main/java/com/esmairo/hub/HeadlessSmsSendService.kt');
+  const ui = read('../renderer/comms.js');
+  assert.match(manifest, /android:name="\.SmsOutgoingReceiver" android:exported="false"/);
+  assert.match(outgoing, /MESSAGE_TYPE_OUTBOX/);
+  assert.match(outgoing, /sendMultipartTextMessage\(address, null, parts, callbacks, null\)/);
+  assert.match(outgoing, /done\.optInt\(i, -1\) == part\) return/);
+  assert.match(outgoing, /result != Activity\.RESULT_OK/);
+  assert.match(outgoing, /MESSAGE_TYPE_FAILED/);
+  assert.match(native, /SmsOutgoing\.enqueue\(this, sm, clean, body, subId\)/);
+  assert.doesNotMatch(native, /pendingSmsTo|pendingSmsBody/);
+  assert.match(headless, /uri\?\.scheme in listOf\("sms", "smsto"\)/);
+  assert.match(ui, /SMS queued; waiting for the mobile network/);
+  assert.doesNotMatch(ui, /smsAll\.unshift\(\{ id: 'tmp_'/);
+});

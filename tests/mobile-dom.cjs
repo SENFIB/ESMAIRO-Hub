@@ -954,3 +954,33 @@ test('revoked SMS and contacts permissions clear cached private data from the vi
     assert.doesNotMatch(x.main.textContent, /Sensitive message/);
   } finally { x.close(); }
 });
+
+test('SMS shows provider pending and failed states without claiming delivery', async () => {
+  const x=setup();
+  try {
+    x.messages.splice(0,x.messages.length,
+      {id:'1',threadId:'same',address:'09120000000',body:'waiting',date:1,type:4},
+      {id:'2',threadId:'same',address:'09120000000',body:'failed',date:2,type:5});
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    x.main.querySelector('.cm-list > .cm-msg').click();
+    const entries=[...x.main.querySelectorAll('.cm-message-content .cm-msg')];
+    assert.equal(entries.length,2);
+    assert.match(entries[0].textContent,/Pending/);
+    assert.match(entries[1].textContent,/Failed/);
+    assert.ok(entries.every(e=>e.classList.contains('sent')));
+  } finally {x.close();}
+});
+
+test('SMS permission request preserves draft and requires explicit retry', async () => {
+  const x=setup(), notes=[]; x.ctx.toast=t=>notes.push(t);
+  x.w.api.sendSmsDirect=async()=>({ok:false,error:'perm_requested'});
+  try {
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    clickText(x.main,'＋ New SMS');
+    input(x.w,x.main.querySelector('input[type=tel]'),'09123456789');
+    input(x.w,x.main.querySelector('textarea'),'Do not send twice');
+    clickText(x.main,'➤ Send');await tick();
+    assert.equal(x.main.querySelector('textarea').value,'Do not send twice');
+    assert.match(notes.at(-1),/press Send again/);
+  } finally {x.close();}
+});
