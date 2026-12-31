@@ -14,6 +14,7 @@ test('dashboard opens a separate desktop file manager and preserves browser tabs
   w.matchMedia = () => ({ matches:false, addListener(){}, removeListener(){} });
   let licenseChanged, monChanged;
   w.api = new Proxy({
+    emailList:null,
     onLicenseChanged: fn => { licenseChanged = fn; },
     onMon: fn => { monChanged = fn; },
     boot: async () => ({ pop:[], license:{licensed:true}, appVersion:'2.17.0' }), load: async () => null,
@@ -358,4 +359,37 @@ test('Android video keeps its decoder while navigating and persists playback pos
     assert.ok(calls.some(c=>c[0]==='pick' && c[1]==='folder'));
 
   } finally { dom.window.close(); }
+});
+
+test('desktop email account switcher displays the correct account inbox', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {url:'https://example.test/', runScripts:'outside-only', pretendToBeVisual:true});
+  const w=dom.window;
+  w.matchMedia = () => ({matches:false,addListener(){},removeListener(){}});
+  const accounts=[{id:'g',email:'alice@example.com',provider:'google'},{id:'m',email:'bob@example.com',provider:'microsoft'}];
+  w.api = new Proxy({
+    boot:async()=>({pop:[],license:{licensed:true}}), load:async()=>null,
+    launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'win32'}),
+    dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}), monLive:async()=>null,
+    pricingRefresh:async()=>null, json:async()=>({error:'offline'}),
+    emailList:async()=>({ok:true,data:accounts}),
+    emailInbox:async id=>({ok:true,data:[{id,accountId:id,subject:id==='g'?'Alice subject':'Bob subject',from:'Sender',date:'2026-01-01',preview:'Preview',unread:true}]}),
+    emailMessage:async(id,messageId)=>({ok:true,data:{id:messageId,accountId:id,subject:'Alice subject',body:'<script>not HTML</script>',from:'Sender'}}),
+  }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
+  try {
+    for(const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) w.eval(readFileSync(join(__dirname,'../renderer',file),'utf8'));
+    await tick(); await tick(); w.__esmairoOpenTab('mail'); await tick(); await tick(); await tick();
+    assert.equal(w.document.documentElement.dir,'rtl');
+    assert.match(w.document.querySelector('.mail-inbox').textContent,/Alice subject/);
+    assert.match(w.document.querySelector('.mail-inbox').textContent,/Bob subject/);
+    const select=[...w.document.querySelectorAll('.mail-switcher-panel button')].find(b=>b.textContent.includes('alice@example.com'));
+    assert.ok(select); select.click(); await tick(); await tick();
+    assert.match(w.document.querySelector('.mail-inbox').textContent,/Alice subject/);
+    assert.doesNotMatch(w.document.querySelector('.mail-inbox').textContent,/Bob subject/);
+    assert.match(w.document.querySelector('.mail-inbox').textContent,/alice@example.com/);
+    assert.equal(w.document.querySelector('.mail-switcher-panel button[aria-pressed=true]').textContent.includes('alice@example.com'),true);
+    w.document.querySelector('.mail-message').click(); await tick(); await tick();
+    assert.match(w.document.querySelector('.mail-reader pre').textContent, /<script>not HTML<\/script>/);
+    assert.equal(w.document.querySelector('.mail-reader script'),null);
+    w.document.querySelector('.mail-reader button').click(); assert.ok(w.document.querySelector('.mail-inbox'));
+  } finally {w.close();}
 });

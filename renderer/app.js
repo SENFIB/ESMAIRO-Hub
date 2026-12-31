@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.6';
+let APP_VER = '3.0.7';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -3754,8 +3754,89 @@ function weatherView() {
       h('small', { class: 'mu' }, 'Open-Meteo · ECMWF · GFS · ICON · OpenStreetMap · Windy')));
 }
 
+// Desktop mail data is kept separately from the Hub profile and never contains tokens here.
+const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0};
+const mailText = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+function paintMail() { if (activeToolKey() === 'mail') render(); }
+async function refreshEmailAccounts() {
+  MAIL.busy = true; MAIL.error = ''; paintMail();
+  try {
+    const result = await api.emailList();
+    if (!result || !result.ok || !Array.isArray(result.data)) throw Error(result?.error || 'Could not load accounts.');
+    MAIL.accounts = result.data;
+    if (MAIL.selected !== 'all' && !MAIL.accounts.some(a => a.id === MAIL.selected)) MAIL.selected = 'all';
+  } catch (e) { MAIL.error = e.message; }
+  finally { MAIL.busy = false; paintMail(); }
+  if (!MAIL.error) await refreshEmailInbox();
+}
+async function refreshEmailInbox() {
+  const request = ++MAIL.request, selected = MAIL.selected;
+  const accounts = selected === 'all' ? MAIL.accounts.slice() : MAIL.accounts.filter(a => a.id === selected);
+  MAIL.busy = true; MAIL.error = ''; MAIL.messages = []; MAIL.reading = null; paintMail();
+  try {
+    const results = await Promise.all(accounts.map(async a => ({account:a, result:await api.emailInbox(a.id)})));
+    if (request !== MAIL.request) return;
+    const failures = results.filter(x => !x.result?.ok || !Array.isArray(x.result.data));
+    MAIL.messages = results.filter(x => x.result?.ok && Array.isArray(x.result.data)).flatMap(x => x.result.data.map(m => ({...m, accountEmail:x.account.email})));
+    MAIL.messages.sort((a,b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+    if (failures.length) MAIL.error = failures.map(x => x.account.email + ': ' + (x.result?.error || 'Synchronization failed.')).join(' · ');
+  } catch (e) { if (request === MAIL.request) MAIL.error = e.message || 'Synchronization failed.'; }
+  finally { if (request === MAIL.request) { MAIL.busy = false; paintMail(); } }
+}
+async function openEmailMessage(item) {
+  const request = ++MAIL.request;
+  MAIL.busy = true; MAIL.error = ''; paintMail();
+  try {
+    const r = await api.emailMessage(item.accountId, item.id);
+    if (request !== MAIL.request) return;
+    if (!r?.ok || !r.data) throw Error(r?.error || 'Could not load message.');
+    MAIL.reading = {...r.data, accountEmail:item.accountEmail};
+  } catch (e) { if (request === MAIL.request) MAIL.error = e.message || 'Could not load message.'; }
+  finally { if (request === MAIL.request) { MAIL.busy = false; paintMail(); } }
+}
+async function connectEmail(provider) {
+  const id = await ask(mailText('OAuth client ID (system browser will open)', 'شناسهٔ OAuth Client ID (مرورگر سیستم باز می‌شود)', 'معرّف عميل OAuth (سيفتح متصفح النظام)'), '');
+  if (!id) return;
+  MAIL.busy = true; MAIL.error = ''; paintMail();
+  try {
+    const result = await api.emailConnect(provider,id.trim());
+    if (!result?.ok || !result.data?.account) throw Error(result?.error || 'Could not connect.');
+    const saved = await api.emailList();
+    if (!saved?.ok || !Array.isArray(saved.data)) throw Error(saved?.error || 'Could not load saved accounts.');
+    MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.reading = null;
+    MAIL.messages = (result.data.messages || []).map(m => ({...m,accountEmail:result.data.account.email}));
+    MAIL.error = result.data.syncError || '';
+  } catch (e) { MAIL.error = e.message || 'Could not connect.'; }
+  finally { MAIL.busy = false; paintMail(); }
+}
+function nativeMailView() {
+  const L = mailText;
+  if (!MAIL.initialized) { MAIL.initialized = true; setTimeout(refreshEmailAccounts,0); }
+  const chosen = MAIL.accounts.find(a => a.id === MAIL.selected);
+  const select = id => { if (MAIL.busy) return; MAIL.selected=id; refreshEmailInbox(); };
+  return h('section',{class:'mail-client'},
+    h('header',{class:'mail-client-head'},
+      h('div',{},h('small',{},'ESMAIRO EMAIL'),h('h2',{},L('Inbox','صندوق ورودی','البريد الوارد')),h('p',{},L('Windows preview · read-only','پیش‌نمایش ویندوز · فقط خواندن','معاينة ويندوز · للقراءة فقط'))),
+      h('details',{class:'mail-switcher'},h('summary',{'aria-label':L('Switch account','تغییر حساب','تبديل الحساب')},h('span',{class:'mail-avatar'},(chosen?.email || '@').slice(0,1).toUpperCase()),h('span',{},chosen?.email || L('All accounts','همهٔ حساب‌ها','كل الحسابات'))),
+        h('div',{class:'mail-switcher-panel'},h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.selected==='all'),onclick:()=>select('all')},L('All accounts','همهٔ حساب‌ها','كل الحسابات')),
+          MAIL.accounts.map(a=>h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.selected===a.id),onclick:()=>select(a.id)},h('b',{class:'mail-avatar'},a.email.slice(0,1).toUpperCase()),h('span',{dir:'ltr'},a.email))))),
+      h('button',{type:'button',disabled:MAIL.busy,onclick:refreshEmailAccounts},L('Refresh','به‌روزرسانی','تحديث'))),
+    h('div',{class:'mail-connect-row'},
+      h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('google')},L('Connect Google','اتصال Google','ربط Google')),
+      h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('microsoft')},L('Connect Microsoft','اتصال Microsoft','ربط Microsoft')),
+      chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{if(!await yes(L('Remove local account? Provider access is not revoked.','حساب محلی حذف شود؟ دسترسی نزد سرویس‌دهنده لغو نمی‌شود.','إزالة الحساب المحلي؟ لن يُلغى الوصول لدى المزود.')))return;const r=await api.emailRemove(chosen.id);if(!r?.ok){MAIL.error=r?.error || 'Could not remove account.';paintMail();return;}MAIL.selected='all';await refreshEmailAccounts();}},L('Remove account','حذف حساب','إزالة الحساب')) : null),
+    h('p',{class:'mail-notice',dir:'auto'},L('Requires your registered OAuth client ID and a system-browser sign-in. Only inbox and plain-text reading are available; composing, sending, folders, attachments, offline access and revocation are not implemented.', 'به Client ID ثبت‌شده و ورود از مرورگر سیستم نیاز است. فقط صندوق ورودی و خواندن متن ساده موجود است؛ نوشتن و ارسال، پوشه‌ها، پیوست، استفادهٔ آفلاین و لغو دسترسی پیاده‌سازی نشده‌اند.', 'يتطلب معرف عميل OAuth وتسجيل الدخول عبر متصفح النظام. تتوفر ملخصات الوارد فقط؛ الإرسال والمجلدات والمرفقات والعمل دون اتصال وإلغاء الوصول غير متاحة.')),
+    MAIL.error ? h('div',{class:'mail-error',role:'alert',dir:'auto'},MAIL.error) : null,
+    MAIL.busy ? h('p',{class:'mail-status',role:'status'},L('Connecting or synchronizing…','در حال اتصال یا همگام‌سازی…','جارٍ الاتصال أو المزامنة…')) : null,
+    MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to inbox','بازگشت به صندوق','العودة للوارد')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body)) :
+    h('div',{class:'mail-inbox', 'aria-label':L('Inbox messages','پیام‌های صندوق ورودی','رسائل البريد الوارد')},
+      !MAIL.busy && !MAIL.error && !MAIL.messages.length ? h('div',{class:'mail-empty'}, MAIL.accounts.length ? L('No messages to display.','پیامی برای نمایش نیست.','لا توجد رسائل للعرض.') : L('Connect an account to load the inbox.','برای دریافت صندوق، حسابی متصل کنید.','اربط حساباً لعرض البريد.')) : null,
+      MAIL.messages.map(m=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>openEmailMessage(m),class:'mail-message'+(m.unread?' unread':'' )},h('div',{class:'mail-message-meta'},h('strong',{dir:'auto'},m.from || '—'),h('time',{dir:'auto'},m.date || '')),h('b',{dir:'auto'},m.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},m.preview || ''),h('small',{dir:'ltr'},m.accountEmail)))));
+}
+
 // Mail shortcuts never collect credentials; authentication stays with the provider.
 function mailView() {
+  if (!IS_ANDROID && typeof api.emailList === 'function') return nativeMailView();
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   D.mailAccounts = Array.isArray(D.mailAccounts) ? D.mailAccounts : [];
   const providers = [['Gmail', 'https://mail.google.com/'], ['Outlook / Hotmail', 'https://outlook.live.com/mail/'], ['Yahoo Mail', 'https://mail.yahoo.com/'], ['Proton Mail', 'https://mail.proton.me/']];

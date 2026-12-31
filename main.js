@@ -684,6 +684,7 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
       LYRICS_FILE, LYRICS_FILE + '.tmp',
       BRANDING_FILE,
       path.join(U(), 'gsync.json'),
+      path.join(U(), 'email-vault.dat'), path.join(U(), 'email-vault.dat.tmp'),
       path.join(U(), 'downloads.json'),
       path.join(U(), 'esmiro.log'),
     ];
@@ -694,6 +695,7 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
     for (const f of files) {
       try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
     }
+    emailClient.forget();
     // Remove temporary extracted subtitle/audio folders
     try {
       const tmpRoot = app.getPath('temp');
@@ -719,6 +721,14 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
 const { session } = require('electron');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + process.versions.chrome + ' Safari/537.36';
 require('./gsync')({ app, ipcMain, shell, safeStorage: require('electron').safeStorage, log });
+const emailClient = require('./email-client').createEmailClient({directory:U(), safeStorage:require('electron').safeStorage, shell});
+const mailResult = async fn => { try { return {ok:true, data:await fn()}; } catch (e) { return {ok:false, error:String(e.message || 'Email operation failed.')}; } };
+ipcMain.handle('email:list', () => mailResult(() => emailClient.list()));
+ipcMain.handle('email:connect', (_, provider, clientId) => mailResult(() => emailClient.connect(provider, clientId, provider === 'google' ? (process.env.ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET || '') : '')));
+ipcMain.handle('email:inbox', (_, id) => mailResult(() => emailClient.inbox(id)));
+ipcMain.handle('email:message', (_, id, messageId) => mailResult(() => emailClient.message(id, messageId)));
+ipcMain.handle('email:remove', (_, id) => mailResult(() => emailClient.remove(id)));
+
 const dm = require('./dm')({ app, ipcMain, shell, clipboard: require('electron').clipboard, getWin: () => win, log, UA });
 const psRun = (cmd, timeout = 25000) => new Promise(res => {
   try {

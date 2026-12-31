@@ -1,0 +1,14 @@
+# Desktop email preview
+
+This is a limited, read-only Windows/Electron implementation. It supports the first 25 inbox messages from Gmail API and Microsoft Graph, multiple accounts, a combined inbox, and reading plain text. It does not provide IMAP/SMTP, sending, attachments, folders, offline caching, notification sync, or token revocation. Android still uses the legacy webmail shortcut screen. Removing an account removes only the local encrypted credentials; revoke provider access from the provider's security settings.
+
+## OAuth configuration
+
+No ESMAIRO-owned OAuth applications or real-user authorization have been configured or tested in this repository. Each installation needs its own provider-approved OAuth client ID, entered when connecting. Sign-in opens the system browser, then returns control to the Hub after the loopback callback; it does not use the embedded WebView. Restarting the app during sign-in cancels the attempt.
+
+- Google Cloud: enable Gmail API and configure the OAuth consent screen, add the test user if the consent screen is in testing, request `https://www.googleapis.com/auth/gmail.readonly`, and create a **Desktop app** OAuth client. Google Desktop clients may require the client secret returned with the registration at token exchange; if so set `ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET` in the environment before launching the Hub. This is an application registration value, never the user's Google password. Sensitive scopes can require provider verification before external production use.
+- Microsoft Entra: register an application supporting both personal Microsoft accounts and organizational accounts, enable public-client flows, grant delegated `User.Read` and `Mail.Read` permissions and `offline_access`, and register the loopback redirect URI `http://127.0.0.1:48763/callback` for a public/native client. Some tenants require admin consent. If the portal will not accept the 127.0.0.1 address directly, the app registration manifest may be required according to Microsoft documentation.
+
+The callback listens only on `127.0.0.1:48763`, checks the one-time OAuth state and uses PKCE. Port conflicts result in an error. OS-backed Electron `safeStorage` must be available; there is no plaintext storage fallback. The vault is encrypted at rest under the current OS user. Tokens are kept in the Electron main process, not sent to the renderer. Message bodies are fetched on demand, rendered as text, and are not stored offline. If initial inbox synchronization fails after the identity was verified, the encrypted account is retained and Refresh retries synchronization; the UI shows the error rather than reporting a usable inbox.
+
+Provider configuration alone does not constitute a successful integration test. Verify sign-in, renewal, storage, and account isolation with real accounts on a Windows device before treating this preview as production-ready.
