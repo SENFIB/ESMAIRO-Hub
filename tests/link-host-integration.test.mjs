@@ -58,3 +58,37 @@ test('wake request reports only accepted datagrams, not an assumed wake',async()
   const result=await bad.host.wol('01:23:45:67:89:ab');assert.equal(result.ok,false);assert.match(result.error,/network denied/);
   assert.equal((await bad.host.wol('bad')).ok,false);
 });
+
+test('parallel pairing attempts cannot bypass rate limit and pending pairing is revoked',async()=>{
+  const host=createLinkHost({desktopCapturer:{},screen:{},clipboard:{}}),port=await freePort();
+  try {
+    await host.start(port);
+    const post=body=>fetch(`http://127.0.0.1:${port}/api/pair`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const statuses=await Promise.all(Array.from({length:12},()=>post({pin:'wrong'}).then(r=>r.status)));
+    assert.equal(statuses.filter(s=>s===403).length,5);
+    assert.equal(statuses.filter(s=>s===429).length,7);
+  } finally {await host.stop();}
+  const other=createLinkHost({desktopCapturer:{},screen:{},clipboard:{}}),p=await freePort();
+  try {
+    const state=await other.start(p), body=JSON.stringify({pin:state.pin});
+    const req=http.request({host:'127.0.0.1',port:p,path:'/api/pair',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}});
+    const reply=new Promise((resolve,reject)=>{req.on('response',r=>{r.resume();r.on('end',()=>resolve(r.statusCode));});req.on('error',reject);});
+    req.flushHeaders();req.write(body.slice(0,1));await new Promise(r=>setTimeout(r,30));
+    other.regenPin();req.end(body.slice(1));assert.equal(await reply,401);
+    assert.equal(other.status().clients.length,0);
+  } finally {await other.stop();}
+});
+
+test('input commands cannot report success when injection helper is unavailable',async()=>{
+  if(process.platform==='win32') return;
+  let writes=0;
+  const host=createLinkHost({desktopCapturer:{},screen:{},clipboard:{writeText:()=>writes++}}),port=await freePort();
+  try {
+    const state=await host.start(port);
+    const post=(path,body,token)=>fetch(`http://127.0.0.1:${port}${path}`,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify(body)}).then(r=>r.json());
+    const {token}=await post('/api/pair',{pin:state.pin});
+    assert.equal((await post('/api/input',{type:'combo',keys:['ctrl','v']},token)).ok,false);
+    assert.equal((await post('/api/input',{type:'text',text:'private'},token)).ok,false);
+    assert.equal(writes,0);
+  } finally {await host.stop();}
+});

@@ -125,6 +125,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
   let server = null;
   let port = DEFAULT_PORT;
   let pin = genPin();
+  let credentialGeneration = 0;
   let sessions = new Map(); // token -> { ip, name, at }
   let pairFails = new Map(); // ip -> { count, resetAt }
   let psProc = null;
@@ -239,11 +240,17 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     }
 
     if (path === '/api/pair' && req.method === 'POST') {
+      // Recheck both generation and the shared counter after reading the body:
+      // parallel requests must not each receive their own stale attempt counter.
+      const generation = credentialGeneration;
+      const body = await readJsonBody(req);
+      if (generation !== credentialGeneration || !server) {
+        return sendJson(res, 401, { ok: false, error: 'Pairing credentials changed' });
+      }
       const now = Date.now();
       let pf = pairFails.get(remoteIp);
       if (!pf || now > pf.resetAt) pf = { count: 0, resetAt: now + 60000 };
       if (pf.count >= 5) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Wait 1 minute.' });
-      const body = await readJsonBody(req);
       if (String(body.pin || '').trim() !== pin) {
         pf.count++;
         pairFails.set(remoteIp, pf);
@@ -313,26 +320,30 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
       const py = Math.round(ny * b.lh);
       const type = String(body.type || '');
       let ok = false;
+      const btn = ['left', 'right', 'mid', 'dbl'].includes(body.btn) ? body.btn : 'left';
+      const direction = ['down', 'up', 'tap'].includes(body.dir) ? body.dir : 'tap';
       if (type === 'move') ok = sendInputCmd(`move|${px}|${py}`);
-      else if (type === 'click') ok = sendInputCmd(`click|${px}|${py}|${body.btn || 'left'}`);
-      else if (type === 'down') ok = sendInputCmd(`down|${px}|${py}|${body.btn || 'left'}`);
-      else if (type === 'up') ok = sendInputCmd(`up|${px}|${py}|${body.btn || 'left'}`);
+      else if (type === 'click') ok = sendInputCmd(`click|${px}|${py}|${btn}`);
+      else if (type === 'down') ok = sendInputCmd(`down|${px}|${py}|${btn}`);
+      else if (type === 'up') ok = sendInputCmd(`up|${px}|${py}|${btn}`);
       else if (type === 'wheel') ok = sendInputCmd(`wheel|${Math.round(Number(body.delta) || 0)}`);
       else if (type === 'key') {
         const k = String(body.key || '').toLowerCase();
         const vk = VK_MAP[k] || (k.length === 1 ? k.toUpperCase().charCodeAt(0) : 0);
-        if (vk) ok = sendInputCmd(`vk|${vk}|${body.dir || 'tap'}`);
+        if (vk) ok = sendInputCmd(`vk|${vk}|${direction}`);
       } else if (type === 'combo' && Array.isArray(body.keys)) {
         const vks = body.keys.map(k => VK_MAP[String(k).toLowerCase()] || String(k).toUpperCase().charCodeAt(0)).filter(Boolean);
-        vks.forEach(vk => sendInputCmd(`vk|${vk}|down`));
-        vks.slice().reverse().forEach(vk => sendInputCmd(`vk|${vk}|up`));
         ok = vks.length > 0;
+        vks.forEach(vk => { if (!sendInputCmd(`vk|${vk}|down`)) ok = false; });
+        vks.slice().reverse().forEach(vk => { if (!sendInputCmd(`vk|${vk}|up`)) ok = false; });
       } else if (type === 'text' && body.text) {
-        clipboard.writeText(String(body.text));
-        sendInputCmd(`vk|${VK_MAP.ctrl}|down`);
-        sendInputCmd(`vk|${VK_MAP.v}|tap`);
-        sendInputCmd(`vk|${VK_MAP.ctrl}|up`);
-        ok = true;
+        if (ensureInputHelper()) {
+          clipboard.writeText(String(body.text));
+          const down = sendInputCmd(`vk|${VK_MAP.ctrl}|down`);
+          const paste = sendInputCmd(`vk|${VK_MAP.v}|tap`);
+          const up = sendInputCmd(`vk|${VK_MAP.ctrl}|up`);
+          ok = down && paste && up;
+        }
       }
       return sendJson(res, 200, { ok, injected: ok, platform: process.platform });
     }
@@ -384,6 +395,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
       });
     },
     regenPin() {
+      credentialGeneration++;
       pin = genPin();
       sessions.clear();
       return status();
@@ -391,6 +403,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
     async start(reqPort) {
       if (server) return { ok: true, ...status() };
       port = Math.max(1024, Math.min(65535, Number(reqPort) || DEFAULT_PORT));
+      credentialGeneration++;
       pin = genPin();
       sessions.clear();
       return new Promise(resolve => {
@@ -407,6 +420,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram }) {
       });
     },
     async stop() {
+      credentialGeneration++;
       stopInputHelper();
       sessions.clear();
       frameCache = { buf: null, at: 0, w: 0, q: 0 };
