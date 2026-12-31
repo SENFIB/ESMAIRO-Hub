@@ -49,6 +49,43 @@ test('tool shortcuts and contact photos are constrained to local validated data'
   assert.match(native, /isRequestPinShortcutSupported/);
   assert.match(native, /__esmairo_contact_photo/);
   assert.match(native, /READ_CONTACTS[\s\S]*openContactPhotoInputStream/);
-  assert.match(app, /pinToolShortcut\(key, t\(key\)\)/);
+  assert.match(app, /pinToolShortcut\(key, t\(key === 'video' \|\| key === 'music' \? 'player' : key\)\)/);
   assert.match(app, /__esmairoShortcutRoot === tab && TOOL_KEYS\.has\(tab\)/);
+});
+
+test('automatic SMS deletion fails closed while safeguards are incomplete', () => {
+  const s = read('../android/hub/app/src/main/java/com/esmairo/hub/SmsSpamScheduler.kt');
+  assert.match(s, /private const val SAFETY_PAUSED = true/);
+  assert.match(s, /a\.cancel\(p\)[\s\S]*if \(SAFETY_PAUSED\) return/);
+  assert.match(s, /fun schedule\([\s\S]*?if \(SAFETY_PAUSED\) return/);
+  assert.match(s, /fun incoming\([\s\S]*?if \(SAFETY_PAUSED\) return/);
+  assert.match(s, /fun execute\([\s\S]*?if \(SAFETY_PAUSED\) \{ arm\(c\); return \}/);
+  assert.match(s, /SAFETY_PAUSED && minutes != 0L/);
+});
+
+test('notification identities use the complete SMS ID and multipart callbacks are idempotent', () => {
+  assert.match(sms, /notificationTag\(id: Long\) = "sms:\$id"/);
+  assert.match(sms, /cancel\(notificationTag\(id\), 0\)/);
+  assert.match(sms, /notify\(notificationTag\(id\), 0/);
+  assert.match(sms, /part !in 0 until total/);
+  assert.match(sms, /completed\.optInt\(i, -1\) == part\) return/);
+  assert.match(sms, /total - completed\.length\(\)/);
+});
+
+test('outgoing SMS waits for idempotent per-part modem callbacks rather than claiming immediate send', () => {
+  const outgoing = read('../android/hub/app/src/main/java/com/esmairo/hub/SmsOutgoing.kt');
+  const native = read('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  const headless = read('../android/hub/app/src/main/java/com/esmairo/hub/HeadlessSmsSendService.kt');
+  const ui = read('../renderer/comms.js');
+  assert.match(manifest, /android:name="\.SmsOutgoingReceiver" android:exported="false"/);
+  assert.match(outgoing, /MESSAGE_TYPE_OUTBOX/);
+  assert.match(outgoing, /sendMultipartTextMessage\(address, null, parts, callbacks, null\)/);
+  assert.match(outgoing, /done\.optInt\(i, -1\) == part\) return/);
+  assert.match(outgoing, /result != Activity\.RESULT_OK/);
+  assert.match(outgoing, /MESSAGE_TYPE_FAILED/);
+  assert.match(native, /SmsOutgoing\.enqueue\(this, sm, clean, body, subId\)/);
+  assert.doesNotMatch(native, /pendingSmsTo|pendingSmsBody/);
+  assert.match(headless, /uri\?\.scheme in listOf\("sms", "smsto"\)/);
+  assert.match(ui, /SMS queued; waiting for the mobile network/);
+  assert.doesNotMatch(ui, /smsAll\.unshift\(\{ id: 'tmp_'/);
 });

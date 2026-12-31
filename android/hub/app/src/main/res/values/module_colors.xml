@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="module_messages_background">#126F68</color>
+    <color name="module_phone_background">#2455A6</color>
+    <color name="module_browser_background">#6348A0</color>
+    <color name="module_downloads_background">#9A5B27</color>
+</resources>

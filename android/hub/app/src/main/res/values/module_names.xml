@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_messages">ESMAIRO Messages</string>
+    <string name="module_phone">ESMAIRO Phone</string>
+    <string name="module_browser">ESMAIRO Browser</string>
+    <string name="module_downloads">ESMAIRO Downloads</string>
+</resources>

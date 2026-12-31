@@ -47,3 +47,17 @@ test('in-call screen looks up contacts and supports hold and touch tones', () =>
   assert.match(activity,/playDtmfTone/);
   assert.match(activity,/stopDtmfTone/);
 });
+
+test('recording settings present explicit modes, exclusions and file controls with warnings', () => {
+  const ui=read(native+'CallRecordingSettingsActivity.kt');
+  assert.match(ui,/modes\.forEachIndexed/);
+  assert.match(ui,/R\.string\.rec_disclaimer/);
+  assert.match(ui,/R\.string\.rec_auto_limit/);
+  assert.match(ui,/R\.string\.rec_excluded_desc/);
+  assert.match(ui,/CallRecordingPolicy\.addNumber/);
+  assert.match(ui,/CallRecordingPolicy\.removeNumber/);
+  assert.match(ui,/CallRecordingPolicy\.addExcluded/);
+  assert.match(ui,/CallRecordingPolicy\.removeExcluded/);
+  assert.match(ui,/R\.string\.rec_play/);
+  assert.match(ui,/R\.string\.rec_delete_confirm/);
+});

@@ -24,14 +24,40 @@ function getLanIfaces() {
   return out;
 }
 
-function powerExec(act) {
-  if (act === 'shutdown') spawn('shutdown', ['/s', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'restart') spawn('shutdown', ['/r', '/t', '15'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'sleep') spawn('powershell.exe', ['-NoProfile', '-Command', 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'hibernate') spawn('shutdown', ['/h'], { detached: true, stdio: 'ignore' }).unref();
-  else if (act === 'lock') spawn('rundll32.exe', ['user32.dll,LockWorkStation'], { detached: true, stdio: 'ignore' }).unref();
-  else throw new Error('unknown action');
-  return { ok: true, act };
+function createMagicPacket(mac) {
+  const clean = String(mac || '').replace(/[^0-9a-fA-F]/g, '');
+  if (clean.length !== 12) throw new Error('bad_mac');
+  const address = Buffer.from(clean, 'hex');
+  const packet = Buffer.alloc(6 + 16 * address.length, 0xff);
+  for (let i = 0; i < 16; i++) address.copy(packet, 6 + i * address.length);
+  return packet;
+}
+
+// OS process completion is evidence only that the command was accepted, not
+// that the machine ultimately shut down or resumed successfully.
+function powerExec(act, spawnProcess = spawn) {
+  const commands = {
+    shutdown: ['shutdown', ['/s', '/t', '15']],
+    restart: ['shutdown', ['/r', '/t', '15']],
+    sleep: ['powershell.exe', ['-NoProfile', '-Command', 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0']],
+    hibernate: ['shutdown', ['/h']],
+    lock: ['rundll32.exe', ['user32.dll,LockWorkStation']]
+  };
+  const command = Object.hasOwn(commands, act) ? commands[act] : null;
+  if (!command) return Promise.resolve({ ok: false, error: 'unknown_action' });
+  return new Promise(resolve => {
+    let child, done = false;
+    const finish = result => { if (!done) { done = true; clearTimeout(timer); resolve(result); } };
+    const timer = setTimeout(() => finish({ ok: false, error: 'result_unconfirmed' }), 10000);
+    try {
+      child = spawnProcess(command[0], command[1], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once('error', err => finish({ ok: false, error: err.message || 'spawn_failed' }));
+      child.once('exit', (code, signal) => finish(code === 0
+        ? { ok: true, act, accepted: true }
+        : { ok: false, error: signal ? `terminated_${signal}` : `exit_${code}` }));
+      child.unref();
+    } catch (err) { finish({ ok: false, error: err.message || 'spawn_failed' }); }
+  });
 }
 
 function genPin() {
@@ -112,10 +138,11 @@ const VK_MAP = {
   z: 0x5A, x: 0x58, c: 0x43, v: 0x56, p: 0x50, m: 0x4D
 };
 
-function createLinkHost({ desktopCapturer, screen, clipboard }) {
+function createLinkHost({ desktopCapturer, screen, clipboard, udp = dgram, clock = () => Date.now(), spawnProcess = spawn }) {
   let server = null;
   let port = DEFAULT_PORT;
   let pin = genPin();
+  let credentialGeneration = 0;
   let sessions = new Map(); // token -> { ip, name, at }
   let pairFails = new Map(); // ip -> { count, resetAt }
   let psProc = null;
@@ -202,13 +229,23 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     req.on('error', () => resolve({}));
   });
 
+  // A bearer credential is valid for at most one hour, including active sessions.
+  // This is only lifetime limiting, not protection from replay on plaintext HTTP.
+  const sessionValid = tok => {
+    const session = sessions.get(tok);
+    if (!session) return false;
+    const age = clock() - session.at;
+    if (age < 0 || age >= 60 * 60 * 1000) { sessions.delete(tok); return false; }
+    return true;
+  };
+
   const authToken = req => {
     const hdr = String(req.headers.authorization || '');
     const tok = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
-    if (tok && sessions.has(tok)) return tok;
+    if (tok && sessionValid(tok)) return tok;
     const u = new URL(req.url || '/', 'http://127.0.0.1');
     const qt = u.searchParams.get('t') || '';
-    if (qt && sessions.has(qt)) return qt;
+    if (qt && sessionValid(qt)) return qt;
     return null;
   };
 
@@ -230,11 +267,17 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     }
 
     if (path === '/api/pair' && req.method === 'POST') {
-      const now = Date.now();
+      // Recheck both generation and the shared counter after reading the body:
+      // parallel requests must not each receive their own stale attempt counter.
+      const generation = credentialGeneration;
+      const body = await readJsonBody(req);
+      if (generation !== credentialGeneration || !server) {
+        return sendJson(res, 401, { ok: false, error: 'Pairing credentials changed' });
+      }
+      const now = clock();
       let pf = pairFails.get(remoteIp);
       if (!pf || now > pf.resetAt) pf = { count: 0, resetAt: now + 60000 };
       if (pf.count >= 5) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Wait 1 minute.' });
-      const body = await readJsonBody(req);
       if (String(body.pin || '').trim() !== pin) {
         pf.count++;
         pairFails.set(remoteIp, pf);
@@ -252,14 +295,20 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     if (!tok) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
     lastReqAt = Date.now();
 
+    if (path === '/api/unpair' && req.method === 'POST') {
+      sessions.delete(tok);
+      return sendJson(res, 200, { ok: true });
+    }
+
     if (path === '/api/info') {
       const b = getPrimaryBounds();
-      return sendJson(res, 200, { ok: true, name: os.hostname(), platform: process.platform, w: b.w, h: b.h, clip: clipboard.readText().slice(0, 4000) });
+      return sendJson(res, 200, { ok: true, name: os.hostname(), platform: process.platform, w: b.w, h: b.h });
     }
 
     if (path === '/api/frame') {
       try {
         const buf = await captureFrame(u.searchParams.get('w'), u.searchParams.get('q'));
+        if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
         if (!buf) return sendJson(res, 503, { ok: false, error: 'Screen capture unavailable' });
         res.writeHead(200, {
           'Content-Type': 'image/jpeg',
@@ -276,6 +325,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     if (path === '/api/clip') {
       if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
         if (typeof body.text === 'string') clipboard.writeText(body.text);
         return sendJson(res, 200, { ok: true });
       }
@@ -284,8 +334,10 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
 
     if (path === '/api/power' && req.method === 'POST') {
       const body = await readJsonBody(req);
+      if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       try {
-        return sendJson(res, 200, powerExec(String(body.action || '')));
+        const result = await powerExec(String(body.action || ''), spawnProcess);
+        return sendJson(res, result.ok ? 200 : 503, result);
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message || 'bad action' });
       }
@@ -293,6 +345,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
 
     if (path === '/api/input' && req.method === 'POST') {
       const body = await readJsonBody(req);
+      if (!sessionValid(tok)) return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
       const b = getPrimaryBounds();
       const nx = Math.max(0, Math.min(1, Number(body.x) || 0));
       const ny = Math.max(0, Math.min(1, Number(body.y) || 0));
@@ -300,26 +353,30 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
       const py = Math.round(ny * b.lh);
       const type = String(body.type || '');
       let ok = false;
+      const btn = ['left', 'right', 'mid', 'dbl'].includes(body.btn) ? body.btn : 'left';
+      const direction = ['down', 'up', 'tap'].includes(body.dir) ? body.dir : 'tap';
       if (type === 'move') ok = sendInputCmd(`move|${px}|${py}`);
-      else if (type === 'click') ok = sendInputCmd(`click|${px}|${py}|${body.btn || 'left'}`);
-      else if (type === 'down') ok = sendInputCmd(`down|${px}|${py}|${body.btn || 'left'}`);
-      else if (type === 'up') ok = sendInputCmd(`up|${px}|${py}|${body.btn || 'left'}`);
+      else if (type === 'click') ok = sendInputCmd(`click|${px}|${py}|${btn}`);
+      else if (type === 'down') ok = sendInputCmd(`down|${px}|${py}|${btn}`);
+      else if (type === 'up') ok = sendInputCmd(`up|${px}|${py}|${btn}`);
       else if (type === 'wheel') ok = sendInputCmd(`wheel|${Math.round(Number(body.delta) || 0)}`);
       else if (type === 'key') {
         const k = String(body.key || '').toLowerCase();
         const vk = VK_MAP[k] || (k.length === 1 ? k.toUpperCase().charCodeAt(0) : 0);
-        if (vk) ok = sendInputCmd(`vk|${vk}|${body.dir || 'tap'}`);
+        if (vk) ok = sendInputCmd(`vk|${vk}|${direction}`);
       } else if (type === 'combo' && Array.isArray(body.keys)) {
         const vks = body.keys.map(k => VK_MAP[String(k).toLowerCase()] || String(k).toUpperCase().charCodeAt(0)).filter(Boolean);
-        vks.forEach(vk => sendInputCmd(`vk|${vk}|down`));
-        vks.slice().reverse().forEach(vk => sendInputCmd(`vk|${vk}|up`));
         ok = vks.length > 0;
+        vks.forEach(vk => { if (!sendInputCmd(`vk|${vk}|down`)) ok = false; });
+        vks.slice().reverse().forEach(vk => { if (!sendInputCmd(`vk|${vk}|up`)) ok = false; });
       } else if (type === 'text' && body.text) {
-        clipboard.writeText(String(body.text));
-        sendInputCmd(`vk|${VK_MAP.ctrl}|down`);
-        sendInputCmd(`vk|${VK_MAP.v}|tap`);
-        sendInputCmd(`vk|${VK_MAP.ctrl}|up`);
-        ok = true;
+        if (ensureInputHelper()) {
+          clipboard.writeText(String(body.text));
+          const down = sendInputCmd(`vk|${VK_MAP.ctrl}|down`);
+          const paste = sendInputCmd(`vk|${VK_MAP.v}|tap`);
+          const up = sendInputCmd(`vk|${VK_MAP.ctrl}|up`);
+          ok = down && paste && up;
+        }
       }
       return sendJson(res, 200, { ok, injected: ok, platform: process.platform });
     }
@@ -327,7 +384,9 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     return sendJson(res, 404, { ok: false, error: 'Not found' });
   };
 
-  const status = () => ({
+  const status = () => {
+    for (const tok of sessions.keys()) sessionValid(tok);
+    return ({
     running: Boolean(server),
     port,
     pin,
@@ -335,30 +394,44 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     ifaces: getLanIfaces(),
     clients: Array.from(sessions.values()),
     lastReqAt
-  });
+    });
+  };
 
   return {
     status,
     ifaces: getLanIfaces,
-    power: (act) => powerExec(String(act || '')),
-    wol(mac) {
-      const h = String(mac || '').replace(/[^0-9a-fA-F]/g, '');
-      if (h.length !== 12) return { ok: false, error: 'bad_mac' };
-      try {
-        const pkt = Buffer.alloc(6 + 96);
-        Buffer.from(h, 'hex').copy(pkt, 0);
-        pkt.fill(0xff, 6);
-        const s = dgram.createSocket('udp4');
-        s.bind(() => {
-          try { s.setBroadcast(true); } catch {}
-          try { s.send(pkt, 0, pkt.length, 9, '255.255.255.255'); } catch {}
-          try { s.send(pkt, 0, pkt.length, 7, '255.255.255.255'); } catch {}
-          setTimeout(() => { try { s.close(); } catch {} }, 400);
-        });
-        return { ok: true };
-      } catch (e) { return { ok: false, error: e.message }; }
+    power: (act) => powerExec(String(act || ''), spawnProcess),
+    async wol(mac) {
+      let pkt;
+      try { pkt = createMagicPacket(mac); } catch { return { ok: false, error: 'bad_mac' }; }
+      return new Promise(resolve => {
+        let socket, done = false, remaining = 2, sent = 0, lastError = '';
+        const finish = result => {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          try { if (socket) socket.close(); } catch {}
+          resolve(result);
+        };
+        const timer = setTimeout(() => finish({ ok: false, error: 'send_timeout' }), 5000);
+        try {
+          socket = udp.createSocket('udp4');
+          socket.once('error', err => finish({ ok: false, error: err.message || 'send_failed' }));
+          socket.bind(() => {
+            if (done) return;
+            try {
+              socket.setBroadcast(true);
+              for (const port of [9, 7]) socket.send(pkt, 0, pkt.length, port, '255.255.255.255', err => {
+                if (done) return;
+                if (err) lastError = err.message || 'send_failed'; else sent++;
+                if (--remaining === 0) finish(sent ? { ok: true } : { ok: false, error: lastError || 'send_failed' });
+              });
+            } catch (err) { finish({ ok: false, error: err.message || 'send_failed' }); }
+          });
+        } catch (err) { finish({ ok: false, error: err.message || 'send_failed' }); }
+      });
     },
     regenPin() {
+      credentialGeneration++;
       pin = genPin();
       sessions.clear();
       return status();
@@ -366,6 +439,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
     async start(reqPort) {
       if (server) return { ok: true, ...status() };
       port = Math.max(1024, Math.min(65535, Number(reqPort) || DEFAULT_PORT));
+      credentialGeneration++;
       pin = genPin();
       sessions.clear();
       return new Promise(resolve => {
@@ -382,6 +456,7 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
       });
     },
     async stop() {
+      credentialGeneration++;
       stopInputHelper();
       sessions.clear();
       frameCache = { buf: null, at: 0, w: 0, q: 0 };
@@ -393,4 +468,4 @@ function createLinkHost({ desktopCapturer, screen, clipboard }) {
   };
 }
 
-module.exports = { createLinkHost, getLanIfaces, DEFAULT_PORT };
+module.exports = { createLinkHost, createMagicPacket, getLanIfaces, DEFAULT_PORT };

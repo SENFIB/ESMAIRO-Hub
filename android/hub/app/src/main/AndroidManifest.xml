@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -31,6 +32,11 @@
 
     <!-- Android 11+ package visibility so HubWebActivity can list & launch installed apps -->
     <queries>
+        <!-- Let the user choose another MMS-capable messaging app, without routing back to this app. -->
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mmsto" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
             <data android:scheme="tel" />
@@ -53,7 +59,9 @@
 
         <receiver android:name=".SmsSpamAlarmReceiver" android:exported="false" />
         <receiver android:name=".CommsBackupReceiver" android:exported="false" />
+        <receiver android:name=".CallNotificationReceiver" android:exported="false" />
         <receiver android:name=".SmsNotificationActionReceiver" android:exported="false" />
+        <receiver android:name=".SmsOutgoingReceiver" android:exported="false" />
         <receiver android:name=".MusicActionReceiver" android:exported="false" />
 
         <!-- Direct 1:1 Windows-Parity Full Suite Launcher -->
@@ -96,6 +104,22 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </activity>
+
+        <activity-alias android:name=".MessagesLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_messages" android:label="@string/module_messages">
+        </activity-alias>
+
+        <activity-alias android:name=".PhoneLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_phone" android:label="@string/module_phone">
+        </activity-alias>
+
+        <activity-alias android:name=".BrowserLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_browser" android:label="@string/module_browser">
+        </activity-alias>
+
+        <activity-alias android:name=".DownloadsLauncher" android:targetActivity=".HubWebActivity"
+            android:exported="true" android:icon="@mipmap/ic_module_downloads" android:label="@string/module_downloads">
+        </activity-alias>
 
         <receiver
             android:name=".SmsDeliverReceiver"
@@ -140,6 +164,7 @@
             android:exported="false"
             android:launchMode="singleInstance"
             android:showOnLockScreen="true"
+            android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@style/Theme.ESMIROHub" />
 

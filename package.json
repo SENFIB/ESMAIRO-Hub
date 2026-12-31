@@ -1,6 +1,6 @@
 {
   "name": "esmiro-hub",
-  "version": "2.17.0",
+  "version": "3.0.14",
   "description": "ESMAIRO Hub - All-in-one Windows 11 Smart Workspace & Launcher",
   "main": "main.js",
   "author": "ESMAIRO Hub",
@@ -28,6 +28,7 @@
       "main.js",
       "dm.js",
       "gsync.js",
+      "email-client.js",
       "link-host.js",
       "preload.js",
       "renderer/**/*"

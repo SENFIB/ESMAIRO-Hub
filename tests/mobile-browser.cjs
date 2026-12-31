@@ -32,6 +32,38 @@ const path = require('node:path');
  const s=page.locator('input[type=search]');await s.focus();await s.fill('message 14');
  if(!(await s.evaluate(e=>e===document.activeElement)))throw Error('sms lost focus');
  if(await page.locator('.cm-list > .cm-msg').count()!==11)throw Error('sms filter');
+ // Use actual browser layout rather than jsdom's zero-size scroll metrics.
+ for (const count of [10,40,100,500]) {
+   await page.evaluate(count => {
+     window.threadMessages=Array.from({length:count},(_,i)=>({id:String(i),threadId:'thread-'+count,address:'09120000000',body:'message '+i,date:i+1,type:1}));
+     window.api.getSmsList=async()=>window.threadMessages.slice();
+     document.querySelector('main').replaceChildren(ESMAIRO_COMMS.renderSms({h,toast:()=>{},lang:'en'}));
+   },count);
+   await page.locator('.cm-list > .cm-msg').first().waitFor();
+   await page.locator('.cm-list > .cm-msg').first().click();
+   const list=page.locator('.cm-msg-list');
+   await page.waitForFunction(() => { const e=document.querySelector('.cm-msg-list');return e && e.scrollHeight-e.clientHeight-e.scrollTop<3; });
+   if(await list.locator('.cm-message-content > .cm-msg').count()!==count)throw Error('thread count '+count);
+   if(count===40) {
+     await list.evaluate(e=>{e.dispatchEvent(new WheelEvent('wheel',{deltaY:-500}));e.scrollTop=0;e.dispatchEvent(new Event('scroll'));});
+     await page.waitForTimeout(80);
+     if(await page.locator('.cm-jump-latest').isHidden())throw Error('latest button hidden when reading older');
+     await page.evaluate(()=>{threadMessages.push({id:'new',threadId:'thread-40',address:'09120000000',body:'new arrival',date:1000,type:1});window.__esmairoCommsChanged('sms');});
+     await page.waitForFunction(()=>document.querySelector('.cm-msg-list')?.textContent.includes('new arrival'));
+     if(await list.evaluate(e=>e.scrollTop)>5)throw Error('new message pulled reader away from older messages');
+     await page.locator('.cm-thread-wrap .cm-bar button').first().click();
+     await page.locator('.cm-list > .cm-msg').first().click();
+     await page.waitForTimeout(100);
+     if(await list.evaluate(e=>e.scrollTop)>5)throw Error('reading position not restored');
+     await page.locator('.cm-jump-latest').click();
+     await page.waitForFunction(()=>{const e=document.querySelector('.cm-msg-list');return e.scrollHeight-e.clientHeight-e.scrollTop<3;});
+     await page.evaluate(()=>{threadMessages.push({id:'new2',threadId:'thread-40',address:'09120000000',body:'latest arrival',date:1001,type:1});window.__esmairoCommsChanged('sms');});
+     await page.waitForFunction(()=>document.querySelector('.cm-msg-list')?.textContent.includes('latest arrival'));
+     await page.waitForFunction(()=>{const e=document.querySelector('.cm-msg-list');return e.scrollHeight-e.clientHeight-e.scrollTop<3;});
+     await list.evaluate(e=>{const d=document.createElement('div');d.style.height='300px';e.querySelector('.cm-message-content').append(d);});
+     await page.waitForFunction(()=>{const e=document.querySelector('.cm-msg-list');return e.scrollHeight-e.clientHeight-e.scrollTop<3;});
+   }
+ }
  const errors=await page.evaluate(()=>window.errors);if(errors.length)throw Error(errors.join('\n'));
  console.log('Phone contacts/SMS real-browser touch smoke: passed');
  // Exercise the real shell, layout and navigation with a mocked Android bridge.
@@ -47,6 +79,8 @@ const path = require('node:path');
      launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'android'}),
      dmList:async()=>({jobs:[],cfg:{},speedHist:[]}), monStatic:async()=>({}),monLive:async()=>null,
      pricingRefresh:async()=>null,json:async()=>({error:'offline'}),
+     inlineCommand:name=>{(window.browserCommands ||= []).push(name);}, inlinePosition:(...args)=>{window.browserPosition=args;},
+     pick:async type=>{window.picked=type; return null;},
      phonePermStatus:async()=>({contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true}),
      getSims:async()=>[],getContacts:async()=>[],getCallLogs:async()=>[],getSmsList:async()=>[]
    };
@@ -56,6 +90,9 @@ const path = require('node:path');
  for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await shell.addScriptTag({path:path.join(__dirname,'../renderer',file)});
  await shell.locator('#app main').waitFor();
  const langButton = shell.locator('header .lang-pill:not(.mp-pill)');
+ if (await shell.evaluate(()=>document.documentElement.lang) !== 'fa') throw Error('Persian should be the default');
+ if (await shell.locator('.home-application').count() !== 4) throw Error('workspace application rail missing');
+ await langButton.click(); await shell.locator('.language-choice[lang=en]').click();
  await langButton.click();
  if (await shell.evaluate(()=>document.documentElement.lang) !== 'en') throw Error('language changed on opening');
  if (await shell.locator('.language-choice').count() !== 3) throw Error('language choices missing');
@@ -79,10 +116,12 @@ const path = require('node:path');
      return {left:a.left, right:a.right, widgetLeft:b.left, widgetRight:b.right};
    });
    if (!overview || overview.widgetLeft < overview.left - 1 || overview.widgetRight > overview.right + 1) throw Error('overview widgets overflow at '+width+'px: '+JSON.stringify(overview));
-   const grid = await shell.evaluate(() => [...document.querySelectorAll('.home-widget-grid .home-slot')].map(el=>{const r=el.getBoundingClientRect();return {search:el.classList.contains('slot-search'),left:r.left,right:r.right,top:r.top,width:r.width,height:r.height}}));
-   const tiles=grid.filter(r=>!r.search), search=grid.find(r=>r.search);
-   if (grid.length !== 11 || !search || tiles.some(r=>Math.abs(r.width-tiles[0].width)>1 || Math.abs(r.height-tiles[0].height)>1)) throw Error('equal home tools and visible search required at '+width+'px: '+JSON.stringify(grid));
-   if (search.width < tiles[0].width*1.9 || search.left < -1 || search.right > width+1 || Math.abs((search.left+search.right)-(Math.min(...tiles.map(t=>t.left))+Math.max(...tiles.map(t=>t.right))))>3 || !tiles.some(t=>t.top < search.top) || !tiles.some(t=>t.top > search.top) || tiles.filter(t=>Math.abs(t.top-search.top)<2).length !== 2) throw Error('search must be centered with room on all sides at '+width+'px: '+JSON.stringify(grid));
+   const grid = await shell.evaluate(() => {
+     const rect = el => { const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}; };
+     return {above:[...document.querySelectorAll('.home-slots-above .home-slot')].map(rect),search:rect(document.querySelector('.slot-search')),below:[...document.querySelectorAll('.home-slots-below .home-slot')].map(rect)};
+   });
+   const {above,search,below}=grid;
+   if (above.length!==3 || below.length!==3 || above.some(r=>r.width<1 || r.height<1 || r.bottom>search.top+1) || below.some(r=>r.width<1 || r.height<1 || r.top<search.bottom-1) || search.left < -1 || search.right > width+1) throw Error('three visible boxes above and below search required at '+width+'px: '+JSON.stringify(grid));
 
  }
  await shell.locator('.home-layout-toggle').click();
@@ -104,7 +143,19 @@ const path = require('node:path');
    const layout = await shell.evaluate(() => ({width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth}));
    if (layout.scroll > layout.width + 1) throw Error('library overflows at '+width+'px');
  }
- await shell.evaluate(()=>window.__esmairoGoHome());
+ await shell.evaluate(()=>window.__esmairoOpenTab('tools'));
+ for (const width of [320,360,430]) for (const direction of ['rtl','ltr']) for (const theme of ['light','dark']) {
+   await shell.setViewportSize({width,height:720});
+   const layout = await shell.evaluate(({direction,theme})=>{
+     document.documentElement.dir=direction;document.documentElement.dataset.t=theme;
+     const root=document.querySelector('.tools-wrap');
+     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+       header:!!root.querySelector('.workspace-page-header h1'),cards:root.querySelectorAll('.tool-card').length,
+       descriptions:root.querySelectorAll('.tool-card-category').length};
+   },{direction,theme});
+   if(layout.overflow>1 || !layout.header || !layout.cards || layout.cards!==layout.descriptions) throw Error('tools layout '+width+' '+direction+' '+theme+': '+JSON.stringify(layout));
+ }
+ await shell.evaluate(()=>{document.documentElement.dir='ltr';window.__esmairoGoHome();});
  await shell.evaluate(()=>window.__esmairoOpenTab('browser'));
  await shell.locator('.brw.pro').waitFor();
  for (const width of [320,360,430,768]) {
@@ -112,6 +163,19 @@ const path = require('node:path');
    const overflowing = await shell.evaluate(() => [...document.querySelectorAll('.brw.pro,.brbar.pro,.br-omni,.br-actgrp,.brtabs.pro,.br-profs')].map(e => ({name:e.className,client:e.clientWidth,scroll:e.scrollWidth})).filter(x => x.scroll > x.client + 2));
    if (overflowing.length) throw Error('browser control overflow at '+width+': '+JSON.stringify(overflowing));
  }
+ await shell.setViewportSize({width:320,height:720});
+ if (await shell.locator('.br-start-mobile .br-start-hero').count()!==1) throw Error('browser start page missing');
+ for (const label of ['Back','Forward','Reload']) await shell.getByRole('button',{name:label,exact:true}).first().click();
+ if (JSON.stringify(await shell.evaluate(()=>window.browserCommands)) !== JSON.stringify(['back','forward','reload'])) throw Error('browser controls not connected');
+ await shell.evaluate(()=>window.__esmairoOpenTab('explorer'));
+ if (await shell.locator('.explorer-mobile-workspace').count()!==1) throw Error('mobile file workspace missing');
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const view=await shell.evaluate(()=>({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, width:document.querySelector('.explorer-mobile').getBoundingClientRect().width}));
+   if (view.overflow>1 || view.width>width) throw Error('file workspace overflow: '+JSON.stringify(view));
+ }
+ await shell.locator('.explorer-open-picker').click();
+ if (await shell.evaluate(()=>window.picked) !== 'folder') throw Error('file picker not invoked');
  await shell.setViewportSize({width:320,height:720});
  await shell.evaluate(()=>window.__esmairoOpenTab('settings'));
  await shell.locator('#app main .set').waitFor();
@@ -169,13 +233,20 @@ const path = require('node:path');
  const nativeBar = await shell.locator('#vw .media-controls').evaluate(e=>getComputedStyle(e).backgroundColor);
  if (nativeBar !== 'rgb(17, 29, 43)') throw Error('native fullscreen control surface differs: '+nativeBar);
  await shell.evaluate(()=>document.documentElement.classList.remove('native-video-fullscreen'));
- await shell.locator('.tool-full-toggle').click();
- const fullBounds = await shell.evaluate(() => { const r=document.querySelector('#app main').getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height, vw:innerWidth,vh:innerHeight}; });
+ if (await shell.locator('.tool-full-toggle').getAttribute('aria-pressed') !== 'true') throw Error('tools should default to fullscreen');
+ const fullBounds = await shell.evaluate(() => { const el=document.querySelector('#app main'), r=el.getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height, vw:innerWidth,vh:innerHeight,background:getComputedStyle(el).backgroundColor}; });
+ if (fullBounds.background !== 'rgba(0, 0, 0, 0)') throw Error('fullscreen tool must show selected wallpaper: '+JSON.stringify(fullBounds));
  if (Math.abs(fullBounds.left)>1 || Math.abs(fullBounds.top)>1 || Math.abs(fullBounds.width-fullBounds.vw)>1 || Math.abs(fullBounds.height-fullBounds.vh)>2) throw Error('tool workspace does not fill screen: '+JSON.stringify(fullBounds));
+ const shellHidden=await shell.evaluate(()=>['header','nav','#mob-vitals'].map(s=>getComputedStyle(document.querySelector('#app '+s)).visibility));
+ if(shellHidden.some(v=>v!=='hidden')) throw Error('shell visible behind fullscreen: '+shellHidden);
  await shell.locator('.tool-full-toggle').click();
+ const shellRestored=await shell.evaluate(()=>['header','nav'].map(s=>getComputedStyle(document.querySelector('#app '+s)).visibility));
+ if(shellRestored.some(v=>v!=='visible')) throw Error('shell did not return after fullscreen: '+shellRestored);
  await shell.evaluate(()=>window.__esmairoOpenTab('esphone'));
  await shell.locator('.cm-phone .cm-tab').filter({hasText:'Keypad'}).click();
  await shell.locator('.cm-dial-shell').waitFor();
+ const phoneBg = await shell.locator('#app main').evaluate(el=>getComputedStyle(el).backgroundColor);
+ if (phoneBg === 'rgba(0, 0, 0, 0)') throw Error('phone workspace must not inherit wallpaper');
  for (const width of [320,360,430]) {
    await shell.setViewportSize({width,height:720});
    const phone = await shell.evaluate(() => ({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, keys:document.querySelectorAll('.cm-dial-grid .cm-key').length, hero:!!document.querySelector('.cm-phone .cm-hero-mark')}));
@@ -185,9 +256,56 @@ const path = require('node:path');
  await shell.locator('.cm-wrap').waitFor();
  for (const theme of ['light','dark']) {
    const sms = await shell.evaluate(theme => {document.documentElement.dataset.t=theme; const root=document.querySelector('.cm-sms');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth, hero:!!root.querySelector('.cm-hero-mark'), tabs:root.querySelectorAll('.cm-tab').length};},theme);
-   if (sms.overflow > 1 || !sms.hero || sms.tabs < 3) throw Error('messaging layout: '+JSON.stringify(sms));
+   if (sms.overflow > 1 || sms.hero || sms.tabs < 2) throw Error('messaging layout: '+JSON.stringify(sms));
+   if (await shell.locator('.cm-sms').innerText().then(t => /Smart Paste|تشخیص سریع/.test(t))) throw Error('old detection screen is still exposed');
  }
+ await shell.evaluate(()=>window.__esmairoOpenTab('fortune'));
+ for (const width of [320,360,430]) {
+   await shell.setViewportSize({width,height:720});
+   const guide=await shell.locator('.fortune-guide').evaluate(el=>({width:el.getBoundingClientRect().width,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,steps:el.querySelectorAll('li').length}));
+   if (guide.width>width || guide.overflow>1 || guide.steps<3) throw Error('fortune guide layout: '+JSON.stringify(guide));
+ }
+ const bgOf=sel=>shell.locator(sel).evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
+ if (!(await bgOf('.fortune-room')).includes('fortune-hafez.jpg')) throw Error('Hafez background missing');
+ await shell.getByRole('button',{name:'Coffee',exact:true}).click();
+ if (!(await bgOf('.fortune-room')).includes('fortune-coffee.jpg')) throw Error('coffee background missing');
+ await shell.getByRole('button',{name:'Tarot',exact:true}).click();
+ if (!(await bgOf('.fortune-room')).includes('fortune-tarot.jpg')) throw Error('tarot background missing');
+ if (!await shell.locator('.fortune-guide').innerText().then(t=>t.includes('not preassigned'))) throw Error('tarot guide did not change');
+ await shell.locator('.fortune-card').first().click();
+ if (await shell.locator('.fortune-result').count() !== 1 || await shell.locator('.fortune-guide[data-mode=tarot]').count() !== 1) throw Error('guide lost after tarot draw');
+ await shell.getByRole('button',{name:'Intention',exact:true}).click();
+ if (!await shell.locator('.fortune-guide').innerText().then(t=>t.includes('does not perform religious istikhara'))) throw Error('symbolic intention disclaimer missing');
+ if (!(await bgOf('.fortune-room')).includes('fortune-intention.jpg')) throw Error('intention background missing');
+ await shell.addScriptTag({path:path.join(__dirname,'../renderer/data/quran.js')});
+ await shell.addScriptTag({path:path.join(__dirname,'../renderer/data/prayers.js')});
+ await shell.evaluate(()=>window.__esmairoOpenTab('quran'));
+ if (!(await bgOf('.quran-room')).includes('quran-background.jpg')) throw Error('Quran background missing');
+ await shell.evaluate(()=>window.__esmairoOpenTab('supplications'));
+ if (!(await bgOf('.prayers-room')).includes('prayers-background.jpg')) throw Error('prayers background missing');
  const shellErrors=await shell.evaluate(()=>window.shellErrors);if(shellErrors.length)throw Error(shellErrors.join(' '));
  console.log('Android shell responsive navigation smoke: passed');
+ const desktop=await browser.newPage({viewport:{width:1100,height:760}});
+ await desktop.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="app"></div></body></html>');
+ await desktop.evaluate(()=>{
+   const impl={boot:async()=>({pop:[],license:{licensed:true}}),load:async()=>null,launcherGetMode:async()=>({mode:'app',isDefault:false,platform:'win32'}),dmList:async()=>({jobs:[],cfg:{},speedHist:[]}),monStatic:async()=>({}),monLive:async()=>null,pricingRefresh:async()=>null,json:async()=>({error:'offline'}),fsDrives:async()=>[{p:'C:\\',t:100,f:50}],fsKnown:async()=>[['Documents','C:\\Documents']],fsList:async()=>({items:[{n:'report.pdf',d:false,s:42},{n:'Photos',d:true,s:0}]})};
+   window.api=new Proxy(impl,{get(o,k){if(k in o)return o[k];return String(k).startsWith('on')?()=>{}:async()=>null;}});
+ });
+ for (const file of ['style.css','office.css','link.css','comms.css']) await desktop.addStyleTag({path:path.join(__dirname,'../renderer',file)});
+ for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) await desktop.addScriptTag({path:path.join(__dirname,'../renderer',file)});
+ if (await desktop.locator('#hero-vitals').count()) throw Error('duplicate system information in greeting');
+ if (await desktop.locator('.launch-hero').innerText().then(t=>/صرفاً سرگرمی/.test(t))) throw Error('greeting has unwanted entertainment suffix');
+ await desktop.evaluate(()=>window.__esmairoOpenTab('explorer'));
+ await desktop.locator('.explorer-side-item').filter({hasText:'Documents'}).click();
+ await desktop.locator('.fs-search').waitFor();
+ await desktop.locator('.fs-search').fill('report');
+ if (await desktop.locator('tbody tr:visible').count()!==1 || !await desktop.locator('.fs-count').innerText().then(t=>t.includes('۱ / ۲') || t.includes('1 / 2'))) throw Error('desktop file filter');
+ for (const theme of ['dark','light']) {
+   const view=await desktop.evaluate(theme=>{document.documentElement.dataset.t=theme;const el=document.querySelector('#explorer-shell');return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,width:el.getBoundingClientRect().width};},theme);
+   if(view.overflow>1 || view.width>1100) throw Error('desktop explorer layout: '+JSON.stringify(view));
+ }
+ await desktop.evaluate(()=>window.__esmairoOpenTab('browser'));
+ if (await desktop.locator('.br-start-hero').count()!==1) throw Error('desktop browser start page missing');
+ await desktop.close();
  await browser.close();
-})().catch(e=>{console.error('::error::' + String(e.message || e).replace(/\n/g, ' '));process.exit(1)});
+})().catch(e=>{console.error('::error::' + String(e.stack || e).replace(/%/g, '%25').replace(/\n/g, '%0A').replace(/\r/g, '%0D'));process.exit(1)});

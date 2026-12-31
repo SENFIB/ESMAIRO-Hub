@@ -2,16 +2,162 @@ name: Build all (App + Admin, Windows + Android)
 on:
   workflow_dispatch:
     inputs:
+      windows_install_diagnostics:
+        description: 'Build and verify Windows installer without publishing'
+        type: boolean
+        default: false
+      android_install_diagnostics:
+        description: 'Inspect published APKs and test Android installation only'
+        type: boolean
+        default: false
+      android_diagnostics_latest_tag:
+        description: 'Android release tag to inspect (empty means 3.0.7 reported APK)'
+        type: string
+        default: ''
+      android_build_only:
+        description: 'Build and publish Android preview only'
+        type: boolean
+        default: false
       publish_android_preview:
         description: 'Publish a separate Android test build'
+        type: boolean
+        default: false
+      publish_windows_preview:
+        description: 'Publish separate Windows test builds'
         type: boolean
         default: false
   push:
     branches: [main]
   pull_request:
 jobs:
+  windows-diagnostic-build:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_install_diagnostics
+    permissions: { contents: read, actions: read }
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pillow
+      - run: python scripts/make_icon.py
+      - run: npm install
+      - run: npx electron-builder --win nsis --publish never
+      - name: Record build-output hash
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
+          if ($setup.Count -ne 1 -or $setup[0].Length -eq 0) { throw 'Expected one nonempty installer' }
+          $hash = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash.ToLowerInvariant()
+          "$hash  $($setup[0].Name)" | Set-Content -Encoding ascii dist/SHA256SUMS-build.txt
+          Write-Host "Build output SHA-256 $hash bytes $($setup[0].Length)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-diagnostic-${{ github.run_id }}
+          path: |
+            dist/ESMAIRO-Hub-Setup-*.exe
+            dist/SHA256SUMS-build.txt
+          if-no-files-found: error
+          retention-days: 7
+  windows-diagnostic-verify:
+    needs: windows-diagnostic-build
+    permissions: { contents: read, actions: read }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-diagnostic-${{ github.run_id }}
+          path: fresh
+      - name: Compare fresh build and CI artifact, then install, launch and uninstall
+        shell: pwsh
+        run: |
+          trap { Write-Host "::error title=Fresh installer diagnostic::$($_.Exception.Message)"; exit 1 }
+          $setup = @(Get-ChildItem 'fresh/ESMAIRO-Hub-Setup-*.exe')
+          if ($setup.Count -ne 1) { throw 'Expected one fresh installer' }
+          $expected = (Get-Content fresh/SHA256SUMS-build.txt -Raw).Trim().Split(' ')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash.ToLowerInvariant()
+          Write-Host "::notice title=Fresh hashes::Build SHA-256: $expected; CI artifact SHA-256: $actual; bytes: $($setup[0].Length)"
+          if ($actual -cne $expected) { throw 'Fresh build/CI artifact checksum mismatch' }
+          & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoSmoke"
+      - name: Compare previous release, its build checksum and CI artifact
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          trap { Write-Host "::error title=Previous installer diagnostic::$($_.Exception.Message)"; exit 1 }
+          New-Item -ItemType Directory -Force old-release,old-artifact | Out-Null
+          gh release download windows-preview-52966203029 -R "$env:GITHUB_REPOSITORY" -p 'ESMAIRO-Hub-Setup-3.0.8.exe' -p 'SHA256SUMS-windows.txt' -D old-release
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download previous release assets' }
+          gh run download 52966203029 -R "$env:GITHUB_REPOSITORY" -n ESMAIRO-Hub-Installer -D old-artifact
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download previous run artifact' }
+          $name = 'ESMAIRO-Hub-Setup-3.0.8.exe'
+          $line = @(Get-Content old-release/SHA256SUMS-windows.txt | Where-Object { $_ -match [regex]::Escape($name) })
+          if ($line.Count -ne 1) { throw 'Missing or ambiguous old build checksum' }
+          $build = $line[0].Trim().Split(' ')[0].ToLowerInvariant()
+          $release = (Get-FileHash -Algorithm SHA256 "old-release/$name").Hash.ToLowerInvariant()
+          $artifact = (Get-FileHash -Algorithm SHA256 "old-artifact/$name").Hash.ToLowerInvariant()
+          $api = (gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/windows-preview-52966203029" --jq '.assets[] | select(.name=="ESMAIRO-Hub-Setup-3.0.8.exe") | .digest')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve release digest' }
+          Write-Host "::notice title=Previous hashes::Build checksum=$build; CI artifact=$artifact; downloaded release=$release; GitHub release digest=$api"
+          if ($build -cne $release -or $artifact -cne $release -or $api -cne "sha256:$release") { throw 'Previous installer checksum mismatch' }
+          & ./scripts/windows-installer-smoke.ps1 -Installer "old-release/$name" -InstallDir "$env:RUNNER_TEMP\EsmairoOldSmoke"
+
+  android-install-diagnostics:
+    if: github.event_name == 'workflow_dispatch' && inputs.android_install_diagnostics && !inputs.windows_install_diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the exact published APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST_TAG: ${{ inputs.android_diagnostics_latest_tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apks/latest" "$RUNNER_TEMP/apks/previous" "$RUNNER_TEMP/apks/older"
+          tag="${LATEST_TAG:-android-preview-52939619805}"
+          [[ "$tag" =~ ^android-preview-[0-9]+$ ]] || { echo 'Invalid release tag'; exit 1; }
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/latest"
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[]|select(.name=="esmairo-output.apk")|.digest')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'Missing release SHA-256'; exit 1; }
+          printf '%s  %s\n' "${digest#sha256:}" "$RUNNER_TEMP/apks/latest/esmairo-output.apk" | sha256sum -c -
+          gh release download android-preview-52824078459 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/previous"
+          gh release download android-preview-52803019159 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/older"
+      - name: Inspect APK metadata, ZIP and signing
+        run: bash scripts/android-apk-inspect.sh "$RUNNER_TEMP/apks"
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test clean install and upgrade on Android 14 x86_64
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/android-install-emulator.sh "$RUNNER_TEMP/apks"
+      - name: Test clean install and upgrade on Android 8 x86_64
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/android-install-emulator.sh "$RUNNER_TEMP/apks"
+
   # ---------------- Admin panel tests ----------------
   admin-tests:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +167,7 @@ jobs:
 
   # ---------------- Android-oriented DOM regression tests ----------------
   mobile-dom-tests:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +181,44 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/admin-license-dom.cjs
       - name: Test workspace navigation
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/workspace-dom.cjs
+      - name: Test email compose interactions
+        run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" node --test tests/email-compose-dom.cjs
       - name: Test phone UI in Chrome touch emulation
         run: NODE_PATH="$RUNNER_TEMP/mobile-tests/node_modules" CHROME_PATH="$(command -v google-chrome)" node tests/mobile-browser.cjs
 
+  # Playback is decoded by real Chromium on Windows, with a stubbed app bridge
+  # and a separate iframe guest; this is not an Electron or device media test.
+  windows-audio-regression:
+    if: github.event_name == 'workflow_dispatch' && !inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install isolated browser automation dependency
+        shell: pwsh
+        run: npm install --prefix "$env:RUNNER_TEMP/playback-tests" --no-save --no-package-lock playwright-core@1.66.1 electron@33.4.11
+      - name: Run real Chromium audio decoder regression
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP/playback-tests/node_modules"
+          $env:CHROME_PATH = "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe"
+          node tests/playback-real.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test actual Electron webview and internal audio
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP/playback-tests/node_modules"
+          node tests/playback-electron.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
+    permissions:
+      contents: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +230,74 @@ jobs:
       - run: python scripts/make_icon.py
       - run: npm install
       - run: npx electron-builder --win nsis portable --publish never
+      - name: Verify Windows preview executables before upload
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
+        shell: pwsh
+        run: |
+          trap { Write-Host "::error title=Windows verification::$($_.Exception.Message)"; exit 1 }
+          $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
+          $portable = @(Get-ChildItem 'dist/ESMAIRO-Hub-Portable-*.exe')
+          if ($setup.Count -ne 1 -or $portable.Count -ne 1 -or $setup[0].Length -eq 0 -or $portable[0].Length -eq 0) { throw 'Expected one nonempty installer and portable executable' }
+          foreach ($exe in @($setup[0],$portable[0])) {
+            $stream = [System.IO.File]::OpenRead($exe.FullName)
+            try { if ($stream.ReadByte() -ne 0x4d -or $stream.ReadByte() -ne 0x5a) { throw "Invalid PE signature: $($exe.Name)" } } finally { $stream.Dispose() }
+            & 7z t $exe.FullName | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Embedded archive integrity failed: $($exe.Name)" }
+            Write-Host "::notice title=Windows build hash::$($exe.Name) $($exe.Length) $((Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant())"
+          }
+          # Verify the archive checker rejects a deliberately truncated copy;
+          # do not alter the release installer or disable NSIS CRC verification.
+          $corrupt = Join-Path $env:RUNNER_TEMP 'intentionally-truncated-installer.exe'
+          Copy-Item -LiteralPath $setup[0].FullName -Destination $corrupt
+          $f = [System.IO.File]::Open($corrupt, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write)
+          try { $f.SetLength($f.Length - 4096) } finally { $f.Dispose() }
+          & 7z t $corrupt | Out-Host
+          $corruptResult = $LASTEXITCODE
+          Remove-Item -LiteralPath $corrupt -Force
+          if ($corruptResult -eq 0) { throw 'Archive checker did not reject the truncated installer copy' }
+          $global:LASTEXITCODE = 0
+          Write-Host '::notice title=Windows integrity negative control::7-Zip rejected the truncated installer copy'
+          Write-Host "::notice title=Windows runner::OS=$([System.Environment]::OSVersion.VersionString); architecture=$env:PROCESSOR_ARCHITECTURE; image=$env:ImageOS $env:ImageVersion; node=$(node --version)"
+          & npx electron-builder --version
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to identify electron-builder version' }
+          # Repeat clean installs of the same verified bytes; never disable NSIS CRC.
+          $originalHash = (Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash
+          foreach ($iteration in 1..3) {
+            if ((Get-FileHash -Algorithm SHA256 $setup[0].FullName).Hash -ne $originalHash) { throw 'Installer changed between smoke attempts' }
+            Write-Host "::notice title=Windows repeat smoke::Clean install attempt $iteration of 3"
+            & ./scripts/windows-installer-smoke.ps1 -Installer $setup[0].FullName -InstallDir "$env:RUNNER_TEMP\EsmairoPreviewSmoke$iteration"
+          }
+          Write-Host '::notice title=Windows verification::Repeated installer smoke passed; beginning portable launch'
+          $p = Start-Process -FilePath $portable[0].FullName -PassThru
+          try { Start-Sleep -Seconds 15; $p.Refresh(); if ($p.HasExited) { throw "Portable exited during launch: $($p.ExitCode)" }; Write-Host 'Portable process alive after 15 seconds.' }
+          finally { & taskkill /PID $p.Id /T /F 2>$null; $global:LASTEXITCODE=0 }
+      - name: Publish separate Windows preview
+        # Explicitly requested test preview only; production release remains blocked.
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_windows_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem 'dist/ESMAIRO-Hub-Setup-*.exe')
+          $portable = @(Get-ChildItem 'dist/ESMAIRO-Hub-Portable-*.exe')
+          if ($setup.Count -ne 1 -or $portable.Count -ne 1) { throw 'Expected one installer and one portable executable' }
+          if ($setup[0].Length -le 0 -or $portable[0].Length -le 0) { throw 'Refusing to publish an empty executable' }
+          $sums = @($setup[0], $portable[0]) | ForEach-Object { "$( (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() )  $( $_.Name )" }
+          $sums | Set-Content -Encoding ascii 'dist/SHA256SUMS-windows.txt'
+          $tag = "windows-preview-$env:GITHUB_RUN_ID"
+          gh release create $tag --target $env:GITHUB_SHA --draft --prerelease --title "Windows test preview $env:GITHUB_RUN_ID" --notes "Incomplete test builds from $env:GITHUB_SHA. Windows x64; not a production release. The originally reported installation issue has not been reproduced or fixed on the user's computer." $setup[0].FullName $portable[0].FullName 'dist/SHA256SUMS-windows.txt'
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to create draft release' }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/windows-preview-download" | Out-Null
+          foreach ($file in @($setup[0],$portable[0])) {
+            gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $file.Name --dir "$env:RUNNER_TEMP/windows-preview-download"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to download uploaded $($file.Name)" }
+            $buildHash=(Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
+            $downloadHash=(Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP/windows-preview-download/$($file.Name)").Hash.ToLowerInvariant()
+            if ($buildHash -cne $downloadHash) { throw "Uploaded file checksum mismatch: $($file.Name)" }
+            Write-Host "::notice title=Windows verified upload::$($file.Name) $downloadHash"
+          }
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false --prerelease
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish verified preview draft' }
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Installer
@@ -61,6 +309,7 @@ jobs:
 
   # ---------------- Windows admin panel (thin Electron shell for admin/) ----------------
   admin-windows:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +328,7 @@ jobs:
 
   # ---------------- Android app (native Kotlin) ----------------
   app-android:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.windows_install_diagnostics)
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -144,13 +394,43 @@ jobs:
       - name: Cleanup temp keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/esmairo-release.jks"
+      - name: Verify Android diagnostic build matches existing package and signer
+        if: github.event_name == 'workflow_dispatch' && (inputs.android_build_only || inputs.publish_android_preview)
+        run: |
+          apk=android/hub/app/build/outputs/esmairo/esmairo-output.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apk-signature.txt"
+          grep -qi 'certificate SHA-256 digest: bdfcd23739e0de68d1c3113fa3f0087330ab636091be132d3bb3219a870b1871' "$RUNNER_TEMP/apk-signature.txt"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.esmairo.hub' versionCode='39' versionName='3.0.14'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "native-code:.*'arm64-v8a'.*'armeabi-v7a'.*'x86'.*'x86_64'" "$RUNNER_TEMP/apk-badging.txt"
       - name: Publish separate Android preview
+        # Explicitly requested test preview only; production release remains blocked.
         if: github.event_name == 'workflow_dispatch' && inputs.publish_android_preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="android-preview-${GITHUB_RUN_ID}"
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Android preview ${GITHUB_RUN_ID}" --notes "Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role." android/hub/app/build/outputs/esmairo/esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk
+          cd android/hub/app/build/outputs/esmairo
+          test -s esmairo-output.apk
+          sha256sum esmairo-output.apk > SHA256SUMS-android.txt
+          if [ "${{ inputs.android_build_only }}" = "true" ]; then
+            title="Android install diagnostic ${GITHUB_RUN_ID}"
+            notes="Diagnostic rebuild from ${GITHUB_SHA}. Package and signer match the previous preview. The reported device installation failure has NOT been resolved or reproduced; this is not a confirmed fix."
+          else
+            title="Android preview ${GITHUB_RUN_ID}"
+            notes="Test build from ${GITHUB_SHA}. SMS notification actions require Android permissions and the default SMS role."
+          fi
+          notes="$notes Incomplete test build; not verified on the user's physical device. Installation failure on that device is not resolved."
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "$title" --notes "$notes" esmairo-output.apk#ESMAIRO-Hub-Android-Preview.apk SHA256SUMS-android.txt
+          mkdir -p "$RUNNER_TEMP/android-preview-download"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern esmairo-output.apk --dir "$RUNNER_TEMP/android-preview-download"
+          expected=$(sha256sum esmairo-output.apk | cut -d ' ' -f1)
+          actual=$(sha256sum "$RUNNER_TEMP/android-preview-download/esmairo-output.apk" | cut -d ' ' -f1)
+          [[ "$expected" == "$actual" ]] || { echo 'Uploaded APK checksum mismatch'; exit 1; }
+          echo "::notice title=Android verified upload::$actual"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
       - uses: actions/upload-artifact@v4
         with:
           name: ESMAIRO-Hub-Android-APK
@@ -166,6 +446,7 @@ jobs:
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.android_install_diagnostics && !inputs.android_build_only && !inputs.windows_install_diagnostics)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -229,7 +510,8 @@ jobs:
 
   # ---------------- Publish direct download links (ALL Windows + Android builds) ----------------
   publish-release:
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    # Never automatically publish until the full release acceptance suite exists and passes.
+    if: ${{ false }}
     needs: [app-windows, admin-windows, app-android, admin-android]
     runs-on: ubuntu-latest
     permissions:

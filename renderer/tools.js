@@ -328,9 +328,38 @@
   const toArDigits = s => toEnDigits(s).replace(/\d/g, d => AR_D[+d]);
   const normalizeFa = s => String(s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/أ|إ|آ/g, 'آ').replace(/\u200c{2,}/g, '\u200c');
 
+  // Load bundled data only when its tool is opened (also works with Electron file URLs).
+  const dataLoads = Object.create(null);
+  function loadBundledData(name, key) {
+    if (window[key]) return Promise.resolve(window[key]);
+    if (dataLoads[name]) return dataLoads[name];
+    dataLoads[name] = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'data/' + name + '.js';
+      script.onload = () => window[key] ? resolve(window[key]) : reject(new Error('missing data'));
+      script.onerror = () => reject(new Error('data unavailable'));
+      document.head.appendChild(script);
+    }).catch(err => { delete dataLoads[name]; throw err; });
+    return dataLoads[name];
+  }
+  function fortunePick(mode, values) {
+    const saved = storeGet('fortune_bags_v1', {});
+    const state = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    let item = state[mode];
+    if (!item || item.size !== values.length || !Array.isArray(item.bag)) item = {size:values.length, bag:[], last:-1};
+    item.bag = item.bag.filter(i => Number.isInteger(i) && i >= 0 && i < values.length);
+    if (!item.bag.length) {
+      item.bag = values.map((_, i) => i);
+      for (let i=item.bag.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [item.bag[i],item.bag[j]]=[item.bag[j],item.bag[i]]; }
+      if (item.bag.length > 1 && item.bag[item.bag.length-1] === item.last) [item.bag[0],item.bag[item.bag.length-1]]=[item.bag[item.bag.length-1],item.bag[0]];
+    }
+    const idx = item.bag.pop(); item.last = idx; state[mode] = item; storeSet('fortune_bags_v1', state);
+    return values[idx];
+  }
+
   // ---------- tool catalog metadata + concise EN/FA/AR descriptions ----------
   const META = [
-    ['fortune', 'fortune', 'prod'], ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
+    ['fortune', 'fortune', 'prod'], ['salavat', 'salavat', 'prod'], ['quran', 'quran', 'prod'], ['supplications', 'supplications', 'prod'], ['alarms', 'bell', 'prod'], ['calc', 'calculator', 'math'], ['units', 'ruler', 'math'], ['base', 'binary', 'dev'],
     ['fin', 'percent', 'math'], ['loan', 'percent', 'math'], ['bmi', 'heart', 'prod'], ['calendar', 'calendar', 'math'],
     ['clock', 'clock', 'prod'], ['timer', 'timer', 'prod'], ['notes', 'note', 'prod'], ['todo', 'checklist', 'prod'],
     ['clip', 'clipboard', 'prod'], ['text', 'textTool', 'dev'], ['textops', 'textTool', 'dev'], ['json', 'braces', 'dev'],
@@ -845,18 +874,11 @@
 
     if (k === 'fortune') {
       const modes = [
+        ['daily', L('Daily fortune', 'فال روز', 'فأل اليوم')],
         ['hafez', L('Hafez', 'حافظ', 'حافظ')],
         ['tarot', L('Tarot', 'تاروت', 'تاروت')],
         ['coffee', L('Coffee', 'قهوه', 'القهوة')],
         ['intention', L('Intention', 'استخاره نمادین', 'نية رمزية')]
-      ];
-      const verses = [
-        ['الا یا ایها الساقی ادر کأساً و ناولها', 'که عشق آسان نمود اول ولی افتاد مشکل‌ها', 'هر شروعی به صبر و شناخت نیاز دارد؛ با آرامش قدم بعدی را انتخاب کن.'],
-        ['دوش وقت سحر از غصه نجاتم دادند', 'اندر آن ظلمت شب آب حیاتم دادند', 'این بیت یادآور امید در روزهای دشوار است؛ به امکان تغییر فرصت بده.'],
-        ['رسید مژده که ایام غم نخواهد ماند', 'چنان نماند و چنین نیز هم نخواهد ماند', 'شرایط همیشگی نیست؛ برای عبور از نگرانی به کارهای کوچک و عملی تکیه کن.'],
-        ['صلاح کار کجا و من خراب کجا', 'ببین تفاوت ره کز کجاست تا به کجا', 'با خودت صادق باش و پیش از تصمیم، فاصله آرزو و واقعیت را ببین.'],
-        ['دلا دیدی که آن فرزانه فرزند', 'چه دید اندر خم این طاق رنگین', 'پیش از قضاوت عجله نکن؛ شرایط را از زاویه‌ای دیگر هم بررسی کن.'],
-        ['صبا به لطف بگو آن غزال رعنا را', 'که سر به کوه و بیابان تو داده‌ای ما را', 'گفت‌وگوی مهربانانه می‌تواند راهی برای روشن‌تر شدن یک رابطه باشد.']
       ];
       const tarot = [
         ['The Star','ستاره','النجمة','✦','Hope and renewal; take a small step toward what matters.','امید و تجدید قوا؛ قدمی کوچک به سوی چیزی که برایت مهم است بردار.','الأمل والتجدد؛ اتخذ خطوة صغيرة نحو ما يهمك.'],
@@ -866,44 +888,254 @@
         ['The Hermit','گوشه‌نشین','الناسك','✧','Make room for quiet thought before choosing a direction.','پیش از انتخاب مسیر، زمانی برای فکر کردن در سکوت بگذار.','امنح نفسك وقتاً للتفكير الهادئ قبل اختيار الطريق.'],
         ['The World','جهان','العالم','◎','A chapter may be ending; acknowledge what you have learned.','شاید فصلی رو به پایان باشد؛ آنچه آموخته‌ای را قدر بدان.','قد يقترب فصل من نهايته؛ قدّر ما تعلمته.']
       ];
+      tarot.push(
+        ['The Fool','ابله','الأحمق','✧','A new beginning calls for curiosity and care.','آغاز تازه‌ای است؛ با کنجکاوی و احتیاط پیش برو.','بداية جديدة تدعو إلى الفضول والحذر.'],
+        ['The Magician','جادوگر','الساحر','✦','Notice the resources and skills already available to you.','به توانایی‌ها و امکاناتی که اکنون داری توجه کن.','انتبه إلى مهاراتك ومواردك المتاحة.'],
+        ['The High Priestess','کاهنه','الكاهنة','☾','Listen to your intuition, then check it against reality.','به حس درونی گوش بده و آن را با واقعیت بسنج.','استمع إلى حدسك ثم قارنه بالواقع.'],
+        ['The Empress','ملکه','الإمبراطورة','❀','Care and creativity need time to grow.','مراقبت و خلاقیت برای شکوفایی به زمان نیاز دارند.','الرعاية والإبداع يحتاجان وقتاً للنمو.'],
+        ['The Emperor','امپراتور','الإمبراطور','♜','Structure can help turn an intention into a plan.','نظم می‌تواند نیت را به برنامه تبدیل کند.','يساعد التنظيم على تحويل النية إلى خطة.'],
+        ['The Hierophant','مرشد','المرشد','✣','Consider trusted experience while thinking independently.','از تجربه معتبر بهره بگیر و مستقل فکر کن.','استفد من الخبرة الموثوقة وفكر باستقلالية.'],
+        ['The Lovers','عاشقان','العاشقان','♡','Consider your values and communicate honestly.','ارزش‌هایت را در نظر بگیر و صادقانه گفت‌وگو کن.','فكر في قيمك وتواصل بصدق.'],
+        ['The Chariot','ارابه','العربة','➤','Choose a direction and proceed with discipline.','مسیرت را انتخاب کن و با نظم پیش برو.','اختر اتجاهك وتقدم بانضباط.'],
+        ['Wheel of Fortune','چرخ','العجلة','◌','Change is natural; adapt without losing your priorities.','تغییر طبیعی است؛ با حفظ اولویت‌ها سازگار شو.','التغيير طبيعي؛ تكيف مع الحفاظ على أولوياتك.'],
+        ['Justice','عدالت','العدالة','⚖','Weigh the facts and take responsibility for your choices.','واقعیت‌ها را بسنج و مسئولیت انتخابت را بپذیر.','وازن الحقائق وتحمل مسؤولية اختياراتك.'],
+        ['The Hanged Man','مرد معلق','المعلق','◇','A different perspective may clarify the situation.','نگاهی متفاوت شاید شرایط را روشن‌تر کند.','قد توضح نظرة مختلفة الموقف.'],
+        ['Death','دگرگونی','التحول','✤','An ending can create room for a new beginning.','پایان یک فصل می‌تواند جا برای شروعی تازه باز کند.','قد تفسح نهاية فصل المجال لبداية جديدة.'],
+        ['Temperance','اعتدال','الاعتدال','◈','Balance competing needs with patience.','با صبر میان نیازهای متفاوت تعادل برقرار کن.','وازن بين احتياجاتك بالصبر.'],
+        ['The Devil','وابستگی','التعلق','♢','Notice a habit that may be limiting your choices.','به عادتی که انتخاب‌هایت را محدود می‌کند توجه کن.','انتبه إلى عادة قد تحد من اختياراتك.'],
+        ['The Tower','برج','البرج','△','When plans change, focus on what you can rebuild.','وقتی برنامه‌ها تغییر می‌کنند، به آنچه می‌توانی بازسازی کنی توجه کن.','عندما تتغير الخطط ركز على ما يمكنك إعادة بنائه.'],
+        ['Judgement','بازنگری','المراجعة','✺','Reflect on the past without forgetting you can choose anew.','گذشته را مرور کن و امکان انتخاب دوباره را فراموش نکن.','تأمل الماضي وتذكر إمكانية الاختيار مجدداً.']
+      );
       const coffee = [
         ['☁', 'Cloud','ابر','سحابة','Give an unclear situation time to settle.','به موضوعی که مبهم است کمی زمان بده تا روشن‌تر شود.','امنح الموقف الغامض وقتاً ليتضح.'],
         ['✿', 'Flower','گل','زهرة','Nurture a relationship or a new idea.','به یک رابطه یا ایده تازه با توجه و مهربانی رسیدگی کن.','اعتنِ بعلاقة أو فكرة جديدة.'],
         ['➝', 'Path','راه','طريق','Consider the next practical step, not just the destination.','به جای تمرکز بر مقصد، قدم عملی بعدی را مشخص کن.','حدد خطوتك العملية التالية بدلاً من التركيز على النهاية.'],
         ['✧', 'Star','ستاره','نجمة','Make room for a hopeful possibility.','برای یک امکان امیدوارکننده جا باز کن.','اترك مساحة لاحتمال يحمل الأمل.']
       ];
+      coffee.push(
+        ['◌','Circle','دایره','دائرة','Revisit an unfinished matter with fresh eyes.','به موضوعی ناتمام با نگاهی تازه برگرد.','عُد إلى أمر غير مكتمل بنظرة جديدة.'],
+        ['♡','Heart','قلب','قلب','Make time for a kind conversation.','برای گفت‌وگویی مهربانانه وقت بگذار.','خصص وقتاً لحديث لطيف.'],
+        ['△','Mountain','کوه','جبل','Break a large challenge into smaller steps.','چالشی بزرگ را به قدم‌های کوچک تقسیم کن.','قسّم التحدي الكبير إلى خطوات صغيرة.'],
+        ['≈','River','رود','نهر','Adjust your pace instead of forcing an outcome.','به جای تحمیل نتیجه، آهنگ حرکتت را تنظیم کن.','عدّل وتيرتك بدلاً من فرض النتيجة.'],
+        ['☀','Sun','خورشید','شمس','Notice what gives you energy today.','امروز به آنچه به تو انرژی می‌دهد توجه کن.','انتبه لما يمنحك الطاقة اليوم.'],
+        ['⌂','Home','خانه','بيت','A familiar place can offer a moment of rest.','در محیطی آشنا فرصتی برای استراحت پیدا کن.','ابحث عن لحظة راحة في مكان مألوف.'],
+        ['♧','Leaf','برگ','ورقة','Small changes can grow into meaningful habits.','تغییرهای کوچک می‌توانند به عادت‌های ارزشمند تبدیل شوند.','قد تنمو التغييرات الصغيرة لتصبح عادات مهمة.'],
+        ['✉','Letter','نامه','رسالة','Clear communication may help resolve uncertainty.','ارتباط روشن می‌تواند به رفع ابهام کمک کند.','قد يساعد التواصل الواضح في إزالة الغموض.']
+      );
       const intentions = [
         [L('Pause and reflect','درنگ و تأمل','تروٍ وتأمل'), L('Do not rush. Gather information and seek advice before choosing.','عجله نکن؛ اطلاعات جمع کن و پیش از انتخاب مشورت بگیر.','لا تتعجل؛ اجمع المعلومات واستشر قبل الاختيار.')],
         [L('Proceed thoughtfully','با سنجیدگی پیش برو','تقدم بتأنٍ'), L('If the practical conditions are right, move forward with care.','اگر شرایط عملی مناسب است، با دقت و مسئولیت پیش برو.','إذا كانت الظروف مناسبة، تقدم بحذر ومسؤولية.')],
         [L('Review your options','بازنگری در گزینه‌ها','راجع خياراتك'), L('Look at alternatives and the possible consequences.','گزینه‌های دیگر و پیامدهای احتمالی را هم بررسی کن.','انظر في البدائل والنتائج المحتملة.')]
       ];
+      intentions.push(
+        [L('Ask a trusted person','مشورت با فرد آگاه','استشر شخصاً موثوقاً'), L('A second perspective can reveal details you may have missed.','دیدگاه دوم ممکن است نکته‌ای را که ندیده‌ای روشن کند.','قد تكشف وجهة نظر أخرى تفاصيل فاتتك.')],
+        [L('Take one small step','یک قدم کوچک','خطوة صغيرة'), L('Try a reversible step and observe the result before committing.','پیش از تعهد نهایی، یک قدم کوچک و بازگشت‌پذیر را امتحان کن.','جرّب خطوة صغيرة قابلة للتراجع قبل الالتزام.')],
+        [L('Clarify your priorities','روشن کردن اولویت‌ها','وضوح الأولويات'), L('Write down what matters most and what you are willing to change.','بنویس چه چیزی مهم‌تر است و چه چیزی را می‌توانی تغییر دهی.','اكتب ما يهمك أكثر وما يمكنك تغييره.')],
+        [L('Allow more time','زمان بیشتر','مزيد من الوقت'), L('A short pause may help you decide with a clearer mind.','یک مکث کوتاه ممکن است به تصمیمی روشن‌تر کمک کند.','قد تساعدك وقفة قصيرة على اتخاذ قرار أوضح.')],
+        [L('Check the details','بررسی جزئیات','تحقق من التفاصيل'), L('Review the practical details, costs and commitments.','جزئیات عملی، هزینه‌ها و تعهدها را دوباره بررسی کن.','راجع التفاصيل العملية والتكاليف والالتزامات.')],
+        [L('Care for yourself','مراقبت از خود','اعتنِ بنفسك'), L('Rest and support can make a difficult choice easier to approach.','استراحت و همراهی دیگران می‌تواند بررسی انتخاب دشوار را آسان‌تر کند.','قد تساعدك الراحة والدعم في التعامل مع الاختيار الصعب.')],
+        [L('Consider another route','مسیر دیگر','مسار آخر'), L('There may be an alternative that better fits your circumstances.','شاید گزینه دیگری با شرایط تو سازگارتر باشد.','قد يوجد بديل يناسب ظروفك بشكل أفضل.')],
+        [L('Set a boundary','تعیین مرز','وضع حدود'), L('Be clear about your limits and communicate them respectfully.','محدودیت‌هایت را بشناس و محترمانه بیان کن.','اعرف حدودك وعبّر عنها باحترام.')]
+      );
+      // Each guide describes both the customary practice and what this app actually does.
+      const guides = {
+        daily: {
+          title:L('How to use the daily reading','روش گرفتن فال روز','طريقة استخدام فأل اليوم'),
+          description:L('A daily Hafez poem for reflection, selected once per local calendar day.','هر روز یک غزل حافظ برای تأمل انتخاب می‌شود؛ نتیجه همان روز ثابت می‌ماند.','قصيدة يومية من حافظ للتأمل، تُختار مرة في اليوم المحلي.'),
+          steps:[
+            L('Pause and think about the day or a question that matters to you.','کمی آرام بگیر و به روز پیش رو یا پرسشی که در ذهن داری فکر کن.','توقف قليلاً وفكر في يومك أو في سؤال يهمك.'),
+            L('Select “Open daily fortune” and read the poem and reflection.','دکمه «گشودن فال روز» را بزن و غزل و برداشت آن را بخوان.','اضغط «افتح فأل اليوم» واقرأ القصيدة والتأمل.'),
+            L('Return to this tab to review the same reading until the local date changes.','برای مرور نتیجه، در همان روز دوباره به همین بخش برگرد.','عد إلى هذا القسم لمراجعة النتيجة نفسها حتى يتغير التاريخ المحلي.')],
+          note:L('The result is stored on this device; clearing app data or changing the device date can change it.','نتیجه روی همین دستگاه ذخیره می‌شود؛ پاک‌کردن داده‌ها یا تغییر تاریخ دستگاه می‌تواند آن را تغییر دهد.','تُحفظ النتيجة على هذا الجهاز؛ قد تتغير عند مسح البيانات أو تغيير تاريخ الجهاز.')
+        },
+        hafez: {
+          title:L('How to take a Hafez reading','روش گرفتن فال حافظ','طريقة فأل حافظ'),
+          description:L('A traditional literary custom: reflect on an intention and read a poem as an invitation to think.','فال حافظ رسمی ادبی و فرهنگی است: با نیت، غزل را می‌خوانند و درباره معنای آن تأمل می‌کنند.','عادة أدبية وثقافية: استحضر نيتك واقرأ القصيدة للتأمل في معناها.'),
+          steps:[
+            L('Choose a quiet moment and form one clear intention or question.','در آرامش یک نیت یا پرسش روشن در ذهن داشته باش.','اختر لحظة هادئة واستحضر نية أو سؤالاً واضحاً.'),
+            L('If you wish, follow your own customary prayer or dedication; customs vary.','اگر مایل بودی، مطابق رسم خود دعا یا صلواتی بخوان؛ آداب در خانواده‌ها متفاوت است و شرط اجباری وجود ندارد.','إن رغبت، ادعُ أو اتبع عادتك الخاصة؛ تختلف التقاليد ولا توجد خطوة إلزامية هنا.'),
+            L('Press “Open a verse”; read the complete poem and the accompanying reflection.','«گشودن فال حافظ» را بزن؛ غزل کامل و برداشت همراه آن را بخوان.','اضغط «افتح بيتاً» واقرأ القصيدة كاملة والتأمل المرافق.'),
+            L('Use “Try again” for a new reading; do not treat the interpretation as a certain answer.','با «دوباره» می‌توانی فال دیگری بگیری؛ تعبیر را پاسخ قطعی یا پیشگویی ندان.','استخدم «مرة أخرى» لقراءة جديدة، ولا تعتبر التأويل جواباً يقينياً.')],
+          note:L('The app selects a poem from its bundled collection; interpretations are suggestions, not verified predictions.','برنامه از مجموعه حافظ موجود در خود برنامه غزلی انتخاب می‌کند؛ تعبیرها پیشنهادی‌اند و پیشگویی معتبر نیستند.','يختار التطبيق قصيدة من مجموعته؛ التأويلات اقتراحات وليست تنبؤات مؤكدة.')
+        },
+        tarot: {
+          title:L('How to use symbolic tarot','روش گرفتن تاروت نمادین','طريقة التاروت الرمزي'),
+          description:L('This is a simple one-card reflection, not a full traditional tarot spread.','این بخش یک کارت نمادین برای تأمل است، نه چیدمان کامل کارت‌های تاروت.','هذا تأمل رمزي ببطاقة واحدة وليس توزيع تاروت كاملاً.'),
+          steps:[
+            L('Think of an open-ended question or an issue you want to examine.','یک موضوع یا پرسش باز برای فکر کردن انتخاب کن.','اختر موضوعاً أو سؤالاً مفتوحاً للتفكير.'),
+            L('Tap any one of the three card backs.','یکی از سه پشتِ کارت را لمس کن.','المس إحدى البطاقات الثلاث.'),
+            L('Read the card name and reflection, then consider how it relates to your situation.','نام کارت و برداشت را بخوان و درباره ارتباط احتمالی آن با شرایط خودت فکر کن.','اقرأ اسم البطاقة والتأمل وفكر في علاقتهما بوضعك.'),
+            L('Choose “Try again” if you want another symbolic draw.','برای انتخاب نمادین دیگر، «دوباره» را بزن.','اختر «مرة أخرى» لسحب رمزي جديد.')],
+          note:L('The three backs are not preassigned cards: tapping one randomly draws from the app’s limited card collection.','پشت کارت‌ها از پیش به کارت خاصی اختصاص ندارند؛ با لمس هرکدام، برنامه از مجموعه محدود خود به‌صورت تصادفی انتخاب می‌کند.','الوجوه الثلاثة ليست بطاقات محددة مسبقاً؛ يختار التطبيق عشوائياً من مجموعته المحدودة.')
+        },
+        coffee: {
+          title:L('How to use symbolic coffee reading','روش گرفتن فال قهوه نمادین','طريقة قراءة القهوة الرمزية'),
+          description:L('Traditional coffee readings consider patterns left in a real cup; this feature only presents a symbolic illustration.','در فال سنتی، نقش ته‌نشین قهوه در فنجان واقعی بررسی می‌شود؛ این بخش فقط نمادی برای تأمل نشان می‌دهد.','تعتمد القراءة التقليدية على أشكال رواسب فنجان حقيقي؛ أما هنا فتعرض رموز للتأمل فقط.'),
+          steps:[
+            L('Think of a question or simply take a quiet moment.','به یک پرسش فکر کن یا فقط لحظه‌ای آرام بگیر.','فكر في سؤال أو خذ لحظة هدوء.'),
+            L('Tap one of the three cups to reveal a randomly selected symbol.','یکی از سه فنجان را لمس کن تا یک نماد تصادفی نمایش داده شود.','المس أحد الفناجين الثلاثة لإظهار رمز يُختار عشوائياً.'),
+            L('Read the suggested meaning and decide for yourself whether it is useful for reflection.','معنای پیشنهادی را بخوان و خودت بسنج که برای تأمل مفید هست یا نه.','اقرأ المعنى المقترح وقرر بنفسك إن كان مفيداً للتأمل.'),
+            L('Use “Try again” to reveal another symbol.','با «دوباره» می‌توانی نماد دیگری ببینی.','استخدم «مرة أخرى» لإظهار رمز آخر.')],
+          note:L('The app does not use the camera or inspect a real cup; the selected cup does not determine the symbol in advance.','برنامه از دوربین استفاده نمی‌کند و فنجان واقعی را بررسی نمی‌کند؛ نماد هر فنجان از پیش تعیین نشده است.','لا يستخدم التطبيق الكاميرا ولا يفحص فنجاناً حقيقياً؛ الرمز غير محدد مسبقاً لكل فنجان.')
+        },
+        intention: {
+          title:L('Intention and religious istikhara','نیت و استخاره دینی','النية والاستخارة الدينية'),
+          description:L('This app offers symbolic reflection only. It does not perform religious istikhara or provide a divine ruling.','این بخش تنها تأمل نمادین است؛ برنامه استخاره شرعی انجام نمی‌دهد و پاسخ الهی یا حکم دینی صادر نمی‌کند.','هذا القسم للتأمل الرمزي فقط؛ لا يجري التطبيق استخارة شرعية ولا يصدر حكماً دينياً.'),
+          steps:[
+            L('First clarify the decision, gather information and consult a knowledgeable, trusted person.','ابتدا موضوع تصمیم را روشن کن، اطلاعات جمع کن و با فرد آگاه و مورد اعتماد مشورت کن.','حدد القرار أولاً واجمع المعلومات واستشر شخصاً موثوقاً ذا علم.'),
+            L('For this symbolic feature, hold the question in mind and press “Reflect”.','برای استفاده از بخش نمادین، پرسش را در ذهن نگه دار و «نیت و تأمل» را بزن.','لاستخدام التأمل الرمزي، استحضر السؤال واضغط «تأمل».'),
+            L('Read the randomly selected suggestion as a prompt for thought, not as yes/no guidance.','پیشنهاد تصادفی را فقط به چشم زمینه‌ای برای فکر کردن بخوان، نه پاسخ بله یا خیر.','اقرأ الاقتراح العشوائي كدعوة للتفكير وليس جواباً بنعم أو لا.'),
+            L('For a religious istikhara, seek guidance from a trusted scholar in your own tradition; practices can differ.','برای استخاره دینی، روش معتبر را از روحانی یا فرد آگاهِ مورد اعتماد در سنت خودت بپرس؛ شیوه‌ها متفاوت‌اند.','للاستخارة الدينية، اسأل عالماً موثوقاً في تقليدك؛ تختلف الممارسات.')],
+          note:L('Some traditions include prayer and supplication after deliberation; this app does not perform or interpret those rites.','در برخی سنت‌ها پس از اندیشیدن و مشورت، نماز و دعا نیز مطرح است؛ این برنامه آن اعمال را انجام یا تفسیر نمی‌کند.','تتضمن بعض التقاليد الصلاة والدعاء بعد التفكير والمشورة؛ لا يؤدي التطبيق هذه الشعائر أو يفسرها.')
+        }
+      };
       let mode = 'hafez', result = null;
+      const localDay = () => {const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+      const dailyResult = () => {const d=storeGet('fortune_daily_v1',null);return d && d.day===localDay() && d.verse ? {label:L('Daily Hafez','فال روز حافظ','فأل حافظ اليوم'),verse:d.verse} : null;};
       const root = h('section', {class:'fortune-room'});
-      const pick = a => a[Math.floor(Math.random() * a.length)];
+      const pick = a => fortunePick(mode, a);
+      loadBundledData('hafez','ESMAIRO_HAFEZ').catch(() => {});
       const paint = () => {
-        const intro = mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
+        root.dataset.mode = mode;
+        const intro = mode === 'daily' ? L('Set an intention. Your daily Hafez reading stays available until tomorrow.','نیت کن؛ فال روز حافظ تا فردا برایت محفوظ می‌ماند.','انوِ؛ يبقى فأل حافظ اليومي حتى الغد.') : mode === 'hafez' ? L('Set an intention, then open a verse.','نیت کن و دری از شعر حافظ بگشا.','انوِ ثم افتح بيتاً من شعر حافظ.') : mode === 'tarot' ? L('Choose one of the three cards.','یکی از سه کارت را انتخاب کن.','اختر إحدى البطاقات الثلاث.') : mode === 'coffee' ? L('Choose a cup and discover a symbol.','فنجانت را انتخاب کن و نمادی ببین.','اختر فنجاناً واكتشف رمزاً.') : L('A symbolic reflection, not a religious ruling.','برداشتی نمادین است، نه استخاره شرعی یا پاسخ قطعی.','تأمل رمزي وليس استخارة شرعية أو حكماً قاطعاً.');
         const choose = i => {
-          if (mode === 'hafez') result = {icon:'✧', label:L('Hafez','حافظ','حافظ'), verse:pick(verses)};
+          if ((mode === 'hafez' || mode === 'daily') && !Array.isArray(window.ESMAIRO_HAFEZ)) {
+            loadBundledData('hafez','ESMAIRO_HAFEZ').then(()=>{if (root.isConnected && (mode === 'hafez' || mode === 'daily')) choose(i);}).catch(()=>toast(L('Could not load the Hafez collection.','بارگذاری مجموعه حافظ انجام نشد.','تعذر تحميل ديوان حافظ.')));
+            return;
+          }
+          if (mode === 'daily') { result=dailyResult(); if(!result){const verse=fortunePick('daily',window.ESMAIRO_HAFEZ);storeSet('fortune_daily_v1',{day:localDay(),verse});result={label:L('Daily Hafez','فال روز حافظ','فأل حافظ اليوم'),verse};} }
+          else if (mode === 'hafez') result = {icon:'✧', label:L('Hafez','حافظ','حافظ'), verse:pick(window.ESMAIRO_HAFEZ)};
           else if (mode === 'tarot') result = {icon:'✦', card:pick(tarot), choice:i};
           else if (mode === 'coffee') result = {icon:'☕', cup:pick(coffee), choice:i};
           else result = {icon:'✧', intention:pick(intentions)};
           paint();
         };
         let reveal = null;
-        if (result && result.verse) reveal = h('div',{class:'fortune-result'},h('small',{},result.label),h('div',{class:'fortune-verse',dir:'rtl'},result.verse[0],h('br'),result.verse[1]),h('b',{},L('Reflection','برداشت','تأمل')),h('p',{},lang === 'fa' ? result.verse[2] : L('Consider the verse as an invitation to pause and reflect.','', 'تأمل البيت وامنح نفسك لحظة للتفكير.')));
+        if (result && result.verse) {
+          const v = result.verse, lines = Array.isArray(v) ? [v[0],v[1]] : v.poem;
+          const reading = Array.isArray(v) ? v[2] : v.interpretation;
+          reveal = h('div',{class:'fortune-result'},h('small',{},result.label + (v.id ? ' · ' + v.id : '')),h('div',{class:'fortune-verse',dir:'rtl'},lines.map(line=>h('div',{},line))),h('b',{},L('Reflection','برداشت','تأمل')),h('p',{dir:'auto'},lang === 'fa' ? reading : L('Consider the verse as an invitation to pause and reflect.','', 'تأمل البيت وامنح نفسك لحظة للتفكير.')));
+        }
         else if (result && result.card) { const c=result.card; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[3]),h('h3',{},c[li]),h('p',{},c[4+li])); }
         else if (result && result.cup) { const c=result.cup; reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},c[0]),h('h3',{},c[1+li]),h('p',{},c[4+li])); }
         else if (result && result.intention) reveal=h('div',{class:'fortune-result'},h('div',{class:'fortune-symbol'},'✧'),h('h3',{},result.intention[0]),h('p',{},result.intention[1]));
-        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':L('Choose card ','انتخاب کارت ','اختر البطاقة ')+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
-        root.replaceChildren(
+        const choices = (mode === 'tarot' || mode === 'coffee') ? h('div',{class:'fortune-choices'},[0,1,2].map(i=>h('button',{type:'button',class:'fortune-card', 'aria-label':(mode === 'coffee' ? L('Choose cup ','انتخاب فنجان ','اختر الفنجان ') : L('Choose card ','انتخاب کارت ','اختر البطاقة '))+(i+1),onclick:()=>choose(i)},h('span',{},mode==='coffee'?'☕':'✧')))) : h('button',{class:'fortune-draw',type:'button',onclick:()=>choose(0)},mode === 'daily' ? L('Open daily fortune','گشودن فال روز','افتح فأل اليوم') : mode === 'hafez' ? L('Open a verse','گشودن فال حافظ','افتح بيتاً') : L('Reflect','نیت و تأمل','تأمل'));
+        const guide = guides[mode];
+        const guideView = h('section',{class:'fortune-guide', 'data-mode':mode, 'aria-label':guide.title},
+          h('h3',{},guide.title),h('p',{},guide.description),
+          h('ol',{},guide.steps.map(step=>h('li',{},step))),
+          h('p',{class:'fortune-guide-note'},guide.note));
+        root.replaceChildren(...[
           h('div',{class:'fortune-heading'},h('small',{},L('A MOMENT FOR YOURSELF','لحظه‌ای برای خودت','لحظة لنفسك')),h('h2',{},L('Fortune & reflection','فال و نیت','الفأل والتأمل')),h('p',{},intro)),
-          h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=null;paint();}},label))),
+          h('div',{class:'fortune-tabs',role:'group','aria-label':L('Choose a reading','انتخاب نوع فال','اختر نوع التأمل')},modes.map(([key,label])=>h('button',{type:'button',class:'fortune-tab'+(mode===key?' on':''),'aria-pressed':String(mode===key),onclick:()=>{mode=key;result=key==='daily'?dailyResult():null;paint();}},label))),
+          guideView,
           reveal || choices,
-          reveal ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
-          h('p',{class:'fortune-disclaimer'},L('Symbolic entertainment, not a prediction or a substitute for professional or religious advice.','برداشت‌ها نمادین و برای سرگرمی‌اند؛ پیشگویی یا جایگزین مشورت تخصصی و دینی نیستند.','للتسلية والتأمل فقط؛ ليست تنبؤاً أو بديلاً عن المشورة المتخصصة أو الدينية.'))
-        );
+          reveal && mode !== 'daily' ? h('button',{class:'fortune-draw fortune-again',type:'button',onclick:()=>{result=null;paint();}},L('Try again','دوباره','مرة أخرى')) : null,
+          h('p',{class:'fortune-disclaimer'},L('Symbolic readings are not predictions or a substitute for professional or religious advice.','برداشت‌ها نمادین‌اند و جایگزین مشورت تخصصی و دینی نیستند.','قراءات رمزية وليست بديلاً عن المشورة المتخصصة أو الدينية.'))
+        ].filter(Boolean));
       };
       paint(); return root;
+    }
+
+    if (k === 'salavat') {
+      const ld = ctx.locDigits || (v=>String(v));
+      const saved = storeGet('salavat_counter_v1', {});
+      let count = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(saved && saved.count) || 0)));
+      let goal = Math.max(1, Math.min(100000, Math.floor(Number(saved && saved.goal) || 100)));
+      const save = () => storeSet('salavat_counter_v1',{count,goal});
+      const root = h('section',{class:'salavat-room'});
+      const countEl = h('strong',{class:'salavat-number','aria-live':'polite'});
+      const goalEl = h('span',{class:'salavat-status'});
+      const ring = h('div',{class:'salavat-ring'});
+      const update = () => {
+        countEl.textContent = ld(count);
+        goalEl.textContent = L('Goal: ','هدف: ','الهدف: ') + ld(goal) + ' · ' + L('Remaining: ','باقی‌مانده: ','المتبقي: ') + ld(Math.max(0,goal-count));
+        ring.style.setProperty('--salavat-progress',Math.min(100,Math.round(count/goal*100))+'%');
+        save();
+      };
+      const countButton = h('button',{type:'button',class:'salavat-tap','aria-label':L('Count one salawat','ثبت یک صلوات','إضافة صلاة واحدة'),onclick:()=>{count=Math.min(Number.MAX_SAFE_INTEGER,count+1);update();}},h('span',{'aria-hidden':'true'},'✦'),h('b',{},L('Tap to count','برای شمارش لمس کنید','اضغط للعد')));
+      ring.append(h('div',{class:'salavat-ring-inner'},h('small',{},L('COUNT','تعداد صلوات','العدد')),countEl,goalEl));
+      const goalInput = h('input',{type:'number',min:'1',max:'100000',step:'1',value:String(goal),inputmode:'numeric','aria-label':L('Counting goal','هدف شمارش','هدف العد'),onchange:e=>{const n=Number(e.target.value);if(!Number.isInteger(n)||n<1||n>100000){e.target.value=String(goal);toast(L('Choose a goal between 1 and 100000.','هدف باید عددی بین ۱ تا ۱۰۰۰۰۰ باشد.','اختر هدفاً بين ١ و١٠٠٠٠٠.'));return;}goal=n;update();}});
+      const presets = h('div',{class:'salavat-presets'},[33,100,1000].map(n=>h('button',{type:'button',onclick:()=>{goal=n;goalInput.value=String(n);update();}},ld(n))));
+      root.replaceChildren(
+        h('div',{class:'salavat-heading'},h('small',{},L('A MOMENT OF REMEMBRANCE','لحظه‌ای برای ذکر','لحظة للذكر')),h('h2',{},L('Salawat Counter','صلوات‌شمار','عداد الصلاة على النبي')),h('p',{dir:'rtl',lang:'ar'},'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ')),
+        ring,countButton,
+        h('div',{class:'salavat-tools'},h('label',{},L('Custom goal','هدف دلخواه','هدف مخصص'),goalInput),presets,
+          h('div',{class:'salavat-actions'},h('button',{type:'button',onclick:()=>{count=Math.max(0,count-1);update();}},L('Undo one','یک عدد کم کن','تراجع عن واحدة')),h('button',{type:'button',onclick:()=>{if(count && !window.confirm(L('Reset the counter to zero?','شمارنده صفر شود؟','إعادة العداد إلى الصفر؟')))return;count=0;update();}},L('Reset','صفر کردن','إعادة التعيين')))),
+        h('p',{class:'salavat-note'},L('Your count and goal are saved on this device.','تعداد و هدف روی همین دستگاه ذخیره می‌شود.','يُحفظ العدد والهدف على هذا الجهاز.')));
+      update(); return root;
+    }
+
+    if (k === 'quran') {
+      const root = h('section',{class:'sacred-room quran-room'});
+      let data = window.ESMAIRO_QURAN || null;
+      let chapter = Math.max(1, Math.min(114, Number(storeGet('quran_chapter',1)) || 1));
+      let query = '';
+      let bookmark = storeGet('quran_bookmark', null);
+      const norm = s => String(s || '').toLowerCase().replace(/[\u064b-\u065f\u0670\u06d6-\u06ed]/g,'').replace(/[يى]/g,'ی').replace(/ك/g,'ک');
+      const paint = () => {
+        if (!data) {
+          root.replaceChildren(h('div',{class:'sacred-loading'},L('Loading Quran…','در حال بارگذاری قرآن…','جارٍ تحميل القرآن…')));
+          return;
+        }
+        const meta = data.chapters[chapter-1];
+        const arabic = data.arabic[String(chapter)] || [];
+        const translations = data.persian[String(chapter)] || [];
+        const tafsir = new Map((data.tafsir[String(chapter)] || []).map(v=>[Number(v.ayah),v.text]));
+        const list = h('div',{class:'quran-verses'});
+        const lookup = h('input',{type:'search',class:'quran-search',dir:'auto',value:query,placeholder:L('Search this chapter','جست‌وجو در همین سوره','البحث في هذه السورة'),'aria-label':L('Search this chapter','جست‌وجو در همین سوره','البحث في هذه السورة'),oninput:e=>{query=e.target.value;paintVerses();}});
+        const paintVerses = () => {
+          const q = norm(query.trim());
+          const items = arabic.filter((v,i)=>!q || norm(v.text).includes(q) || norm(translations[i] && translations[i].text).includes(q) || String(v.verse) === q);
+          list.replaceChildren(...(items.length ? items.map(v=>{
+            const idx = Number(v.verse)-1, translation = translations[idx] && translations[idx].text || '';
+            const commentary = tafsir.get(Number(v.verse));
+            const selected = bookmark && Number(bookmark.chapter)===chapter && Number(bookmark.verse)===Number(v.verse);
+            const basmala = data.arabic['1'][0].text;
+            const withPreface = chapter !== 1 && chapter !== 9 && Number(v.verse) === 1 && v.text.startsWith(basmala);
+            const ayahText = withPreface ? v.text.slice(basmala.length).trimStart() : v.text;
+            return h('article',{class:'quran-verse',id:'quran-verse-'+v.verse},
+              h('div',{class:'quran-verse-top'},h('span',{class:'quran-number'},chapter + ':' + v.verse),h('button',{type:'button',class:'quran-bookmark'+(selected?' on':''),'aria-pressed':String(!!selected),onclick:()=>{bookmark={chapter,verse:v.verse};storeSet('quran_bookmark',bookmark);paintVerses();}},selected ? L('Saved','نشان‌شده','محفوظ') : L('Bookmark','نشان‌گذاری','حفظ'))),
+              withPreface ? h('div',{class:'quran-basmala',dir:'rtl'},basmala) : null,
+              h('p',{class:'quran-arabic',dir:'rtl',lang:'ar','data-no-localize':'true'},ayahText),
+              h('p',{class:'quran-translation',dir:'rtl',lang:'fa','data-no-localize':'true'},translation),
+              h('details',{class:'quran-tafsir'},h('summary',{},L('Persian commentary · Al-Mukhtasar','تفسیر فارسی · المختصر','التفسير الفارسي · المختصر')),
+                h('p',{dir:'rtl',lang:'fa','data-no-localize':'true'},commentary || L('No commentary is available for this verse.','تفسیر این آیه در منبع موجود نیست.','لا يوجد تفسير متاح لهذه الآية.')))
+            );
+          }) : [h('p',{class:'sacred-empty'},L('No verses found.','آیه‌ای پیدا نشد.','لم يتم العثور على آيات.'))]));
+        };
+        const openChapter = n => {chapter = Math.max(1,Math.min(114,n));query='';storeSet('quran_chapter',chapter);paint();};
+        const chapterSelect = h('select',{'aria-label':L('Chapter','انتخاب سوره','اختيار السورة'),onchange:e=>openChapter(Number(e.target.value))},data.chapters.map(c=>h('option',{value:String(c.id),selected:Number(c.id)===chapter},c.id+' · '+c.name)));
+        const nav = h('div',{class:'sacred-nav'},
+          h('button',{type:'button',disabled:chapter===1,onclick:()=>openChapter(chapter-1)},L('Previous','سوره قبل','السورة السابقة')),
+          h('button',{type:'button',disabled:chapter===114,onclick:()=>openChapter(chapter+1)},L('Next','سوره بعد','السورة التالية')),
+          bookmark && Number(bookmark.chapter)>=1 && Number(bookmark.chapter)<=114 ? h('button',{type:'button',onclick:()=>{openChapter(Number(bookmark.chapter));requestAnimationFrame(()=>document.getElementById('quran-verse-'+bookmark.verse)?.scrollIntoView({block:'start'}));}},L('Saved verse','آیه نشان‌شده','الآية المحفوظة')) : null);
+        root.replaceChildren(h('div',{class:'sacred-hero'},h('small',{},L('READ & REFLECT','خواندن و تأمل','قراءة وتدبر')),h('h2',{},L('The Holy Quran','قرآن کریم','القرآن الكريم')),h('p',{},L('Arabic text, Persian translation and verse commentary, available offline.','متن عربی، ترجمه و تفسیر فارسی آیه‌به‌آیه؛ آفلاین.','النص العربي والترجمة والتفسير بالفارسية دون اتصال.'))),
+          h('div',{class:'sacred-controls'},h('label',{},L('Chapter','سوره','السورة'),chapterSelect),lookup,nav),
+          h('div',{class:'sacred-chapter-title'},h('small',{},L('CHAPTER','سوره','السورة')+' '+chapter),h('h3',{dir:'rtl',lang:'ar'},meta.name),h('span',{},arabic.length+' '+L('verses','آیه','آية'))),list,
+          h('p',{class:'sacred-source'},L('Arabic: Tanzil (tanzil.net, CC BY 3.0). Translation: Rowwad Translation Center / QuranEnc.com, version 1.1.3. Commentary: Persian Al-Mukhtasar, QUL / Tafsir API. Interpretations reflect their source; see bundled attribution.','متن عربی: Tanzil (tanzil.net، CC BY 3.0). ترجمه: مرکز ترجمه رواد / QuranEnc.com نسخه ۱.۱.۳. تفسیر: المختصر فارسی، QUL / Tafsir API. دیدگاه تفسیر متعلق به منبع است؛ اطلاعات منابع همراه برنامه است.','النص: Tanzil (tanzil.net). الترجمة: مركز رواد / QuranEnc.com الإصدار 1.1.3. التفسير الفارسي: المختصر، QUL / Tafsir API. راجع المصادر المرفقة.')));
+        paintVerses();
+      };
+      paint();
+      if (!data) loadBundledData('quran','ESMAIRO_QURAN').then(d=>{data=d;if(root.isConnected)paint();}).catch(()=>{if(root.isConnected)root.replaceChildren(h('p',{class:'sacred-empty'},L('Could not load the Quran data.','بارگذاری فایل قرآن انجام نشد.','تعذر تحميل بيانات القرآن.')));});
+      return root;
+    }
+
+    if (k === 'supplications') {
+      const root = h('section',{class:'sacred-room prayers-room'});
+      let data = window.ESMAIRO_PRAYERS || null, selected = -1;
+      const names = [["Kumayl","دعای کمیل","دعاء كميل"],["Nudba","دعای ندبه","دعاء الندبة"],["Tawassul","دعای توسل","دعاء التوسل"],["Ahd","دعای عهد","دعاء العهد"],["Faraj","دعای فرج","دعاء الفرج"]];
+      const paint = () => {
+        if (!data) {root.replaceChildren(h('div',{class:'sacred-loading'},L('Loading supplications…','در حال بارگذاری دعاها…','جارٍ تحميل الأدعية…')));return;}
+        const content = selected < 0 ? h('div',{class:'prayers-grid'},data.map((item,i)=>h('button',{type:'button',class:'prayer-choice',onclick:()=>{selected=i;paint();}},h('span',{class:'prayer-mark','aria-hidden':'true'},'۞'),h('span',{},h('b',{},names[i][li]),h('small',{},L('Read Arabic text','متن عربی دعا','قراءة النص العربي'))),h('span',{'aria-hidden':'true'},'‹')))) : h('div',{class:'prayer-reader'},
+          h('button',{type:'button',class:'prayer-back',onclick:()=>{selected=-1;paint();}},L('← All supplications','بازگشت به دعاها ←','العودة إلى الأدعية ←')),
+          h('h3',{},names[selected][li]),h('div',{class:'prayer-body',lang:'ar',dir:'rtl','data-no-localize':'true'},data[selected].paragraphs.map(p=>h('p',{},p))));
+        root.replaceChildren(h('div',{class:'sacred-hero'},h('small',{},L('A MOMENT OF PRAYER','خلوت دعا','وقت للدعاء')),h('h2',{},L('Supplications','دعا و مناجات','الأدعية والمناجاة')),h('p',{},L('Read selected supplications offline.','دعاهای منتخب را آفلاین بخوانید.','اقرأ الأدعية المختارة دون اتصال.'))),content,
+          h('p',{class:'sacred-source'},L('Arabic texts from Mafatih al-Jinan, via the Mafatih project. Variant readings appear in brackets; Persian translation is not included.','متن عربی برگرفته از مفاتیح‌الجنان، از پروژه Mafatih است. نسخه‌های متفاوت در پرانتز یا کروشه آمده‌اند؛ ترجمه فارسی در این مجموعه وجود ندارد.','النصوص العربية من مفاتيح الجنان عبر مشروع Mafatih. لا تتوفر ترجمة فارسية في هذه المجموعة.')));
+      };
+      paint();
+      if (!data) loadBundledData('prayers','ESMAIRO_PRAYERS').then(d=>{data=d;if(root.isConnected)paint();}).catch(()=>{if(root.isConnected)root.replaceChildren(h('p',{class:'sacred-empty'},L('Could not load supplications.','بارگذاری دعاها انجام نشد.','تعذر تحميل الأدعية.')));});
+      return root;
     }
 
     if (k === 'compass' || k === 'qibla' || k === 'pray') return renderPrayTool(k, ctx, { L, li, wrap, card, row, btn, sel });

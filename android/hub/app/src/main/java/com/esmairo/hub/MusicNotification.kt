@@ -39,7 +39,7 @@ class MusicNotification(private val activity: HubWebActivity) {
             override fun onFastForward() = send("forward")
             override fun onRewind() = send("rewind")
             override fun onSeekTo(pos: Long) = send("seek:${pos.coerceAtLeast(0) / 1000.0}")
-            override fun onStop() = send("pause")
+            override fun onStop() = send("stop")
             override fun onCustomAction(action: String, extras: Bundle?) {
                 when (action) { BACK_10 -> send("rewind"); FORWARD_10 -> send("forward") }
             }
@@ -57,8 +57,10 @@ class MusicNotification(private val activity: HubWebActivity) {
         title = name.take(200); playing = isPlaying
         val pos = if (seconds.isFinite()) (seconds.coerceAtLeast(0.0) * 1000).toLong() else 0L
         val dur = if (duration.isFinite()) (duration.coerceAtLeast(0.0) * 1000).toLong() else 0L
-        session.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).putString(MediaMetadata.METADATA_KEY_ARTIST, "ESMAIRO Hub").putLong(MediaMetadata.METADATA_KEY_DURATION, dur).build())
-        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND or PlaybackState.ACTION_SEEK_TO
+        val metadata = MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title)
+        if (dur > 0) metadata.putLong(MediaMetadata.METADATA_KEY_DURATION, dur)
+        session.setMetadata(metadata.build())
+        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND or PlaybackState.ACTION_SEEK_TO
         // Android 13+ builds its media controls from PlaybackState rather than the
         // notification action list. Custom actions preserve the two 10-second buttons.
         val backLabel = label("Back 10 seconds", "۱۰ ثانیه عقب", "الرجوع ١٠ ثوانٍ")
@@ -84,6 +86,6 @@ class MusicNotification(private val activity: HubWebActivity) {
 class MusicActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.getStringExtra("action") ?: return
-        if (action in setOf("play", "pause", "previous", "next", "rewind", "forward")) MusicNotification.dispatch(action)
+        if (action in setOf("play", "pause", "stop", "previous", "next", "rewind", "forward")) MusicNotification.dispatch(action)
     }
 }

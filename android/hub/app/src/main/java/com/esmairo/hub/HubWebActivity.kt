@@ -153,10 +153,7 @@ class HubWebActivity : AppCompatActivity() {
     private var pendingPermKey: String = ""
     private var pendingGeo: Boolean = false
     private var pendingCallNumber: String = ""
-    private var pendingSmsTo: String = ""
-    private var pendingSmsBody: String = ""
     private var pendingCallSubId: Int = -1
-    private var pendingSmsSubId: Int = -1
     private var musicNotification: MusicNotification? = null
     fun dispatchMusicAction(action: String) {
         runOnUiThread { webView?.evaluateJavascript("window.__esmairoMusicAction&&window.__esmairoMusicAction(${JSONObject.quote(action)})", null) }
@@ -170,14 +167,15 @@ class HubWebActivity : AppCompatActivity() {
     fun refreshInlineVideoPosition() { webView?.evaluateJavascript("window.__esmairoPositionInlineVideo && window.__esmairoPositionInlineVideo()", null) }
     private var inlineBrowserBox: LinearLayout? = null
     private var inlineBrowser: WebView? = null
+    private data class InlineBrowserSession(val box: LinearLayout, val browser: WebView)
+    private val inlineBrowsers = mutableMapOf<Int, InlineBrowserSession>()
     @SuppressLint("SetJavaScriptEnabled")
-    private fun showInlineBrowser(url: String) {
-        if (!url.startsWith("https://") && !url.startsWith("http://")) return
-        var browser = inlineBrowser
-        if (browser == null) {
+    private fun createInlineBrowser(tabId: Int): InlineBrowserSession {
+        inlineBrowsers[tabId]?.let { return it }
+        run {
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
             val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#111b30")) }
-            browser = WebView(this).apply {
+            val nativeBrowser = WebView(this).apply {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                 CookieManager.getInstance().setAcceptCookie(true)
                 settings.allowFileAccess = false; settings.allowContentAccess = false
@@ -193,7 +191,7 @@ class HubWebActivity : AppCompatActivity() {
                     }
                     override fun onPageFinished(view: WebView, url: String) {
                         CookieManager.getInstance().flush()
-                        webView?.evaluateJavascript("window.__esmairoInlineUrl && window.__esmairoInlineUrl(${JSONObject.quote(url)})", null)
+                        webView?.evaluateJavascript("window.__esmairoInlineUrl && window.__esmairoInlineUrl($tabId,${JSONObject.quote(url)})", null)
                     }
                 }
                 setDownloadListener { url, _, _, _, _ ->
@@ -201,7 +199,6 @@ class HubWebActivity : AppCompatActivity() {
                     else Toast.makeText(this@HubWebActivity, "Download type unsupported", Toast.LENGTH_LONG).show()
                 }
             }
-            val nativeBrowser = browser
             BrowserImageActions.install(this, nativeBrowser)
             fun button(label: String, click: () -> Unit) = Button(this).apply {
                 text = label; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
@@ -214,13 +211,34 @@ class HubWebActivity : AppCompatActivity() {
             box.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (42 * resources.displayMetrics.density).toInt()))
             box.addView(nativeBrowser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             rootFrame.addView(box, FrameLayout.LayoutParams(1, 1))
-            inlineBrowserBox = box; inlineBrowser = nativeBrowser
+            box.visibility = View.GONE
+            val session = InlineBrowserSession(box, nativeBrowser)
+            inlineBrowsers[tabId] = session
+            return session
         }
-        browser.loadUrl(url)
     }
-    private fun positionInlineBrowser(x: Double, y: Double, width: Double, height: Double, scale: Double, visible: Boolean) {
-        val box = inlineBrowserBox ?: return
-        if (!visible || width < 2 || height < 2) { box.visibility = View.GONE; return }
+    private fun showInlineBrowser(tabId: Int, url: String) {
+        if (tabId <= 0 || (!url.startsWith("https://") && !url.startsWith("http://"))) return
+        createInlineBrowser(tabId).browser.loadUrl(url)
+    }
+    private fun closeInlineBrowser(tabId: Int) {
+        val session = inlineBrowsers.remove(tabId) ?: return
+        if (inlineBrowser === session.browser) { inlineBrowser = null; inlineBrowserBox = null }
+        rootFrame.removeView(session.box)
+        session.browser.destroy()
+    }
+    private fun positionInlineBrowser(x: Double, y: Double, width: Double, height: Double, scale: Double, visible: Boolean, tabId: Int, url: String) {
+        if (!visible || tabId <= 0 || width < 2 || height < 2) {
+            inlineBrowsers.values.forEach { it.box.visibility = View.GONE }
+            inlineBrowser = null; inlineBrowserBox = null
+            return
+        }
+        val existing = inlineBrowsers[tabId]
+        if (existing == null && !url.startsWith("https://") && !url.startsWith("http://")) return
+        val session = existing ?: createInlineBrowser(tabId).also { it.browser.loadUrl(url) }
+        inlineBrowsers.forEach { (id, item) -> if (id != tabId) item.box.visibility = View.GONE }
+        inlineBrowser = session.browser; inlineBrowserBox = session.box
+        val box = session.box
         val factor = scale.coerceIn(0.5, 8.0)
         box.layoutParams = FrameLayout.LayoutParams((width * factor).toInt().coerceAtLeast(1), (height * factor).toInt().coerceAtLeast(1)).apply {
             leftMargin = (x * factor).toInt(); topMargin = (y * factor).toInt()
@@ -338,15 +356,6 @@ class HubWebActivity : AppCompatActivity() {
         pendingCallSubId = -1
         if (pc.isNotBlank() && checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
             doPlaceCallWithSim(pc, pcSub)
-        }
-        val psTo = pendingSmsTo
-        val psBody = pendingSmsBody
-        val psSub = pendingSmsSubId
-        pendingSmsTo = ""
-        pendingSmsBody = ""
-        pendingSmsSubId = -1
-        if (psTo.isNotBlank() && psBody.isNotBlank() && checkSelfPermission(android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
-            doSendSms(psTo, psBody, psSub)
         }
         registerSmsObserver()
         val status = buildPermStatusObj().toString()
@@ -507,25 +516,7 @@ class HubWebActivity : AppCompatActivity() {
                     SmsManager.getDefault()
                 }
             }
-            val parts = sm.divideMessage(body)
-            if (parts.size > 1) sm.sendMultipartTextMessage(clean, null, parts, null, null)
-            else sm.sendTextMessage(clean, null, body, null, null)
-            if (isDefaultSmsApp()) {
-                try {
-                    val cv = ContentValues().apply {
-                        put(Telephony.Sms.ADDRESS, clean)
-                        put(Telephony.Sms.BODY, body)
-                        put(Telephony.Sms.DATE, System.currentTimeMillis())
-                        put(Telephony.Sms.READ, 1)
-                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-                        if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
-                    }
-                    contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, cv)
-                } catch (ie: Exception) {
-                    Log.e(TAG, "insert sent sms failed", ie)
-                }
-            }
-            true
+            SmsOutgoing.enqueue(this, sm, clean, body, subId)
         } catch (e: Exception) {
             Log.e(TAG, "doSendSms failed", e)
             false
@@ -607,6 +598,7 @@ class HubWebActivity : AppCompatActivity() {
     @Volatile private var linkPin = generateLinkPin()
     private var linkServer: ServerSocket? = null
     private val linkTokens = ConcurrentHashMap<String, Long>()
+    private val linkPairLock = Any()
     private val linkFailMap = ConcurrentHashMap<String, MutableList<Long>>()
     private val linkRng = SecureRandom()
 
@@ -911,9 +903,19 @@ class HubWebActivity : AppCompatActivity() {
         return out
     }
 
+    private fun linkSessionValid(token: String): Boolean {
+        val at = linkTokens[token] ?: return false
+        val age = System.currentTimeMillis() - at
+        if (age < 0L || age >= 60L * 60L * 1000L) {
+            linkTokens.remove(token, at)
+            return false
+        }
+        return true
+    }
+
     private fun linkStatusObj(): JSONObject {
         val clients = JSONArray()
-        for ((_, at) in linkTokens) clients.put(JSONObject().put("at", at))
+        for ((token, at) in linkTokens) if (linkSessionValid(token)) clients.put(JSONObject().put("at", at))
         return JSONObject()
             .put("running", linkRunning)
             .put("port", linkPort)
@@ -953,10 +955,9 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     private fun stopLinkServer() {
-        linkRunning = false
+        synchronized(linkPairLock) { linkRunning = false; linkTokens.clear() }
         try { linkServer?.close() } catch (_: Exception) { }
         linkServer = null
-        linkTokens.clear()
     }
 
     private fun captureFrameJpeg(maxW: Int, quality: Int): ByteArray? {
@@ -1092,25 +1093,33 @@ class HubWebActivity : AppCompatActivity() {
             if (path == "/api/pair" && method == "POST") {
                 val ip = sock.inetAddress?.hostAddress ?: "unknown"
                 val now = System.currentTimeMillis()
-                val fails = linkFailMap.getOrPut(ip) { mutableListOf() }
-                synchronized(fails) {
-                    fails.removeAll { now - it > 60000L }
-                    if (fails.size >= 5) {
-                        sendJson(429, JSONObject().put("ok", false).put("error", "rate_limited"))
-                        sock.close(); return
-                    }
-                }
+                val fails = linkFailMap.computeIfAbsent(ip) { mutableListOf() }
                 val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
                 val pinTry = j.optString("pin", "").trim()
-                if (pinTry != linkPin) {
-                    synchronized(fails) { fails.add(now) }
-                    sendJson(401, JSONObject().put("ok", false).put("error", "bad_pin"))
+                // Serialize each IP's check and increment so concurrent requests
+                // cannot all pass the same pre-increment rate-limit check.
+                var limited = false
+                val tok = synchronized(fails) {
+                    fails.removeAll { now - it > 60000L }
+                    if (fails.size >= 5) {
+                        limited = true
+                        null
+                    } else {
+                        val result = synchronized(linkPairLock) {
+                            if (!linkRunning || pinTry != linkPin) null else {
+                                val bytes = ByteArray(18)
+                                linkRng.nextBytes(bytes)
+                                Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING).also { linkTokens[it] = now }
+                            }
+                        }
+                        if (result == null) fails.add(now) else fails.clear()
+                        result
+                    }
+                }
+                if (tok == null) {
+                    sendJson(if (limited) 429 else 401, JSONObject().put("ok", false).put("error", if (limited) "rate_limited" else "bad_pin"))
                     sock.close(); return
                 }
-                val tokBytes = ByteArray(18)
-                linkRng.nextBytes(tokBytes)
-                val tok = Base64.encodeToString(tokBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-                linkTokens[tok] = now
                 sendJson(200, JSONObject()
                     .put("ok", true)
                     .put("token", tok)
@@ -1123,12 +1132,16 @@ class HubWebActivity : AppCompatActivity() {
 
             val authHdr = headers["authorization"] ?: ""
             val tok = if (authHdr.startsWith("Bearer ", true)) authHdr.substring(7).trim() else (query["t"] ?: "")
-            if (tok.isEmpty() || !linkTokens.containsKey(tok)) {
+            if (tok.isEmpty() || !linkSessionValid(tok)) {
                 sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
                 sock.close(); return
             }
 
             when (path) {
+                "/api/unpair" -> {
+                    if (method != "POST") sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
+                    else { synchronized(linkPairLock) { linkTokens.remove(tok) }; sendJson(200, JSONObject().put("ok", true)) }
+                }
                 "/api/info" -> {
                     sendJson(200, JSONObject()
                         .put("ok", true)
@@ -1141,37 +1154,50 @@ class HubWebActivity : AppCompatActivity() {
                     val maxW = query["w"]?.toIntOrNull() ?: 720
                     val q = query["q"]?.toIntOrNull() ?: 60
                     val jpg = captureFrameJpeg(maxW, q)
-                    if (jpg != null) send(200, "OK", "image/jpeg", jpg)
+                    if (!linkSessionValid(tok)) sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                    else if (jpg != null) send(200, "OK", "image/jpeg", jpg)
                     else sendJson(503, JSONObject().put("ok", false).put("error", "frame_unavailable"))
                 }
                 "/api/clip" -> {
-                    if (method == "POST") {
-                        val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
-                        val txt = j.optString("text", "")
-                        runOnUiThread {
-                            try {
-                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
-                            } catch (_: Exception) { }
-                        }
-                        sendJson(200, JSONObject().put("ok", true))
+                    if (method != "GET" && method != "POST") {
+                        sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
                     } else {
-                        var clipTxt = ""
+                        val text = if (method == "POST") try { JSONObject(bodyStr).optString("text", "") } catch (_: Exception) { "" } else ""
                         val latch = CountDownLatch(1)
+                        val abandoned = java.util.concurrent.atomic.AtomicBoolean(false)
+                        var result = ""
+                        var applied = false
                         runOnUiThread {
                             try {
-                                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipTxt = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                            } catch (_: Exception) { }
-                            latch.countDown()
+                                synchronized(linkPairLock) {
+                                    if (!abandoned.get() && linkSessionValid(tok)) {
+                                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        if (method == "POST") cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", text))
+                                        else result = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
+                                        applied = true
+                                    }
+                                }
+                            } catch (_: Exception) { } finally { latch.countDown() }
                         }
-                        try { latch.await(400, TimeUnit.MILLISECONDS) } catch (_: Exception) { }
-                        sendJson(200, JSONObject().put("ok", true).put("text", clipTxt))
+                        val completed = try { latch.await(1200, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt(); false
+                        }
+                        if (!completed) abandoned.set(true)
+                        when {
+                            !linkSessionValid(tok) -> sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                            !completed || !applied -> sendJson(503, JSONObject().put("ok", false).put("error", "clipboard_unavailable"))
+                            method == "GET" -> sendJson(200, JSONObject().put("ok", true).put("text", result))
+                            else -> sendJson(200, JSONObject().put("ok", true))
+                        }
                     }
                 }
                 "/api/power" -> {
-                    val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
-                    sendJson(200, performPower(j.optString("action", "")))
+                    if (method != "POST") sendJson(405, JSONObject().put("ok", false).put("error", "method_not_allowed"))
+                    else if (!linkSessionValid(tok)) sendJson(401, JSONObject().put("ok", false).put("error", "unauthorized"))
+                    else {
+                        val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
+                        sendJson(200, performPower(j.optString("action", "")))
+                    }
                 }
                 "/api/input" -> {
                     val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
@@ -1179,6 +1205,7 @@ class HubWebActivity : AppCompatActivity() {
                     val nx = j.optDouble("x", 0.5).coerceIn(0.0, 1.0).toFloat()
                     val ny = j.optDouble("y", 0.5).coerceIn(0.0, 1.0).toFloat()
                     runOnUiThread {
+                        if (!linkSessionValid(tok)) return@runOnUiThread
                         try {
                             val px = nx * rootFrame.width.coerceAtLeast(1)
                             val py = ny * rootFrame.height.coerceAtLeast(1)
@@ -1208,7 +1235,7 @@ class HubWebActivity : AppCompatActivity() {
                                     if (txt.isNotEmpty()) {
                                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
-                                        Toast.makeText(this@HubWebActivity, "Copied: $txt", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(this@HubWebActivity, "Text copied", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -1274,6 +1301,15 @@ class HubWebActivity : AppCompatActivity() {
         return true
     }
 
+    // Preserve old explicit alias intents without advertising additional launcher entries.
+    private fun moduleAliasTab(input: Intent?): String? = when (input?.component?.className) {
+        "$packageName.MessagesLauncher" -> "essms"
+        "$packageName.PhoneLauncher" -> "esphone"
+        "$packageName.BrowserLauncher" -> "browser"
+        "$packageName.DownloadsLauncher" -> "downloads"
+        else -> null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         queueCommsIntent(intent)
@@ -1324,23 +1360,12 @@ class HubWebActivity : AppCompatActivity() {
         // v2.16: re-validate stored license online on boot (30-day grace / clock-tamper policy)
         licenseExecutor.execute { try { LicenseStore.revalidate(applicationContext) } catch (_: Exception) { } }
 
-        val startTab = intent.getStringExtra(EXTRA_TAB) ?: ""
-        val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && startTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
+        val aliasTab = moduleAliasTab(intent)
+        val startTab = aliasTab ?: intent.getStringExtra(EXTRA_TAB) ?: ""
+        val shortcut = (aliasTab != null || intent.action?.startsWith("com.esmairo.hub.OPEN_") == true) && startTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
         intent.removeExtra(EXTRA_TAB)
-        refreshCommsShortcutIcons()
         val targetUrl = if (startTab.isNotBlank()) "$BASE_URL?tab=$startTab" + (if (shortcut) "&shortcut=1" else "") else BASE_URL
         mountWebView(targetUrl)
-    }
-
-    private fun refreshCommsShortcutIcons() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        try {
-            val manager = getSystemService(ShortcutManager::class.java) ?: return
-            val updates = listOf("esphone" to R.drawable.comms_phone_art, "essms" to R.drawable.comms_sms_art).map { (tool, icon) ->
-                ShortcutInfo.Builder(this, "comms_" + tool).setIcon(Icon.createWithResource(this, icon)).build()
-            }
-            manager.updateShortcuts(updates)
-        } catch (_: Exception) { }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -1637,7 +1662,8 @@ class HubWebActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         try {
-            val extraTab = intent.getStringExtra(EXTRA_TAB)
+            val aliasTab = moduleAliasTab(intent)
+            val extraTab = aliasTab ?: intent.getStringExtra(EXTRA_TAB)
             intent.removeExtra(EXTRA_TAB)
             if (queueCommsIntent(intent)) {
                 webView?.post { webView?.evaluateJavascript("window.__esmairoConsumeCommsIntent&&window.__esmairoConsumeCommsIntent();", null) }
@@ -1647,7 +1673,7 @@ class HubWebActivity : AppCompatActivity() {
             when {
                 !extraTab.isNullOrBlank() -> {
                     queueShortcutTab(extraTab)
-                    val shortcut = intent.action?.startsWith("com.esmairo.hub.OPEN_") == true && extraTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
+                    val shortcut = (aliasTab != null || intent.action?.startsWith("com.esmairo.hub.OPEN_") == true) && extraTab.matches(Regex("[a-z][a-z0-9_]{0,39}"))
                     val root = if (shortcut) JSONObject.quote(extraTab) else "null"
                     webView?.post { webView?.evaluateJavascript("window.__esmairoShortcutRoot=$root;window.__esmairoConsumeShortcut&&window.__esmairoConsumeShortcut();", null) }
                 }
@@ -2105,7 +2131,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/2.17 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.14 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                         conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2319,8 +2345,8 @@ class HubWebActivity : AppCompatActivity() {
   const listRequests = Object.create(null);
   function loadNativeList(key, callback, start) {
     if (listRequests[key]) return listRequests[key];
-    let finish;
-    const promise = new Promise(resolve => { finish = resolve; });
+    let finish, fail;
+    const promise = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     listRequests[key] = promise;
     let done = false;
     const complete = value => {
@@ -2329,12 +2355,13 @@ class HubWebActivity : AppCompatActivity() {
       clearTimeout(timer);
       delete listRequests[key];
       window[callback] = null;
-      finish(Array.isArray(value) ? value : []);
+      if (key === 'sms' && !Array.isArray(value)) fail(new Error('SMS provider unavailable'));
+      else finish(Array.isArray(value) ? value : []);
     };
-    const timer = setTimeout(() => complete([]), 30000);
+    const timer = setTimeout(() => complete(key === 'sms' ? null : []), 30000);
     const id = key + Date.now() + '_' + Math.random().toString(36).slice(2);
     window[callback] = (requestId, value) => { if (requestId === id) complete(value); };
-    try { start(id); } catch { complete([]); }
+    try { start(id); } catch { complete(key === 'sms' ? null : []); }
     return promise;
   }
   const jsonWaiters = Object.create(null);
@@ -2404,7 +2431,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '2.9.0', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.14', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -2474,8 +2501,10 @@ class HubWebActivity : AppCompatActivity() {
     inlineVideoCommand: (name, value) => { B.inlineVideoCommand(String(name), Number(value) || 0); },
     inlineVideoFullscreen: on => { B.inlineVideoFullscreen(Boolean(on)); },
     inlineVideoPosition: (x,y,w,h,scale,visible) => { B.inlineVideoPosition(x,y,w,h,scale,visible); },
-    inlineNavigate: (url) => { B.inlineNavigate(String(url || '')); return okP(true); },
-    inlinePosition: (x,y,w,h,scale,visible) => { B.inlinePosition(x,y,w,h,scale,visible); },
+    inlineNavigate: (url, tabId) => { B.inlineNavigate(String(url || ''), Number(tabId) || 0); return okP(true); },
+    inlineClose: tabId => { B.inlineClose(Number(tabId) || 0); },
+    inlineCommand: (name) => { B.inlineCommand(String(name || '')); },
+    inlinePosition: (x,y,w,h,scale,visible,tabId,url) => { B.inlinePosition(x,y,w,h,scale,visible,Number(tabId)||0,String(url||'')); },
     openBrowser: (url) => { try { B.openBrowser(String(url || '')); return okP({ok:true}); } catch { return okP({ok:false}); } },
     openDownloads: () => { B.openDownloads(''); return okP(true); },
     dmAdd: (url) => { B.openDownloads(typeof url === 'string' ? url : (Array.isArray(url) && url[0] && url[0].url ? url[0].url : '')); return okP({ ok: true }); },
@@ -2546,6 +2575,7 @@ class HubWebActivity : AppCompatActivity() {
     getCachedWallpaper: () => okP(parse(B.getCachedWallpaperJson(), { ok: false })),
     clearCachedWallpaper: () => okP(parse(B.clearCachedWallpaper(), { ok: true })),
     powerAct: (a) => okP(parse(B.powerAct(String(a || '')), { ok: false })),
+    checkPowerRoot: () => { try { B.checkPowerRoot(); } catch {} },
     wol: (mac) => okP(parse(B.wol(String(mac || '')), { ok: false })),
     getSims: () => okP(parse(B.getSimsJson(), [])),
     phonePermStatus: () => okP(parse(B.phonePermStatus(), { contacts: false, writeContacts: false, callLog: false, callPhone: false, sms: false })),
@@ -2558,6 +2588,9 @@ class HubWebActivity : AppCompatActivity() {
     getCallLogs: () => loadNativeList('calls', '__esmairoCallsDone', id => B.loadCallLogsAsync(id)),
     deleteCallLogs: ids => okP(parse(B.deleteCallLogs(JSON.stringify(ids)), {ok:false})),
     getSmsList: () => loadNativeList('sms', '__esmairoSmsDone', id => B.loadSmsAsync(id)),
+    getStoredMms: () => loadNativeList('mms', '__esmairoMmsDone', id => B.loadStoredMmsAsync(id)),
+    openStoredMmsPart: id => { try { B.openStoredMmsPart(String(id || '')); } catch {} },
+    openExternalMmsComposer: () => { try { return okP(Boolean(B.openExternalMmsComposer())); } catch { return okP(false); } },
     placeCall: (num, subId) => { try { B.placeCallWithSim(String(num || ''), subId == null ? -1 : Number(subId)); } catch {} return okP(true); },
     sendSmsDirect: (num, body, subId) => okP(parse(B.sendSmsDirectWithSim(String(num || ''), String(body || ''), subId == null ? -1 : Number(subId)), { ok: false })),
     setDefaultDialer: () => { try { B.setDefaultDialer(); } catch {} return okP(true); },
@@ -2567,6 +2600,7 @@ class HubWebActivity : AppCompatActivity() {
     pinCommsShortcut: (tool, lang) => okP(parse(B.pinCommsShortcut(String(tool || ''), String(lang || '')), {ok:false})),
     pinToolShortcut: (tool, label) => okP(parse(B.pinToolShortcut(String(tool || ''), String(label || '')), {ok:false})),
     openCallRecordingSettings: () => { try { B.openCallRecordingSettings(); } catch {} return okP(true); },
+    openIncomingCallSettings: () => { try { B.openIncomingCallSettings(); } catch {} return okP(true); },
     isDefaultDialer: () => okP(Boolean(B.isDefaultDialer())),
     isDefaultSms: () => okP(Boolean(B.isDefaultSms())),
     setDefaultSms: () => {
@@ -2858,7 +2892,10 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun linkRegenPin(): String {
-            linkPin = generateLinkPin()
+            synchronized(linkPairLock) {
+                linkPin = generateLinkPin()
+                linkTokens.clear()
+            }
             return linkStatusObj().toString()
         }
 
@@ -2971,6 +3008,24 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun checkPowerRoot() {
+            // Test the privilege actually granted to this app, without blocking the WebView.
+            Thread {
+                var granted = false
+                var process: Process? = null
+                try {
+                    process = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
+                    if (process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) {
+                        val uid = process.inputStream.bufferedReader().use { it.readLine() }
+                        granted = process.exitValue() == 0 && uid?.trim() == "0"
+                    }
+                } catch (_: Exception) { }
+                finally { process?.destroy() }
+                webView?.post { webView?.evaluateJavascript("window.__esmairoPowerRootChanged && window.__esmairoPowerRootChanged($granted);", null) }
+            }.start()
+        }
+
+        @JavascriptInterface
         fun powerAct(action: String): String = performPower(action).toString()
 
         @JavascriptInterface
@@ -2982,8 +3037,8 @@ class HubWebActivity : AppCompatActivity() {
                 } else {
                     val macBytes = ByteArray(6) { i -> clean.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
                     val pkt = ByteArray(6 + 16 * 6)
-                    System.arraycopy(macBytes, 0, pkt, 0, 6)
-                    for (i in 6 until pkt.size) pkt[i] = 0xFF.toByte()
+                    java.util.Arrays.fill(pkt, 0, 6, 0xFF.toByte())
+                    for (i in 0 until 16) System.arraycopy(macBytes, 0, pkt, 6 + i * 6, 6)
                     java.net.DatagramSocket().use { s ->
                         s.broadcast = true
                         s.send(java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName("255.255.255.255"), 9))
@@ -3102,12 +3157,14 @@ class HubWebActivity : AppCompatActivity() {
                             CallLog.Calls.PHONE_ACCOUNT_ID
                         )
                         val order = "${CallLog.Calls.DATE} DESC"
-                        var proj = base + arrayOf("subscription_id", "sim_slot_index")
+                        var proj = base + arrayOf(CallLog.Calls.NUMBER_PRESENTATION, "subscription_id", "sim_slot_index")
                         var cc: android.database.Cursor? = null
                         try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null }
+                        if (cc == null) { proj = base + arrayOf(CallLog.Calls.NUMBER_PRESENTATION); try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
                         if (cc == null) { proj = base; try { cc = contentResolver.query(CallLog.Calls.CONTENT_URI, proj, null, null, order) } catch (_: Exception) { cc = null } }
                         val slotMap = subToSlotMap()
                         cc?.use { c ->
+                            val presentationIdx = proj.indexOf(CallLog.Calls.NUMBER_PRESENTATION)
                             val simIdx = proj.indexOf("subscription_id")
                             val slotIdx = proj.indexOf("sim_slot_index")
                             while (c.moveToNext()) {
@@ -3122,7 +3179,9 @@ class HubWebActivity : AppCompatActivity() {
                                 var slot = -1
                                 if (slotIdx >= 0) { try { if (!c.isNull(slotIdx)) slot = c.getInt(slotIdx) } catch (_: Exception) { } }
                                 if (slot < 0 && subId > 0) slot = slotMap[subId] ?: -1
-                                arr.put(JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur).put("sim", subId).put("slot", slot))
+                                val item = JSONObject().put("id", id).put("name", nm).put("number", num).put("type", ty).put("date", dt).put("duration", dur).put("sim", subId).put("slot", slot)
+                                if (presentationIdx >= 0 && !c.isNull(presentationIdx)) item.put("presentation", c.getInt(presentationIdx))
+                                arr.put(item)
                             }
                         }
                     }
@@ -3140,6 +3199,7 @@ class HubWebActivity : AppCompatActivity() {
         fun loadSmsAsync(requestId: String) {
             Thread {
                 val arr = JSONArray()
+                var failed = false
                 try {
                     if (checkSelfPermission(android.Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
                         val base = arrayOf(
@@ -3156,8 +3216,9 @@ class HubWebActivity : AppCompatActivity() {
                         // Ask for available columns, then fall back to the portable base projection.
                         var cc: android.database.Cursor? = try { contentResolver.query(Telephony.Sms.CONTENT_URI, null, null, null, order) } catch (_: Exception) { null }
                         if (cc == null) cc = try { contentResolver.query(Telephony.Sms.CONTENT_URI, base, null, null, order) } catch (_: Exception) { null }
+                        if (cc == null) throw IllegalStateException("SMS provider returned no cursor")
                         val slotMap = subToSlotMap()
-                        cc?.use { c ->
+                        cc.use { c ->
                             fun indexOf(vararg names: String): Int = names.map { c.getColumnIndex(it) }.firstOrNull { it >= 0 } ?: -1
                             fun number(index: Int): Int = try { if (index >= 0 && !c.isNull(index)) c.getInt(index) else -1 } catch (_: Exception) { -1 }
                             fun text(name: String): String { val i = c.getColumnIndex(name); return if (i >= 0 && !c.isNull(i)) c.getString(i) ?: "" else "" }
@@ -3184,15 +3245,123 @@ class HubWebActivity : AppCompatActivity() {
                                 )
                             }
                         }
-                    }
+                    } else failed = true
                 } catch (e: Exception) {
+                    failed = true
                     Log.e(TAG, "loadSmsAsync failed", e)
                 }
-                val json = arr.toString()
+                val json = if (failed) "null" else arr.toString()
                 webView?.post {
                     webView?.evaluateJavascript("window.__esmairoSmsDone && window.__esmairoSmsDone(${JSONObject.quote(requestId)}, $json);", null)
                 }
             }.start()
+        }
+
+        // Read-only view of MMS already stored by another messaging app. This does
+        // not handle WAP push or claim to download new MMS as the default app.
+        @JavascriptInterface
+        fun loadStoredMmsAsync(requestId: String) {
+            Thread {
+                val result = JSONArray()
+                try {
+                    if (checkSelfPermission(android.Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) throw SecurityException("READ_SMS required")
+                    val projection = arrayOf("_id", "date", "msg_box", "sub")
+                    val cursor = contentResolver.query(Uri.parse("content://mms"), projection, null, null, "date DESC")
+                        ?: throw IllegalStateException("MMS provider unavailable")
+                    cursor.use { c ->
+                        while (c.moveToNext() && result.length() < 100) {
+                            val id = c.getLong(0)
+                            if (id < 0) continue
+                            val parts = JSONArray()
+                            contentResolver.query(Uri.parse("content://mms/$id/part"), arrayOf("_id", "ct", "text"), null, null, null)?.use { p ->
+                                while (p.moveToNext() && parts.length() < 20) {
+                                    val partId = p.getLong(0)
+                                    val type = (p.getString(1) ?: "").lowercase(java.util.Locale.ROOT)
+                                    if (type == "text/plain") {
+                                        parts.put(JSONObject().put("type", "text").put("text", (p.getString(2) ?: "").take(8000)))
+                                    } else if (partId >= 0 && (type.startsWith("image/") || type.startsWith("audio/") || type.startsWith("video/"))) {
+                                        parts.put(JSONObject().put("type", "attachment").put("id", partId.toString()).put("mime", type.take(100)))
+                                    }
+                                }
+                            }
+                            val seconds = c.getLong(1).coerceIn(0L, Long.MAX_VALUE / 1000L)
+                            result.put(JSONObject().put("id", id.toString()).put("date", seconds * 1000L)
+                                .put("box", c.getInt(2)).put("subject", (c.getString(3) ?: "").take(500)).put("parts", parts))
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Do not mistake a denied/unsupported provider for an empty inbox.
+                    result.put(JSONObject().put("error", true))
+                }
+                val json = result.toString()
+                webView?.post { webView?.evaluateJavascript("window.__esmairoMmsDone && window.__esmairoMmsDone(${JSONObject.quote(requestId)}, $json);", null) }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun openStoredMmsPart(rawId: String) {
+            val id = rawId.toLongOrNull()?.takeIf { it >= 0 } ?: return
+            if (checkSelfPermission(android.Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return
+            Thread {
+                try {
+                    val uri = Uri.parse("content://mms/part/$id")
+                    val mime = contentResolver.query(uri, arrayOf("ct"), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0)?.lowercase(java.util.Locale.ROOT) else null
+                    } ?: return@Thread
+                    if (!(mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/"))) return@Thread
+                    runOnUiThread {
+                        try {
+                            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            view.clipData = ClipData.newRawUri("MMS", uri)
+                            startActivity(Intent.createChooser(view, ""))
+                        } catch (_: Exception) { Toast.makeText(this@HubWebActivity, "Cannot open attachment", Toast.LENGTH_SHORT).show() }
+                    }
+                } catch (_: Exception) { }
+            }.start()
+        }
+
+        // Handoff only: no MMS is sent until the user acts in another app.
+        // Exclude this package to prevent the chooser from looping back into Hub.
+        @JavascriptInterface
+        fun openExternalMmsComposer(): Boolean {
+            return try {
+                val base = Intent(Intent.ACTION_SENDTO, Uri.parse("mmsto:"))
+                    .addCategory(Intent.CATEGORY_DEFAULT)
+                @Suppress("DEPRECATION")
+                val matches = packageManager.queryIntentActivities(base, PackageManager.MATCH_DEFAULT_ONLY)
+                val targets = matches.mapNotNull { resolved ->
+                    val info = resolved.activityInfo ?: return@mapNotNull null
+                    if (!info.exported || info.packageName == packageName) return@mapNotNull null
+                    if (info.permission != null && checkSelfPermission(info.permission) != PackageManager.PERMISSION_GRANTED) return@mapNotNull null
+                    Intent(base).setClassName(info.packageName, info.name)
+                }.distinctBy { it.component?.packageName }
+                if (targets.isEmpty()) return false
+                val chooser = Intent.createChooser(targets.first(), "")
+                if (targets.size > 1) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, targets.drop(1).toTypedArray())
+                runOnUiThread {
+                    try { startActivity(chooser) }
+                    catch (_: Exception) { Toast.makeText(this@HubWebActivity, "Cannot open messaging app", Toast.LENGTH_SHORT).show() }
+                }
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun openIncomingCallSettings() {
+            runOnUiThread {
+                try {
+                    val manager = getSystemService(android.app.NotificationManager::class.java)
+                    val settings = if (Build.VERSION.SDK_INT >= 34 && manager != null && !manager.canUseFullScreenIntent()) {
+                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                    } else {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    }
+                    startActivity(settings)
+                } catch (_: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+                }
+            }
         }
 
         @JavascriptInterface
@@ -3229,9 +3398,6 @@ class HubWebActivity : AppCompatActivity() {
             }
             if (checkSelfPermission(android.Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
                 runOnUiThread {
-                    pendingSmsTo = clean
-                    pendingSmsBody = body
-                    pendingSmsSubId = subId
                     pendingPermKey = "sms"
                     try {
                         commsPermLauncher.launch(arrayOf(android.Manifest.permission.SEND_SMS, android.Manifest.permission.READ_SMS, android.Manifest.permission.READ_PHONE_STATE))
@@ -3267,8 +3433,10 @@ class HubWebActivity : AppCompatActivity() {
                 else {
                     val title = label.trim().take(40).ifBlank { "ESMAIRO Hub" }
                     val icon = when (tool) {
-                        "esphone" -> Icon.createWithResource(this@HubWebActivity, R.drawable.comms_phone_art)
-                        "essms" -> Icon.createWithResource(this@HubWebActivity, R.drawable.comms_sms_art)
+                        "esphone" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_phone)
+                        "essms" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_messages)
+                        "browser" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_browser)
+                        "downloads" -> Icon.createWithResource(this@HubWebActivity, R.mipmap.ic_module_downloads)
                         else -> {
                             val palette = intArrayOf(Color.rgb(36, 83, 158), Color.rgb(12, 113, 113), Color.rgb(101, 70, 155), Color.rgb(156, 81, 67), Color.rgb(34, 112, 85))
                             val base = palette[Math.floorMod(tool.hashCode(), palette.size)]
@@ -3310,7 +3478,7 @@ class HubWebActivity : AppCompatActivity() {
                         "ar" -> if (tool == "esphone") "هاتف ESMAIRO" else "رسائل ESMAIRO"
                         else -> if (tool == "esphone") "ESMAIRO Phone" else "ESMAIRO Messages"
                     }
-                    val icon = if (tool == "esphone") R.drawable.comms_phone_art else R.drawable.comms_sms_art
+                    val icon = if (tool == "esphone") R.mipmap.ic_module_phone else R.mipmap.ic_module_messages
                     val launch = Intent(this@HubWebActivity, HubWebActivity::class.java).apply {
                         action = "com.esmairo.hub.OPEN_" + tool.uppercase()
                         putExtra(EXTRA_TAB, tool)
@@ -3684,11 +3852,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "2.17.0"
-            } catch (_: Exception) { "2.17.0" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.14"
+            } catch (_: Exception) { "3.0.14" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/2.17")
+                .put("ua", "ESMAIROHubAndroid/3.0.14")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -3741,7 +3909,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/2.17 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.14 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()
@@ -3803,11 +3971,27 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun inlineNavigate(url: String) { runOnUiThread { showInlineBrowser(url) } }
+        fun inlineNavigate(url: String, tabId: Int) { runOnUiThread { showInlineBrowser(tabId, url) } }
 
         @JavascriptInterface
-        fun inlinePosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean) {
-            runOnUiThread { positionInlineBrowser(x, y, w, h, scale, visible) }
+        fun inlineClose(tabId: Int) { runOnUiThread { closeInlineBrowser(tabId) } }
+
+        @JavascriptInterface
+        fun inlineCommand(name: String) {
+            runOnUiThread {
+                val browser = inlineBrowser ?: return@runOnUiThread
+                when (name) {
+                    "back" -> if (browser.canGoBack()) browser.goBack()
+                    "forward" -> if (browser.canGoForward()) browser.goForward()
+                    "reload" -> browser.reload()
+                }
+                Unit
+            }
+        }
+
+        @JavascriptInterface
+        fun inlinePosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean, tabId: Int, url: String) {
+            runOnUiThread { positionInlineBrowser(x, y, w, h, scale, visible, tabId, url) }
         }
 
         @JavascriptInterface
@@ -3870,7 +4054,8 @@ class HubWebActivity : AppCompatActivity() {
         unregisterSmsObserver()
         musicNotification?.release(); musicNotification = null
         inlineVideo?.release(); inlineVideo = null
-        inlineBrowser?.destroy(); inlineBrowser = null
+        inlineBrowsers.keys.toList().forEach { closeInlineBrowser(it) }
+        inlineBrowser = null; inlineBrowserBox = null
         stopCompassSensor()
         stopLinkServer()
         licenseExecutor.shutdown()

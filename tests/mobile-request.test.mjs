@@ -16,7 +16,7 @@ test('Android browser exposes image actions without giving pages a bridge', () =
 test('media session seeks with supported playback seek function', () => {
   const app = read('renderer/app.js');
   assert.match(app, /setActionHandler\('seekbackward'/); assert.match(app, /setActionHandler\('seekforward'/);
-  assert.match(app, /seekTrue\(ak, e\.seekTime\)/);
+  assert.match(app, /seekTrue\(k, e\.seekTime\)/);
 });
 test('Android media notification exposes 10-second seek actions to Android 13 and earlier', () => {
   const native = read('android/hub/app/src/main/java/com/esmairo/hub/MusicNotification.kt');
@@ -28,4 +28,46 @@ test('Android media notification exposes 10-second seek actions to Android 13 an
   assert.match(native, /FORWARD_10 -> send\("forward"\)/);
   assert.match(app, /action === 'forward'\) seekTrue\('music', trueCur\('music'\) \+ 10\)/);
   assert.match(app, /action === 'rewind'\) seekTrue\('music', trueCur\('music'\) - 10\)/);
+});
+
+test('hardware keys are not globally stolen from other media sessions', () => {
+  const main = read('main.js');
+  assert.doesNotMatch(main, /globalShortcut\.register\(['"]Media(?:NextTrack|PreviousTrack|PlayPause)/);
+  assert.match(read('renderer/app.js'), /if \(activeToolKey\(\) === 'browser'\) return;/);
+});
+test('Android Link invalidates existing tokens on PIN rotation and server stop', () => {
+  const native = read('android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  assert.match(native, /private val linkPairLock = Any\(\)/);
+  assert.match(native, /fun linkRegenPin\(\): String \{\s*synchronized\(linkPairLock\) \{\s*linkPin = generateLinkPin\(\)\s*linkTokens\.clear\(\)/);
+  assert.match(native, /if \(!linkRunning \|\| pinTry != linkPin\) null else/);
+  assert.match(native, /synchronized\(linkPairLock\) \{ linkRunning = false; linkTokens\.clear\(\) \}/);
+});
+
+test('Android pairing rate-limit check and failure update share the same IP lock', () => {
+  const s = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt', import.meta.url), 'utf8');
+  const start=s.indexOf('if (path == "/api/pair" && method == "POST")');
+  const end=s.indexOf('val authHdr',start);
+  const block=s.slice(start,end);
+  assert.match(block,/linkFailMap\.computeIfAbsent\(ip\)/);
+  assert.match(block,/val tok = synchronized\(fails\) \{[\s\S]*fails\.size >= 5[\s\S]*synchronized\(linkPairLock\)[\s\S]*fails\.add\(now\)/);
+});
+
+test('Android Link sessions have absolute expiry and authenticated unpair', () => {
+  const s=read('android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  assert.match(s,/private fun linkSessionValid\(token: String\)/);
+  assert.match(s,/age < 0L \|\| age >= 60L \* 60L \* 1000L/);
+  assert.match(s,/if \(tok\.isEmpty\(\) \|\| !linkSessionValid\(tok\)\)/);
+  assert.match(s,/"\/api\/unpair" -> \{[\s\S]*method != "POST"[\s\S]*linkTokens\.remove\(tok\)/);
+});
+
+test('Android clipboard requests acknowledge completed UI work and recheck authorization', () => {
+  const s=read('android/hub/app/src/main/java/com/esmairo/hub/HubWebActivity.kt');
+  const start=s.indexOf('"/api/clip" -> {'), end=s.indexOf('"/api/power" -> {',start);
+  const clip=s.slice(start,end);
+  assert.match(clip,/synchronized\(linkPairLock\)/);
+  assert.match(clip,/!abandoned\.get\(\) && linkSessionValid\(tok\)/);
+  assert.match(clip,/latch\.await\(1200, TimeUnit\.MILLISECONDS\)/);
+  assert.match(clip,/!completed \|\| !applied -> sendJson\(503/);
+  assert.match(clip,/!linkSessionValid\(tok\) -> sendJson\(401/);
+  assert.doesNotMatch(s,/"Copied: \$txt"/);
 });

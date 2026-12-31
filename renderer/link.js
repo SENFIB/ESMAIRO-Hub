@@ -44,10 +44,23 @@
     try { ws = new WebSocket(String(url).trim().replace(/\/+$/, '') + '/ws?room=' + encodeURIComponent(String(room).trim())); }
     catch (e) { reject(e); return; }
     relayMod.url = String(url).trim(); relayMod.room = String(room).trim(); relayMod.ws = ws;
-    const to = setTimeout(() => { try { ws.close(); } catch {} if (relayMod.ws === ws) relayMod.ws = null; reject(new Error('timeout')); }, 12000);
-    ws.onopen = () => { clearTimeout(to); setRelayStatus('on'); resolve(ws); };
-    ws.onerror = () => { clearTimeout(to); };
+    let settled = false;
+    const fail = message => {
+      if (settled) return;
+      settled = true; clearTimeout(to);
+      if (relayMod.ws === ws) { relayMod.ws = null; setRelayStatus('off'); }
+      try { ws.close(); } catch {}
+      reject(new Error(message));
+    };
+    const to = setTimeout(() => fail('timeout'), 12000);
+    ws.onopen = () => {
+      if (relayMod.ws !== ws) { fail('closed'); return; }
+      if (settled) return;
+      settled = true; clearTimeout(to); setRelayStatus('on'); resolve(ws);
+    };
+    ws.onerror = () => fail('connection error');
     ws.onclose = () => {
+      if (!settled) fail('closed');
       clearTimeout(to);
       if (relayMod.ws === ws) {
         relayMod.ws = null; relayMod.host.active = false;
@@ -62,10 +75,11 @@
   // Controller side: request/response over the relay
   const relayRequest = (method, path, opts = {}, timeoutMs = 25000) => new Promise((resolve, reject) => {
     const id = 'r' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-    let b64 = '', ct = '';
+    let b64 = '', ct = '', authorization = '';
     try {
       const hdrs = (opts && opts.headers) || {};
       ct = hdrs['Content-Type'] || hdrs['content-type'] || '';
+      authorization = hdrs.Authorization || hdrs.authorization || '';
       if (opts && opts.body != null) {
         const str = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
         b64 = b64FromBytes(new TextEncoder().encode(str));
@@ -86,7 +100,7 @@
       },
       reject: (e) => { clearTimeout(to); reject(e); }
     });
-    if (!relaySend({ t: 'req', id, method: method || 'GET', path, ct, b64 })) {
+    if (!relaySend({ t: 'req', id, method: method || 'GET', path, ct, b64, authorization })) {
       relayMod.pend.delete(id); clearTimeout(to); reject(new Error('relay offline'));
     }
   });
@@ -95,33 +109,26 @@
   const relayHostOnMessage = async (m) => {
     if (!m || m.t !== 'req') return;
     try {
+      if (!relayMod.host.active) throw new Error('host_inactive');
+      const method = String(m.method || 'GET').toUpperCase();
+      const target = new URL(String(m.path || ''), 'http://127.0.0.1');
+      const allowed = {
+        '/api/pair': ['POST'], '/api/unpair': ['POST'], '/api/info': ['GET'], '/api/frame': ['GET'],
+        '/api/clip': ['GET', 'POST'], '/api/input': ['POST'], '/api/power': ['POST']
+      };
+      if (target.origin !== 'http://127.0.0.1' || !allowed[target.pathname]?.includes(method)) {
+        throw new Error('invalid_destination');
+      }
+      // The remote controller must pair with the local host itself. Never use a
+      // host-created loopback token to authorize arbitrary messages from a room.
+      const headers = { 'Content-Type': m.ct || 'application/json' };
+      if (target.pathname !== '/api/pair' && typeof m.authorization === 'string') {
+        headers.Authorization = m.authorization;
+      }
       const port = relayMod.host.port || 48250;
-      const pairLocal = async () => {
-        const pr = await fetch(`http://127.0.0.1:${port}/api/pair`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin: relayMod.host.pin, name: 'Relay Loopback' })
-        });
-        const pj = await pr.json().catch(() => null);
-        if (pj && pj.ok) { relayMod.host.token = pj.token; return true; }
-        return false;
-      };
-      if (!relayMod.host.token && !(await pairLocal())) {
-        relaySend({ t: 'res', id: m.id, status: 401, ct: 'application/json', b64: b64FromBytes(new TextEncoder().encode(JSON.stringify({ ok: false, error: 'pair_failed' }))) });
-        return;
-      }
-      const doFetch = (tok) => {
-        const headers = { 'Content-Type': m.ct || 'application/json' };
-        if (tok) headers.Authorization = `Bearer ${tok}`;
-        return fetch(`http://127.0.0.1:${port}${m.path}`, {
-          method: m.method || 'GET', headers,
-          body: m.b64 ? bytesFromB64(m.b64) : undefined
-        });
-      };
-      let res = await doFetch(relayMod.host.token);
-      if (res.status === 401) {
-        relayMod.host.token = '';
-        if (await pairLocal()) res = await doFetch(relayMod.host.token);
-      }
+      const res = await fetch(`http://127.0.0.1:${port}${target.pathname}${target.search}`, {
+        method, headers, body: m.b64 ? bytesFromB64(m.b64) : undefined
+      });
       const buf = await res.arrayBuffer();
       relaySend({ t: 'res', id: m.id, status: res.status, ct: res.headers.get('content-type') || '', b64: b64FromBytes(new Uint8Array(buf)) });
     } catch (e) {
@@ -255,7 +262,12 @@
       if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
     };
 
-    const onRelayStatus = () => { try { paintBody(); } catch {} };
+    const onRelayStatus = () => {
+      if (relayMod.status === 'off' && conn.active && conn.net === 'internet') {
+        conn.active = false; conn.token = ''; stopPolling();
+      }
+      try { paintBody(); } catch {}
+    };
     relayStatusSubs.push(onRelayStatus);
 
     _cleanup = () => {
@@ -266,7 +278,9 @@
     };
 
     const linkFetch = async (path, opts = {}) => {
-      if (conn.active && conn.net === 'internet') return relayRequest(opts.method || 'GET', path, opts);
+      if (!conn.active || !conn.token) throw new Error('No active paired destination');
+      if (conn.net === 'internet') return relayRequest(opts.method || 'GET', path, opts);
+      if (conn.net !== 'lan' || !/^http:\/\//.test(conn.baseUrl)) throw new Error('Invalid paired destination');
       return fetch(`${conn.baseUrl}${path}`, opts);
     };
 
@@ -313,6 +327,7 @@
     };
 
     const transportCard = () => h('div', { class: 'lnk-card' },
+      h('div', { class: 'lnk-info-note', role: 'alert' }, lang === 'fa' ? 'هشدار امنیتی: اتصال مستقیم رمزگذاری نشده و relay رمزگذاری سرتاسری و تأیید هویت دستگاه ندارد. فقط در شبکه مورد اعتماد استفاده کنید.' : lang === 'ar' ? 'تحذير أمني: الاتصال المباشر غير مشفر ولا يوفر المرحل تشفيراً طرفياً أو تحققاً من هوية الجهاز. استخدم شبكة موثوقة فقط.' : 'Security warning: direct connections are unencrypted; relay has no end-to-end encryption or verified device identity. Use trusted networks only.'),
       h('h3', {}, '📡 ' + t('transport')),
       h('div', { class: 'lnk-transports' },
         ['wifi', 'hotspot', 'bt', 'internet'].map(k => h('button', {
@@ -324,15 +339,19 @@
     );
 
     const doPower = async (action, remote) => {
+      if (remote && !conn.active) { toast(t('connect')); return; }
       if (!window.confirm(t('pwr_confirm') + '\n' + t(action === 'shutdown' ? 'pwr_off' : action === 'restart' ? 'pwr_re' : 'pwr_sleep'))) return;
       try {
         let j = null;
-        if (remote && conn.active) {
+        if (remote) {
+          // A disconnected remote action must never fall through to local power.
+          if (!conn.active) { toast(t('connect')); return; }
           const r = await linkFetch('/api/power', {
             method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` },
             body: JSON.stringify({ action })
           });
           j = await r.json().catch(() => null);
+          if (!r.ok) { toast('✗ ' + ((j && j.error) || 'Failed')); return; }
         } else if (typeof api.powerAct === 'function') {
           j = await api.powerAct(action);
         }
@@ -357,7 +376,7 @@
             const mac = el ? el.value.trim() : '';
             if (!mac) { toast('AA:BB:CC:DD:EE:FF'); return; }
             if (typeof api.wol !== 'function') { toast('WOL: not available'); return; }
-            try { const r = await api.wol(mac); toast(r && r.ok ? '✓ ' + t('pwr_on') : '✗ ' + ((r && r.error) || 'WOL failed')); }
+            try { const r = await api.wol(mac); toast(r && r.ok ? t('pwr_sent') : '✗ ' + ((r && r.error) || 'WOL failed')); }
             catch (e) { toast('✗ ' + String(e)); }
           }
         }, '⚡ ' + t('pwr_on'))
@@ -382,9 +401,9 @@
                 const url = urlIn.value.trim(), room = roomIn.value.trim().toUpperCase();
                 if (!url || !room) { toast(t('relay_url') + ' / ' + t('relay_room')); return; }
                 if (!hostState.running) { toast(t('host_first')); return; }
-                relayMod.host = { active: true, token: '', port: hostState.port || 48250, pin: hostState.pin };
                 try {
                   await relayConnect(url, room, relayHostOnMessage);
+                  relayMod.host = { active: true, token: '', port: hostState.port || 48250 };
                   toast('✓ ' + t('relay_on'));
                 } catch (e) { relayMod.host.active = false; toast(t('relay_fail')); }
                 paintBody();
@@ -537,7 +556,15 @@
         if (document.hidden) { frameTimer = setTimeout(pumpFrame, 1000); return; }
         const t0 = Date.now();
         try {
-          const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&t=${encodeURIComponent(conn.token)}&_=${t0}`);
+          const res = await linkFetch(`/api/frame?w=${scaleW}&q=${quality}&_=${t0}`, { headers: { Authorization: `Bearer ${conn.token}` } });
+          if (res.status === 401 && generation === frameGeneration && conn.active) {
+            const relay = conn.net === 'internet';
+            conn.active = false; conn.token = ''; stopPolling();
+            if (relay) relayClose();
+            toast(lang === 'fa' ? 'نشست منقضی یا لغو شد؛ دوباره جفت شوید.' : lang === 'ar' ? 'انتهت الجلسة أو أُلغيت؛ أعد الاقتران.' : 'Session expired or revoked; pair again.');
+            paintBody();
+            return;
+          }
           if (!res.ok) throw new Error('Frame unavailable');
           {
             const blob = await res.blob();
@@ -583,7 +610,7 @@
               body: { pin, name: isAndroid ? 'Android Phone' : 'Windows PC' }
             });
             const j = await r.json();
-            if (!r.ok || !j || !j.ok) { toast((j && j.error) || 'Pairing failed'); return; }
+            if (!r.ok || !j || !j.ok || typeof j.token !== 'string' || !j.token) { relayClose(); toast((j && j.error) || 'Pairing failed'); return; }
             conn = { active: true, net: 'internet', baseUrl: '', token: j.token, peerName: j.name || room, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
             peers = [{ ip: 'relay:' + room, port: 0, name: j.name || room }, ...peers.filter(p => p.ip !== 'relay:' + room)];
             savePeers(peers);
@@ -603,7 +630,7 @@
             body: JSON.stringify({ pin, name: isAndroid ? 'Android Phone' : 'Windows PC' })
           });
           const j = await r.json();
-          if (!r.ok || !j.ok) { toast(j.error || 'Pairing failed'); return; }
+          if (!r.ok || !j || !j.ok || typeof j.token !== 'string' || !j.token) { toast((j && j.error) || 'Pairing failed'); return; }
           conn = { active: true, net: 'lan', baseUrl: base, token: j.token, peerName: j.name || ip, peerPlatform: j.platform || '', rtt: 0, fps: 0 };
           peers = [{ ip, port, name: j.name || ip }, ...peers.filter(p => p.ip !== ip || p.port !== port)];
           savePeers(peers);
@@ -614,11 +641,26 @@
         }
       };
 
-      const doDisconnect = () => {
+      const doDisconnect = async () => {
+        if (!conn.active) return;
+        // Capture the request before switching off the controller. If the network
+        // is already down the host may retain it until absolute session expiry.
+        const net = conn.net, relaySocket = relayMod.ws;
+        const request = linkFetch('/api/unpair', {method:'POST', headers:{Authorization:`Bearer ${conn.token}`}});
         conn.active = false;
+        conn.token = '';
         stopPolling();
-        if (conn.net === 'internet') relayClose();
         paintBody();
+        let revoked = false;
+        let timer;
+        try {
+          const response = await Promise.race([
+            request, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 1500); })
+          ]);
+          revoked = response.ok;
+        } catch {} finally { clearTimeout(timer); }
+        if (net === 'internet' && relayMod.ws === relaySocket) relayClose();
+        if (!revoked) toast(lang === 'fa' ? 'قطع شد؛ لغو نشست در میزبان تأیید نشد.' : lang === 'ar' ? 'انقطع الاتصال؛ لم يتم تأكيد إلغاء الجلسة على المضيف.' : 'Disconnected; host session revocation was not confirmed.');
       };
 
       wrap.replaceChildren(
@@ -670,7 +712,7 @@
             h('button', { onclick: () => postInput({ type: 'key', key: 'win' }) }, 'Win/Home'),
             h('button', { onclick: () => postInput({ type: 'combo', keys: ['alt', 'tab'] }) }, 'Alt+Tab'),
             h('button', { onclick: async () => { if (!conn.active) return; try { const r = await linkFetch('/api/clip', { headers: { Authorization: `Bearer ${conn.token}` } }); const j = await r.json(); if (j && j.text) { await copyTxt(j.text); } } catch {} } }, '⤓ ' + t('pull_clip')),
-            h('button', { onclick: async () => { if (!conn.active) return; try { const txt = await (api.clipRead ? api.clipRead() : navigator.clipboard.readText()); await linkFetch('/api/clip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ text: String(txt || '') }) }); toast('✓ Sent'); } catch {} } }, '⤒ ' + t('push_clip')),
+            h('button', { onclick: async () => { if (!conn.active) return; try { const txt = await (api.clipRead ? api.clipRead() : navigator.clipboard.readText()); const r = await linkFetch('/api/clip', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${conn.token}` }, body: JSON.stringify({ text: String(txt || '') }) }); if (!r.ok) throw new Error('Clipboard transfer failed'); toast('✓ Sent'); } catch {} } }, '⤒ ' + t('push_clip')),
             h('button', { onclick: () => { if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); } }, '⛶ ' + t('fullscreen')),
             metricsEl
           ),

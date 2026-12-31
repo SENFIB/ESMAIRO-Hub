@@ -306,6 +306,9 @@ const UI_ICO = {
   esslide: sIcon('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 13h10"/>', 22),
   esbase: sIcon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>', 22),
   eslink: sIcon('<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 17h5M8.5 14v3"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M19 17h.01M10 9l5 3"/>', 22),
+  salavat: sIcon('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M12 2v2M12 20v2"/>', 22),
+  quran: sIcon('<path d="M12 5c-2-2-5-2-9-2v15c4 0 7 0 9 2 2-2 5-2 9-2V3c-4 0-7 0-9 2zM12 5v15"/>', 22),
+  supplications: sIcon('<path d="M12 3l2 4 4 .5-3 3 .8 4L12 12.7 8.2 14.5l.8-4-3-3L10 7zM5 18c2 2 4 3 7 3s5-1 7-3"/>', 22),
   fortune: sIcon('<path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/>', 22),
   esphone: '<img class="comms-art-icon" src="assets/comms-phone.png" alt="" aria-hidden="true">',
   essms: '<img class="comms-art-icon" src="assets/comms-sms.png" alt="" aria-hidden="true">',
@@ -358,6 +361,9 @@ T.essheet = ['ESMAIRO Sheets', 'کاربرگ ESMAIRO', 'جداول ESMAIRO'];
 T.esslide = ['ESMAIRO Slides', 'ارائه ESMAIRO', 'عروض ESMAIRO'];
 T.esbase = ['ESMAIRO VaultDB', 'پایگاه‌داده ESMAIRO', 'قواعد بيانات ESMAIRO'];
 T.eslink = ['ESMAIRO Link', 'لینک ESMAIRO (کنترل از راه دور)', 'رابط ESMAIRO (تحكم عن بُعد)'];
+T.salavat = ['Salawat Counter', 'صلوات‌شمار', 'عداد الصلاة على النبي'];
+T.quran = ['Quran', 'قرآن کریم', 'القرآن الكريم'];
+T.supplications = ['Supplications', 'دعا و مناجات', 'الأدعية والمناجاة'];
 T.fortune = ['Fortune & Reflection', 'فال و نیت', 'التأمل والفأل'];
 T.esphone = ['ESMAIRO Phone', 'تماس ESMAIRO', 'هاتف ESMAIRO'];
 T.essms = ['Smart SMS', 'پیامک هوشمند ESMAIRO', 'رسائل ESMAIRO الذكية'];
@@ -501,16 +507,18 @@ const FOLDER_PALETTE = [
 ];
 
 const CT_ICONS = ['folderSm', 'apps', 'favs', 'tools', 'video', 'music', 'browser', 'esdoc', 'essheet', 'esslide', 'esbase', 'eslink', 'calculator', 'note', 'checklist', 'shield', 'palette', 'qr', 'wifi', 'calendar', 'bell'];
+T.player = ['Player', 'پخش‌کننده', 'المشغّل'];
 const CORE_TOOLS = [
   ['esphone', 'esphone', 'sys'], ['essms', 'essms', 'sys'],
-  ['video', 'video', 'media'], ['music', 'music', 'media'], ['browser', 'browser', 'web'],
+  ['video', 'video', 'media'], ['browser', 'browser', 'web'],
   ['downloads', 'downloads', 'web'], ['mail', 'mail', 'web'], ['explorer', 'folderSm', 'sys'], ['weather', 'weather', 'sys'],
   ['esdoc', 'esdoc', 'prod'], ['essheet', 'essheet', 'prod'], ['esslide', 'esslide', 'prod'], ['esbase', 'esbase', 'prod'],
   ['eslink', 'eslink', 'sys'],
   ['monitor', 'monitor', 'sys'], ['look', 'look', 'sys'],
   ['compass', 'compass', 'sys'], ['qibla', 'qibla', 'sys'], ['pray', 'pray', 'sys']
 ];
-const FREE_TOOL_KEYS = new Set(['esphone', 'essms', 'monitor', 'look', 'compass', 'qibla', 'pray', 'notes', 'todo', 'calendar', 'weather', 'fortune']);
+// Phone and SMS remain accessible: Android may use them as default system apps.
+const FREE_TOOL_KEYS = new Set(['esphone', 'essms']);
 const OFFICE_KEYS = new Set(['esdoc', 'essheet', 'esslide', 'esbase']);
 const NATIVE_VIDEO_RE = /\.(mkv|ts|m2ts|mts|avi|flv|wmv|vob|asf|rmvb|divx|f4v)(\?|&|$)/i;
 const mediaTitleOf = p => {
@@ -526,7 +534,8 @@ const mediaTitleOf = p => {
 const NAV_HIST = [];
 let _lastTab = 'home', _backExitTs = 0;
 const TOOLS_ITEMS = [...CORE_TOOLS, ...((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).filter(x => !CORE_TOOLS.some(core => core[0] === x[0]))];
-const TOOL_KEYS = new Set(TOOLS_ITEMS.map(x => x[0]));
+// Keep the legacy music route available for old shortcuts while exposing one player.
+const TOOL_KEYS = new Set([...TOOLS_ITEMS.map(x => x[0]), 'music']);
 const EXTRA_TOOL_KEYS = new Set(((window.ESMAIRO_TOOLS && window.ESMAIRO_TOOLS.META) || []).map(x => x[0]));
 const TOOL_CATS = ['all', 'prod', 'media', 'web', 'dev', 'math', 'sec', 'sys'];
 let toolCat = 'all', toolQ = '', ctSubTool = null;
@@ -564,7 +573,7 @@ const DEF = () => ({
     { id: 'favorites', kind: 'favorites', col: 1, view: 's', sort: 'custom', h: 0 },
     { id: 'games', kind: 'games', col: 2, view: 's', sort: 'custom', h: 0 }
   ],
-  s: { lang: 'en', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: IS_ANDROID ? 0 : 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
+  s: { lang: 'fa', cal: 'auto', theme: 'system', themeAuto: { from: '07:00', to: '19:00', useLoc: false }, tray: true, autostart: false, interval: 30, sensors: { cpu: 1, gpu: IS_ANDROID ? 0 : 1, ram: 1, disk: 1, net: 1 }, tf: 'C', dupes: true, sort: 'custom', view: 's', tzl: { fa: 'Asia/Tehran', en: 'Europe/London', ar: 'Asia/Riyadh' }, local: true, sb: true, fx: -1, autoNext: true, webOpen: 'builtin', pcIn: 'workspace', eco: 'auto', mstyle: 'ring', navOrder: ['home', 'tools', 'settings'], wxInHeader: false }
 });
 const DEFAULT_PRICING = {
   plans: [1, 3, 6, 9, 12],
@@ -582,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '2.0.0';
+let APP_VER = '3.0.14';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -627,7 +636,7 @@ function localizeTree(root) {
     if (!/\d/.test(n.nodeValue)) continue;
     let p = n.parentElement, skip = false;
     while (p) {
-      if (SKIP_LOC_TAGS.has(p.tagName) || p.getAttribute('dir') === 'ltr' || (p.classList && (p.classList.contains('mono') || p.classList.contains('lic-key-input')))) { skip = true; break; }
+      if (SKIP_LOC_TAGS.has(p.tagName) || p.hasAttribute('data-no-localize') || p.getAttribute('dir') === 'ltr' || (p.classList && (p.classList.contains('mono') || p.classList.contains('lic-key-input')))) { skip = true; break; }
       p = p.parentElement;
     }
     if (!skip) n.nodeValue = locDigits(n.nodeValue);
@@ -709,8 +718,11 @@ function applyLoaded(o) {
   const d = DEF();
   D = { ...d, ...o, s: { ...d.s, ...(o.s || {}), sensors: { ...d.s.sensors, ...((o.s || {}).sensors || {}) } }, tv: { ...(o.tv || {}) } };
   if (!Array.isArray(D.items)) D.items = []; if (!Array.isArray(D.widgets) || !D.widgets.length) D.widgets = d.widgets;
+  // Keep old music shortcuts and custom-tab entries pointing at the unified player.
+  if (D.homeLayout && Array.isArray(D.homeLayout.slots)) D.homeLayout.slots = D.homeLayout.slots.map(k => k === 'tool:music' ? 'tool:video' : k);
+  if (Array.isArray(D.customTabs)) D.customTabs.forEach(ct => { if (ct && Array.isArray(ct.toolKeys)) ct.toolKeys = [...new Set(ct.toolKeys.map(k => k === 'music' ? 'video' : k))]; });
   D.media = { ...d.media, ...(D.media || {}) };
-  ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], folders: [], i: -1 }; if (!Array.isArray(D.media[k].folders)) D.media[k].folders = []; }); D.media.pos = D.media.pos || {};
+  ['video', 'music'].forEach(k => { D.media[k] = D.media[k] || { list: [], folders: [], i: -1 }; if (!Array.isArray(D.media[k].folders)) D.media[k].folders = []; }); D.media.pos = migrateMediaPositions(D.media.pos);
   D.s.tzl = { ...d.s.tzl, ...(D.s.tzl || {}) }; D.cols = Math.min(3, Math.max(1, D.cols | 0 || 3));
   if (!D.s.cal) D.s.cal = 'auto';
   seed();
@@ -773,6 +785,12 @@ const closeMenu = () => document.querySelectorAll('.cm').forEach(x => x.remove()
 
 // ---------- icons ----------
 const IC = new Map();
+// Installed-app entries saved by older versions may not have their Android icon.
+let androidAppsForIcons = null;
+function androidInstalledIcon(id) {
+  if (!androidAppsForIcons) androidAppsForIcons = Promise.resolve().then(() => api.apps()).catch(() => { androidAppsForIcons = null; return []; });
+  return androidAppsForIcons.then(apps => { const app = (apps || []).find(a => a.id === id || a.path === id); return app && app.icon || null; });
+}
 const GL = {
   telegram: '<rect width="48" height="48" rx="11" fill="#27a7e7"/><path fill="#fff" d="M10 23l27-11-4.5 24-7.5-5.5-4 4v-7l12-11-15 9z"/>',
   instagram: '<defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#feda75"/><stop offset=".4" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs><rect width="48" height="48" rx="11" fill="url(#g)"/><rect x="12" y="12" width="24" height="24" rx="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="6" fill="none" stroke="#fff" stroke-width="3"/><circle cx="31" cy="17" r="1.8" fill="#fff"/>',
@@ -812,7 +830,7 @@ function icon(it, sz) {
   let key = null, fn = null;
   if (pop && pop.exe) { key = 'x:' + pop.exe; fn = () => api.icon(pop.exe); }
   else if (pop && pop.appid) { key = 'a:' + pop.appid; fn = () => api.iconApp(pop.appid); }
-  else if (it.type === 'store') { key = 'a:' + it.path; fn = () => api.iconApp(it.path); }
+  else if (it.type === 'store') { key = 'a:' + it.path; fn = () => IS_ANDROID ? androidInstalledIcon(it.path) : api.iconApp(it.path); }
   else if ((it.type === 'app' || it.type === 'folder') && it.path) { key = 'x:' + it.path; fn = () => api.icon(it.path); }
   if (!key) { badge(); return e; }
   if (IC.has(key)) { IC.get(key) ? img(IC.get(key)) : badge(); } else { badge(); fn().then(u => { IC.set(key, u); if (u) img(u); }); }
@@ -896,14 +914,14 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
     if (mode === 'key') {
       actBtn.textContent = t('lic_activate');
       actBtn.style.display = '';
-      bodyHost.replaceChildren(
+      bodyHost.replaceChildren(...[
         noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
         h('label', {}, t('lic_key_label')),
         keyInp,
         h('small', { style: 'opacity:.75;line-height:1.45' }, t('lic_key_hint')),
         msgEl,
         reclaimBtn
-      );
+      ].filter(Boolean));
       setTimeout(() => keyInp.focus(), 0);
       return;
     }
@@ -938,7 +956,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
       // Persian users: TOMAN ONLY + email request (1 / 24h, admin email hidden!)
       actBtn.textContent = t('buy_send_fa');
       actBtn.style.display = '';
-      bodyHost.replaceChildren(
+      bodyHost.replaceChildren(...[
         noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
         planGrid,
         h('label', {}, t('buy_email_lbl')),
@@ -949,7 +967,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
         h('div', { class: 'order-preview', style: 'white-space:pre-line' }, faMsg(selMonths)),
         h('small', { class: 'mu', style: 'line-height:1.55' }, t('buy_fa_note')),
         msgEl
-      );
+      ].filter(Boolean));
     } else {
       // Non-Persian users: USDT (TRC20) ONLY + auto verification & instant Pro key!
       const wallet = (PRICING.usdtTrc20Wallet || '').trim();
@@ -962,7 +980,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
           onclick: () => { navigator.clipboard.writeText(wallet).catch(() => {}); toast(t('buy_copied')); }
         }, t('buy_copy'))
       ) : h('div', { class: 'order-preview', style: 'color:#f59e0b' }, t('buy_usdt_na'));
-      bodyHost.replaceChildren(
+      bodyHost.replaceChildren(...[
         noticeText ? h('small', { style: 'color:#f59e0b;line-height:1.5' }, noticeText) : null,
         planGrid,
         h('small', { class: 'mu', style: 'line-height:1.55' }, t('buy_usdt_note')),
@@ -973,7 +991,7 @@ async function showLicenseModal(noticeText = '', startTab = 'buy') {
         wallet ? h('label', {}, t('buy_email_opt')) : null,
         wallet ? usdtEmail : null,
         msgEl
-      );
+      ].filter(Boolean));
     }
     localizeTree(bodyHost);
   }
@@ -1111,7 +1129,7 @@ async function pickStore() {
 async function addStore(a, wid, opts = {}) {
   if (!guardLimit()) return;
   if (D.s.dupes && D.items.some(x => x.path === a.id)) { toast(t('dup') + ': ' + a.name); return; }
-  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites' || !!opts.fav, game: !!opts.game, added: Date.now(), last: 0, count: 0 }); save(); render();
+  D.items.push({ id: 'u:' + Date.now().toString(36), name: a.name, type: 'store', path: a.id, icon: IS_ANDROID && a.icon ? a.icon : null, widget: wid === 'favorites' ? null : (D.widgets.some(w => w.id === wid) ? wid : fallbackSection()), fav: wid === 'favorites' || !!opts.fav, game: !!opts.game, added: Date.now(), last: 0, count: 0 }); save(); render();
 }
 async function addDlg(opts = {}) {
   if (!guardLimit()) return;
@@ -1205,35 +1223,10 @@ function launcherHero() {
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const hr = new Date().getHours();
   const gr = hr < 5 ? L('Good night','شب خوش','ليلة سعيدة') : hr < 12 ? L('Good morning','صبح بخیر','صباح الخير') : hr < 15 ? L('Good afternoon','ظهر بخیر','نهارك سعيد') : hr < 19 ? L('Good afternoon','عصر بخیر','مساء الخير') : L('Good evening','شب بخیر','مساء الخير');
-  const m = mon || {};
-  const ramPct = m.ram && m.ram.total ? Math.round((m.ram.used / m.ram.total) * 100) : null;
-  const ovT = stableTemp('overallT', m.overallT != null ? m.overallT : (m.cpuT != null ? m.cpuT : (m.gpu && m.gpu.temp != null ? m.gpu.temp : (m.batt ? m.batt.temp : null))));
-  const appMb = m.appRamBytes ? Math.round(m.appRamBytes / 1048576) : null;
-  const wpNow = (D.look && D.look.wp) || 'aurora';
-  const cycleWp = () => {
-    const wpCfg = D.look && D.look.wpCfg;
-    if (wpCfg && (wpCfg.mode === 'auto' || wpCfg.mode === 'fixed') && window.ESMAIRO_WP) {
-      window.ESMAIRO_WP.refreshNow({ h, D, save, api, isAndroid: IS_ANDROID, toast, render }, { ui: true });
-      return;
-    }
-    const idx = Math.max(0, WPS.findIndex(x => x[0] === wpNow));
-    D.look.wp = WPS[(idx + 1) % WPS.length][0];
-    save(); applyLook(); render();
-  };
   return h('div', { class: 'launch-hero' },
     h('div', { class: 'launch-hero-l' },
       h('b', {}, '✦ ' + gr, LAUNCHER_INFO.isDefault ? h('span', { class: 'lv-pill cool' }, '⌂ Launcher') : null),
-      h('small', {}, D.s.lang === 'fa' ? homeMessage[1] + (['coffee','tarot'].includes(homeMessage[0]) ? ' · صرفاً سرگرمی' : '') : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
-    ),
-    h('div', { class: 'launch-vitals', id: 'hero-vitals' },
-      ovT != null ? h('span', { class: 'lv-pill ' + tempCls(ovT), onclick: () => { tab = 'monitor'; render(); } }, '🌡 ' + temp(ovT)) : null,
-      m.cpu != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'CPU ' + pc(m.cpu)) : null,
-      m.gpu && m.gpu.load != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, 'GPU ' + pc(m.gpu.load)) : null,
-      appMb != null ? h('span', { class: 'lv-pill cool', title: 'ESMAIRO Hub RAM', onclick: () => { tab = 'monitor'; render(); } }, 'App ' + appMb + ' MB') : null,
-      ramPct != null ? h('span', { class: 'lv-pill', title: IS_ANDROID ? 'Total Phone RAM' : 'System RAM', onclick: () => { tab = 'monitor'; render(); } }, (IS_ANDROID ? 'Phone ' : 'RAM ') + ramPct + '%') : null,
-      m.batt && m.batt.pct != null ? h('span', { class: 'lv-pill', onclick: () => { tab = 'monitor'; render(); } }, (m.batt.charging ? '⚡ ' : '🔋 ') + m.batt.pct + '%') : null,
-      h('button', { class: 'lv-pill', onclick: cycleWp }, '🎨 ' + t('lm_wp_cycle')),
-      !IS_ANDROID && LAUNCHER_INFO.mode === 'shell' ? h('button', { class: 'lv-pill', onclick: () => api.openExplorer && api.openExplorer() }, '⊞ ' + t('lm_open_exp')) : null
+      h('small', {}, D.s.lang === 'fa' ? homeMessage[1] : D.s.lang === 'ar' ? 'يوم جديد، وفرصة جديدة.' : 'A new day, a new possibility.')
     )
   );
 }
@@ -1289,7 +1282,7 @@ function homePanels() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const all = ['search', 'calendar', 'pray', 'weather', 'todo', 'notes', ...TOOLS_ITEMS.map(x => 'tool:' + x[0]), ...D.items.filter(Boolean).map(x => 'app:' + x.id)];
   const labels = { search: t('search'), calendar: t('calendar'), pray: t('pray'), weather: t('weather'), todo: t('todo'), notes: t('notes') };
-  for (const [key] of TOOLS_ITEMS) labels['tool:' + key] = t(key);
+  for (const [key] of TOOLS_ITEMS) labels['tool:' + key] = t(key === 'video' ? 'player' : key);
   for (const item of D.items) if (item) labels['app:' + item.id] = dn(item);
   const update = () => { save(); render(); };
   // Eight positions in two rows allow widgets above and on either side of search.
@@ -1373,14 +1366,6 @@ function homePanels() {
     const slot = h('div', { class:'home-slot' + (key ? ' filled slot-' + key : ' empty'), 'data-slot':String(i),
       ondragover:e => { if (premium && Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) e.preventDefault(); },
       ondrop:e => { if (!premium || !Array.from(e.dataTransfer.types).includes('text/esmairo-slot')) return; e.preventDefault(); e.stopPropagation(); const from = Number(e.dataTransfer.getData('text/esmairo-slot')); if (Number.isInteger(from) && key !== 'search' && slots[from] !== 'search') swap(from, i); } });
-    const searchIndex = premium ? slots.indexOf('search') : 1;
-    if (key === 'search') { const others = slots.filter(x => x !== 'search'); const left = homeLayoutEditing || (premium && !!others[4]); const right = homeLayoutEditing || (premium && !!others[5]); slot.style.gridRow = '2'; slot.style.gridColumn = (left ? 2 : 1) + ' / ' + (right ? 4 : 5); }
-    else {
-      const order = i < searchIndex ? i : i - 1;
-      const row = order < 4 ? 1 : order < 6 ? 2 : 3 + Math.floor((order - 6) / 4);
-      const col = order < 4 ? order + 1 : order < 6 ? (order === 4 ? 1 : 4) : (order - 6) % 4 + 1;
-      slot.style.gridRow = String(row); slot.style.gridColumn = String(col);
-    }
     if (!premium && !key) { slot.setAttribute('aria-hidden','true'); return slot; }
     if (key === 'search') {
       const panel = h('section',{class:'home-search-area','data-widget':'search'}, search());
@@ -1416,17 +1401,46 @@ function homePanels() {
         h('div',{class:'home-widget-dialog-head'},h('b',{},key ? labels[key] : L('Add widget','افزودن ابزار','إضافة أداة')),h('button',{class:'home-widget-close','aria-label':L('Close','بستن','إغلاق'),onclick:dismiss},'×')),body));
   }
   return h('div', {class:'home-widgets' + (homeLayoutEditing ? ' is-editing' : '')}, premium ? h('div',{class:'home-layout-bar'},h('button',{class:'home-layout-toggle',onclick:()=>{homeLayoutEditing=!homeLayoutEditing;homeExpanded=null;render();}},homeLayoutEditing ? L('Done','پایان چیدمان','تم') : L('Customize','چیدمان','تخصيص'))) : null,
-    h('div', {class:'home-widget-grid two-columns'}, h('div', {class:'home-slot-column'}, slots.slice(0,2).map((_,i)=>slotView(i))), h('div', {class:'home-slot-column'}, slots.slice(2).map((_,i)=>slotView(i+2)))), null, overlay);
+    (() => {
+      const searchIndex = premium ? slots.indexOf('search') : 1;
+      const positions = slots.map((_,i) => i).filter(i => i !== searchIndex);
+      const primary = positions.slice(0,6).map(i => { const el=slotView(i); el.classList.add('home-primary-slot'); return el; });
+      return h('div', {class:'home-widget-grid home-search-layout'},
+        h('div',{class:'home-slot-row home-slots-above'}, primary.slice(0,3)),
+        slotView(searchIndex),
+        h('div',{class:'home-slot-row home-slots-below'}, primary.slice(3,6)),
+        h('div',{class:'home-slot-row home-slots-extra'}, positions.slice(6).map(i => slotView(i))));
+    })(), overlay);
 
+}
+// A direct, keyboard-accessible workspace switcher. All actions use the same
+// tool routing and license checks as the existing navigation.
+function dashboardApplications() {
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const entries = [
+    ['essms', L('Messages','پیام‌ها','الرسائل'), L('Conversations and SMS','گفتگوها و پیامک','المحادثات والرسائل'), '<path d="M4 5.5h16v11H9l-5 3z"/><path d="M8 9.5h8M8 12.5h5"/>'],
+    ['esphone', L('Phone','تلفن','الهاتف'), L('Calls and contacts','تماس‌ها و مخاطبان','المكالمات وجهات الاتصال'), '<path d="M6 3.5 9 3l2 4-2 2a14 14 0 0 0 6 6l2-2 4 2-.5 3c-.3 1.5-1.6 2.4-3.1 2C10 18.5 5.5 14 4 6.6c-.3-1.5.5-2.8 2-3.1z"/>'],
+    ['browser', L('Browser','مرورگر','المتصفح'), L('Explore the web','کاوش در وب','تصفح الويب'), '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'],
+    ['downloads', L('Downloads','دانلودها','التنزيلات'), L('Your download queue','صف دانلودهای شما','قائمة التنزيلات'), '<path d="M12 3v12m-4-4 4 4 4-4M5 18v3h14v-3"/>']
+  ];
+  return h('section',{class:'home-applications','aria-label':L('Applications','برنامه‌ها','التطبيقات')},
+    h('div',{class:'home-applications-heading'},h('div',{},h('small',{},'ESMAIRO'),h('h2',{},L('Your workspace','فضای کار شما','مساحة عملك'))),h('span',{},L('FOUR ESSENTIALS','چهار ابزار کاربردی','أربع أدوات أساسية'))),
+    h('div',{class:'home-applications-grid'},entries.map(([key,title,subtitle,paths]) =>
+      h('button',{type:'button',class:'home-application app-'+key,'data-app':key,onclick:()=>openTool(key)},
+        h('span',{class:'home-application-icon',html:sIcon(paths,26,1.65)}),
+        h('span',{class:'home-application-copy'},h('b',{},title),h('small',{},subtitle)),
+        h('span',{class:'home-application-arrow','aria-hidden':'true'},'↗')))),
+    IS_ANDROID && typeof api.pinToolShortcut === 'function' ? h('div',{class:'home-module-pins',role:'group','aria-label':L('Add launcher shortcut','افزودن میان‌بر به صفحهٔ اصلی','إضافة اختصار للشاشة الرئيسية')},
+      entries.map(([key,title])=>h('button',{type:'button',class:'home-module-pin','data-shortcut':key,'aria-label':L('Add launcher shortcut: ','افزودن میان‌بر به صفحهٔ اصلی: ','إضافة اختصار: ')+title,onclick:()=>pinToolShortcut(key)},h('span',{'aria-hidden':'true'},'＋'),title))) : null);
 }
 function dashboardShortcuts() {
   const entries = [
-    ['browser', 'browser'], ['explorer', 'folderSm'], ['music', 'music'],
+    ['browser', 'browser'], ['explorer', 'folderSm'],
     ['video', 'video'], ['downloads', 'downloads'], ['mail', 'mail'], ['notes', 'note'], ['todo', 'checklist']
   ];
   return h('section', { class: 'dashboard-shortcuts', 'aria-label': D.s.lang === 'fa' ? 'دسترسی سریع' : D.s.lang === 'ar' ? 'وصول سريع' : 'Quick access' },
     entries.map(([key, icon]) => h('button', { class: 'dashboard-shortcut', onclick: () => key === 'explorer' ? openExplorer() : openTool(key) },
-      uiEl(icon), h('span', {}, t(key)))));
+      uiEl(icon), h('span', {}, t(key === 'video' ? 'player' : key)))));
 }
 async function shelfChooser(kind) {
   const lang = D.s.lang, game = kind === 'games';
@@ -1460,7 +1474,15 @@ function homeCollections() {
   };
   return h('div', {class:'home-shelves'}, shelf('favorites','favs',t('favs'),L('YOUR PICKS','منتخب‌های شما','مختاراتك')), shelf('games','games',t('games'),L('PLAY SPACE','دنیای بازی','عالم الألعاب')));
 }
+let androidRootPower = false;
+window.__esmairoPowerRootChanged = granted => {
+  const next = granted === true;
+  if (next === androidRootPower) return;
+  androidRootPower = next;
+  if (tab === 'home') render();
+};
 function powerMenu(e) {
+  if (IS_ANDROID && !androidRootPower) return;
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const actions = [
     ['shutdown', L('Shut down', 'خاموش کردن', 'إيقاف التشغيل')],
@@ -1470,21 +1492,25 @@ function powerMenu(e) {
   ];
   popMenu(e, actions.map(([action, label]) => [label, async () => {
     if (!await yes(L('Confirm: ', 'تأیید: ', 'تأكيد: ') + label + '?')) return;
-    try { const r = await api.powerAct(action); toast(r && r.ok ? L('Command sent', 'دستور ارسال شد', 'تم إرسال الأمر') : r && r.reason === 'need_root' ? L('Android requires root for this action.', 'این عملیات در اندروید به روت نیاز دارد.', 'يتطلب هذا الإجراء صلاحية الروت.') : L('Action unavailable: ', 'عملیات در دسترس نیست: ', 'الإجراء غير متاح: ') + ((r && (r.reason || r.error)) || '')); }
+    try { const r = await api.powerAct(action); if (IS_ANDROID && r && r.reason === 'need_root') window.__esmairoPowerRootChanged(false); toast(r && r.ok ? L('Command sent', 'دستور ارسال شد', 'تم إرسال الأمر') : r && r.reason === 'need_root' ? L('Android requires root for this action.', 'این عملیات در اندروید به روت نیاز دارد.', 'يتطلب هذا الإجراء صلاحية الروت.') : L('Action unavailable: ', 'عملیات در دسترس نیست: ', 'الإجراء غير متاح: ') + ((r && (r.reason || r.error)) || '')); }
     catch (err) { toast(String(err.message || err)); }
   }]));
 }
+function toolWorkspaceOn(key) {
+  const overrides = D.s.toolWorkspace;
+  return overrides && typeof overrides[key] === 'boolean' ? overrides[key] : D.s.toolWorkspaceDefault !== false;
+}
 function syncToolWorkspace() {
   const key = activeToolKey();
-  const on = TOOL_KEYS.has(key) && !!(D.s.toolWorkspace && D.s.toolWorkspace[key]);
-  document.documentElement.classList.toggle('tool-workspace-full', on);
+  document.documentElement.classList.toggle('tool-workspace-full', TOOL_KEYS.has(key) && toolWorkspaceOn(key));
+  document.documentElement.classList.toggle('tool-comms-active', TOOL_KEYS.has(key) && (key === 'esphone' || key === 'essms'));
 }
 function toggleToolWorkspace() {
   const key = activeToolKey(); if (!TOOL_KEYS.has(key)) return;
+  const on = !toolWorkspaceOn(key);
   if (!D.s.toolWorkspace || typeof D.s.toolWorkspace !== 'object') D.s.toolWorkspace = {};
-  D.s.toolWorkspace[key] = !D.s.toolWorkspace[key];
+  D.s.toolWorkspace[key] = on;
   save(); syncToolWorkspace();
-  const on = !!D.s.toolWorkspace[key];
   const button = document.querySelector('.tool-full-toggle');
   if (button) { button.setAttribute('aria-pressed', String(on)); button.textContent = on ? (D.s.lang === 'fa' ? '⤢ خروج از تمام‌صفحه' : D.s.lang === 'ar' ? '⤢ خروج من ملء الشاشة' : '⤢ Exit full screen') : (D.s.lang === 'fa' ? '⛶ تمام‌صفحه' : D.s.lang === 'ar' ? '⛶ ملء الشاشة' : '⛶ Full screen'); }
   requestAnimationFrame(() => { placeBrowser(); positionInlineVideo(); });
@@ -1494,12 +1520,17 @@ function toolFullscreenButton() {
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('button', {class:'tool-full-toggle', 'aria-pressed':String(on), onclick:toggleToolWorkspace}, on ? L('⤢ Exit full screen','⤢ خروج از تمام‌صفحه','⤢ خروج من ملء الشاشة') : L('⛶ Full screen','⛶ تمام‌صفحه','⛶ ملء الشاشة'));
 }
+function workspacePageHeader(title, description, iconName) {
+  return h('section', {class:'workspace-page-header'},
+    h('div',{class:'workspace-page-icon','aria-hidden':'true'},uiEl(iconName)),
+    h('div',{class:'workspace-page-copy'},h('small',{},'ESMAIRO HUB'),h('h1',{},title),h('p',{},description)));
+}
 function home() {
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', {class:'dashboard home-v2'},
-    h('div', {class:'home-intro'}, h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'),h('button',{class:'home-library-link',onclick:()=>{tab='library';render();}},uiEl('apps'),' ',t('library'),' ↗'))),
+    !IS_ANDROID || androidRootPower ? h('div', {class:'home-intro'}, h('div',{class:'home-intro-actions'},h('button',{class:'home-power',onclick:powerMenu, 'aria-label':L('Power','روشن و خاموش','الطاقة')},'⏻'))) : null,
     launcherHero(),
-    dashboardOverview(), homeCollections(),
+    dashboardOverview(), dashboardApplications(), homeCollections(),
     h('section', {class:'home-quick-section'}, h('div',{class:'home-section-heading'},h('div',{},h('small',{},L('QUICK ACCESS','دسترسی سریع','وصول سريع')),h('h2',{},L('Your essentials','ابزارهای شما','أدواتك'))),h('button',{onclick:()=>{tab='tools';render();}},t('tools')+' ↗')),dashboardShortcuts()));
 }
 function libraryView() {
@@ -1515,6 +1546,7 @@ function libraryView() {
   const quota = !isLicensed() ? h('div', {class:'quota-bar'}, h('div',{},h('b',{},t('free_mode')),h('small',{},`${userAddedCount()}/${freeMaxApps()} ${t('apps')} · ${userGroupCount()}/${freeMaxGroups()} ${t('newgroup')}`)),h('button',{class:'pr',onclick:()=>showLicenseModal(t('lic_free_desc'))},uiEl('key'),' '+t('lic_activate'))) : null;
   const addGroup = async () => { if (!isLicensed() && userGroupCount() >= freeMaxGroups()) { showLicenseModal(t('lic_group_limit')); return; } const n = await ask(t('newgroup')); if (n) { D.widgets.push({ id:'g:' + Date.now(), kind:'group', title:n, col:0, view:D.s.view, sort:'custom', h:0 }); save(); render(); } };
   return h('div', {class:'library-page'},
+    workspacePageHeader(t('library'), L('Organize your apps and collections in one place.','برنامه‌ها و مجموعه‌های خود را یک‌جا مرتب کنید.','نظّم تطبيقاتك ومجموعاتك في مكان واحد.'), 'apps'),
     quota,
     h('div', {class:'library-toolbar'},librarySearch,h('button',{class:'pr',onclick:() => addDlg()},'＋ '+t('add')),h('button',{onclick:addGroup},uiEl('tools'),' '+t('newgroup')),
       IS_ANDROID ? h('span',{class:'library-mobile-note'},L('One column on phone','نمایش تک‌ستونی در گوشی','عمود واحد على الهاتف')) : h('div',{class:'library-columns-picker'},h('span',{},t('cols')),colBtns()),
@@ -1620,7 +1652,7 @@ async function createCustomTabModal(existingCt = null) {
           if (selTools.has(tk)) { selTools.delete(tk); b.classList.remove('on'); }
           else { selTools.add(tk); b.classList.add('on'); }
         }
-      }, uiEl(ic), ' ', t(tk));
+      }, uiEl(ic), ' ', t(tk === 'video' ? 'player' : tk));
       return b;
     })
   );
@@ -1813,16 +1845,6 @@ function paintMon() {
   };
   if (ch) { ch.replaceChildren(...makePills(false)); localizeTree(ch); }
   if (mv) { mv.replaceChildren(...makePills(true)); localizeTree(mv); }
-  const hv = $('#hero-vitals');
-  if (hv && tab === 'home') {
-    const wpBtn = hv.querySelector('button.lv-pill');
-    const expBtn = hv.querySelectorAll('button.lv-pill')[1] || null;
-    const nodes = makePills(true).map(el => { el.className = 'lv-pill' + (el.className ? ' ' + el.className : ''); el.onclick = () => { tab = 'monitor'; render(); }; return el; });
-    if (wpBtn) nodes.push(wpBtn);
-    if (expBtn) nodes.push(expBtn);
-    hv.replaceChildren(...nodes);
-    localizeTree(hv);
-  }
   const p = $('#mpanel'); if (p) { p.replaceChildren(...cards()); localizeTree(p); }
   const g = $('#mtab'); if (g) { g.replaceChildren(...cards()); localizeTree(g); }
 }
@@ -1867,6 +1889,7 @@ async function showFactoryResetModal() {
   const r = await api.factoryReset(inclLic.checked);
   if (!r || !r.ok) { toast((r && r.error) || 'Error'); return; }
   try { localStorage.clear(); sessionStorage.clear(); } catch {}
+  if (IS_ANDROID && typeof api.inlineClose === 'function') BR.tabs.forEach(x => api.inlineClose(x.id));
   BR.tabs = []; BR.cur = [-1, -1]; BR.init = 0; BR.closed = []; BR.media = [];
   MP.video.pend = null; MP.video.subs = []; MP.video.audioTracks = []; MP.video.audioIdx = -1; MP.video.streamOffset = 0; MP.video.col = new Set(); MP.video.q = '';
   MP.music.pend = null; MP.music.lyrics = null; MP.music.lyrOpen = false; MP.music.col = new Set(); MP.music.q = '';
@@ -1896,6 +1919,7 @@ function themeTimeControl(key, S) {
 const openSettingsSections = new Set();
 function settings() {
   const S = D.s, set = (k, v, r = true) => { S[k] = v; save(); if (r) render(); };
+  const L = (en,fa,ar) => S.lang === 'fa' ? fa : S.lang === 'ar' ? ar : en;
   const sec = (ti, ...r) => h('section', { class: 'card' }, h('h3', {}, ti), r);
   const proGate = fn => async () => { if (!isLicensed()) { showLicenseModal(t('lic_pro_only')); return; } await fn(); };
   const page = h('div', { class: 'set' },
@@ -1957,6 +1981,10 @@ function settings() {
     details.addEventListener('toggle', () => { if (details.open) openSettingsSections.add(index); else openSettingsSections.delete(index); });
     page.replaceChild(details, section); details.append(section);
   });
+  page.prepend(h('section',{class:'card settings-workspace-control'},
+    h('div',{},h('b',{},L('Tool display','نمایش ابزارها','عرض الأدوات')),h('p',{},L('Apply fullscreen or windowed mode to all tools. Individual tools can still be changed.','تمام ابزارها را یکجا تمام‌صفحه یا پنجره‌ای کنید؛ تنظیم جداگانه هر ابزار هم امکان‌پذیر است.','تطبيق ملء الشاشة أو الوضع العادي على كل الأدوات مع إمكانية تغيير كل أداة.'))),
+    h('button',{class:'tool-default-toggle',type:'button','aria-pressed':String(S.toolWorkspaceDefault !== false),onclick:()=>{S.toolWorkspaceDefault = S.toolWorkspaceDefault === false; S.toolWorkspace = {}; save(); render();}}, S.toolWorkspaceDefault !== false ? L('Fullscreen on','تمام‌صفحه روشن','ملء الشاشة مفعّل') : L('Fullscreen off','تمام‌صفحه خاموش','ملء الشاشة متوقف'))));
+  page.prepend(workspacePageHeader(t('settings'), L('Personalize your workspace and manage your preferences.','محیط کار و تنظیمات برنامه را مطابق سلیقه‌تان مدیریت کنید.','خصص مساحة العمل وأدر تفضيلاتك.'), 'settings'));
   return page;
 }
 async function clockDlg() {
@@ -1993,6 +2021,21 @@ const mkey = p => String(p || '').toLowerCase(), bn = p => {
   }
   return s.split(/[\\/]/).pop();
 };
+// Older versions shared resume positions across both players. Preserve each
+// legacy position for both kinds, then maintain independent values thereafter.
+const posKey = (kind, path) => '@' + kind + ':' + mkey(path);
+function migrateMediaPositions(value) {
+  const pos = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  for (const [key, state] of Object.entries(pos)) {
+    if (key.startsWith('@music:') || key.startsWith('@video:')) continue;
+    for (const kind of ['music', 'video']) {
+      const dst = '@' + kind + ':' + key;
+      if (!(dst in pos)) pos[dst] = state && typeof state === 'object' ? {...state} : state;
+    }
+    delete pos[key];
+  }
+  return pos;
+}
 const fmtT = s => { s = isFinite(s) ? Math.max(0, Math.floor(s)) : 0; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fileUrl = p => {
   if (!p) return '';
@@ -2000,7 +2043,7 @@ const fileUrl = p => {
   let u = _furlC.get(p); if (!u) { u = 'file:///' + encodeURI(p.replace(/\\/g, '/')).replace(/[#?]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()); if (_furlC.size > 4000) _furlC.clear(); _furlC.set(p, u); } return u;
 };
 const svg = (d, st) => `<svg viewBox="0 0 24 24" width="20" height="20" ${st ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"'}><path d="${d}"/></svg>`;
-const ICO = { play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
+const ICO = { stop: svg('M6 6h12v12H6z'), play: svg('M8 5v14l11-7z'), pause: svg('M6 5h4v14H6zM14 5h4v14h-4z'), prev: svg('M6 6h2v12H6zM9.5 12L18 6v12z'), next: svg('M16 6h2v12h-2zM6 6l8.5 6L6 18z'),
   back: svg('M3 12a9 9 0 109-9M3 4v5h5', 1), fwd: svg('M21 12a9 9 0 11-9-9M21 4v5h-5', 1), vol: svg('M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11', 1),
   fs: svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 1), shuf: svg('M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3', 1), rep: svg('M4 11V9a3 3 0 013-3h11M15 3l3 3-3 3M20 13v2a3 3 0 01-3 3H6M9 21l-3-3 3-3', 1), cc: svg('M4 5h16v12H8l-4 3zM8 10h8M8 13h5', 1),
   mute: svg('M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6', 1), pip: svg('M3 5h18v14H3zM12 12h7v5h-7z', 1), moon: svg('M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z', 1),
@@ -2072,9 +2115,9 @@ function parseLrc(txt) {
 function savePos(k, force = false) {
   const S = MP[k], M = D.media[k], el = S.el; if ((!el && !(k === 'video' && S.native)) || S.pend || M.i < 0) return;
   const p = M.list[M.i], d = trueDur(k), c = trueCur(k); if (!p || !isFinite(d) || !d) return;
-  const prev = D.media.pos[mkey(p)];
+  const prev = D.media.pos[posKey(k, p)];
   if (!force && prev && Math.abs(prev.t - c) < 2) return;
-  if ((el && el.ended) || c < 5 || d - c < 10) delete D.media.pos[mkey(p)]; else D.media.pos[mkey(p)] = { t: c, d, at: Date.now() };
+  if ((el && el.ended) || c < 5 || d - c < 10) delete D.media.pos[posKey(k, p)]; else D.media.pos[posKey(k, p)] = { t: c, d, at: Date.now() };
   const ks = Object.keys(D.media.pos); if (ks.length > 500) ks.sort((a, b) => D.media.pos[a].at - D.media.pos[b].at).slice(0, ks.length - 500).forEach(x => delete D.media.pos[x]);
   save();
 }
@@ -2086,8 +2129,8 @@ function stopExtAudio() {
 function stopEl(k) {
   const S = MP[k];
   if (IS_ANDROID && k === 'video' && S.native && api.inlineVideoStop) { document.documentElement.classList.remove('native-video-fullscreen'); api.inlineVideoFullscreen(false); api.inlineVideoStop(); S.native = false; S.duration = 0; S.nativeTime = 0; }
-  if (k === 'video') { if (api.streamStop) api.streamStop().catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
-  else { if (IS_ANDROID && api.musicSessionStop) api.musicSessionStop(); if (S.transcode && api.streamStop) api.streamStop().catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
+  if (k === 'video') { if (api.streamStop) api.streamStop('video').catch(() => {}); stopExtAudio(); S.audioIdx = -1; S.compat = false; S._compatTried = false; S.streamOffset = 0; S.switching = false; }
+  else { if (IS_ANDROID && api.musicSessionStop) api.musicSessionStop(); if ((S.transcode || S.switching) && api.streamStop) api.streamStop('music').catch(() => {}); S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
   const oldEl = S.el; S.el = null;
   if (oldEl) { try { oldEl.pause(); oldEl.removeAttribute('src'); oldEl.load(); oldEl.remove(); } catch {} }
 }
@@ -2140,10 +2183,6 @@ function attachMediaListeners(k, el) {
   on('pause', () => { if (k === 'music') syncNativeMusic(); S.pausedAt = Date.now(); savePos(k, true); updUI(k); if (k === 'video' && S.extAudio) S.extAudio.pause();
     if (k === 'music' && activeToolKey() !== 'music') { const pp = document.getElementById('mp-pill'); if (pp) pp.remove(); } });
   on('play', () => {
-    // Playing Video pauses Music (and vice versa) — never two media players at once!
-    const other = k === 'video' ? 'music' : 'video';
-    if (other === 'video' && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0);
-  if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
     if (k === 'music' && activeToolKey() !== 'music' && !document.getElementById('mp-pill')) {
       const clkE = document.getElementById('clk');
       if (clkE && clkE.parentElement) clkE.insertAdjacentElement('afterend', mpPillEl());
@@ -2188,8 +2227,7 @@ function attachMediaListeners(k, el) {
     if (S.rep === 'one') { seekTrue(k, 0); el.play().catch(() => {}); return; }
     const autoOn = D.s.autoNext !== false;
     if (!autoOn && S.rep !== 'all') { updUI(k); return; }
-    let n = M.i + 1; if (S.shuf && M.list.length > 1) { do n = Math.floor(Math.random() * M.list.length); while (n === M.i); }
-    if (n < M.list.length) playIdx(k, n); else if (S.rep === 'all') playIdx(k, 0); else updUI(k);
+    if (!mediaQueueStep(k, 1, S.rep === 'all')) updUI(k);
   });
   if (k === 'video') {
     // Do NOT toggle play/pause on single click — user explicitly requested clicking on video does nothing!
@@ -2200,21 +2238,18 @@ function attachMediaListeners(k, el) {
 
 function activeMediaKey() {
   const ak = activeToolKey();
-  if (ak === 'video' && MP.video.el) return 'video';
+  // A transport key on a visible player targets that player, even when the
+  // other player is concurrently playing. Background fallback is unchanged.
+  if (ak === 'video' && (MP.video.el || MP.video.native)) return 'video';
   if (ak === 'music' && MP.music.el) return 'music';
-  if (MP.music.el && !MP.music.el.paused) return 'music';
-  if (MP.video.el && !MP.video.el.paused) return 'video';
+  if (MP.music.el && !MP.music.el.paused && !MP.music.el.ended) return 'music';
+  if ((MP.video.native && MP.video.nativePlaying) || (MP.video.el && !MP.video.el.paused && !MP.video.el.ended)) return 'video';
   if (MP.music.el) return 'music';
-  if (MP.video.el) return 'video';
+  if (MP.video.el || MP.video.native) return 'video';
   return null;
 }
-function mediaStep(k, d) {
-  const M = D.media[k]; if (!M || !M.list.length) return;
-  let n;
-  if (MP[k].shuf && M.list.length > 1) { do n = Math.floor(Math.random() * M.list.length); while (n === M.i); }
-  else n = (Math.max(M.i, 0) + d + M.list.length) % M.list.length;
-  playIdx(k, n);
-}
+function mediaStep(k, d) { mediaQueueStep(k, d, true); }
+
 function syncNativeMusic() {
   if (!IS_ANDROID || !api.musicSessionUpdate) return;
   const el = MP.music.el, M = D.media.music, cur = M && M.i >= 0 ? M.list[M.i] : null;
@@ -2225,28 +2260,39 @@ window.__esmairoMusicAction = action => {
   const el = MP.music.el; if (!el) return;
   if (action === 'play') el.play().catch(() => {});
   else if (action === 'pause') el.pause();
+  else if (action === 'stop') stopMusicPlayback();
   else if (action === 'next') mediaStep('music', 1);
   else if (action === 'previous') mediaStep('music', -1);
   else if (action === 'forward') seekTrue('music', trueCur('music') + 10);
   else if (action === 'rewind') seekTrue('music', trueCur('music') - 10);
   else if (action.startsWith('seek:')) { const value = Number(action.slice(5)); if (Number.isFinite(value)) seekTrue('music', value); }
 };
+let mediaSessionOwner = null;
 function updateMediaSession(k) {
   try {
     if (!('mediaSession' in navigator)) return;
     const M = D.media[k], cur = M && M.i >= 0 ? M.list[M.i] : null;
-    if (cur && typeof MediaMetadata !== 'undefined') {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: bn(cur), artist: 'ESMAIRO Hub' });
-    }
-    navigator.mediaSession.setActionHandler('play', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.play().catch(() => {}); });
-    navigator.mediaSession.setActionHandler('pause', () => { const ak = activeMediaKey(); if (ak && MP[ak].el) MP[ak].el.pause(); });
-    navigator.mediaSession.setActionHandler('previoustrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, -1); });
-    navigator.mediaSession.setActionHandler('nexttrack', () => { const ak = activeMediaKey(); if (ak) mediaStep(ak, 1); });
-    const seekBy = delta => { const ak = activeMediaKey(); if (ak && MP[ak].el) seekTrue(ak, Math.max(0, trueCur(ak) + delta)); };
+    mediaSessionOwner = k;
+    if (cur && typeof MediaMetadata !== 'undefined') navigator.mediaSession.metadata = new MediaMetadata({title:bn(cur)});
+    navigator.mediaSession.setActionHandler('play', () => { if (MP[k].el) MP[k].el.play().catch(() => {}); else if (D.media[k].i >= 0) playIdx(k, D.media[k].i); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (MP[k].el) MP[k].el.pause(); });
+    navigator.mediaSession.setActionHandler('previoustrack', () => mediaStep(k, -1));
+    navigator.mediaSession.setActionHandler('nexttrack', () => mediaStep(k, 1));
+    try { navigator.mediaSession.setActionHandler('stop', () => { if (k === 'music') stopMusicPlayback(); }); } catch {}
+    const seekBy = delta => { if (MP[k].el) seekTrue(k, Math.max(0, trueCur(k) + delta)); };
     try { navigator.mediaSession.setActionHandler('seekbackward', e => seekBy(-(e.seekOffset || 10))); } catch {}
     try { navigator.mediaSession.setActionHandler('seekforward', e => seekBy(e.seekOffset || 10)); } catch {}
-    try { navigator.mediaSession.setActionHandler('seekto', e => { const ak = activeMediaKey(); if (ak && Number.isFinite(e.seekTime)) seekTrue(ak, e.seekTime); }); } catch {}
+    try { navigator.mediaSession.setActionHandler('seekto', e => { if (Number.isFinite(e.seekTime)) seekTrue(k, e.seekTime); }); } catch {}
   } catch {}
+}
+function stopMusicPlayback() {
+  const S=MP.music, M=D.media.music, path=M.i >= 0 ? M.list[M.i] : null;
+  // Discard the decoder and transcoder, but retain the selected item and queue.
+  stopEl('music'); S.pend=null; S.seeking=false; S.err=null; S.lyrIdx=-1;
+  if (path) delete D.media.pos[posKey('music', path)];
+  save();
+  if (mediaSessionOwner === 'music' && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState='none'; } catch {} mediaSessionOwner = null; }
+  if (activeToolKey() === 'music') render(); else updUI('music');
 }
 
 async function loadTrackLyrics(p) {
@@ -2344,14 +2390,10 @@ function playIdx(k, i) {
   else { S.transcode = false; S._compatTried = false; S.streamOffset = 0; S.duration = 0; S.switching = false; }
   const isShowing = activeToolKey() === k;
   if (i < 0 || i >= M.list.length) { M.i = -1; save(); if (isShowing && !document.fullscreenElement) render(); return; }
-  // Pause opposite player immediately (Video stops Music and Music stops Video!)
-  const other = k === 'video' ? 'music' : 'video';
-  if (other === 'video' && MP.video.native && api.inlineVideoCommand) api.inlineVideoCommand('pause', 0);
-  if (MP[other].el && !MP[other].el.paused) { try { MP[other].el.pause(); } catch {} }
   M.i = i; const p = M.list[i]; save();
   if (IS_ANDROID && k === 'video' && typeof api.inlineVideoPlay === 'function') {
     S.native = true; S.nativePlaying = false;
-    const pos = D.media.pos[mkey(p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
+    const pos = D.media.pos[posKey(k, p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
     if (isShowing) render();
     api.inlineVideoPlay(fileUrl(p));
     requestAnimationFrame(() => positionInlineVideo());
@@ -2361,7 +2403,7 @@ function playIdx(k, i) {
   el.preload = 'auto';
   if (k === 'video') { el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); el.style.background = '#000'; }
   el.volume = S.vol == null ? 1 : S.vol; el.playbackRate = S.rate || 1; S.el = el;
-  const pos = D.media.pos[mkey(p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
+  const pos = D.media.pos[posKey(k, p)]; if (pos && pos.t >= 5 && pos.d - pos.t >= 10) S.pend = pos;
   attachMediaListeners(k, el);
   // Mount video/audio element into DOM BEFORE setting src & calling play() so Chromium attaches a live compositor surface!
   if (isShowing) {
@@ -2507,7 +2549,7 @@ async function startAudioStream(file, audioIdx, startSec, autoPlay) {
   S.switching = true;
   toast(t('aud_switching'));
   stopExtAudio();
-  const r = await api.streamStart(file, audioIdx, startSec);
+  const r = await api.streamStart(file, audioIdx, startSec, {mode:'video-audio'});
   if (!r || !r.ok) {
     S.switching = false;
     toast(t('aud_err'));
@@ -2537,7 +2579,7 @@ async function switchAudioTrack(audioIdx) {
   const wasPlaying = !el.paused;
   if (audioIdx < 0) {
     // Switch back to native direct file playback
-    await api.streamStop().catch(() => {});
+    await api.streamStop('video').catch(() => {});
     stopExtAudio();
     S.audioIdx = -1;
     S.streamOffset = 0;
@@ -2622,11 +2664,11 @@ function noticeEl(k) {
 }
 const paintNotice = k => { const c = $('#n-' + k); if (c) { const n = noticeEl(k); c.replaceChildren(...(n ? [n] : [])); } };
 
-async function addMedia(k, paths) {
+async function addMedia(k, paths, quiet = false) {
   const M = D.media[k], have = new Set(M.list.map(mkey)); let n = 0;
   M.folders = Array.isArray(M.folders) ? M.folders : [];
   const fHave = new Set(M.folders.map(mkey));
-  toast('…');
+  if (!quiet) toast('…');
   const infos = await Promise.all(paths.map(p0 => api.info(p0).catch(() => ({}))));
   for (const i of infos) {
     if (!i || !i.kind || i.kind === 'url' || i.kind === 'cmd') continue;
@@ -2639,11 +2681,12 @@ async function addMedia(k, paths) {
       have.add(mkey(f)); M.list.push(f); n++;
     }
   }
-  if (!n) { toast(t('invalid')); return; }
+  if (!n) { if (!quiet) toast(t('invalid')); return 0; }
   save();
   // Never auto-start playback when adding files or folders — just queue them ready to play!
-  if (activeToolKey() === k) refreshPl(k);
-  toast('+' + locDigits(n));
+  if (['music','video'].includes(activeToolKey())) refreshPl(k);
+  if (!quiet) toast('+' + locDigits(n));
+  return n;
 }
 async function rescanMedia(k) {
   const M = D.media[k];
@@ -2730,7 +2773,7 @@ function scenePicker() {
 
 function ctlBar(k) {
   const S = MP[k], M = D.media[k], id = x => k + '-' + x, isV = k === 'video';
-  const step = d => () => { if (M.list.length) playIdx(k, (Math.max(M.i, 0) + d + M.list.length) % M.list.length); };
+  const step = d => () => mediaStep(k, d);
   const skip = s => () => { if (S.el || (isV && S.native)) seekTrue(k, trueCur(k) + s); };
   const seek = h('input', { id: id('seek'), class: 'seek', type: 'range', min: 0, max: 0, step: 'any', value: 0,
     oninput: e => { S.seeking = true; const ce = $('#' + id('cur')); if (ce) ce.textContent = locDigits(fmtT(e.target.value)); e.target.style.setProperty('--p', (+e.target.max ? e.target.value / e.target.max * 100 : 0) + '%'); },
@@ -2762,7 +2805,10 @@ function ctlBar(k) {
   const left = h('span', { id: id('left'), class: 'pill' }), end = h('span', { id: id('end'), class: 'pill' });
   const spd = h('button', { class: 'pillb', id: id('spd'), onclick: speedMenu }, locDigits((S.rate || 1) + '×'));
   const fsId = isV ? 'vw' : 'ap';
-  const playB = ib(((S.el && !S.el.paused) || (isV && S.native && S.nativePlaying)) ? ICO.pause : ICO.play, toggle, 'big', id('play'), 'Space');
+  const playB = ib(((S.el && !S.el.paused) || (isV && S.native && S.nativePlaying)) ? ICO.pause : ICO.play, toggle, 'big', id('play'), D.s.lang === 'fa' ? 'پخش یا مکث' : D.s.lang === 'ar' ? 'تشغيل أو إيقاف مؤقت' : 'Play or pause');
+  playB.setAttribute('aria-label', D.s.lang === 'fa' ? 'پخش یا مکث' : D.s.lang === 'ar' ? 'تشغيل أو إيقاف مؤقت' : 'Play or pause');
+  const stopB = !isV ? ib(ICO.stop, stopMusicPlayback, '', id('stop'), D.s.lang === 'fa' ? 'توقف' : D.s.lang === 'ar' ? 'إيقاف' : 'Stop') : null;
+  if (stopB) stopB.setAttribute('aria-label', D.s.lang === 'fa' ? 'توقف' : D.s.lang === 'ar' ? 'إيقاف' : 'Stop');
   const fsB = ib(ICO.fs, () => toggleFsEl(fsId), '', null, 'F');
   const moonB = ib(ICO.moon, sleepMenu, '', null, 'Sleep');
   const shufB = ib(ICO.shuf, e => { S.shuf = !S.shuf; e.currentTarget.classList.toggle('on', !!S.shuf); }, S.shuf ? 'on' : '', id('shuf'), 'Shuffle');
@@ -2785,7 +2831,7 @@ function ctlBar(k) {
     : [lyrBtn, spd, shufB, autoNextBtn, repBtn(), moonB, sceneBtn, fsB];
   return h('div', { class: 'ctl vc media-controls' + (isV ? '' : ' mus') }, sw,
     h('div', { class: 'media-control-row media-playback-row' },
-      h('div', { class: 'grp media-transport' }, ib(ICO.prev, step(-1), '', null, 'Prev'), playB, ib(ICO.next, step(1), '', null, 'Next'), ib(ICO.back, skip(-10), '', null, '-10s'), ib(ICO.fwd, skip(10), '', null, '+10s')),
+      h('div', { class: 'grp media-transport' }, ib(ICO.prev, step(-1), '', null, 'Prev'), playB, stopB, ib(ICO.next, step(1), '', null, 'Next'), ib(ICO.back, skip(-10), '', null, '-10s'), ib(ICO.fwd, skip(10), '', null, '+10s')),
       h('span', { class: 'tmx' }, cur, ' / ', tot), left, end),
     h('div', { class: 'media-control-row media-extra-row' },
       h('div', { class: 'grp volw' }, ib(ICO.vol, mute, '', id('mute'), 'Volume'), vol),
@@ -3009,39 +3055,68 @@ function renderPlTree(k) {
   emitNode(root, 0, null);
   return out;
 }
-function refreshPl(k) {
-  const box = document.getElementById('pl-list-' + k);
-  if (!box) return;
-  box.replaceChildren(...renderPlTree(k));
-  localizeTree(box);
+function showPlayerKind(kind) {
+  if (ctSubTool && ctSubTool.ctId === tab && ['music','video'].includes(ctSubTool.tool)) {
+    ctSubTool.tool = kind; render();
+  } else if (tab === 'music' || tab === 'video') {
+    tab = kind; _lastTab = kind; render();
+  }
 }
+function selectMediaItem(kind, index) {
+  if (kind === 'video' && MP.video.native && D.media.video.i === index) {
+    showPlayerKind(kind);
+    api.inlineVideoCommand('play', 0); return;
+  }
+  showPlayerKind(kind);
+  playIdx(kind,index);
+}
+
+function mediaQueueStep(kind, delta, wrap = true) {
+  const items = D.media[kind].list; if (!items.length) return false;
+  const current = D.media[kind].i;
+  let next = current < 0 ? 0 : current + delta;
+  if (MP[kind].shuf && items.length > 1) { do next = Math.floor(Math.random()*items.length); while (next === current); }
+  if (wrap) next = (next + items.length) % items.length;
+  if (next < 0 || next >= items.length) return false;
+  playIdx(kind, next); return true;
+}
+function refreshPl(k) {
+  const box = document.getElementById('pl-list-unified'); if (!box) return;
+  if (activeToolKey() !== k) return;
+  const q = (MP[k].q || '').trim().toLocaleLowerCase();
+  const all = D.media[k].list.map((path,index) => ({kind:k,index,path})), tree = buildMediaTree(all.map(x => x.path), q);
+  const count = document.querySelector('.media-toolbar-count');
+  if (count) count.textContent = locDigits(all.length) + ' · ' + (D.s.lang === 'fa' ? 'فایل' : D.s.lang === 'ar' ? 'ملفات' : 'items');
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const closed = MP[k].col, out = [];
+  const emit = (node, depth) => {
+    for (const dir of node.dirs.values()) {
+      const folded = closed.has(dir.key), label = (folded ? L('Open folder','باز کردن پوشه','فتح المجلد') : L('Close folder','بستن پوشه','إغلاق المجلد')) + ' · ' + dir.name;
+      out.push(h('button',{type:'button',class:'unified-folder',style:`--folder-depth:${Math.min(depth,12)}`,'aria-label':label,'aria-expanded':String(!folded),onclick:()=>{if(folded)closed.delete(dir.key);else closed.add(dir.key);refreshPl(k);}},
+        uiEl('folderSm'),h('span',{class:'unified-folder-name',title:dir.key},dir.name),h('small',{},locDigits(dir.count)),h('span',{class:'unified-folder-disclosure','aria-hidden':'true'})));
+      if (!folded) emit(dir,depth+1);
+    }
+    for (const file of node.files) {
+      const x = all[file.i]; if (!x) continue;
+      out.push(h('div',{class:'unified-media-row' + (x.kind === activeToolKey() && D.media[x.kind].i === x.index ? ' on' : ''),style:`--folder-depth:${Math.min(depth,12)}`},
+        h('button',{type:'button',class:'unified-media-play',title:x.path,onclick:()=>selectMediaItem(x.kind,x.index)},uiEl(x.kind === 'music'?'music':'video'),h('span',{},file.name)),
+        h('button',{type:'button',class:'unified-media-remove','aria-label':L('Remove from playlist','حذف از فهرست پخش','إزالة من قائمة التشغيل')+' · '+file.name,onclick:()=>removeAt(x.kind,x.index)},'×')));
+    }
+  };
+  emit(tree.root,0);
+  box.replaceChildren(...(out.length ? out : [h('div',{class:'empty'},t('mp_no_match'))]));
+}
+function setPlayerFolders(expand, k) {
+  MP[k].col.clear();
+  if (!expand) buildMediaTree(D.media[k].list, MP[k].q || '').allDirKeys.forEach(key => MP[k].col.add(key));
+  refreshPl(k);
+}
+
 function plView(k) {
-  const S = MP[k]; S.col = S.col || new Set();
-  const srch = h('input', {
-    class: 'pl-search',
-    type: 'search',
-    placeholder: t('mp_search'),
-    value: S.q || '',
-    oninput: e => { S.q = e.target.value; refreshPl(k); }
-  });
-  const head = h('div', { class: 'pl-head' },
-    srch,
-    h('div', { class: 'pl-btns' },
-      h('button', {
-        title: t('mp_expand_all'),
-        onclick: () => { S.col.clear(); refreshPl(k); }
-      }, uiEl('expandAll'), ' ', t('mp_expand_all')),
-      h('button', {
-        title: t('mp_collapse_all'),
-        onclick: () => {
-          const keys = S._dirKeys || buildMediaTree(D.media[k].list, '').allDirKeys;
-          keys.forEach(x => S.col.add(x));
-          refreshPl(k);
-        }
-      }, uiEl('collapseAll'), ' ', t('mp_collapse_all'))
-    )
-  );
-  return h('div', { class: 'pl card', id: 'pl-' + k }, head, h('div', { id: 'pl-list-' + k, class: 'pl-list' }, renderPlTree(k)));
+  const input = h('input',{class:'pl-search',type:'search','aria-label':t('mp_search'),placeholder:t('mp_search'),value:MP[k].q || '',oninput:e=>{MP[k].q=e.target.value;refreshPl(k);}});
+  const box = h('div',{class:'pl card unified-playlist',id:'pl-'+k},h('div',{class:'pl-head'},input),h('div',{id:'pl-list-unified',class:'pl-list'}));
+  setTimeout(()=>refreshPl(k),0);
+  return box;
 }
 
 const FXMAP = [[/rain|lofi|chill|study|jazz|coffee|piano|sad|slow|باران|غم|تنهایی/i, 'lofi'], [/night|city|neon|club|dance|disco|remix|شب|شهر/i, 'skyline'], [/synth|retro|80s|drive|wave/i, 'synth'], [/space|star|cosmic|orbit|moon|universe|ستاره|فضا|ماه/i, 'galaxy'], [/solar|planet/i, 'solar'], [/fly|sky|cloud|wing|plane|air|travel|آسمان|پرواز/i, 'plane'], [/snow|winter|north|aurora|ice|cold|برف|زمستان/i, 'aurora'], [/sea|ocean|beach|summer|sunset|دریا|ساحل|غروب/i, 'ocean'], [/bass|drop|edm|rave|hip|rap|trap|beat|electro|techno/i, 'eq'], [/love|romantic|spring|flower|sakura|rose|heart|عشق|دل|بهار|گل/i, 'sakura'], [/dream|psyche|trip|lava|fire/i, 'lava'], [/code|hack|matrix|cyber|digital|robot/i, 'matrix'], [/forest|fairy|magic|firefly|nature|folk|acoustic|جنگل|طبیعت/i, 'fireflies'], [/deep|dive|blue|whale|water|عمق/i, 'deep'], [/speed|fast|warp|race|run|power|rock|metal/i, 'warp']];
@@ -3053,15 +3128,20 @@ function autoFx(p) {
 function mediaView(k) {
   const S = MP[k], M = D.media[k], cur = M.i >= 0 ? M.list[M.i] : null;
   const pl = plView(k);
-  const top = h('div', { class: 'bar2' },
-    h('button', { class: 'pr', onclick: async () => { const f = await api.pick(k === 'video' ? 'video' : 'audio'); if (f) addMedia(k, f); } }, '＋ ' + t('mp_files')),
-    h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) addMedia(k, f); } }, uiEl('folderSm'), ' ', t('mp_folder')),
-    h('button', { title: t('mp_refresh'), onclick: () => rescanMedia(k) }, uiEl('refresh'), ' ', t('mp_refresh')),
-    h('button', { onclick: () => { S.col.clear(); refreshPl(k); } }, uiEl('expandAll'), ' ', t('mp_expand_all')),
-    h('button', { onclick: () => { const keys = S._dirKeys || buildMediaTree(M.list, '').allDirKeys; keys.forEach(x => S.col.add(x)); refreshPl(k); } }, uiEl('collapseAll'), ' ', t('mp_collapse_all')),
-    k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
-    k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
-    h('button', { onclick: () => { savePos(k, true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear')));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const top = h('div', { class: 'bar2 media-toolbar' },
+    h('div',{class:'media-toolbar-heading'},h('small',{},'ESMAIRO MEDIA'),h('strong',{},k === 'music' ? L('Music player','پخش‌کننده موسیقی','مشغل الموسيقى') : L('Video player','پخش‌کننده ویدئو','مشغل الفيديو')),h('span',{class:'media-toolbar-count'},locDigits(M.list.length) + ' · ' + L('items','فایل','ملفات'))),
+    h('div',{class:'media-kind-switch',role:'group','aria-label':L('Player section','بخش پخش‌کننده','قسم المشغل')},
+      ...['music','video'].map(kind => h('button',{type:'button',class:kind === k ? 'on' : '', 'aria-pressed':String(kind === k),onclick:()=>showPlayerKind(kind)},uiEl(kind),h('span',{},kind === 'music' ? L('Music','موسیقی','الموسيقى') : L('Video','ویدئو','الفيديو'))))),
+    h('div',{class:'media-toolbar-actions'},
+      h('button', { class: 'pr', onclick: async () => { const f = await api.pick(k === 'music' ? 'audio' : 'video'); if (f) await addMedia(k, f); } }, '＋ ' + (k === 'music' ? L('Audio','موسیقی','الصوت') : L('Video','ویدئو','الفيديو'))),
+      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) { const n = await addMedia(k, f, true); toast(n ? '+' + locDigits(n) : t('invalid')); } } }, uiEl('folderSm'), ' ', t('mp_folder')),
+      h('button', {class:'player-expand-all',onclick:()=>setPlayerFolders(true,k)},uiEl('expandAll'),' ',t('mp_expand_all')),
+      h('button', {class:'player-collapse-all',onclick:()=>setPlayerFolders(false,k)},uiEl('collapseAll'),' ',t('mp_collapse_all')),
+      h('button', { onclick: async () => { await rescanMedia(k); } }, uiEl('refresh'), ' ', t('mp_refresh')),
+      k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
+      k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
+      h('button', {class:'player-clear',onclick: async () => { if (M.list.length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست این بخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة هذا القسم؟ لن تُحذف الملفات الأصلية.'))) return; savePos(k,true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear'))));
   const err = S.err && !S.switching ? h('div', { class: 'card row', style: 'justify-content:space-between;align-items:center' },
     h('span', {}, t('nofmt')),
     h('button', { class: 'pr', onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, IS_ANDROID ? ('▶ ' + t('open_phone_player')) : t('opendef'))
@@ -3108,10 +3188,12 @@ function adjustVol(k, delta) {
   showMediaHud(`🔊 ${Math.round(next * 100)}%`);
 }
 document.addEventListener('keydown', e => {
-  // Media transport keys work on ALL tabs
+  // Browser guests own their transport; do not redirect their keys to music.
+  if (activeToolKey() === 'browser') return;
+  // Media transport keys work on other app tabs.
   if (e.code === 'MediaTrackNext') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, 1); } return; }
   if (e.code === 'MediaTrackPrevious') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, -1); } return; }
-  if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
+  if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak === 'video' && MP.video.native) { e.preventDefault(); api.inlineVideoCommand(MP.video.nativePlaying ? 'pause' : 'play', 0); } else if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
 
   const ak = activeToolKey();
   if (ak !== 'video' && ak !== 'music') return;
@@ -3223,6 +3305,7 @@ function newTab(o = {}) {
 function closeTab(i) {
   const c = BR.tabs[i]; if (!c) return;
   if (c.kind === 'web' && c.url && !c.priv) { BR.closed.unshift({ url: c.url, ct: c.ct, pane: c.pane }); BR.closed.length = Math.min(BR.closed.length, 15); }
+  if (IS_ANDROID && typeof api.inlineClose === 'function') api.inlineClose(c.id);
   if (c.wv) c.wv.remove(); BR.tabs.splice(i, 1); BR.cur = BR.cur.map(x => x > i ? x - 1 : x === i ? -1 : x); fixCur();
   if (!BR.tabs.length) newTab({}); paintBr(); syncSess();
 }
@@ -3235,7 +3318,7 @@ function setCols(n) {
 function movePane(i) { const c = BR.tabs[i]; if (!c || D.b.cols !== 2) return; const old = c.pane; c.pane = 1 - old; if (BR.cur[old] === i) BR.cur[old] = -1; BR.cur[c.pane] = i; BR.ap = c.pane; fixCur(); paintBr(); }
 function toggleMute(x) { x.muted = !x.muted; if (x.wv && x.ready) { try { x.wv.setAudioMuted(x.muted); } catch {} } paintBr(); }
 function navTo(u) {
-  if (IS_ANDROID) { let c = bcur(); if (!c) { c = newTab({}); } c.kind = 'web'; c.url = withGoogleAuth(u); api.inlineNavigate(c.url); paintBr(); return; }
+  if (IS_ANDROID) { let c = bcur(); if (!c) { c = newTab({}); } c.kind = 'web'; c.url = withGoogleAuth(u); api.inlineNavigate(c.url, c.id); paintBr(); return; }
   let c = bcur(); if (!c) { newTab({ url: u }); return; }
   if (c.kind === 'fs') c.kind = 'web';
   c.url = u; c.ready = false; if (!c.wv) mkWv(c); else c.wv.setAttribute('src', u); paintBr();
@@ -3246,25 +3329,36 @@ let fsClipboard = '';
 const EXPLORER = { title: '', fsv: 0, fs: { path: '', back: [], fwd: [], items: [], drives: [], known: [], err: '' } };
 function openExplorer(p) {
   if (!isLicensed()) { showLicenseModal(t('lic_locked_toast')); return; }
-  if (IS_ANDROID) { api.pick('folder'); return; }
-  tab = 'explorer'; ctSubTool = null; EXPLORER.loaded = true; render(); fsGo(EXPLORER, p == null ? EXPLORER.fs.path : p, false);
+  tab = 'explorer'; ctSubTool = null;
+  if (IS_ANDROID) { render(); return; }
+  EXPLORER.loaded = true; render(); fsGo(EXPLORER, p == null ? EXPLORER.fs.path : p, false);
 }
 function explorerView() {
-  if (IS_ANDROID) return h('div', { class: 'card explorer-mobile' }, h('h3', {}, t('explorer')), h('button', { class: 'pr', onclick: () => api.pick('folder') }, t('mp_folder')));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  if (IS_ANDROID) return h('div',{class:'explorer-workspace explorer-mobile-workspace'},
+    workspacePageHeader(t('explorer'), L('Browse your files using the secure Android file picker.','فایل‌هایت را با انتخابگر امن اندروید مرور کن.','تصفح ملفاتك باستخدام منتقي أندرويد الآمن.'),'folderSm'),
+    h('section',{class:'explorer-mobile card'},
+      h('div',{class:'explorer-mobile-art','aria-hidden':'true'},uiEl('folders')),
+      h('small',{},'ESMAIRO FILES'),h('h2',{},L('Your files, in one place','فایل‌های تو، یک‌جا','ملفاتك في مكان واحد')),
+      h('p',{},L('Choose a folder to open the Android system picker. Available actions depend on your device’s file app.','برای انتخاب پوشه، فایل‌گردان سیستم اندروید باز می‌شود. امکانات آن به برنامه فایل دستگاه بستگی دارد.','اختر مجلداً لفتح منتقي ملفات النظام. تعتمد الإجراءات المتاحة على تطبيق الملفات في جهازك.')),
+      h('button',{class:'pr explorer-open-picker',type:'button',onclick:()=>api.pick('folder')},uiEl('folderSm'),' ',L('Browse folders','مرور پوشه‌ها','تصفح المجلدات')),
+      h('div',{class:'explorer-mobile-note'},uiEl('shield'),h('span',{},L('Folder access is managed by Android.','دسترسی به پوشه‌ها توسط اندروید مدیریت می‌شود.','يتولى أندرويد إدارة الوصول إلى المجلدات.')))));
   if (!EXPLORER.loaded) { EXPLORER.loaded = true; setTimeout(() => fsGo(EXPLORER, EXPLORER.fs.path, false), 0); }
-  return h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, explorerContent(EXPLORER));
+  return h('div',{class:'explorer-workspace'},
+    workspacePageHeader(t('explorer'),L('Browse folders and manage your files.','پوشه‌ها و فایل‌هایتان را مدیریت کنید.','تصفح المجلدات وأدر ملفاتك.'),'folderSm'),
+    h('section', { class: 'explorer-shell card', id: 'explorer-shell' }, explorerContent(EXPLORER)));
 }
 function explorerContent(c) {
   const f = c.fs;
-  const item = (icon, name, path) => h('button', { class: 'explorer-side-item' + (f.path === path ? ' on' : ''), title: path || t('sys_thispc'), onclick: () => fsGo(c, path) }, h('span', {}, icon), h('span', {}, name));
+  const item = (icon, name, path) => h('button', { class: 'explorer-side-item' + (f.path === path ? ' on' : ''), title: path || t('sys_thispc'), 'aria-current': f.path === path ? 'page' : null, onclick: () => fsGo(c, path) }, uiEl(icon), h('span', {}, name));
   return h('div', { class: 'explorer-layout' },
     h('aside', { class: 'explorer-side' },
       h('h3', {}, t('explorer')),
-      item('▣', t('sys_thispc'), ''),
+      item('sys_pc', t('sys_thispc'), ''),
       f.known.length ? h('small', {}, t('ex_quick')) : null,
-      f.known.map(([name, path]) => item('▱', name || path, path)),
+      f.known.map(([name, path]) => item('folderSm', name || path, path)),
       f.drives.length ? h('small', {}, t('sys_thispc')) : null,
-      f.drives.map(d => item('◫', d.p, d.p))
+      f.drives.map(d => item('sys_pc', d.p, d.p))
     ),
     h('div', { class: 'explorer-content' }, fsView(c))
   );
@@ -3281,9 +3375,10 @@ function placeBrowser() {
   const on = tab === 'browser' || !!(activeCt && ctSubTool && ctSubTool.ctId === activeCt.id && ctSubTool.tool === 'browser');
   bhost.style.visibility = on ? 'visible' : 'hidden';
   if (IS_ANDROID && typeof api.inlinePosition === 'function') {
-    const pe = on && bcur() && bcur().url ? $('#bp' + BR.ap) : null;
+    const current = on ? bcur() : null;
+    const pe = current && current.url ? $('#bp' + BR.ap) : null;
     const r = pe && pe.getBoundingClientRect();
-    api.inlinePosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r));
+    api.inlinePosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r), current ? current.id : 0, current ? current.url : '');
   }
   if (!on) return;
   BR.tabs.forEach((x, i) => {
@@ -3294,7 +3389,13 @@ function placeBrowser() {
 }
 addEventListener('resize', placeBrowser);
 let _inlineFrame = 0; document.addEventListener('scroll', () => { if (!_inlineFrame) _inlineFrame = requestAnimationFrame(() => { _inlineFrame = 0; placeBrowser(); }); }, true);
-window.__esmairoInlineUrl = u => { const c = bcur(); if (c && activeToolKey() === 'browser') { c.url = u; histAdd(c); syncSess(); const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u; } };
+window.__esmairoInlineUrl = (tabId, u) => {
+  const c = BR.tabs.find(x => x.id === tabId); if (!c) return;
+  c.url = u; histAdd(c); syncSess();
+  if (c !== bcur() || activeToolKey() !== 'browser') return;
+  const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u;
+  const security = $('#brsecurity'); if (security) { const secure = /^https:/i.test(u); security.classList.toggle('ok', secure); security.replaceChildren(uiEl(secure ? 'lock' : 'browser')); }
+};
 // ----- built-in file explorer -----
 const parentOf = p => { if (!p) return ''; const m = p.replace(/[\\/]+$/, ''); if (/^[A-Za-z]:$/.test(m)) return ''; const q = m.replace(/[\\/][^\\/]*$/, ''); return /^[A-Za-z]:$/.test(q) ? q + '\\' : q; };
 const joinP = (a, b) => a.replace(/[\\/]+$/, '') + '\\' + b;
@@ -3313,24 +3414,35 @@ function openFsFile(p) {
   else api.launch({ type: 'app', id: '', path: p });
 }
 function fsView(c) {
-  const f = c.fs, go = p => fsGo(c, p), rt = D.s.lang !== 'en', nb = (l, fn, ttl) => h('button', { class: 'rb sm', title: ttl, onclick: fn }, l);
-  const pin = h('input', { class: 'brurl', value: f.path || t('sys_thispc'), onkeydown: e => { if (e.key === 'Enter') { const v = e.target.value.trim(); go(!v || v === t('sys_thispc') ? '' : v); } } });
+  const f = c.fs, go = p => fsGo(c, p), rt = D.s.lang !== 'en', nb = (l, fn, ttl) => h('button', { type:'button', class: 'rb sm', title: ttl, 'aria-label':ttl, onclick: fn }, l);
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const pin = h('input', { class: 'brurl', 'aria-label':L('Folder path','مسیر پوشه','مسار المجلد'), value: f.path || t('sys_thispc'), onkeydown: e => { if (e.key === 'Enter') { const v = e.target.value.trim(); go(!v || v === t('sys_thispc') ? '' : v); } } });
   const back = () => { if (f.back.length) { f.fwd.push(f.path); fsGo(c, f.back.pop(), false); } }, fwd = () => { if (f.fwd.length) { f.back.push(f.path); fsGo(c, f.fwd.pop(), false); } };
   const act = async (action, path, arg) => { const r = await api.fsAction(action, path, arg); if (r && r.error) toast('⚠ ' + r.error); else fsGo(c, f.path, false); };
   const newFolder = async () => { const n = await ask(D.s.lang === 'fa' ? 'نام پوشه جدید' : D.s.lang === 'ar' ? 'اسم المجلد الجديد' : 'New folder name'); if (n) act('mkdir', f.path, n); };
-  const bar = h('div', { class: 'brbar fsbar' }, nb(rt ? '▶' : '◀', back), nb(rt ? '◀' : '▶', fwd), nb('↑', () => go(parentOf(f.path))), pin, nb('⟳', () => fsGo(c, f.path, false)), f.path ? nb('＋ 📁', newFolder, D.s.lang === 'fa' ? 'پوشه جدید' : 'New folder') : null, f.path && fsClipboard ? nb('📋', () => act('copy', fsClipboard, f.path), D.s.lang === 'fa' ? 'چسباندن کپی' : 'Paste copy') : null, nb('↗', () => api.launch({ type: 'folder', id: '', path: f.path || 'C:\\' }), t('ex_win')));
+  const bar = h('div', { class: 'brbar fsbar' }, nb(rt ? '▶' : '◀', back, L('Back','قبلی','السابق')), nb(rt ? '◀' : '▶', fwd, L('Forward','بعدی','التالي')), nb('↑', () => go(parentOf(f.path)), L('Parent folder','پوشه بالاتر','المجلد الأعلى')), pin, nb('⟳', () => fsGo(c, f.path, false), L('Refresh','تازه‌سازی','تحديث')), f.path ? nb('＋ 📁', newFolder, D.s.lang === 'fa' ? 'پوشه جدید' : 'New folder') : null, f.path && fsClipboard ? nb('📋', () => act('copy', fsClipboard, f.path), D.s.lang === 'fa' ? 'چسباندن کپی' : 'Paste copy') : null, nb('↗', () => api.launch({ type: 'folder', id: '', path: f.path || 'C:\\' }), t('ex_win')));
   let body;
   if (!f.path) {
-    body = h('div', { class: 'fsb' }, h('h4', {}, t('ex_quick')), h('div', { class: 'fsq' }, f.known.map(([k, p]) => h('div', { class: 'tile', onclick: () => go(p) }, h('span', { class: 'ic', style: '--z:40px' }, '📁'), h('span', { class: 'nm' }, p.split(/[\\/]/).pop())))),
-      h('h4', {}, t('sys_thispc')), f.drives.map(d => h('div', { class: 'fsd', onclick: () => go(d.p) }, h('span', { class: 'ic', style: '--z:34px' }, '💽'), h('div', { class: 'dmb' }, h('b', {}, d.p), h('div', { class: 'bar' }, h('i', { style: `width:${d.t ? (d.t - d.f) / d.t * 100 : 0}%` })), h('small', {}, d.t ? `${B(d.f)} ${t('free')} / ${B(d.t)}` : '')))));
+    body = h('div', { class: 'fsb' }, h('h4', {}, t('ex_quick')), h('div', { class: 'fsq' }, f.known.map(([k, p]) => h('button', { type:'button', class: 'tile', title:p, onclick: () => go(p) }, h('span', { class: 'ic', style: '--z:40px' }, '📁'), h('span', { class: 'nm' }, p.split(/[\\/]/).pop())))),
+      h('h4', {}, t('sys_thispc')), f.drives.map(d => h('button', { type:'button', class: 'fsd', onclick: () => go(d.p) }, h('span', { class: 'ic', style: '--z:34px' }, '💽'), h('div', { class: 'dmb' }, h('b', {}, d.p), h('div', { class: 'bar' }, h('i', { style: `width:${d.t ? (d.t - d.f) / d.t * 100 : 0}%` })), h('small', {}, d.t ? `${B(d.f)} ${t('free')} / ${B(d.t)}` : '')))));
   } else {
-    body = h('div', { class: 'fsb' }, f.err ? h('div', { class: 'empty' }, f.err) : h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('ex_mod')), h('th', {}, t('ex_size')))),
-      h('tbody', {}, f.items.map(it => {
+    const list = h('tbody', {}), count = h('span',{class:'fs-count','aria-live':'polite'});
+    const empty = h('div',{class:'fs-empty',hidden:true},L('No matching files','فایلی با این نام پیدا نشد','لا توجد ملفات مطابقة'));
+    const filter = h('input',{type:'search',class:'fs-search','aria-label':L('Filter this folder','جست‌وجو در این پوشه','تصفية هذا المجلد'),placeholder:L('Filter this folder…','جست‌وجو در این پوشه…','تصفية هذا المجلد…'),oninput:e=>{
+      const q=e.target.value.trim().toLocaleLowerCase(); let n=0;
+      for(const row of list.children){const show=!q || row.dataset.name.toLocaleLowerCase().includes(q);row.hidden=!show;if(show)n++;}
+      count.textContent=locDigits(n)+' / '+locDigits(f.items.length); empty.hidden=!!n || !!f.err;
+    }});
+    count.textContent=locDigits(f.items.length)+' / '+locDigits(f.items.length);
+    list.replaceChildren(...f.items.map(it => {
         const full = joinP(f.path, it.n), open = () => { if (it.d) go(full); else openFsFile(full); };
-        const menu = e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [D.s.lang === 'fa' ? 'کپی فایل / پوشه' : 'Copy file / folder', () => { fsClipboard = full; toast('✓'); }], [D.s.lang === 'fa' ? 'تغییر نام' : 'Rename', async () => { const n = await ask(t('rename'), it.n); if (n && n !== it.n) act('rename', full, n); }], [D.s.lang === 'fa' ? 'انتقال به سطل بازیافت' : 'Move to recycle bin', async () => { if (await yes((D.s.lang === 'fa' ? 'انتقال به سطل بازیافت؟' : 'Move to recycle bin?') + ' ' + it.n)) act('trash', full); }], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); };
-        return h('tr', { onclick: open, oncontextmenu: menu },
-          h('td', {}, h('span', { class: 'ic', style: '--z:20px' }, it.d ? '📁' : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), it.n), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)), h('td', {}, h('button', { class: 'rb sm', title: 'Actions', 'aria-label': 'Actions', onclick: e => { e.stopPropagation(); menu(e); } }, '⋯')));
-      }))));
+        const menu = e => { e.preventDefault(); popMenu(e, [[t('launch'), open], [D.s.lang === 'fa' ? 'کپی فایل / پوشه' : 'Copy file / folder', () => { fsClipboard = full; toast('✓'); }], [D.s.lang === 'fa' ? 'تغییر نام' : 'Rename', async () => { const n = await ask(t('rename'), it.n); if (n && n !== it.n) act('rename', full, n); }], [D.s.lang === 'fa' ? 'انتقال به سطل بازیافت' : 'Move to recycle bin', async () => { if (await yes((D.s.lang === 'fa' ? 'انتقال به سطل بازیافت؟' : 'Move to recycle bin?') + ' ' + it.n)) act('trash', full); }], [L('Hide (Windows)','مخفی کردن (ویندوز)','إخفاء (ويندوز)'), () => act('hide', full)], [L('Unhide (Windows)','نمایان کردن (ویندوز)','إظهار (ويندوز)'), () => act('unhide', full)], [t('ex_copy'), () => { navigator.clipboard.writeText(full).catch(() => {}); toast('✓'); }], [t('ex_win'), () => api.launch({ type: 'folder', id: '', path: it.d ? full : f.path })]]); };
+        return h('tr', { 'data-name':it.n, onclick: open, oncontextmenu: menu },
+          h('td', {}, h('span', { class: 'fs-file-icon', 'aria-hidden':'true' }, it.d ? uiEl('folderSm') : ((EXT.find(([r]) => r.test(it.n)) || [0, '📄'])[1])), h('span',{class:'fs-file-name'},it.n)), h('td', {}, it.m ? fmtc({ dateStyle: 'medium', timeStyle: 'short' }, tzv()).format(it.m) : ''), h('td', {}, it.d ? '' : B(it.s)), h('td', {}, h('button', { class: 'rb sm', title:L('Actions','عملیات','الإجراءات'), 'aria-label':L('Actions for ','عملیات برای ','إجراءات لـ ')+it.n, onclick: e => { e.stopPropagation(); menu(e); } }, '⋯')));
+      }));
+    if (!f.items.length && !f.err) empty.hidden=false;
+    body = h('div', { class: 'fsb' }, h('div',{class:'fs-list-heading'},h('div',{},h('small',{},L('CURRENT FOLDER','پوشه فعلی','المجلد الحالي')),h('h3',{},c.title || f.path)), h('div',{class:'fs-filter'},filter,count)),
+      f.err ? h('div', { class: 'empty',role:'alert' }, f.err) : h('div',{class:'fs-table-wrap'},h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, h('th', {}, t('name')), h('th', {}, t('ex_mod')), h('th', {}, t('ex_size')), h('th',{'aria-label':L('Actions','عملیات','الإجراءات')}))), list),empty));
   }
   return h('div', { class: 'fsw' }, bar, body);
 }
@@ -3347,7 +3459,10 @@ function dialEl() {
   const tile = (x, i) => h('div', { class: 'tile', draggable: 'true', onclick: () => navTo(x.u), oncontextmenu: e => { e.preventDefault(); dialMenu(e, i); },
     ondragstart: () => { BR.dd = i; }, ondragover: e => e.preventDefault(), ondrop: e => { e.preventDefault(); e.stopPropagation(); dialMove(BR.dd, i); } },
     h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 40, height: 40 }), h('span', { class: 'nm' }, x.t));
-  return h('div', { class: 'dial' }, dialList().map(tile), h('div', { class: 'tile', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, '＋'), h('span', { class: 'nm' }, t('add'))));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('div',{class:'br-start br-desktop-start'},
+    h('div',{class:'br-start-hero'},h('span',{class:'br-start-icon'},uiEl('browser')),h('small',{},'ESMAIRO BROWSER'),h('h2',{},L('The web, on your terms','وب، به سبک شما','الويب بطريقتك')),h('p',{},L('Find your way from the address bar, or return to a favorite destination.','از نوار نشانی جست‌وجو کنید یا به یکی از مقصدهای محبوب خود برگردید.','ابحث من شريط العنوان أو عد إلى إحدى وجهاتك المفضلة.'))),
+    h('section',{class:'br-destinations'},h('div',{class:'br-start-label'},L('Your destinations','مقصدهای شما','وجهاتك')),h('div', { class: 'dial' }, dialList().map(tile), h('button', { type:'button', class: 'tile br-dial-add', onclick: dialAdd }, h('span', { class: 'ic bd', style: '--z:40px' }, uiEl('plus')), h('span', { class: 'nm' }, t('add'))))));
 }
 // ----- painting -----
 function androidBrowserPane() {
@@ -3360,20 +3475,18 @@ function androidBrowserPane() {
     ['Google Account', 'https://myaccount.google.com/'],
     ['Add Google Account', 'https://accounts.google.com/AddSession']
   ];
-  return h('div', { class: 'card', style: 'margin:12px;display:grid;gap:12px' },
-    h('div', { class: 'row', style: 'align-items:center;gap:8px' },
-      h('span', { style: `width:12px;height:12px;border-radius:99px;background:${ap.color};display:inline-block` }),
-      h('b', {}, `${ap.name} (#${idx + 1})`),
-      h('small', { class: 'mu' }, t('br_android_note'))
-    ),
-    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px' },
-      quickLinks.map(([lbl, u]) => h('button', { class: 'pr', onclick: () => navTo(u) }, lbl))
-    ),
-    h('div', { class: 'dial' }, dialList().map(x => h('div', { class: 'tile', onclick: () => navTo(x.u) },
-      h('img', { src: 'https://www.google.com/s2/favicons?domain=' + hostOf(x.u) + '&sz=64', width: 38, height: 38 }),
-      h('span', { class: 'nm' }, x.t)
-    )))
-  );
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  return h('div', { class: 'br-start br-start-mobile' },
+    h('div',{class:'br-start-hero'},h('span',{class:'br-start-icon'},uiEl('browser')),h('small',{},'ESMAIRO BROWSER'),
+      h('h2',{},L('A better place to browse','فضایی بهتر برای وب‌گردی','مكان أفضل للتصفح')),
+      h('p',{},L('Search or enter an address above, or choose a shortcut.','بالا جست‌وجو کن یا یک میان‌بر را انتخاب کن.','ابحث أو أدخل عنواناً أعلاه، أو اختر اختصاراً.'))),
+    h('div',{class:'br-account-note'},h('i',{class:'br-pdot',style:`background:${ap.color}`}),h('b',{},ap.name),h('small',{},t('br_android_note'))),
+    h('div',{class:'br-start-label'},L('Quick access','دسترسی سریع','وصول سريع')),
+    h('div',{class:'br-quick-links'},quickLinks.map(([lbl,u])=>h('button',{type:'button',onclick:()=>navTo(u)},h('span',{'aria-hidden':'true'},lbl.slice(0,1)),h('b',{},lbl)))),
+    h('div',{class:'br-start-label'},L('Your shortcuts','میان‌برهای شما','اختصاراتك')),
+    h('div', { class:'dial' }, dialList().map(x => h('button', {type:'button', class:'tile', onclick:()=>navTo(x.u)},
+      h('img',{src:'https://www.google.com/s2/favicons?domain='+hostOf(x.u)+'&sz=64',width:38,height:38,alt:''}), h('span',{class:'nm'},x.t)))));
+
 }
 function paintPane(p) {
   const el = $('#bp' + p); if (!el) return; const c = BR.tabs[BR.cur[p]];
@@ -3399,6 +3512,7 @@ function paintBr() {
     }), h('button', { class: 'bt plus', title: t('b_new'), onclick: () => newTab({}), oncontextmenu: e => { e.preventDefault(); plusMenu(e); } }, '＋'), h('button', { class: 'bt plus', onclick: plusMenu }, '▾'));
   }
   const u = $('#brurl'); if (u && document.activeElement !== u) u.value = c ? (c.kind === 'fs' ? (c.fs.path || t('sys_thispc')) : c.url) : '';
+  const security = $('#brsecurity'); if (security) { const secure=!!(c && c.url && /^https:/i.test(c.url)); security.classList.toggle('ok',secure); security.replaceChildren(uiEl(secure ? 'lock' : 'browser')); }
   const mb = $('#brmedia'); if (mb) mb.textContent = '📥 ' + BR.media.length;
   const st = $('#brstar'); if (st) st.textContent = c && c.url && D.b.bm.some(b => b.url === c.url) ? '★' : '☆';
   paintPane(0); paintPane(1); placeBrowser();
@@ -3479,22 +3593,24 @@ function brPanel() {
   return h('div', { class: 'brpanel card' }, h('h3', {}, t(B2.panel === 'bm' ? 'b_bm' : B2.panel === 'hist' ? 'b_hist' : B2.panel === 'apps' ? 'b_apps' : 'b_dl')), body);
 }
 function brView() {
-  const B2 = D.b, rt = D.s.lang !== 'en', nb = (l, fn, ttl, cls) => h('button', { class: 'rb sm ' + (cls || ''), title: ttl, onclick: fn }, l);
+  const B2 = D.b, rt = D.s.lang !== 'en', nb = (l, fn, ttl, cls) => h('button', { type:'button', class: 'rb sm ' + (cls || ''), title: ttl, 'aria-label':ttl, onclick: fn }, l);
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  const browserCommand = (name, desktop) => IS_ANDROID && typeof api.inlineCommand === 'function' ? api.inlineCommand(name) : wvDo(desktop);
   const panel = k => () => { B2.panel = B2.panel === k ? null : k; save(); render(); };
-  const url = h('input', { id: 'brurl', class: 'brurl', placeholder: t('b_ph'), onkeydown: e => { if (e.key === 'Enter') { const c = bcur(), v = e.target.value; if (c && c.kind === 'fs') fsGo(c, v.trim() === t('sys_thispc') ? '' : v.trim()); else { const u2 = toUrl(v); if (u2) navTo(u2); } e.target.blur(); } } });
+  const url = h('input', { id: 'brurl', class: 'brurl', 'aria-label': t('b_ph'), placeholder: t('b_ph'), onkeydown: e => { if (e.key === 'Enter') { const c = bcur(), v = e.target.value; if (c && c.kind === 'fs') fsGo(c, v.trim() === t('sys_thispc') ? '' : v.trim()); else { const u2 = toUrl(v); if (u2) navTo(u2); } e.target.blur(); } } });
   url.addEventListener('focus', () => url.select());
   const curTab = bcur(), isSec = curTab && curTab.url && /^https:/i.test(curTab.url);
   const omni = h('div', { class: 'br-omni' },
-    h('span', { class: 'br-lock' + (isSec ? ' ok' : '') }, isSec ? '🔒' : '🌐'),
+    h('span', { id:'brsecurity', class: 'br-lock' + (isSec ? ' ok' : ''), 'aria-hidden':'true' }, isSec ? uiEl('lock') : uiEl('browser')),
     url,
-    h('button', { id: 'brstar', class: 'br-inbtn', onclick: toggleBm, title: 'Ctrl+D' }, '☆')
+    h('button', { id: 'brstar', class: 'br-inbtn', onclick: toggleBm, title: t('b_bm'), 'aria-label':t('b_bm') }, '☆')
   );
   const bar = h('div', { class: 'brbar pro' },
     h('div', { class: 'br-navgrp' },
-      nb(rt ? '▶' : '◀', () => wvDo(w => { if (w.canGoBack()) w.goBack(); }), 'Alt+←'),
-      nb(rt ? '◀' : '▶', () => wvDo(w => { if (w.canGoForward()) w.goForward(); }), 'Alt+→'),
-      nb('⟳', () => wvDo(w => w.reload()), 'Ctrl+R'),
-      nb('⌂', () => { const c = bcur(); if (c) { c.kind = 'web'; c.url = ''; paintBr(); } })
+      nb(rt ? '→' : '←', () => browserCommand('back', w => { if (w.canGoBack()) w.goBack(); }), L('Back','قبلی','السابق')),
+      nb(rt ? '←' : '→', () => browserCommand('forward', w => { if (w.canGoForward()) w.goForward(); }), L('Forward','بعدی','التالي')),
+      nb(uiEl('refresh'), () => browserCommand('reload', w => w.reload()), t('b_reload')),
+      nb(uiEl('home'), () => { const c = bcur(); if (c) { c.kind = 'web'; c.url = ''; paintBr(); } }, L('New tab page','صفحه آغازین','صفحة البداية'))
     ),
     omni,
     h('div', { class: 'br-actgrp' },
@@ -3506,7 +3622,7 @@ function brView() {
       nb('📜', panel('hist'), t('b_hist'), B2.panel === 'hist' ? 'on' : ''),
       nb('🧭', panel('apps'), t('b_apps'), B2.panel === 'apps' ? 'on' : ''),
       nb('⬇', panel('dl'), t('b_dl'), B2.panel === 'dl' ? 'on' : ''),
-      nb('⋯', brMenu)
+      nb('⋯', brMenu, L('Browser menu','منوی مرورگر','قائمة المتصفح'))
     )
   );
   const find = BR.find ? h('div', { class: 'brbar find' }, h('input', { id: 'brfind', placeholder: t('b_find'), style: 'flex:1', onkeydown: e => {
@@ -3622,27 +3738,33 @@ const wxChart = (vals, pr) => { const mn = Math.min(...vals), mx = Math.max(...v
   return `<svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" style="width:100%;height:90px">${pr.map((p, i) => `<rect x="${sx(i) - 3}" y="${hh - p * .3}" width="6" height="${p * .3}" fill="rgba(80,160,255,.35)"/>`).join('')}<polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${vals.map((v, i) => sx(i) + ',' + sy(v)).join(' ')}"/></svg>`; };
 function weatherView() {
   const W = D.weather, L = W.loc;
+  const label = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   if (!L || WX.manual) {
-    const q = h('input', { placeholder: t('w_search') }), res = h('div', { class: 'apl' });
+    const q = h('input', { type:'search', 'aria-label':t('w_search'), placeholder: t('w_search') }), res = h('div', { class: 'apl wx-results', 'aria-live':'polite' });
     const doS = async () => {
       const q0 = q.value.trim(); if (!q0) return; res.textContent = '…';
       const [a, b] = await Promise.all([api.json('https://geocoding-api.open-meteo.com/v1/search?count=6&language=' + D.s.lang + '&name=' + encodeURIComponent(q0)), api.json('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=' + D.s.lang + '&q=' + encodeURIComponent(q0))]);
       const out = []; ((a && a.data && a.data.results) || []).forEach(x => out.push({ lat: x.latitude, lon: x.longitude, name: [x.name, x.admin1, x.country].filter(Boolean).join(', ') }));
       if (b && Array.isArray(b.data)) b.data.forEach(x => { if (!out.some(o => Math.abs(o.lat - +x.lat) < .05 && Math.abs(o.lon - +x.lon) < .05)) out.push({ lat: +x.lat, lon: +x.lon, name: String(x.display_name).split(',').slice(0, 3).join(',').trim() }); });
-      res.replaceChildren(...(out.length ? out.map(x => h('div', { class: 'pi', onclick: () => setLoc({ ...x }) }, '📍 ' + x.name)) : [h('div', { class: 'empty' }, '🔍 ' + t('w_ncity')), h('div', { class: 'empty' }, h('button', { onclick: doS }, '↻ ' + t('search')))]));
+      res.replaceChildren(...(out.length ? out.map(x => h('button', { type:'button', class: 'pi wx-result', onclick: () => setLoc({ ...x }) }, '📍 ' + x.name)) : [h('div', { class: 'empty' }, '🔍 ' + t('w_ncity')), h('div', { class: 'empty' }, h('button', { onclick: doS }, '↻ ' + t('search')))]));
     };
     q.addEventListener('keydown', e => { if (e.key === 'Enter') doS(); });
-    return h('div', { class: 'card wxask' }, h('h3', {}, t('w_ask')),
+    return h('div', { class:'weather-workspace' },
+      workspacePageHeader(t('weather'),label('Choose a location to see the forecast.','برای مشاهده پیش‌بینی، موقعیت خود را انتخاب کنید.','اختر موقعاً لعرض توقعات الطقس.'),'weather'),
+      h('div', { class: 'card wxask' }, h('h3', {}, t('w_ask')),
       !WX.manual ? h('div', { class: 'row' }, h('button', { class: 'pr', onclick: async () => { toast('…'); const g = await api.geo(); if (g) setLoc({ lat: g.lat, lon: g.lon, name: '', auto: true }); else { WX.fail = true; render(); } } }, t('w_allow')), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_manual'))) : null,
       WX.fail && !WX.manual ? h('div', { class: 'frm' }, h('p', {}, t('w_fail')), h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api.json('https://ipwho.is/'), d = r.data; if (d && d.latitude != null) setLoc({ lat: d.latitude, lon: d.longitude, name: [d.city, d.country].filter(Boolean).join(', ') || t('w_my') }); else toast(t('w_err')); } }, t('w_ip')), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_manual')))) : null,
-      WX.manual ? h('div', { class: 'frm' }, h('div', { class: 'row' }, q, h('button', { class: 'pr', onclick: doS }, t('search')), L ? h('button', { onclick: () => { WX.manual = false; render(); } }, t('cancel')) : null), res) : null);
+      WX.manual ? h('div', { class: 'frm' }, h('div', { class: 'row' }, q, h('button', { class: 'pr', onclick: doS }, t('search')), L ? h('button', { onclick: () => { WX.manual = false; render(); } }, t('cancel')) : null), res) : null));
   }
   const d = W.cache && W.cache.d, aq = W.cache && W.cache.aq;
-  const head = h('div', { class: 'bar2' }, h('b', { class: 'wxh1' }, '📍 ' + (L.name || t('w_my'))), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_cur')),
-    h('button', { class: D.s.wxInHeader ? 'chip on' : 'chip', onclick: () => { D.s.wxInHeader = !D.s.wxInHeader; save(); render(); } }, (D.s.wxInHeader ? '✓ ' : '') + t(D.s.wxInHeader ? 'wx_hdr_off' : 'wx_hdr_on')),
+  const windSelect = sel([['kmh', 'km/h'], ['ms', 'm/s'], ['mph', 'mph']], W.wu || 'kmh', v => { W.wu = v; save(); render(); });
+  windSelect.setAttribute('aria-label', label('Wind speed unit','واحد سرعت باد','وحدة سرعة الرياح'));
+  const modelSelect = sel([['avg', t('w_avg')], ['best', t('w_best')]], W.model || 'avg', v => { W.model = v; W.cache = null; save(); wxFetch(); });
+  modelSelect.setAttribute('aria-label', label('Forecast model','مدل پیش‌بینی','نموذج التوقعات'));
+  const head = h('div', { class: 'bar2 wx-toolbar' }, h('b', { class: 'wxh1' }, '📍 ' + (L.name || t('w_my'))), h('button', { onclick: () => { WX.manual = true; render(); } }, t('w_cur')),
+    h('button', { class: D.s.wxInHeader ? 'chip on' : 'chip', 'aria-pressed': String(!!D.s.wxInHeader), onclick: () => { D.s.wxInHeader = !D.s.wxInHeader; save(); render(); } }, (D.s.wxInHeader ? '✓ ' : '') + t(D.s.wxInHeader ? 'wx_hdr_off' : 'wx_hdr_on')),
     h('button', { title: t('w_save'), onclick: () => { if (!W.saved.some(x => x.lat === L.lat && x.lon === L.lon)) W.saved.push({ lat: L.lat, lon: L.lon, name: L.name }); save(); render(); } }, '★'),
-    h('button', { onclick: () => { WX.err = ''; wxFetch(); } }, '⟳'), sel([['kmh', 'km/h'], ['ms', 'm/s'], ['mph', 'mph']], W.wu || 'kmh', v => { W.wu = v; save(); render(); }),
-    sel([['avg', t('w_avg')], ['best', t('w_best')]], W.model || 'avg', v => { W.model = v; W.cache = null; save(); wxFetch(); }),
+    h('button', { title:label('Refresh','تازه‌سازی','تحديث'), 'aria-label':label('Refresh','تازه‌سازی','تحديث'), onclick: () => { WX.err = ''; wxFetch(); } }, '⟳'), windSelect, modelSelect,
     W.saved.map((x, i) => h('button', { class: 'chip', onclick: () => setLoc({ ...x }), oncontextmenu: e => { e.preventDefault(); W.saved.splice(i, 1); save(); render(); } }, (x.name || '').split(',')[0])));
   if (!d) return h('div', {}, head, h('div', { class: 'card' }, WX.busy ? '…' : (WX.err || '…')));
   const c = d.current, day = !!c.is_day, [em, lab] = WC(c.weather_code), dl = d.daily;
@@ -3667,27 +3789,236 @@ function weatherView() {
       h('small', { class: 'mu' }, 'Open-Meteo · ECMWF · GFS · ICON · OpenStreetMap · Windy')));
 }
 
+// Desktop mail data is kept separately from the Hub profile and never contains tokens here.
+const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, folder:'inbox', search:'', searchInput:'', composing:false, draft:{to:'',subject:'',body:''}, draftsByAccount:Object.create(null), filesByAccount:Object.create(null), draftTimers:Object.create(null), draftSaves:Object.create(null), sendStatus:''};
+const mailText = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+function paintMail() { if (activeToolKey() === 'mail') render(); }
+async function refreshEmailAccounts() {
+  MAIL.busy = true; MAIL.error = ''; paintMail();
+  try {
+    const result = await api.emailList();
+    if (!result || !result.ok || !Array.isArray(result.data)) throw Error(result?.error || 'Could not load accounts.');
+    MAIL.accounts = result.data;
+    if (MAIL.selected !== 'all' && !MAIL.accounts.some(a => a.id === MAIL.selected)) MAIL.selected = 'all';
+  } catch (e) { MAIL.error = e.message; }
+  finally { MAIL.busy = false; paintMail(); }
+  if (!MAIL.error) await refreshEmailInbox();
+}
+async function refreshEmailInbox() {
+  const request = ++MAIL.request, selected = MAIL.selected, folder = MAIL.folder, search = MAIL.search;
+  const accounts = selected === 'all' ? MAIL.accounts.slice() : MAIL.accounts.filter(a => a.id === selected);
+  MAIL.busy = true; MAIL.error = ''; MAIL.messages = []; MAIL.reading = null; paintMail();
+  try {
+    const results = await Promise.all(accounts.map(async a => ({account:a, result:await api.emailInbox(a.id, folder, search)})));
+    if (request !== MAIL.request) return;
+    const failures = results.filter(x => !x.result?.ok || !Array.isArray(x.result.data));
+    MAIL.messages = results.filter(x => x.result?.ok && Array.isArray(x.result.data)).flatMap(x => x.result.data.map(m => ({...m, accountEmail:x.account.email})));
+    MAIL.messages.sort((a,b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+    if (failures.length) MAIL.error = failures.map(x => x.account.email + ': ' + (x.result?.error || 'Synchronization failed.')).join(' · ');
+  } catch (e) { if (request === MAIL.request) MAIL.error = e.message || 'Synchronization failed.'; }
+  finally { if (request === MAIL.request) { MAIL.busy = false; paintMail(); } }
+}
+async function openEmailMessage(item) {
+  const request = ++MAIL.request;
+  MAIL.busy = true; MAIL.error = ''; paintMail();
+  try {
+    const r = await api.emailMessage(item.accountId, item.id);
+    if (request !== MAIL.request) return;
+    if (!r?.ok || !r.data) throw Error(r?.error || 'Could not load message.');
+    MAIL.reading = {...r.data, accountEmail:item.accountEmail};
+  } catch (e) { if (request === MAIL.request) MAIL.error = e.message || 'Could not load message.'; }
+  finally { if (request === MAIL.request) { MAIL.busy = false; paintMail(); } }
+}
+async function connectEmail(provider) {
+  const id = await ask(mailText('OAuth client ID (system browser will open)', 'شناسهٔ OAuth Client ID (مرورگر سیستم باز می‌شود)', 'معرّف عميل OAuth (سيفتح متصفح النظام)'), '');
+  if (!id) return;
+  MAIL.busy = true; MAIL.error = ''; paintMail();
+  try {
+    const result = await api.emailConnect(provider,id.trim());
+    if (!result?.ok || !result.data?.account) throw Error(result?.error || 'Could not connect.');
+    const saved = await api.emailList();
+    if (!saved?.ok || !Array.isArray(saved.data)) throw Error(saved?.error || 'Could not load saved accounts.');
+    if (MAIL.selected !== 'all' && MAIL.composing) { MAIL.draftsByAccount[MAIL.selected]=MAIL.draft; flushEmailDraft(MAIL.selected).catch(()=>{}); }
+    MAIL.composing=false; MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.draft=MAIL.draftsByAccount[MAIL.selected] || {to:'',subject:'',body:''}; MAIL.reading = null; MAIL.folder='inbox'; MAIL.search=''; MAIL.searchInput='';
+    MAIL.messages = (result.data.messages || []).map(m => ({...m,accountEmail:result.data.account.email}));
+    MAIL.error = result.data.syncError || '';
+  } catch (e) { MAIL.error = e.message || 'Could not connect.'; }
+  finally { MAIL.busy = false; paintMail(); }
+}
+async function updateEmailMessage(action) {
+  const item=MAIL.reading;
+  if (!item || MAIL.busy) return;
+  const destructive = ['trash','spam'].includes(action);
+  if (destructive && !await yes(action === 'trash'
+    ? mailText('Move this message to Trash?', 'این پیام به حذف‌شده‌ها منتقل شود؟', 'نقل الرسالة إلى المحذوفات؟')
+    : mailText('Move this message to Spam?', 'این پیام به هرزنامه منتقل شود؟', 'نقل الرسالة إلى البريد المزعج؟'))) return;
+  if (MAIL.reading !== item || MAIL.busy) return;
+  MAIL.busy=true; MAIL.error=''; MAIL.sendStatus=''; paintMail();
+  try {
+    const r=await api.emailUpdateMessage(item.accountId,item.id,action);
+    if (!r?.ok || !r.data?.updated) throw Error(r?.error || 'Could not update message.');
+    if (['archive','trash','spam'].includes(action)) {
+      MAIL.busy=false; await refreshEmailInbox(); return;
+    }
+    if (action === 'read' || action === 'unread') item.unread = action === 'unread';
+    else item.starred = action === 'star';
+    const row=MAIL.messages.find(x=>x.accountId===item.accountId && x.id===item.id);
+    if (row) { row.unread=item.unread; row.starred=item.starred; }
+  } catch(e) { MAIL.error=e.message || 'Could not update message.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
+async function saveEmailAttachment(attachment) {
+  if (!MAIL.reading || MAIL.busy) return;
+  const current=MAIL.reading;
+  MAIL.busy=true; MAIL.error=''; MAIL.sendStatus=''; paintMail();
+  try {
+    const r=await api.emailSaveAttachment(current.accountId,current.id,attachment.id);
+    if (!r?.ok) throw Error(r?.error || 'Could not save attachment.');
+    if (r.data?.saved) MAIL.sendStatus=mailText('Attachment saved.','پیوست ذخیره شد.','تم حفظ المرفق.');
+  } catch(e) { MAIL.error=e.message || 'Could not save attachment.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
+function queueEmailDraft(id, snapshot) {
+  clearTimeout(MAIL.draftTimers[id]); delete MAIL.draftTimers[id];
+  const previous=MAIL.draftSaves[id] || Promise.resolve();
+  const next=previous.catch(()=>{}).then(async()=>{
+    const r=await api.emailDraftSave(id, snapshot);
+    if (!r?.ok) throw Error(r?.error || 'Could not save draft securely.');
+  });
+  MAIL.draftSaves[id]=next;
+  next.catch(e=>{ MAIL.error=e.message || 'Could not save draft securely.'; paintMail(); });
+  return next;
+}
+function scheduleEmailDraft() {
+  const id=MAIL.selected;
+  if (id === 'all') return;
+  MAIL.draftsByAccount[id]=MAIL.draft;
+  // Queue each edit immediately; callers can explicitly flush before closing or sending.
+  queueEmailDraft(id,{...MAIL.draftsByAccount[id]}).catch(()=>{});
+}
+function flushEmailDraft(id) {
+  if (!id || id === 'all' || !MAIL.draftsByAccount[id]) return Promise.resolve();
+  return queueEmailDraft(id,{...MAIL.draftsByAccount[id]});
+}
+async function toggleEmailComposer() {
+  const id=MAIL.selected;
+  if (id === 'all' || MAIL.busy) return;
+  if (MAIL.composing) { flushEmailDraft(id).catch(()=>{}); MAIL.composing=false; paintMail(); return; }
+  MAIL.busy=true; MAIL.error=''; MAIL.sendStatus=''; paintMail();
+  try {
+    if (!Object.hasOwn(MAIL.draftsByAccount,id)) {
+      const r=await api.emailDraftGet(id);
+      if (!r?.ok || !r.data) throw Error(r?.error || 'Could not load draft securely.');
+      MAIL.draftsByAccount[id]=r.data;
+    }
+    const files=await api.emailFilesList(id);
+    if (!files?.ok || !Array.isArray(files.data)) throw Error(files?.error || 'Could not load attachments.');
+    MAIL.filesByAccount[id]=files.data;
+    MAIL.draft=MAIL.draftsByAccount[id]; MAIL.composing=true;
+  } catch(e) { MAIL.error=e.message || 'Could not load composer.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
+async function editEmailFiles(removeId) {
+  const id=MAIL.selected; if (id === 'all' || MAIL.busy) return;
+  MAIL.busy=true; MAIL.error=''; paintMail();
+  try {
+    const r=removeId ? await api.emailFilesRemove(id,removeId) : await api.emailFilesPick(id);
+    if (!r?.ok || !Array.isArray(r.data)) throw Error(r?.error || 'Could not update attachments.');
+    MAIL.filesByAccount[id]=r.data;
+  } catch(e) { MAIL.error=e.message || 'Could not update attachments.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
+async function sendEmailDraft() {
+  const account = MAIL.accounts.find(a => a.id === MAIL.selected);
+  if (!account || MAIL.busy) return;
+  const draft = {...MAIL.draft};
+  if (!await yes(mailText('Send this email from ', 'ارسال این ایمیل از ', 'إرسال الرسالة من ') + account.email + '?')) return;
+  if (MAIL.selected !== account.id || MAIL.busy) return;
+  MAIL.busy = true; MAIL.error = ''; MAIL.sendStatus = ''; paintMail();
+  try {
+    MAIL.draftsByAccount[account.id]=draft;
+    await flushEmailDraft(account.id);
+    const r = await api.emailSend(account.id, draft);
+    if (!r?.ok || !r.data?.accepted) throw Error(r?.error || 'The provider did not accept the message.');
+    MAIL.draft = {to:'',subject:'',body:''}; MAIL.draftsByAccount[account.id]=MAIL.draft; MAIL.filesByAccount[account.id]=[]; MAIL.composing = false;
+    try { await flushEmailDraft(account.id); } catch { MAIL.error=mailText('Message accepted, but local draft could not be cleared. Check Sent before retrying.', 'پیام پذیرفته شد اما پیش‌نویس محلی پاک نشد. پیش از ارسال مجدد پوشهٔ ارسال‌شده را بررسی کنید.', 'تم قبول الرسالة لكن لم تُمسح المسودة. تحقق من المرسلة قبل إعادة المحاولة.'); }
+    MAIL.sendStatus = mailText('Accepted by the provider; delivery is not confirmed.', 'پیام از طرف سرویس‌دهنده پذیرفته شد؛ تحویل به گیرنده تأیید نشده است.', 'قبل مزود الخدمة الرسالة؛ لم يتم تأكيد التسليم.');
+  } catch (e) { MAIL.error = e.message || 'Could not send.'; }
+  finally { MAIL.busy = false; paintMail(); }
+}
+function nativeMailView() {
+  const L = mailText;
+  if (!MAIL.initialized) { MAIL.initialized = true; setTimeout(refreshEmailAccounts,0); }
+  const chosen = MAIL.accounts.find(a => a.id === MAIL.selected);
+  const folders = [['inbox',L('Inbox','ورودی','الوارد')],['sent',L('Sent','ارسال‌شده','المرسلة')],['drafts',L('Drafts','پیش‌نویس','المسودات')],['trash',L('Trash','حذف‌شده','المحذوفات')],['spam',L('Spam','هرزنامه','البريد المزعج')]];
+  const select = id => { if (MAIL.busy) return; if (MAIL.selected !== 'all' && MAIL.composing) { MAIL.draftsByAccount[MAIL.selected]=MAIL.draft; flushEmailDraft(MAIL.selected).catch(()=>{}); } MAIL.selected=id; MAIL.draft=MAIL.draftsByAccount[id] || {to:'',subject:'',body:''}; MAIL.composing=false; MAIL.sendStatus=''; refreshEmailInbox(); };
+  return h('section',{class:'mail-client'},
+    h('header',{class:'mail-client-head'},
+      h('div',{},h('small',{},'ESMAIRO EMAIL'),h('h2',{},folders.find(x=>x[0]===MAIL.folder)?.[1] || L('Inbox','صندوق ورودی','البريد الوارد')),h('p',{},L('Windows preview','پیش‌نمایش ویندوز','معاينة ويندوز'))),
+      h('details',{class:'mail-switcher'},h('summary',{'aria-label':L('Switch account','تغییر حساب','تبديل الحساب')},h('span',{class:'mail-avatar'},(chosen?.email || '@').slice(0,1).toUpperCase()),h('span',{},chosen?.email || L('All accounts','همهٔ حساب‌ها','كل الحسابات'))),
+        h('div',{class:'mail-switcher-panel'},h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.selected==='all'),onclick:()=>select('all')},L('All accounts','همهٔ حساب‌ها','كل الحسابات')),
+          MAIL.accounts.map(a=>h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.selected===a.id),onclick:()=>select(a.id)},h('b',{class:'mail-avatar'},a.email.slice(0,1).toUpperCase()),h('span',{dir:'ltr'},a.email))))),
+      h('button',{type:'button',disabled:MAIL.busy,onclick:refreshEmailAccounts},L('Refresh','به‌روزرسانی','تحديث'))),
+    h('div',{class:'mail-connect-row'},
+      h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('google')},L('Connect Google','اتصال Google','ربط Google')),
+      h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('microsoft')},L('Connect Microsoft','اتصال Microsoft','ربط Microsoft')),
+      chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{if(!await yes(L('Remove local account? Provider access is not revoked.','حساب محلی حذف شود؟ دسترسی نزد سرویس‌دهنده لغو نمی‌شود.','إزالة الحساب المحلي؟ لن يُلغى الوصول لدى المزود.')))return;const r=await api.emailRemove(chosen.id);if(!r?.ok){MAIL.error=r?.error || 'Could not remove account.';paintMail();return;}MAIL.selected='all';await refreshEmailAccounts();}},L('Remove account','حذف حساب','إزالة الحساب')) : null),
+    h('p',{class:'mail-notice',dir:'auto'},L('Experimental provider integration: first 25 messages only. Search syntax varies by provider. Attachments are limited to 2 MiB and must be reselected after restart. Mailbox offline access is unavailable.', 'اتصال آزمایشی به سرویس‌دهنده: فقط ۲۵ پیام نخست. شیوهٔ جستجو به سرویس‌دهنده بستگی دارد. پیوست‌ها حداکثر ۲ مگابایت هستند و پس از بستن برنامه باید دوباره انتخاب شوند. صندوق آفلاین در دسترس نیست.', 'اتصال تجريبي: أول ٢٥ رسالة فقط. تختلف صيغة البحث حسب المزود. الحد الأقصى للمرفقات ٢ ميبيبايت ويلزم اختيارها بعد إعادة التشغيل. البريد دون اتصال غير متاح.')),
+    h('nav',{class:'mail-folder-nav','aria-label':L('Mail folders','پوشه‌های ایمیل','مجلدات البريد')},folders.map(([id,label])=>h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.folder===id),onclick:()=>{MAIL.folder=id;refreshEmailInbox();}},label))),
+    h('form',{class:'mail-search',onsubmit:e=>{e.preventDefault(); MAIL.search=MAIL.searchInput.trim();refreshEmailInbox();}},
+      h('label',{for:'mail-search-field'},L('Search this folder','جستجو در این پوشه','البحث في هذا المجلد')),
+      h('input',{id:'mail-search-field',type:'search',maxlength:200,dir:'auto',value:MAIL.searchInput,oninput:e=>{MAIL.searchInput=e.target.value;}}),
+      h('button',{type:'submit',disabled:MAIL.busy},L('Search','جستجو','بحث'))),
+    chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:toggleEmailComposer},MAIL.composing ? L('Close composer','بستن نوشتن','إغلاق المحرر') : L('Compose','نوشتن پیام','رسالة جديدة')) : null,
+    MAIL.sendStatus ? h('p',{class:'mail-status',role:'status'},MAIL.sendStatus) : null,
+    MAIL.composing && chosen ? h('form',{class:'mail-compose',onsubmit:e=>{e.preventDefault();sendEmailDraft();}},
+      h('p',{dir:'auto'},L('From: ','از: ','من: '),h('b',{dir:'ltr'},chosen.email)),
+      h('label',{},L('Recipient','گیرنده','المستلم'),h('input',{type:'email',dir:'ltr',required:true,maxlength:254,value:MAIL.draft.to,oninput:e=>{MAIL.draft.to=e.target.value;scheduleEmailDraft();}})),
+      h('label',{},L('Subject','موضوع','الموضوع'),h('input',{type:'text',dir:'auto',maxlength:300,value:MAIL.draft.subject,oninput:e=>{MAIL.draft.subject=e.target.value;scheduleEmailDraft();}})),
+      h('label',{},L('Message','متن پیام','الرسالة'),h('textarea',{dir:'auto',maxlength:100000,oninput:e=>{MAIL.draft.body=e.target.value;scheduleEmailDraft();}},MAIL.draft.body)),
+      h('div',{class:'mail-compose-files'}, h('button',{type:'button',disabled:MAIL.busy,onclick:()=>editEmailFiles()},L('Attach files','افزودن پیوست','إرفاق ملفات')),
+        (MAIL.filesByAccount[chosen.id] || []).map(f=>h('span',{class:'mail-compose-file'},h('span',{dir:'auto'},f.name+' · '+f.size+' B'),h('button',{type:'button',disabled:MAIL.busy,'aria-label':L('Remove attachment ','حذف پیوست ','إزالة المرفق ')+f.name,onclick:()=>editEmailFiles(f.id)},'×')))),
+      h('div',{class:'mail-compose-actions'},h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{try { await flushEmailDraft(chosen.id); MAIL.sendStatus=L('Draft saved locally and encrypted.','پیش‌نویس محلی رمزگذاری و ذخیره شد.','تم حفظ المسودة محلياً بشكل مشفر.'); } catch {} paintMail();}},L('Save draft','ذخیرهٔ پیش‌نویس','حفظ المسودة')),h('button',{type:'submit',disabled:MAIL.busy},L('Send','ارسال','إرسال')))) : null,
+    MAIL.error ? h('div',{class:'mail-error',role:'alert',dir:'auto'},MAIL.error) : null,
+    MAIL.busy ? h('p',{class:'mail-status',role:'status'},L('Connecting or synchronizing…','در حال اتصال یا همگام‌سازی…','جارٍ الاتصال أو المزامنة…')) : null,
+    MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to messages','بازگشت به پیام‌ها','العودة إلى الرسائل')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail),
+      h('div',{class:'mail-message-actions',role:'group','aria-label':L('Message actions','عملیات پیام','إجراءات الرسالة')},
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage(MAIL.reading.unread?'read':'unread')},MAIL.reading.unread?L('Mark read','خوانده‌شده','تحديد كمقروءة'):L('Mark unread','خوانده‌نشده','تحديد كغير مقروءة')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage(MAIL.reading.starred?'unstar':'star')},MAIL.reading.starred?L('Remove star','حذف ستاره','إزالة النجمة'):L('Star','ستاره‌دار','تمييز بنجمة')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage('archive')},L('Archive','بایگانی','أرشفة')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage('trash')},L('Move to Trash','انتقال به حذف‌شده‌ها','نقل للمحذوفات')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage('spam')},L('Mark spam','انتقال به هرزنامه','بريد مزعج'))), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body),
+      MAIL.reading.attachments?.length ? h('section',{class:'mail-attachments'},h('h4',{},L('Attachments','پیوست‌ها','المرفقات')), MAIL.reading.attachments.map(a=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>saveEmailAttachment(a)},h('span',{dir:'auto'},a.name),h('small',{},' · '+a.size+' B')))) : null) :
+    h('div',{class:'mail-inbox', 'aria-label':L('Folder messages','پیام‌های پوشه','رسائل المجلد')},
+      !MAIL.busy && !MAIL.error && !MAIL.messages.length ? h('div',{class:'mail-empty'}, MAIL.accounts.length ? L('No messages to display.','پیامی برای نمایش نیست.','لا توجد رسائل للعرض.') : L('Connect an account to load the inbox.','برای دریافت صندوق، حسابی متصل کنید.','اربط حساباً لعرض البريد.')) : null,
+      MAIL.messages.map(m=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>openEmailMessage(m),class:'mail-message'+(m.unread?' unread':'' )},h('div',{class:'mail-message-meta'},h('strong',{dir:'auto'},m.from || '—'),h('time',{dir:'auto'},m.date || '')),h('b',{dir:'auto'},m.starred ? '★ ' : '',m.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},m.preview || ''),h('small',{dir:'ltr'},m.accountEmail)))));
+}
+
 // Mail shortcuts never collect credentials; authentication stays with the provider.
 function mailView() {
+  if (!IS_ANDROID && typeof api.emailList === 'function') return nativeMailView();
   const L = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   D.mailAccounts = Array.isArray(D.mailAccounts) ? D.mailAccounts : [];
   const providers = [['Gmail', 'https://mail.google.com/'], ['Outlook / Hotmail', 'https://outlook.live.com/mail/'], ['Yahoo Mail', 'https://mail.yahoo.com/'], ['Proton Mail', 'https://mail.proton.me/']];
   const add = async (provider, defaultUrl) => {
-    const name = await ask(L('Account label (no password)', 'نام دلخواه حساب (بدون رمز عبور)', 'اسم الحساب دون كلمة مرور'), provider);
+    const name = await ask(L('Shortcut name (no password)', 'نام میان‌بر (بدون رمز عبور)', 'اسم الاختصار دون كلمة مرور'), provider);
     if (!name || !name.trim()) return;
     const url = defaultUrl || await ask(L('Webmail HTTPS address', 'نشانی HTTPS وب‌میل', 'عنوان HTTPS للبريد'), 'https://');
-    try { if (new URL(url).protocol !== 'https:') throw Error('https'); } catch { toast(t('invalid')); return; }
+    try { const parsed = new URL(url); if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('https'); } catch { toast(t('invalid')); return; }
+    const exists = D.mailAccounts.some(a => a && a.url === url && a.profile === D.b.activeProf && String(a.name || '').toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+    if (exists) { toast(L('This shortcut already exists.', 'این میان‌بر قبلاً ثبت شده است.', 'هذا الاختصار موجود بالفعل.')); return; }
     D.mailAccounts.push({ id: 'mail:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name.trim().slice(0, 100), url, profile: D.b.activeProf }); save(); render();
   };
   const open = a => {
+    try { const parsed = new URL(a.url); if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('https'); } catch { toast(t('invalid')); return; }
     if (!IS_ANDROID && D.b.profiles.some(p => p.id === a.profile)) D.b.activeProf = a.profile;
     openWeb(a.url);
   };
   return h('section', { class: 'mail-workspace' },
-    h('div', { class: 'mail-heading card' }, h('div', {}, h('small', {}, 'ESMAIRO HUB'), h('h2', {}, t('mail')), h('p', {}, L('All your webmail, one place. Sign in on the provider’s own page.', 'وب‌میل‌های شما در یک جا؛ ورود در صفحه خود سرویس انجام می‌شود.', 'بريدك في مكان واحد؛ سجّل الدخول لدى مزود الخدمة.'))), uiEl('mail')),
-    h('div', { class: 'mail-providers' }, providers.map(([name, url]) => h('button', { class: 'card', onclick: () => add(name, url) }, h('b', {}, '✉'), h('span', {}, name), h('small', {}, '+ ' + t('add')))), h('button', { class: 'card', onclick: () => add('', '') }, h('b', {}, '＋'), h('span', {}, L('Other webmail', 'وب‌میل دیگر', 'بريد آخر')))),
-    h('section', { class: 'card mail-accounts' }, h('h3', {}, t('mail')), D.mailAccounts.length ? D.mailAccounts.map(a => h('div', { class: 'mail-account' }, h('button', { onclick: () => open(a) }, uiEl('mail'), h('span', {}, h('b', {}, a.name), h('small', {}, hostOf(a.url)))), h('button', { title: t('b_rem'), onclick: async () => { if (await yes(t('b_rem') + '?')) { D.mailAccounts = D.mailAccounts.filter(x => x.id !== a.id); save(); render(); } } }, '✕'))) : h('p', { class: 'mu' }, L('Add an account above to get started.', 'برای شروع یک حساب در بالا اضافه کنید.', 'أضف حساباً للبدء.'))),
-    h('p', { class: 'mu' }, IS_ANDROID ? L('On Android all webmail shares the WebView session; switch accounts on the provider’s page.', 'در اندروید حساب‌ها از نشست مشترک مرورگر استفاده می‌کنند؛ تعویض حساب را در خود سرویس انجام دهید.', 'في أندرويد تشترك الحسابات بجلسة المتصفح؛ بدّل الحساب من المزود.') : L('Accounts use the selected browser profile. Separate accounts of one provider may need separate profiles.', 'حساب با پروفایل مرورگر انتخاب‌شده باز می‌شود؛ برای حساب‌های جداگانه یک سرویس می‌توانید پروفایل جدا بسازید.', 'يستخدم الحساب ملف المتصفح المختار.')));
+    h('div', { class: 'mail-heading card' }, h('div', {}, h('small', {}, 'ESMAIRO HUB'), h('h2', {}, t('mail')), h('p', {}, L('These are webmail shortcuts, not connected email accounts. Opening one takes you to ESMAIRO Browser; sign-in and inbox remain with the provider. OAuth, synchronization and sending from Hub are not implemented.', 'این‌ها میان‌بر وب‌میل هستند، نه حساب ایمیل متصل. با باز کردن آن‌ها مرورگر ESMAIRO باز می‌شود؛ ورود و صندوق در اختیار سرویس‌دهنده است. اتصال OAuth، همگام‌سازی و ارسال ایمیل از Hub پیاده‌سازی نشده‌اند.', 'هذه اختصارات للبريد على الويب وليست حسابات متصلة. تفتح في متصفح ESMAIRO؛ تسجيل الدخول والبريد لدى المزود. الربط والمزامنة والإرسال من Hub غير متاحة.'))), uiEl('mail')),
+    h('div', { class: 'mail-providers' }, providers.map(([name, url]) => h('button', { class: 'card', onclick: () => add(name, url) }, uiEl('mail'), h('span', {}, name), h('small', {}, L('Add shortcut', 'افزودن میان‌بر', 'إضافة اختصار')))), h('button', { class: 'card', onclick: () => add('', '') }, h('b', {}, '＋'), h('span', {}, L('Other webmail', 'وب‌میل دیگر', 'بريد آخر')))),
+    h('section', { class: 'card mail-accounts' }, h('h3', {}, L('Saved webmail shortcuts','میان‌برهای وب‌میل','اختصارات البريد')), D.mailAccounts.length ? D.mailAccounts.map(a => h('div', { class: 'mail-account' }, h('button', { onclick: () => open(a) }, uiEl('mail'), h('span', {}, h('b', {}, a.name), h('small', {}, hostOf(a.url)))), h('button', { title: t('b_rem'), onclick: async () => { if (await yes(t('b_rem') + '?')) { D.mailAccounts = D.mailAccounts.filter(x => x.id !== a.id); save(); render(); } } }, '✕'))) : h('p', { class: 'mu' }, L('Add a shortcut above to get started.', 'برای شروع یک میان‌بر در بالا اضافه کنید.', 'أضف اختصاراً للبدء.'))),
+    h('p', { class: 'mu' }, IS_ANDROID ? L('Android webmail uses the browser session; switch accounts on the provider’s page.', 'وب‌میل اندروید از نشست مرورگر استفاده می‌کند؛ تعویض حساب را در خود سرویس انجام دهید.', 'يستخدم بريد أندرويد جلسة المتصفح؛ بدّل الحساب من المزود.') : L('Shortcuts use the selected browser profile. Separate accounts may need separate profiles.', 'میان‌برها با پروفایل مرورگر انتخاب‌شده باز می‌شوند؛ برای حساب‌های جداگانه ممکن است پروفایل جدا لازم باشد.', 'تستخدم الاختصارات ملف المتصفح المختار.')));
 }
 
 // ---------- appearance (colour schemes + layout) ----------
@@ -3857,7 +4188,8 @@ function paintDm() {
   paintDmSpark();
 }
 function dmView() {
-  if (IS_ANDROID) return h('div', { class: 'card', style: 'padding:20px' }, h('h3', {}, t('downloads')), h('p', {}, D.s.lang === 'fa' ? 'مدیریت دانلودها و زمان‌بندی در بخش اندروید برنامه انجام می‌شود.' : 'Manage downloads and scheduling in the Android download manager.'), h('button', { class: 'pr', onclick: () => api.openDownloads() }, '⬇ ' + t('downloads')));
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
+  if (IS_ANDROID) return h('div', { class: 'dm-wrap' }, workspacePageHeader(t('downloads'), L('Access downloads on your device.','به دانلودهای دستگاه خود دسترسی داشته باشید.','الوصول إلى التنزيلات على جهازك.'), 'downloads'), h('div', { class: 'card dm-android' }, uiEl('downloads'), h('h3', {}, t('downloads')), h('p', {}, L('Open the Android download manager to view your downloads.','برای مشاهده دانلودها، مدیریت دانلود اندروید را باز کنید.','افتح مدير تنزيلات أندرويد لعرض التنزيلات.')), h('button', { class: 'pr', onclick: () => api.openDownloads() }, '⬇ ' + t('downloads'))));
   const jobs = DMS.jobs || [];
   const activeCnt = jobs.filter(j => j.status === 'downloading').length;
   const queuedCnt = jobs.filter(j => j.status === 'queued' || j.status === 'paused').length;
@@ -3868,26 +4200,26 @@ function dmView() {
   const statCard = (lbl, val, cls = '') => h('div', { class: 'dm-stat ' + cls }, h('small', {}, lbl), h('b', {}, locDigits(val)));
   const stats = h('div', { class: 'dm-stats' },
     statCard(t('dm_downloading'), activeCnt, 'ac'),
-    statCard('⚡', totSpd ? B(totSpd) + '/s' : '0 B/s', 'sp'),
+    statCard(L('Current speed','سرعت فعلی','السرعة الحالية'), totSpd ? B(totSpd) + '/s' : '0 B/s', 'sp'),
     statCard(t('dm_queued'), queuedCnt),
     statCard(t('dm_completed'), doneCnt, 'ok')
   );
-  const sideBtn = (id, ic, lbl, cnt) => h('button', { class: 'dm-side-btn' + (DMS.f === id ? ' on' : ''), onclick: () => { DMS.f = id; render(); } },
-    h('span', {}, ic + ' ' + lbl), h('small', {}, locDigits(cnt)));
+  const sideBtn = (id, ic, lbl, cnt) => h('button', { class: 'dm-side-btn' + (DMS.f === id ? ' on' : ''), 'aria-pressed':String(DMS.f === id), onclick: () => { DMS.f = id; render(); } },
+    h('span', {class:'dm-side-label'}, uiEl(ic), h('span',{},lbl)), h('small', {}, locDigits(cnt)));
   const sidebar = h('aside', { class: 'dm-side card' },
-    sideBtn('all', '📥', t('f_all'), jobs.length),
-    sideBtn('active', '⚡', t('dm_downloading'), activeCnt),
-    sideBtn('queued', '⏳', t('dm_queued'), queuedCnt),
-    sideBtn('done', '✅', t('dm_completed'), doneCnt),
-    sideBtn('fail', '⚠️', t('dm_error'), errCnt),
+    sideBtn('all', 'downloads', t('f_all'), jobs.length),
+    sideBtn('active', 'monitor', t('dm_downloading'), activeCnt),
+    sideBtn('queued', 'clock', t('dm_queued'), queuedCnt),
+    sideBtn('done', 'check', t('dm_completed'), doneCnt),
+    sideBtn('fail', 'settings', t('dm_error'), errCnt),
     h('div', { class: 'nav-sep' }),
-    sideBtn('cat:Video', '🎬', t('dm_cat_video'), catCnt('Video')),
-    sideBtn('cat:Music', '🎵', t('dm_cat_music'), catCnt('Music')),
-    sideBtn('cat:Compressed', '🗜️', t('dm_cat_arch'), catCnt('Compressed')),
-    sideBtn('cat:Documents', '📄', t('dm_cat_docs'), catCnt('Documents')),
-    sideBtn('cat:Programs', '⚙️', t('dm_cat_prog'), catCnt('Programs'))
+    sideBtn('cat:Video', 'video', t('dm_cat_video'), catCnt('Video')),
+    sideBtn('cat:Music', 'music', t('dm_cat_music'), catCnt('Music')),
+    sideBtn('cat:Compressed', 'folders', t('dm_cat_arch'), catCnt('Compressed')),
+    sideBtn('cat:Documents', 'note', t('dm_cat_docs'), catCnt('Documents')),
+    sideBtn('cat:Programs', 'apps', t('dm_cat_prog'), catCnt('Programs'))
   );
-  const srch = h('input', { type: 'search', placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:240px;flex:1', oninput: e => { DMS.q = e.target.value; paintDm(); } });
+  const srch = h('input', { type: 'search', 'aria-label':t('dm_search'), placeholder: t('dm_search'), value: DMS.q || '', style: 'max-width:240px;flex:1', oninput: e => { DMS.q = e.target.value; paintDm(); } });
   const bar = h('div', { class: 'dm-toolbar card' },
     h('div', { class: 'bar2', style: 'margin:0' },
       h('button', { class: 'pr', onclick: dmAddDlg }, '＋ ' + t('dm_add')),
@@ -3895,7 +4227,7 @@ function dmView() {
       h('button', { onclick: () => dmCall('pauseall') }, '⏸ ' + t('dm_pauseall')),
       h('button', { onclick: () => dmCall('clear') }, '🧹 ' + t('dm_clear')),
       h('button', { onclick: async () => { const json = await api.dmExport(); if (api.saveTextFile) api.saveTextFile('downloads-queue.json', json); } }, '⤓ ' + t('dm_export')),
-      h('button', { onclick: dmSettings }, '⚙'),
+      h('button', { title:t('settings'), 'aria-label':t('settings'), onclick: dmSettings }, '⚙'),
       srch,
       h('span', { id: 'dmsum', class: 'pill' })
     )
@@ -3903,12 +4235,12 @@ function dmView() {
   const schedInfo = DMS.cfg && DMS.cfg.sched && DMS.cfg.sched.on ? h('span', { class: 'pill on' }, locDigits(`🕒 ${DMS.cfg.sched.start || DMS.cfg.sched.time} → ${DMS.cfg.sched.end || '07:00'}`)) : null;
   dmSig = ''; setTimeout(paintDm, 0);
   return h('div', { class: 'dm-wrap' },
-    h('p', { class: 'ut-desc' }, t('sec_desc_dm')),
-    stats,
-    bar,
+    workspacePageHeader(t('downloads'), t('sec_desc_dm'), 'downloads'),
     h('div', { class: 'dm-shell' },
       sidebar,
       h('div', { class: 'dm-main' },
+        stats,
+        bar,
         h('div', { class: 'card dm-spark-card' }, h('canvas', { id: 'dmspark', class: 'dm-spark', width: 800, height: 52 }), schedInfo),
         h('div', { class: 'card dm-list-card', id: 'dml' })
       )
@@ -4022,11 +4354,11 @@ async function pinToolShortcut(key) {
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   if (!FREE_TOOL_KEYS.has(key) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
   try {
-    const r = await api.pinToolShortcut(key, t(key));
+    const r = await api.pinToolShortcut(key, t(key === 'video' || key === 'music' ? 'player' : key));
     if (r && r.ok) { toast(L('Confirm the shortcut in your launcher.', 'درخواست افزودن میان‌بر را در صفحه اصلی تأیید کنید.', 'أكد إضافة الاختصار في الشاشة الرئيسية.')); return; }
     // Some launchers do not implement Android pinning. For licensed users,
     // offer a non-destructive fallback in the Hub's own customizable home.
-    if (r && r.error === 'unsupported' && isLicensed()) {
+    if (r && r.error === 'unsupported' && isLicensed() && !['essms','esphone','browser','downloads'].includes(key)) {
       if (!D.homeLayout || !Array.isArray(D.homeLayout.slots)) homePanels();
       const slots = D.homeLayout && D.homeLayout.slots;
       if (slots && slots.includes('tool:' + key)) { toast(L('Already on Hub home; your launcher does not support pinning.', 'این ابزار در خانه هاب هست؛ لانچر دستگاه از افزودن میان‌بر پشتیبانی نمی‌کند.', 'الأداة موجودة في واجهة هاب؛ المشغّل لا يدعم الاختصارات.')); return; }
@@ -4043,7 +4375,7 @@ function renderToolsGridCards() {
     (toolCat === 'all' || cat === toolCat) &&
     (!qLo || t(k).toLowerCase().includes(qLo) || k.toLowerCase().includes(qLo))
   );
-  return filtered.length ? filtered.map(([k, ic]) => {
+  return filtered.length ? filtered.map(([k, ic, cat]) => {
     const itemFree = FREE_TOOL_KEYS.has(k);
     const itemLocked = locked && !itemFree;
     const card = h('button', {
@@ -4054,16 +4386,19 @@ function renderToolsGridCards() {
       itemLocked ? h('span', { class: 'tlock' }, uiEl('lock'), ' Pro')
         : (itemFree ? h('span', { class: 'tlock', style: 'background:rgba(16,185,129,.18);color:#10b981;border-color:#10b981' }, t('free_badge')) : null),
       h('span', { class: 'tic' }, uiEl(ic)),
-      h('b', {}, t(k))
+      h('b', {}, t(k === 'video' ? 'player' : k)),
+      h('small', {class:'tool-card-category'}, t('tcat_' + cat))
     );
     if (!IS_ANDROID || !api.pinToolShortcut) return card;
     const label = D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut';
-    return h('div',{class:'tool-card-wrap'},card,h('button',{class:'tool-pin', type:'button', title:label + ' · ' + t(k), 'aria-label':label + ' · ' + t(k), onclick:()=>pinToolShortcut(k)},'＋'));
+    return h('div',{class:'tool-card-wrap'},card,h('button',{class:'tool-pin', type:'button', title:label + ' · ' + t(k === 'video' ? 'player' : k), 'aria-label':label + ' · ' + t(k === 'video' ? 'player' : k), onclick:()=>pinToolShortcut(k)},'＋'));
   }) : [h('div', { class: 'empty', style: 'grid-column:1/-1' }, t('b_empty'))];
 }
 function toolsView() {
   const locked = !isLicensed();
+  const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   return h('div', { class: 'tools-wrap' },
+    workspacePageHeader(t('tools'), L('Find the right tool for the task at hand.','ابزار موردنیازتان را سریع پیدا کنید.','اعثر على الأداة المناسبة لمهمتك.'), 'tools'),
     locked ? h('div', { class: 'tools-hero locked' },
       h('div', { class: 'tools-hero-text' },
         h('div', { class: 'tools-lock-ic' }, uiEl(locked ? 'lock' : 'tools')),
@@ -4078,6 +4413,7 @@ function toolsView() {
       h('input', {
         class: 'tools-search',
         type: 'search',
+        'aria-label': t('search'),
         placeholder: t('search'),
         value: toolQ,
         oninput: e => {
@@ -4089,6 +4425,7 @@ function toolsView() {
       h('div', { class: 'tools-cats' },
         TOOL_CATS.map(c => h('button', {
           class: 'chip' + (toolCat === c ? ' on' : ''),
+          'aria-pressed': String(toolCat === c),
           onclick: () => { toolCat = c; render(); }
         }, t('tcat_' + c)))
       )
@@ -4324,7 +4661,9 @@ function renderHardLock(root) {
 function render() {
   if (tab !== 'home') homeExpanded = null;
   if (IS_ANDROID && tab === 'downloads' && typeof api.openDownloads === 'function') {
-    tab = 'tools'; _lastTab = 'tools'; render(); api.openDownloads(); return;
+    const allowed = isLicensed(); tab = 'tools'; _lastTab = 'tools'; render();
+    if (allowed) api.openDownloads(); else showLicenseModal(t('tools_locked_desc'));
+    return;
   }
   if (tab !== _lastTab) {
     if (_lastTab) {
@@ -4336,7 +4675,6 @@ function render() {
   const activeCustomTab = (D.customTabs || []).find(x => x.id === tab);
   if (((TOOL_KEYS.has(tab) && !FREE_TOOL_KEYS.has(tab)) || (activeCustomTab && !isLicensed())) && !isLicensed()) tab = TOOL_KEYS.has(tab) ? 'tools' : 'home';
   if (IS_ANDROID && MP.video.native && activeToolKey() !== 'video') {
-    api.inlineVideoCommand('pause', 0);
     if (document.documentElement.classList.contains('native-video-fullscreen')) { document.documentElement.classList.remove('native-video-fullscreen'); api.inlineVideoFullscreen(false); }
   }
   if (tab !== 'music' && !(activeCustomTab && ctSubTool && ctSubTool.tool === 'music') && FXSTOP) { try { FXSTOP(); } catch {} FXSTOP = null; }
@@ -4365,8 +4703,8 @@ function render() {
   const standaloneComms = standaloneTool && ['esphone','essms'].includes(tab);
   root.classList.toggle('comms-standalone', standaloneComms);
   const backBar = inSubTool && !standaloneTool ? h('div', { class: 'tool-back-bar' },
-    h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { dir:'ltr', class:'back-arrow', 'aria-hidden':'true' }, rtl ? '→' : '←'), ' ', t('tools_back')),
-    h('b', {}, t(tab)),
+    h('button', { onclick: () => { if (window.__esmairoHandleBack() === 'shortcut_exit' && api.exitCommsShortcut) api.exitCommsShortcut(); } }, h('span', { class:'back-arrow back-chevron', 'aria-hidden':'true' }), t('tools_back')),
+    h('b', {}, t(tab === 'video' || tab === 'music' ? 'player' : tab)),
     IS_ANDROID && api.pinToolShortcut ? h('button', {class:'tool-add-shortcut', type:'button', onclick:()=>pinToolShortcut(tab)}, h('span',{'aria-hidden':'true'},'＋'), D.s.lang === 'fa' ? 'افزودن میان‌بر' : D.s.lang === 'ar' ? 'إضافة اختصار' : 'Add shortcut') : null,
     toolFullscreenButton()
   ) : null;
@@ -4517,10 +4855,9 @@ window.__esmairoInlineVideoState = state => {
 window.__esmairoInlineVideoEnded = () => {
   const m = D.media.video, s = MP.video;
   if (!s.native) return;
-  if (m.i >= 0 && m.list[m.i]) { delete D.media.pos[mkey(m.list[m.i])]; save(); }
+  if (m.i >= 0 && m.list[m.i]) { delete D.media.pos[posKey('video', m.list[m.i])]; save(); }
   if (s.rep === 'one') playIdx('video', m.i);
-  else if (D.s.autoNext !== false && m.i + 1 < m.list.length) playIdx('video', m.i + 1);
-  else if (s.rep === 'all' && m.list.length) playIdx('video', 0);
+  else if (D.s.autoNext !== false || s.rep === 'all') mediaQueueStep('video', 1, s.rep === 'all');
 };
 addEventListener('resize', positionInlineVideo);
 document.addEventListener('scroll', positionInlineVideo, true);
@@ -4539,6 +4876,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 // ---------- start ----------
 mq.onchange = () => render();
 boot = await api.boot();
+if (IS_ANDROID && typeof api.checkPowerRoot === 'function') { try { api.checkPowerRoot(); } catch {} }
 if (boot && boot.license) LIC = { ...boot.license, maxFreeApps: boot.maxFreeApps || 5, maxFreeGroups: boot.maxFreeGroups || 1 };
 if (boot && boot.appVersion) APP_VER = boot.appVersion;
 if (boot && boot.branding) BRANDING = { ...DEFAULT_BRANDING, ...boot.branding };
@@ -4637,6 +4975,7 @@ window.__esmairoConsumeCommsIntent = async () => {
 api.onBrandingChanged(b => { if (b) { BRANDING = { ...DEFAULT_BRANDING, ...b }; if (tab === 'settings') render(); } });
 api.onPricingChanged(p => { if (p) PRICING = { ...DEFAULT_PRICING, ...p }; });
 api.onMediaKey(act => {
+  if (activeToolKey() === 'browser') return;
   const ak = activeMediaKey(); if (!ak) return;
   if (act === 'next') mediaStep(ak, 1);
   else if (act === 'prev') mediaStep(ak, -1);
@@ -4687,6 +5026,9 @@ if (IS_ANDROID) {
     const dy = e.changedTouches[0].clientY - _gsY;
     const W = window.innerWidth, H = window.innerHeight;
     if (_gsY > H - 76 && dy < -56 && Math.abs(dx) < 52) {
+      // A list scroll inside Phone/SMS must never be interpreted as launcher Home.
+      // The OS Home gesture remains under Android's control.
+      if (['esphone', 'essms'].includes(activeToolKey())) return;
       if (tab !== 'home') { tab = 'home'; render(); }
       else { tab = 'tools'; render(); }
       return;

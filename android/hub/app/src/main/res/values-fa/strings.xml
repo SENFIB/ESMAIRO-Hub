@@ -72,4 +72,7 @@
     <string name="mms_alert_body">این برنامه هنوز MMS دریافت نمی‌کند. برنامه پیش‌فرض پیامک را به برنامه‌ای با پشتیبانی MMS تغییر دهید. ممکن است این پیام از دست رفته باشد.</string>
     <string name="call_choose_sim_system">برای انتخاب سیم‌کارت و برقراری تماس از شماره‌گیر گوشی استفاده کنید.</string>
     <string name="call_no_sim_account">سیم‌کارت انتخابی شناسایی نشد. برنامه تلفن دیگری را پیش‌فرض کنید و دوباره امتحان کنید.</string>
+    <string name="call_notification_channel">تماس‌های ورودی</string>
+    <string name="call_notification_desc">اعلان تمام‌صفحه تماس ورودی</string>
+    <string name="call_notification_open">برای بازگشت به تماس لمس کنید</string>
 </resources>

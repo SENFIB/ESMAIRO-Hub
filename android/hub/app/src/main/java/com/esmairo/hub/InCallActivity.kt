@@ -71,26 +71,37 @@ class InCallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
         )
+        val compact = resources.configuration.screenHeightDp in 1..680
         val bg = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#161c24"), Color.parseColor("#202b38"), Color.parseColor("#131922"))
+            intArrayOf(Color.parseColor("#0d2632"), Color.parseColor("#17253a"), Color.parseColor("#0a111c"))
         )
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = bg
-            setPadding(dp(20), dp(40), dp(20), dp(28))
+            setPadding(dp(20), dp(if (compact) 20 else 32), dp(20), dp(if (compact) 18 else 28))
         }
 
         val avatarFrame = android.widget.FrameLayout(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#31475e")) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#31545c")); setStroke(dp(2), Color.parseColor("#6dbeb0")) }
             clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(dp(104), dp(104)).apply { bottomMargin = dp(20) }
+            layoutParams = LinearLayout.LayoutParams(dp(if (compact) 88 else 110), dp(if (compact) 88 else 110)).apply { bottomMargin = dp(if (compact) 12 else 20) }
+        }
+        val brand = TextView(this).apply {
+            text = "ESMAIRO  •  PHONE"
+            textSize = 10f
+            letterSpacing = .16f
+            setTextColor(Color.parseColor("#9cc8c1"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(if (compact) 18 else 30) }
         }
         avatarInitial = TextView(this).apply { gravity = Gravity.CENTER; textSize = 38f; setTextColor(Color.WHITE) }
         avatar = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; contentDescription = getString(R.string.call_contact_photo) }
@@ -113,11 +124,16 @@ class InCallActivity : AppCompatActivity() {
 
         stateTv = TextView(this).apply {
             text = getString(R.string.call_connecting)
-            setTextColor(Color.parseColor("#b8c9de"))
-            textSize = 15f
+            setTextColor(Color.parseColor("#c4e6dc"))
+            textSize = 13f
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setPadding(dp(16), dp(7), dp(16), dp(7))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.parseColor("#254445"))
+                setStroke(dp(1), Color.parseColor("#426b68"))
+            }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
         }
 
         val spacer = View(this).apply {
@@ -159,7 +175,7 @@ class InCallActivity : AppCompatActivity() {
         val utilRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(24))
+            setPadding(0, 0, 0, dp(if (compact) 12 else 24))
         }
         muteBtn = roundBtn(getString(R.string.call_mute), "#1e293b", 64) {
             muted = !muted
@@ -200,7 +216,7 @@ class InCallActivity : AppCompatActivity() {
         utilRow.addView(muteBtn)
         utilRow.addView(spkBtn)
         utilRow.addView(recordBtn)
-        val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(18)) }
+        val secondRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(if (compact) 10 else 18)) }
         holdBtn = roundBtn(getString(R.string.call_hold_action), "#1e293b", 64) {
             val call = EsmairoInCallService.currentCall ?: return@roundBtn
             try { if (call.state == Call.STATE_HOLDING) call.unhold() else if (call.details.can(Call.Details.CAPABILITY_HOLD)) call.hold() } catch (_: Exception) { }
@@ -231,6 +247,7 @@ class InCallActivity : AppCompatActivity() {
         actRow.addView(answerBtn)
         actRow.addView(hangBtn)
 
+        root.addView(brand)
         root.addView(avatarFrame)
         root.addView(nameTv)
         root.addView(numberTv)
@@ -240,7 +257,12 @@ class InCallActivity : AppCompatActivity() {
         root.addView(utilRow)
         root.addView(secondRow)
         root.addView(actRow)
-        setContentView(root)
+        val scroller = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(root, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        setContentView(scroller)
 
         EsmairoInCallService.onCallChanged = { c ->
             runOnUiThread {

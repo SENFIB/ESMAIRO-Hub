@@ -101,8 +101,10 @@ ipcMain.handle('icon', async (_, p) => {
   try {
     p = env(p); let tgt = p;
     if (/\.lnk$/i.test(p)) { try { const l = shell.readShortcutLink(p); if (l.icon && /\.(ico|exe)$/i.test(l.icon) && !l.iconIndex && fs.existsSync(env(l.icon))) tgt = env(l.icon); else if (l.target) tgt = env(l.target); } catch {} }
-    let i = null; try { i = await nativeImage.createThumbnailFromPath(tgt, { width: 256, height: 256 }); } catch {}
-    if (!i || i.isEmpty()) i = await app.getFileIcon(tgt, { size: 'large' });
+    // Shell icons are more reliable than document thumbnails for applications and shortcuts.
+    let i = null; try { i = await app.getFileIcon(tgt, { size: 'large' }); } catch {}
+    if (!i || i.isEmpty()) { try { i = await nativeImage.createThumbnailFromPath(tgt, { width: 256, height: 256 }); } catch {} }
+    if (!i) return null;
     return i.isEmpty() ? null : i.toDataURL();
   } catch { return null; }
 });
@@ -422,13 +424,20 @@ ipcMain.handle('media:subs', async (_, file) => {
 
 // Local loopback HTTP streaming server for instant VLC-style embedded multi-audio track switching
 // AND universal FFmpeg codec fallback for unsupported audio/video formats (WMA, ALAC, AC3, DTS, APE, AIFF, HEVC, AVI, etc.)
-let streamServer = null, streamPort = 0, activeStreamProc = null, activeStreamCfg = null, _ffEnc = null;
-const killStreamProc = () => {
-  if (activeStreamProc) {
-    try { activeStreamProc.kill('SIGKILL'); } catch {}
-    activeStreamProc = null;
+let streamServer = null, streamPort = 0, streamServerPromise = null, _ffEnc = null;
+const streamSessions = new Map();
+const streamEpoch = {music:0, video:0};
+function killStreamProc(owner) {
+  for (const key of owner ? [owner] : ['music','video']) {
+    const entry = streamSessions.get(key);
+    if (entry?.proc) { try { entry.proc.kill('SIGKILL'); } catch {} entry.proc = null; }
   }
-};
+}
+function stopStream(owner) {
+  for (const key of owner ? [owner] : ['music','video']) {
+    streamEpoch[key]++; killStreamProc(key); streamSessions.delete(key);
+  }
+}
 function detectFfEncoders() {
   if (_ffEnc) return _ffEnc;
   const info = { mp3: false, aac: true, h264: false, pcm: true };
@@ -443,17 +452,14 @@ function detectFfEncoders() {
 }
 function ensureStreamServer() {
   if (streamServer && streamPort) return Promise.resolve(streamPort);
-  return new Promise((resolve, reject) => {
+  if (streamServerPromise) return streamServerPromise;
+  streamServerPromise = new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
       try {
         const u = new URL(req.url || '/', 'http://127.0.0.1');
         const m = /^\/s\/([a-f0-9]+)$/.exec(u.pathname);
-        if (!m || !activeStreamCfg || m[1] !== activeStreamCfg.token) {
-          res.statusCode = 403;
-          res.end('Forbidden');
-          return;
-        }
-        const cfg = activeStreamCfg;
+        const cfg = m && [...streamSessions.values()].find(x => x.token === m[1]);
+        if (!cfg) { res.statusCode = 403; res.end('Forbidden'); return; }
         const enc = detectFfEncoders();
         const mode = cfg.mode || 'video-audio';
         const isAudio = mode === 'audio';
@@ -471,7 +477,7 @@ function ensureStreamServer() {
         }
 
         const tSec = Math.max(0, Number(u.searchParams.get('t') ?? cfg.startSec) || 0);
-        killStreamProc();
+        killStreamProc(cfg.owner);
 
         let args = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-ignore_unknown'];
         if (tSec > 0.25) args.push('-ss', tSec.toFixed(2));
@@ -532,31 +538,32 @@ function ensureStreamServer() {
         res.setHeader('Connection', 'close');
 
         const proc = cp.spawn(FF, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-        activeStreamProc = proc;
+        cfg.proc = proc;
         let errTxt = '';
         proc.stderr.on('data', d => { if (errTxt.length < 4000) errTxt += d; });
         proc.stdout.pipe(res);
         proc.on('error', () => { try { if (!res.headersSent) res.statusCode = 500; res.end(); } catch {} });
         proc.on('close', code => {
-          if (activeStreamProc === proc) activeStreamProc = null;
+          if (cfg.proc === proc) cfg.proc = null;
           if (code !== 0 && code !== null && errTxt) log('stream ff exit ' + code + ': ' + errTxt.slice(0, 300));
           try { if (!res.writableEnded) res.end(); } catch {}
         });
         req.on('close', () => {
-          if (activeStreamProc === proc) killStreamProc();
+          if (cfg.proc === proc) killStreamProc(cfg.owner);
         });
       } catch (e) {
         log('stream srv ' + e.message);
         try { res.statusCode = 500; res.end(); } catch {}
       }
     });
-    srv.on('error', reject);
+    srv.on('error', err => { streamServerPromise = null; reject(err); });
     srv.listen(0, '127.0.0.1', () => {
       streamServer = srv;
       streamPort = srv.address().port;
       resolve(streamPort);
     });
   });
+  return streamServerPromise;
 }
 ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0, opts = {}) => {
   if (!FF) return { ok: false, error: 'noffmpeg' };
@@ -567,13 +574,16 @@ ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0
       : 'video-audio';
     const enc = detectFfEncoders();
     if (mode === 'video-compat' && !enc.h264) return { ok: false, error: 'noh264' };
-    killStreamProc();
+    const owner = mode === 'audio' ? 'music' : 'video';
+    stopStream(owner); const epoch = streamEpoch[owner];
     const port = await ensureStreamServer();
+    if (streamEpoch[owner] !== epoch) return {ok:false,error:'cancelled'};
     const token = crypto.randomBytes(16).toString('hex');
     const sec = Math.max(0, Number(startSec) || 0);
     const aIdx = Number.isInteger(audioIdx) ? audioIdx : -1;
-    activeStreamCfg = { token, file, audioIdx: aIdx, startSec: sec, mode };
+    streamSessions.set(owner, { owner, token, file, audioIdx: aIdx, startSec: sec, mode, proc:null });
     const p = await probeMedia(file);
+    if (streamEpoch[owner] !== epoch) return {ok:false,error:'cancelled'};
     return {
       ok: true,
       mode,
@@ -586,7 +596,7 @@ ipcMain.handle('media:stream-start', async (_, file, audioIdx = -1, startSec = 0
     return { ok: false, error: e.message };
   }
 });
-ipcMain.handle('media:stream-stop', () => { killStreamProc(); activeStreamCfg = null; return true; });
+ipcMain.handle('media:stream-stop', (_, owner) => { if (owner != null && !['music','video'].includes(owner)) return false; stopStream(owner); return true; });
 ipcMain.handle('media:pick-ext-audio', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'ac3', 'eac3'] }] });
   return r.canceled ? null : r.filePaths[0];
@@ -672,8 +682,7 @@ ipcMain.handle('lyrics:pick', async () => {
 // ---------- full factory reset (wipes ALL app data, folders list, lyrics, caches, sessions — never user's real media files) ----------
 ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
   try {
-    killStreamProc();
-    activeStreamCfg = null;
+    stopStream();
     probeCache.clear();
     subCache.clear();
     lyricsMap = {};
@@ -682,6 +691,7 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
       LYRICS_FILE, LYRICS_FILE + '.tmp',
       BRANDING_FILE,
       path.join(U(), 'gsync.json'),
+      path.join(U(), 'email-vault.dat'), path.join(U(), 'email-vault.dat.tmp'),
       path.join(U(), 'downloads.json'),
       path.join(U(), 'esmiro.log'),
     ];
@@ -692,6 +702,7 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
     for (const f of files) {
       try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
     }
+    emailClient.forget();
     // Remove temporary extracted subtitle/audio folders
     try {
       const tmpRoot = app.getPath('temp');
@@ -717,6 +728,67 @@ ipcMain.handle('app:factory-reset', async (_, includeLicense = false) => {
 const { session } = require('electron');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + process.versions.chrome + ' Safari/537.36';
 require('./gsync')({ app, ipcMain, shell, safeStorage: require('electron').safeStorage, log });
+const emailClient = require('./email-client').createEmailClient({directory:U(), safeStorage:require('electron').safeStorage, shell});
+const mailResult = async fn => { try { return {ok:true, data:await fn()}; } catch (e) { return {ok:false, error:String(e.message || 'Email operation failed.')}; } };
+ipcMain.handle('email:list', () => mailResult(() => emailClient.list()));
+ipcMain.handle('email:connect', (_, provider, clientId) => mailResult(() => emailClient.connect(provider, clientId, provider === 'google' ? (process.env.ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET || '') : '')));
+ipcMain.handle('email:inbox', (_, id, folder, search) => mailResult(() => emailClient.inbox(id, folder, search)));
+ipcMain.handle('email:message', (_, id, messageId) => mailResult(() => emailClient.message(id, messageId)));
+ipcMain.handle('email:update-message', (_, id, messageId, action) => mailResult(() => emailClient.updateMessage(id, messageId, action)));
+// Staged outgoing files are chosen in a native dialog, remain in the main
+// process, and are scoped to a single account. Renderer cannot supply paths.
+const mailOutgoingFiles = new Map();
+const mailFileMeta = id => (mailOutgoingFiles.get(id) || []).map(f => ({id:f.id,name:f.name,size:f.bytes.length}));
+ipcMain.handle('email:draft-get', (_, id) => mailResult(() => emailClient.draft(id)));
+ipcMain.handle('email:draft-save', (_, id, draft) => mailResult(() => emailClient.saveDraft(id, draft)));
+ipcMain.handle('email:files-list', (_, id) => mailResult(() => { if (!emailClient.list().some(a => a.id === id)) throw new Error('Email account not found.'); return mailFileMeta(id); }));
+ipcMain.handle('email:files-pick', (_, id) => mailResult(async () => {
+  if (!emailClient.list().some(a => a.id === id)) throw new Error('Email account not found.');
+  const selection = await dialog.showOpenDialog(win, {properties:['openFile','multiSelections']});
+  if (selection.canceled) return mailFileMeta(id);
+  const next = (mailOutgoingFiles.get(id) || []).slice();
+  if (next.length + selection.filePaths.length > 10) throw new Error('At most 10 attachments are allowed.');
+  let total = next.reduce((n,f) => n + f.bytes.length, 0);
+  for (const filePath of selection.filePaths) {
+    const handle = await fs.promises.open(filePath, 'r');
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > 2 * 1024 * 1024 - total) throw new Error('Attachments must be files totalling at most 2 MiB.');
+      const bytes = Buffer.alloc(info.size + 1); let readBytes = 0;
+      while (readBytes < bytes.length) {
+        const result = await handle.read(bytes, readBytes, bytes.length - readBytes, readBytes);
+        if (!result.bytesRead) break;
+        readBytes += result.bytesRead;
+      }
+      if (readBytes !== info.size) throw new Error('Attachment changed while reading. Please select it again.');
+      const name = path.basename(filePath).replace(/[\x00-\x1f\x7f/\\]/g,'_').slice(0,180) || 'attachment';
+      total += info.size; next.push({id:crypto.randomUUID(),name,bytes:bytes.subarray(0, info.size)});
+    } finally { await handle.close(); }
+  }
+  mailOutgoingFiles.set(id,next); return mailFileMeta(id);
+}));
+ipcMain.handle('email:files-remove', (_, id, fileId) => mailResult(() => {
+  if (!emailClient.list().some(a => a.id === id)) throw new Error('Email account not found.');
+  if (typeof fileId !== 'string') throw new Error('Invalid attachment.');
+  mailOutgoingFiles.set(id,(mailOutgoingFiles.get(id) || []).filter(f => f.id !== fileId)); return mailFileMeta(id);
+}));
+ipcMain.handle('email:send', (_, id, draft) => mailResult(async () => {
+  const result = await emailClient.send(id, draft, mailOutgoingFiles.get(id) || []);
+  mailOutgoingFiles.delete(id);
+  return result;
+}));
+ipcMain.handle('email:save-attachment', (_, id, messageId, attachmentId) => mailResult(async () => {
+  const file = await emailClient.attachment(id, messageId, attachmentId);
+  // Never use a provider filename as a path or overwrite an existing file.
+  const name = file.name.replace(/[\\/<>:"|?*\x00-\x1f]/g, '_').replace(/[. ]+$/g, '').slice(0,180) || 'attachment';
+  const result = await dialog.showSaveDialog(win, {defaultPath:name, properties:['showOverwriteConfirmation']});
+  if (result.canceled || !result.filePath) return {saved:false};
+  try { await fs.promises.writeFile(result.filePath, file.bytes, {flag:'wx'}); }
+  catch (e) { if (e.code === 'EEXIST') throw new Error('File already exists; choose a different name.'); throw new Error('Could not save the attachment.'); }
+  return {saved:true};
+}));
+ipcMain.handle('email:remove', (_, id) => mailResult(() => { const result=emailClient.remove(id); mailOutgoingFiles.delete(id); return result; }));
+
 const dm = require('./dm')({ app, ipcMain, shell, clipboard: require('electron').clipboard, getWin: () => win, log, UA });
 const psRun = (cmd, timeout = 25000) => new Promise(res => {
   try {
@@ -851,6 +923,12 @@ ipcMain.handle('fs:action', async (_, action, source, arg) => {
       if (action === 'mkdir') await fs.promises.mkdir(target);
       else { try { await fs.promises.lstat(target); throw new Error('Destination already exists'); } catch (e) { if (e.code !== 'ENOENT') throw e; } await fs.promises.rename(src, target); }
     } else if (action === 'trash') await shell.trashItem(src);
+    else if (action === 'hide' || action === 'unhide') {
+      if (process.platform !== 'win32') throw new Error('Hidden attributes are supported on Windows only');
+      // execFile passes the path as a literal argument; no shell or wildcards are interpreted here.
+      if (/[?*]/.test(src)) throw new Error('Invalid path');
+      await new Promise((resolve, reject) => cp.execFile('attrib.exe', [action === 'hide' ? '+h' : '-h', src], { windowsHide: true, timeout: 10000 }, (err, stdout, stderr) => err ? reject(new Error(String(stderr || stdout || err.message).trim())) : resolve()));
+    }
     else if (action === 'copy') {
       if (typeof arg !== 'string' || !path.isAbsolute(arg)) throw new Error('Invalid destination');
       const dest = path.join(path.resolve(arg), path.basename(src));
@@ -1342,11 +1420,9 @@ app.whenReady().then(async () => {
   setInterval(refreshLocalLicenseState, 60000);
   refreshBranding().catch(() => {});
   create();
-  // Register hardware keyboard media keys (Next/Prev/Play-Pause) reliably
-  const sendMk = act => { try { if (win && !win.isDestroyed()) win.webContents.send('media:key', act); } catch {} };
-  try { globalShortcut.register('MediaNextTrack', () => sendMk('next')); } catch {}
-  try { globalShortcut.register('MediaPreviousTrack', () => sendMk('prev')); } catch {}
-  try { globalShortcut.register('MediaPlayPause', () => sendMk('playpause')); } catch {}
+  // Do not reserve hardware media keys globally: that steals them from browsers
+  // and unrelated applications. Chromium's media session routes OS controls to
+  // the selected session; focused renderer key handling remains available.
 });
 
 // ---------- ESMAIRO Link (Offline LAN / Wi-Fi / Hotspot Remote Control) ----------
@@ -1356,6 +1432,6 @@ ipcMain.handle('link:start', (_, port) => linkHost.start(port));
 ipcMain.handle('link:stop', () => linkHost.stop());
 ipcMain.handle('link:regenPin', () => linkHost.regenPin());
 ipcMain.handle('link:ifaces', () => linkHost.ifaces());
-ipcMain.handle('power:act', (_, a) => { try { return linkHost.power(String(a || '')); } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('power:act', async (_, a) => { try { return await linkHost.power(String(a || '')); } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('wol', (_, mac) => { try { return linkHost.wol(String(mac || '')); } catch (e) { return { ok: false, error: e.message }; } });
 app.on('before-quit', () => { linkHost.stop().catch(() => {}); });

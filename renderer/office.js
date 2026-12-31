@@ -1128,7 +1128,7 @@
       wb = {
         name: 'Workbook 1', active: 0,
         sheets: [{
-          name: 'Sheet 1', rows: 30, cols: 12,
+          name: 'Sheet 1', rows: 100, cols: 26,
           colWidths: {}, merges: [], freezeRow: true, freezeCol: false, gridlines: true,
           cells: {
             '0,0': 'Product', '0,1': 'Qty', '0,2': 'Unit Price', '0,3': 'Total', '0,4': 'Status',
@@ -1345,7 +1345,7 @@
         h('button', {
           class: 'sh-stab',
           onclick: () => {
-            const ns = { name: 'Sheet ' + (wb.sheets.length + 1), rows: 30, cols: 12, colWidths: {}, merges: [], freezeRow: false, freezeCol: false, gridlines: true, cells: {}, styles: {} };
+            const ns = { name: 'Sheet ' + (wb.sheets.length + 1), rows: 100, cols: 26, colWidths: {}, merges: [], freezeRow: false, freezeCol: false, gridlines: true, cells: {}, styles: {} };
             wb.sheets.push(ns); wb.active = wb.sheets.length - 1; persist(); paintAll();
           }
         }, t('new_sheet')),

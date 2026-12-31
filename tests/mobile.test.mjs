@@ -56,7 +56,8 @@ const comms = readFileSync(new URL('../renderer/comms.js', import.meta.url), 'ut
 test('phone and SMS search replace only results instead of the focused input', () => {
   assert.equal((comms.match(/searchQ = e\.target\.value; (?:phoneLimit|smsLimit) = 100; draw\(true\)/g) || []).length, 3);
   assert.equal((comms.match(/current\.replaceWith\(next\); return;/g) || []).length, 2);
-  assert.match(comms, /next\.scrollTop = atBottom \? next\.scrollHeight : previousTop/);
+  assert.match(comms, /detachList\(\);\s*current\.replaceWith\(next\);\s*attachList\(next, activeThread\)/);
+  assert.match(comms, /state\.following = nearBottom\(list\)/);
 });
 
 test('Android native list requests share work and ignore stale responses', async () => {
@@ -84,6 +85,12 @@ test('Android native list requests share work and ignore stale responses', async
   assert.equal(settled, false);
   win.contactsDone(ids[1], ['current']);
   assert.deepEqual(await c, ['current']);
+  const sms = context.loadNativeList('sms', 'smsDone', id => ids.push(id));
+  win.smsDone(ids[2], null);
+  await assert.rejects(sms, /SMS provider unavailable/);
+  const smsRetry = context.loadNativeList('sms', 'smsDone', id => ids.push(id));
+  win.smsDone(ids[3], []);
+  assert.deepEqual(await smsRetry, []);
 });
 
 test('weather ignores stale location responses and fetches the new location', async () => {
@@ -135,7 +142,7 @@ test('Android browser and download manager use isolated native surfaces', () => 
   const browser = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/BrowserActivity.kt', import.meta.url), 'utf8');
   const downloads = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/DownloadManagerActivity.kt', import.meta.url), 'utf8');
   const scheduler = readFileSync(new URL('../android/hub/app/src/main/java/com/esmairo/hub/DownloadScheduler.kt', import.meta.url), 'utf8');
-  assert.match(app, /api\.inlineNavigate\(c\.url\)/);
+  assert.match(app, /api\.inlineNavigate\(c\.url, c\.id\)/);
   assert.match(hub, /BrowserActivity::class\.java/);
   assert.doesNotMatch(browser, /addJavascriptInterface/);
   assert.match(browser, /DownloadManagerActivity::class\.java/);

@@ -6,7 +6,7 @@
         <item name="android:windowBackground">@drawable/window_bg</item>
         <item name="android:statusBarColor">#040814</item>
         <item name="android:navigationBarColor">@color/surface</item>
-        <item name="android:fontFamily">@font/estedad</item>
-        <item name="fontFamily">@font/estedad</item>
+        <item name="android:fontFamily">@font/shabnam</item>
+        <item name="fontFamily">@font/shabnam</item>
     </style>
 </resources>
