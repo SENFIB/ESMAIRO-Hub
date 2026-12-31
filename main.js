@@ -727,6 +727,7 @@ ipcMain.handle('email:list', () => mailResult(() => emailClient.list()));
 ipcMain.handle('email:connect', (_, provider, clientId) => mailResult(() => emailClient.connect(provider, clientId, provider === 'google' ? (process.env.ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET || '') : '')));
 ipcMain.handle('email:inbox', (_, id, folder, search) => mailResult(() => emailClient.inbox(id, folder, search)));
 ipcMain.handle('email:message', (_, id, messageId) => mailResult(() => emailClient.message(id, messageId)));
+ipcMain.handle('email:update-message', (_, id, messageId, action) => mailResult(() => emailClient.updateMessage(id, messageId, action)));
 // Staged outgoing files are chosen in a native dialog, remain in the main
 // process, and are scoped to a single account. Renderer cannot supply paths.
 const mailOutgoingFiles = new Map();

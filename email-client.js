@@ -9,15 +9,15 @@ const REDIRECT = 'http://127.0.0.1:48763/callback';
 const PROVIDERS = {
   google: {
     auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send',
+    scope: 'https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send',
     identity: 'https://gmail.googleapis.com/gmail/v1/users/me/profile',
     list: 'https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=INBOX&maxResults=25',
   },
   microsoft: {
     auth: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    scope: 'offline_access User.Read Mail.Read Mail.Send',
+    scope: 'offline_access User.Read Mail.ReadWrite Mail.Send',
     identity: 'https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName,displayName',
-    list: 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=25&$select=id,subject,from,receivedDateTime,isRead,bodyPreview&$orderby=receivedDateTime%20desc',
+    list: 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=25&$select=id,subject,from,receivedDateTime,isRead,bodyPreview,flag&$orderby=receivedDateTime%20desc',
   }
 };
 
@@ -38,7 +38,7 @@ function mailboxUrl(provider, folder = 'inbox', search = '') {
   }
   if (provider === 'microsoft') {
     if (folder === 'inbox' && !query) return PROVIDERS.microsoft.list;
-    const params = new URLSearchParams({'$top':'25','$select':'id,subject,from,receivedDateTime,isRead,bodyPreview'});
+    const params = new URLSearchParams({'$top':'25','$select':'id,subject,from,receivedDateTime,isRead,bodyPreview,flag'});
     if (query) params.set('$search', '"' + query.replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '"');
     else params.set('$orderby','receivedDateTime desc');
     return 'https://graph.microsoft.com/v1.0/me/mailFolders/' + MAIL_FOLDERS[folder][1] + '/messages?' + params;
@@ -172,7 +172,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       const p = PROVIDERS[a.provider];
       const params = {client_id:a.clientId, refresh_token:a.refreshToken, grant_type:'refresh_token'};
       if (a.clientSecret) params.client_secret = a.clientSecret;
-      if (a.provider === 'microsoft') params.scope = p.scope;
+      if (a.provider === 'microsoft') params.scope = a.grantedScope || 'offline_access User.Read Mail.Read Mail.Send';
       const t = await exchange(p, params);
       if (!t.access_token) throw new Error('The provider did not return an access token.');
       const updated = {...find(a.id), accessToken:t.access_token, refreshToken:t.refresh_token || a.refreshToken, expiresAt:Date.now() + (Number(t.expires_in) || 3600) * 1000};
@@ -184,27 +184,27 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
   const withToken = (url, tk) => json(url, {headers:{Authorization:'Bearer ' + tk, Accept:'application/json'}});
   async function inboxWithToken(a, tk, folder = 'inbox', search = '') {
     const j = await withToken(mailboxUrl(a.provider, folder, search), tk);
-    if (a.provider === 'microsoft') return (j.value || []).map(m => ({id:String(m.id), accountId:a.id, subject:m.subject || '', from:m.from?.emailAddress?.name || m.from?.emailAddress?.address || '', date:m.receivedDateTime || '', preview:m.bodyPreview || '', unread:!m.isRead}));
+    if (a.provider === 'microsoft') return (j.value || []).map(m => ({id:String(m.id), accountId:a.id, subject:m.subject || '', from:m.from?.emailAddress?.name || m.from?.emailAddress?.address || '', date:m.receivedDateTime || '', preview:m.bodyPreview || '', unread:!m.isRead, starred:m.flag?.flagStatus === 'flagged'}));
     const ids = (j.messages || []).slice(0,25);
     return Promise.all(ids.map(async item => {
       const m = await withToken('https://gmail.googleapis.com/gmail/v1/users/me/messages/' + encodeURIComponent(item.id) + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date', tk);
       const headers = m.payload?.headers || [];
       const header = name => headers.find(h => String(h.name).toLowerCase() === name)?.value || '';
-      return {id:String(m.id), accountId:a.id, subject:header('subject'), from:header('from'), date:header('date'), preview:m.snippet || '', unread:(m.labelIds || []).includes('UNREAD')};
+      return {id:String(m.id), accountId:a.id, subject:header('subject'), from:header('from'), date:header('date'), preview:m.snippet || '', unread:(m.labelIds || []).includes('UNREAD'), starred:(m.labelIds || []).includes('STARRED')};
     }));
   }
   async function message(id, messageId) {
     if (typeof messageId !== 'string' || !messageId || messageId.length > 1024) throw new Error('Invalid message ID.');
     const a = find(id), tk = await token(a);
     if (a.provider === 'microsoft') {
-      const j = await json('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(messageId) + '?$select=id,subject,from,body,receivedDateTime,hasAttachments', {headers:{Authorization:'Bearer ' + tk, Accept:'application/json', Prefer:'outlook.body-content-type="text"'}});
+      const j = await json('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(messageId) + '?$select=id,subject,from,body,receivedDateTime,hasAttachments,isRead,flag', {headers:{Authorization:'Bearer ' + tk, Accept:'application/json', Prefer:'outlook.body-content-type="text"'}});
       const isText = String(j.body?.contentType || '').toLowerCase() === 'text';
       let attachments = [];
       if (j.hasAttachments) {
         const list = await withToken('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(messageId) + '/attachments?$select=id,name,size,contentType,isInline&$top=50', tk);
         attachments = (list.value || []).filter(x => !x.isInline && x.id && (!x['@odata.type'] || x['@odata.type'] === '#microsoft.graph.fileAttachment')).slice(0,50).map(x => ({id:String(x.id), name:String(x.name || 'attachment').slice(0,255), size:Number(x.size) || 0}));
       }
-      return {id:messageId, accountId:id, subject:j.subject || '', from:j.from?.emailAddress?.address || '', date:j.receivedDateTime || '', body:isText ? String(j.body?.content || '').slice(0,500000) : '', unavailable:!isText, attachments};
+      return {id:messageId, accountId:id, subject:j.subject || '', from:j.from?.emailAddress?.address || '', date:j.receivedDateTime || '', body:isText ? String(j.body?.content || '').slice(0,500000) : '', unavailable:!isText, unread:!j.isRead, starred:j.flag?.flagStatus === 'flagged', attachments};
     }
     const j = await withToken('https://gmail.googleapis.com/gmail/v1/users/me/messages/' + encodeURIComponent(messageId) + '?format=full', tk);
     const header = name => (j.payload?.headers || []).find(h => String(h.name).toLowerCase() === name)?.value || '';
@@ -217,7 +217,40 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       for (const child of part.parts || []) visit(child);
     };
     visit(j.payload);
-    return {id:messageId, accountId:id, subject:header('subject'), from:header('from'), date:header('date'), body:plainParts.join('\n').slice(0,500000), unavailable:plainParts.length === 0, attachments};
+    return {id:messageId, accountId:id, subject:header('subject'), from:header('from'), date:header('date'), body:plainParts.join('\n').slice(0,500000), unavailable:plainParts.length === 0, unread:(j.labelIds || []).includes('UNREAD'), starred:(j.labelIds || []).includes('STARRED'), attachments};
+  }
+  async function updateMessage(id, messageId, action) {
+    if (typeof messageId !== 'string' || !messageId || messageId.length > 1024) throw new Error('Invalid message ID.');
+    const allowed = ['read','unread','star','unstar','archive','trash','spam'];
+    if (!allowed.includes(action)) throw new Error('Invalid message action.');
+    const account = find(id), tk = await token(account), msg=encodeURIComponent(messageId);
+    let url, method, payload;
+    if (account.provider === 'google') {
+      const base='https://gmail.googleapis.com/gmail/v1/users/me/messages/' + msg;
+      method='POST';
+      if (action === 'trash') { url=base+'/trash'; payload={}; }
+      else {
+        url=base+'/modify';
+        const labels = {read:[[],['UNREAD']], unread:[['UNREAD'],[]], star:[['STARRED'],[]], unstar:[[],['STARRED']], archive:[[],['INBOX']], spam:[['SPAM'],['INBOX']]};
+        payload={addLabelIds:labels[action][0],removeLabelIds:labels[action][1]};
+      }
+    } else {
+      const base='https://graph.microsoft.com/v1.0/me/messages/' + msg;
+      if (['archive','trash','spam'].includes(action)) {
+        url=base+'/move'; method='POST'; payload={destinationId:{archive:'archive',trash:'deleteditems',spam:'junkemail'}[action]};
+      } else {
+        url=base; method='PATCH'; payload= action === 'read' || action === 'unread' ? {isRead:action === 'read'} : {flag:{flagStatus:action === 'star' ? 'flagged' : 'notFlagged'}};
+      }
+    }
+    let response;
+    try { response=await request(url,{method,headers:{Authorization:'Bearer '+tk,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)}); }
+    catch { throw new Error('The result is unknown due to a network error. Refresh before trying again.'); }
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) throw new Error('Modification permission denied. Reconnect and grant mail modification access.');
+      if (response.status >= 500) throw new Error('The result is unknown due to a provider error. Refresh before trying again.');
+      throw new Error('The provider rejected the operation (HTTP '+response.status+').');
+    }
+    return {updated:true};
   }
   async function attachment(id, messageId, attachmentId) {
     if (typeof attachmentId !== 'string' || !attachmentId || attachmentId.length > 2048) throw new Error('Invalid attachment ID.');
@@ -311,7 +344,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       const email = providerName === 'google' ? identity.emailAddress : (identity.mail || identity.userPrincipalName);
       if (typeof email !== 'string' || !email.includes('@')) throw new Error('Could not verify the email account identity.');
       const existing = load().find(x => x.provider === providerName && x.email.toLowerCase() === email.toLowerCase());
-      const account = {localDraft:existing?.localDraft || null, id:existing?.id || crypto.randomUUID(), provider:providerName, clientId:clientId.trim(), clientSecret, email, name:identity.displayName || email, accessToken:t.access_token, refreshToken:t.refresh_token, expiresAt:Date.now() + (Number(t.expires_in) || 3600) * 1000};
+      const account = {localDraft:existing?.localDraft || null, grantedScope:t.scope || p.scope, id:existing?.id || crypto.randomUUID(), provider:providerName, clientId:clientId.trim(), clientSecret, email, name:identity.displayName || email, accessToken:t.access_token, refreshToken:t.refresh_token, expiresAt:Date.now() + (Number(t.expires_in) || 3600) * 1000};
       // Preserve a recoverable authenticated account when initial sync fails.
       // The caller receives syncError and must not report a usable inbox yet.
       persist([...load().filter(x => x.id !== account.id), account]);
@@ -322,7 +355,7 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
   return {
     list: () => load().map(publicAccount), connect,
     inbox: async (id, folder = 'inbox', search = '') => { const a = find(id); return inboxWithToken(a, await token(a), folder, search); },
-    message, send, attachment,
+    message, send, attachment, updateMessage,
     draft: id => { const a = find(id); return a.localDraft ? validateLocalDraft(a.localDraft) : {to:'',subject:'',body:''}; },
     saveDraft: (id, draft) => { const d=validateLocalDraft(draft); find(id); persist(load().map(a => a.id === id ? {...a, localDraft:d} : a)); return true; },
     remove: id => { find(id); persist(load().filter(a => a.id !== id)); return true; },

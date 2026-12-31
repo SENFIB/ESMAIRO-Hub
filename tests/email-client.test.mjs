@@ -201,3 +201,32 @@ test('outgoing attachment format reaches each provider with correct account and 
     assert.equal(sent.length,2);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('message actions use provider APIs, account tokens, safe folders and reject failures', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'esmairo-mail-actions-')); const calls=[]; let denied=false;
+  try {
+    const opts={directory:dir,safeStorage:secure,shell:{},authorize:async()=>({code:'x',verifier:'v'}),request:async(url,o)=>{
+      if(url.includes('/token')) return res({access_token:url.includes('google')?'g':'m',refresh_token:'r',expires_in:3600});
+      if(url.includes('/profile')) return res({emailAddress:'a@example.com'});
+      if(url.includes('/v1.0/me?')) return res({mail:'b@example.com'});
+      if(url.includes('/mailFolders/')) return res({value:[]});
+      if(url.includes('messages?')) return res({messages:[]});
+      if(o.method==='POST'||o.method==='PATCH') { calls.push([url,o]); return {ok:!denied,status:denied?403:200}; }
+      throw Error('unexpected');
+    }};
+    const c=createEmailClient(opts), g=(await c.connect('google','id')).account, m=(await c.connect('microsoft','id')).account;
+    for(const action of ['read','unread','star','unstar','archive','trash','spam']) {
+      assert.deepEqual(await c.updateMessage(g.id,'message/one',action),{updated:true});
+      assert.deepEqual(await c.updateMessage(m.id,'message/two',action),{updated:true});
+    }
+    assert.ok(calls.every(([url])=>url.includes('message%2F')));
+    assert.deepEqual(JSON.parse(calls[0][1].body),{addLabelIds:[],removeLabelIds:['UNREAD']});
+    assert.deepEqual(JSON.parse(calls[1][1].body),{isRead:true});
+    assert.deepEqual(JSON.parse(calls[5][1].body),{flag:{flagStatus:'flagged'}});
+    assert.deepEqual(JSON.parse(calls[9][1].body),{destinationId:'archive'});
+    assert.match(calls[10][0],/\/trash$/); assert.deepEqual(JSON.parse(calls[13][1].body),{destinationId:'junkemail'});
+    assert.equal(calls[0][1].headers.Authorization,'Bearer g'); assert.equal(calls[1][1].headers.Authorization,'Bearer m');
+    await assert.rejects(c.updateMessage(g.id,'x','permanent-delete'),/Invalid message action/);
+    denied=true; await assert.rejects(c.updateMessage(g.id,'x','read'),/Reconnect/);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});

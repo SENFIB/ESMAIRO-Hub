@@ -3812,6 +3812,28 @@ async function connectEmail(provider) {
   } catch (e) { MAIL.error = e.message || 'Could not connect.'; }
   finally { MAIL.busy = false; paintMail(); }
 }
+async function updateEmailMessage(action) {
+  const item=MAIL.reading;
+  if (!item || MAIL.busy) return;
+  const destructive = ['trash','spam'].includes(action);
+  if (destructive && !await yes(action === 'trash'
+    ? mailText('Move this message to Trash?', 'این پیام به حذف‌شده‌ها منتقل شود؟', 'نقل الرسالة إلى المحذوفات؟')
+    : mailText('Move this message to Spam?', 'این پیام به هرزنامه منتقل شود؟', 'نقل الرسالة إلى البريد المزعج؟'))) return;
+  if (MAIL.reading !== item || MAIL.busy) return;
+  MAIL.busy=true; MAIL.error=''; MAIL.sendStatus=''; paintMail();
+  try {
+    const r=await api.emailUpdateMessage(item.accountId,item.id,action);
+    if (!r?.ok || !r.data?.updated) throw Error(r?.error || 'Could not update message.');
+    if (['archive','trash','spam'].includes(action)) {
+      MAIL.busy=false; await refreshEmailInbox(); return;
+    }
+    if (action === 'read' || action === 'unread') item.unread = action === 'unread';
+    else item.starred = action === 'star';
+    const row=MAIL.messages.find(x=>x.accountId===item.accountId && x.id===item.id);
+    if (row) { row.unread=item.unread; row.starred=item.starred; }
+  } catch(e) { MAIL.error=e.message || 'Could not update message.'; }
+  finally { MAIL.busy=false; paintMail(); }
+}
 async function saveEmailAttachment(attachment) {
   if (!MAIL.reading || MAIL.busy) return;
   const current=MAIL.reading;
@@ -3926,11 +3948,17 @@ function nativeMailView() {
       h('div',{class:'mail-compose-actions'},h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{try { await flushEmailDraft(chosen.id); MAIL.sendStatus=L('Draft saved locally and encrypted.','پیش‌نویس محلی رمزگذاری و ذخیره شد.','تم حفظ المسودة محلياً بشكل مشفر.'); } catch {} paintMail();}},L('Save draft','ذخیرهٔ پیش‌نویس','حفظ المسودة')),h('button',{type:'submit',disabled:MAIL.busy},L('Send','ارسال','إرسال')))) : null,
     MAIL.error ? h('div',{class:'mail-error',role:'alert',dir:'auto'},MAIL.error) : null,
     MAIL.busy ? h('p',{class:'mail-status',role:'status'},L('Connecting or synchronizing…','در حال اتصال یا همگام‌سازی…','جارٍ الاتصال أو المزامنة…')) : null,
-    MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to messages','بازگشت به پیام‌ها','العودة إلى الرسائل')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body),
+    MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to messages','بازگشت به پیام‌ها','العودة إلى الرسائل')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail),
+      h('div',{class:'mail-message-actions',role:'group','aria-label':L('Message actions','عملیات پیام','إجراءات الرسالة')},
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage(MAIL.reading.unread?'read':'unread')},MAIL.reading.unread?L('Mark read','خوانده‌شده','تحديد كمقروءة'):L('Mark unread','خوانده‌نشده','تحديد كغير مقروءة')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage(MAIL.reading.starred?'unstar':'star')},MAIL.reading.starred?L('Remove star','حذف ستاره','إزالة النجمة'):L('Star','ستاره‌دار','تمييز بنجمة')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage('archive')},L('Archive','بایگانی','أرشفة')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage('trash')},L('Move to Trash','انتقال به حذف‌شده‌ها','نقل للمحذوفات')),
+        h('button',{type:'button',disabled:MAIL.busy,onclick:()=>updateEmailMessage('spam')},L('Mark spam','انتقال به هرزنامه','بريد مزعج'))), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body),
       MAIL.reading.attachments?.length ? h('section',{class:'mail-attachments'},h('h4',{},L('Attachments','پیوست‌ها','المرفقات')), MAIL.reading.attachments.map(a=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>saveEmailAttachment(a)},h('span',{dir:'auto'},a.name),h('small',{},' · '+a.size+' B')))) : null) :
     h('div',{class:'mail-inbox', 'aria-label':L('Folder messages','پیام‌های پوشه','رسائل المجلد')},
       !MAIL.busy && !MAIL.error && !MAIL.messages.length ? h('div',{class:'mail-empty'}, MAIL.accounts.length ? L('No messages to display.','پیامی برای نمایش نیست.','لا توجد رسائل للعرض.') : L('Connect an account to load the inbox.','برای دریافت صندوق، حسابی متصل کنید.','اربط حساباً لعرض البريد.')) : null,
-      MAIL.messages.map(m=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>openEmailMessage(m),class:'mail-message'+(m.unread?' unread':'' )},h('div',{class:'mail-message-meta'},h('strong',{dir:'auto'},m.from || '—'),h('time',{dir:'auto'},m.date || '')),h('b',{dir:'auto'},m.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},m.preview || ''),h('small',{dir:'ltr'},m.accountEmail)))));
+      MAIL.messages.map(m=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>openEmailMessage(m),class:'mail-message'+(m.unread?' unread':'' )},h('div',{class:'mail-message-meta'},h('strong',{dir:'auto'},m.from || '—'),h('time',{dir:'auto'},m.date || '')),h('b',{dir:'auto'},m.starred ? '★ ' : '',m.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},m.preview || ''),h('small',{dir:'ltr'},m.accountEmail)))));
 }
 
 // Mail shortcuts never collect credentials; authentication stays with the provider.
