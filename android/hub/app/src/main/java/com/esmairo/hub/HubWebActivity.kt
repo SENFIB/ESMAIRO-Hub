@@ -628,6 +628,7 @@ class HubWebActivity : AppCompatActivity() {
     @Volatile private var linkPin = generateLinkPin()
     private var linkServer: ServerSocket? = null
     private val linkTokens = ConcurrentHashMap<String, Long>()
+    private val linkPairLock = Any()
     private val linkFailMap = ConcurrentHashMap<String, MutableList<Long>>()
     private val linkRng = SecureRandom()
 
@@ -974,10 +975,9 @@ class HubWebActivity : AppCompatActivity() {
     }
 
     private fun stopLinkServer() {
-        linkRunning = false
+        synchronized(linkPairLock) { linkRunning = false; linkTokens.clear() }
         try { linkServer?.close() } catch (_: Exception) { }
         linkServer = null
-        linkTokens.clear()
     }
 
     private fun captureFrameJpeg(maxW: Int, quality: Int): ByteArray? {
@@ -1123,15 +1123,19 @@ class HubWebActivity : AppCompatActivity() {
                 }
                 val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
                 val pinTry = j.optString("pin", "").trim()
-                if (pinTry != linkPin) {
+                // PIN verification and token creation are atomic with revocation.
+                val tok = synchronized(linkPairLock) {
+                    if (!linkRunning || pinTry != linkPin) null else {
+                        val bytes = ByteArray(18)
+                        linkRng.nextBytes(bytes)
+                        Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING).also { linkTokens[it] = now }
+                    }
+                }
+                if (tok == null) {
                     synchronized(fails) { fails.add(now) }
                     sendJson(401, JSONObject().put("ok", false).put("error", "bad_pin"))
                     sock.close(); return
                 }
-                val tokBytes = ByteArray(18)
-                linkRng.nextBytes(tokBytes)
-                val tok = Base64.encodeToString(tokBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-                linkTokens[tok] = now
                 sendJson(200, JSONObject()
                     .put("ok", true)
                     .put("token", tok)
@@ -1170,6 +1174,7 @@ class HubWebActivity : AppCompatActivity() {
                         val j = try { JSONObject(bodyStr) } catch (_: Exception) { JSONObject() }
                         val txt = j.optString("text", "")
                         runOnUiThread {
+                            if (!linkTokens.containsKey(tok)) return@runOnUiThread
                             try {
                                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 cm.setPrimaryClip(ClipData.newPlainText("ESMAIRO Link", txt))
@@ -1200,6 +1205,7 @@ class HubWebActivity : AppCompatActivity() {
                     val nx = j.optDouble("x", 0.5).coerceIn(0.0, 1.0).toFloat()
                     val ny = j.optDouble("y", 0.5).coerceIn(0.0, 1.0).toFloat()
                     runOnUiThread {
+                        if (!linkTokens.containsKey(tok)) return@runOnUiThread
                         try {
                             val px = nx * rootFrame.width.coerceAtLeast(1)
                             val py = ny * rootFrame.height.coerceAtLeast(1)
@@ -2886,7 +2892,10 @@ class HubWebActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun linkRegenPin(): String {
-            linkPin = generateLinkPin()
+            synchronized(linkPairLock) {
+                linkPin = generateLinkPin()
+                linkTokens.clear()
+            }
             return linkStatusObj().toString()
         }
 
