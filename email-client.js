@@ -21,6 +21,43 @@ const PROVIDERS = {
   }
 };
 
+const MAIL_FOLDERS = Object.freeze({
+  inbox: ['INBOX','inbox'], sent: ['SENT','sentitems'], drafts: ['DRAFT','drafts'],
+  trash: ['TRASH','deleteditems'], spam: ['SPAM','junkemail']
+});
+function mailboxUrl(provider, folder = 'inbox', search = '') {
+  if (!Object.hasOwn(MAIL_FOLDERS, folder)) throw new Error('Invalid mail folder.');
+  if (typeof search !== 'string' || search.length > 200 || /[\x00-\x1f\x7f]/.test(search)) throw new Error('Invalid search.');
+  const query = search.trim();
+  if (provider === 'google') {
+    if (folder === 'inbox' && !query) return PROVIDERS.google.list;
+    const params = new URLSearchParams({labelIds: MAIL_FOLDERS[folder][0], maxResults:'25'});
+    if (folder === 'trash' || folder === 'spam') params.set('includeSpamTrash','true');
+    if (query) params.set('q', query);
+    return 'https://gmail.googleapis.com/gmail/v1/users/me/messages?' + params;
+  }
+  if (provider === 'microsoft') {
+    if (folder === 'inbox' && !query) return PROVIDERS.microsoft.list;
+    const params = new URLSearchParams({'$top':'25','$select':'id,subject,from,receivedDateTime,isRead,bodyPreview'});
+    if (query) params.set('$search', '"' + query.replace(/\\/g,'\\\\').replace(/"/g,'\\"') + '"');
+    else params.set('$orderby','receivedDateTime desc');
+    return 'https://graph.microsoft.com/v1.0/me/mailFolders/' + MAIL_FOLDERS[folder][1] + '/messages?' + params;
+  }
+  throw new Error('Invalid email provider.');
+}
+
+function decodeMailAttachment(data, provider, expectedSize, maxBytes = 15 * 1024 * 1024) {
+  if (provider !== 'google' && provider !== 'microsoft') throw new Error('Invalid email provider.');
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 0 || expectedSize > maxBytes) throw new Error('Attachment exceeds the size limit.');
+  const pattern = provider === 'google' ? /^[A-Za-z0-9_-]*={0,2}$/ : /^[A-Za-z0-9+/]*={0,2}$/;
+  if (typeof data !== 'string' || data.length > Math.ceil(maxBytes * 4 / 3) + 4 || !pattern.test(data)) throw new Error('Invalid or oversized attachment.');
+  const codec = provider === 'google' ? 'base64url' : 'base64';
+  const bytes = Buffer.from(data, codec);
+  const canonical = bytes.toString(codec).replace(/=+$/, '');
+  if (canonical !== data.replace(/=+$/, '') || bytes.length > maxBytes || (expectedSize && bytes.length !== expectedSize)) throw new Error('Invalid attachment encoding or size mismatch.');
+  return bytes;
+}
+
 function authorization(shell, provider, clientId) {
   const verifier = crypto.randomBytes(48).toString('base64url');
   const state = crypto.randomBytes(32).toString('base64url');
@@ -81,13 +118,28 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
       accounts = next;
     } catch { try { fs.unlinkSync(temp); } catch {} throw new Error('Could not save email accounts securely.'); }
   }
-  async function json(url, opts = {}) {
+  async function json(url, opts = {}, maxBytes = 0) {
     let response;
     try { response = await request(url, {...opts, signal: AbortSignal.timeout(20000)}); }
     catch { throw new Error('Network request failed. Check your connection.'); }
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) throw new Error('Authorization expired or access was denied. Reconnect this account.');
       throw new Error('Email provider request failed (HTTP ' + response.status + ').');
+    }
+    if (maxBytes) {
+      const declared = Number(response.headers?.get('content-length'));
+      if (declared > maxBytes) throw new Error('Attachment response exceeds the size limit.');
+      if (!response.body?.getReader) throw new Error('Streaming attachment download is unavailable.');
+      const reader = response.body.getReader(), chunks = []; let total = 0;
+      try {
+        while (true) {
+          const {done,value} = await reader.read(); if (done) break;
+          total += value.byteLength;
+          if (total > maxBytes) { await reader.cancel(); throw new Error('Attachment response exceeds the size limit.'); }
+          chunks.push(Buffer.from(value));
+        }
+      } finally { reader.releaseLock(); }
+      try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new Error('Invalid response from email provider.'); }
     }
     try { return await response.json(); } catch { throw new Error('Invalid response from email provider.'); }
   }
@@ -113,9 +165,8 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
     refreshing.set(a.id, promise); return promise;
   }
   const withToken = (url, tk) => json(url, {headers:{Authorization:'Bearer ' + tk, Accept:'application/json'}});
-  async function inboxWithToken(a, tk) {
-    const p = PROVIDERS[a.provider];
-    const j = await withToken(p.list, tk);
+  async function inboxWithToken(a, tk, folder = 'inbox', search = '') {
+    const j = await withToken(mailboxUrl(a.provider, folder, search), tk);
     if (a.provider === 'microsoft') return (j.value || []).map(m => ({id:String(m.id), accountId:a.id, subject:m.subject || '', from:m.from?.emailAddress?.name || m.from?.emailAddress?.address || '', date:m.receivedDateTime || '', preview:m.bodyPreview || '', unread:!m.isRead}));
     const ids = (j.messages || []).slice(0,25);
     return Promise.all(ids.map(async item => {
@@ -129,20 +180,43 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
     if (typeof messageId !== 'string' || !messageId || messageId.length > 1024) throw new Error('Invalid message ID.');
     const a = find(id), tk = await token(a);
     if (a.provider === 'microsoft') {
-      const j = await json('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(messageId) + '?$select=id,subject,from,body,receivedDateTime', {headers:{Authorization:'Bearer ' + tk, Accept:'application/json', Prefer:'outlook.body-content-type="text"'}});
+      const j = await json('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(messageId) + '?$select=id,subject,from,body,receivedDateTime,hasAttachments', {headers:{Authorization:'Bearer ' + tk, Accept:'application/json', Prefer:'outlook.body-content-type="text"'}});
       const isText = String(j.body?.contentType || '').toLowerCase() === 'text';
-      return {id:messageId, accountId:id, subject:j.subject || '', from:j.from?.emailAddress?.address || '', date:j.receivedDateTime || '', body:isText ? String(j.body?.content || '').slice(0,500000) : '', unavailable:!isText};
+      let attachments = [];
+      if (j.hasAttachments) {
+        const list = await withToken('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(messageId) + '/attachments?$select=id,name,size,contentType,isInline&$top=50', tk);
+        attachments = (list.value || []).filter(x => !x.isInline && x.id && (!x['@odata.type'] || x['@odata.type'] === '#microsoft.graph.fileAttachment')).slice(0,50).map(x => ({id:String(x.id), name:String(x.name || 'attachment').slice(0,255), size:Number(x.size) || 0}));
+      }
+      return {id:messageId, accountId:id, subject:j.subject || '', from:j.from?.emailAddress?.address || '', date:j.receivedDateTime || '', body:isText ? String(j.body?.content || '').slice(0,500000) : '', unavailable:!isText, attachments};
     }
     const j = await withToken('https://gmail.googleapis.com/gmail/v1/users/me/messages/' + encodeURIComponent(messageId) + '?format=full', tk);
     const header = name => (j.payload?.headers || []).find(h => String(h.name).toLowerCase() === name)?.value || '';
-    const plainParts = [];
+    const plainParts = [], attachments = [];
     const visit = part => {
-      if (!part || part.filename || part.body?.attachmentId) return;
+      if (!part) return;
+      if (part.filename && part.body?.attachmentId && attachments.length < 50) attachments.push({id:String(part.body.attachmentId),name:String(part.filename).slice(0,255),size:Number(part.body.size) || 0});
+      if (part.filename || part.body?.attachmentId) return;
       if (part.mimeType === 'text/plain' && typeof part.body?.data === 'string' && part.body.data.length <= 1000000) plainParts.push(Buffer.from(part.body.data,'base64url').toString('utf8'));
       for (const child of part.parts || []) visit(child);
     };
     visit(j.payload);
-    return {id:messageId, accountId:id, subject:header('subject'), from:header('from'), date:header('date'), body:plainParts.join('\n').slice(0,500000), unavailable:plainParts.length === 0};
+    return {id:messageId, accountId:id, subject:header('subject'), from:header('from'), date:header('date'), body:plainParts.join('\n').slice(0,500000), unavailable:plainParts.length === 0, attachments};
+  }
+  async function attachment(id, messageId, attachmentId) {
+    if (typeof attachmentId !== 'string' || !attachmentId || attachmentId.length > 2048) throw new Error('Invalid attachment ID.');
+    const a = find(id);
+    const details = await message(id, messageId);
+    const item = details.attachments.find(x => x.id === attachmentId);
+    if (!item) throw new Error('Attachment not found in this message.');
+    const maxBytes = 15 * 1024 * 1024;
+    if (item.size < 0 || item.size > maxBytes) throw new Error('Attachment exceeds the 15 MiB limit.');
+    const tk = await token(a), msg = encodeURIComponent(messageId), att = encodeURIComponent(attachmentId);
+    const url = a.provider === 'google' ? 'https://gmail.googleapis.com/gmail/v1/users/me/messages/' + msg + '/attachments/' + att : 'https://graph.microsoft.com/v1.0/me/messages/' + msg + '/attachments/' + att;
+    const payload = await json(url, {headers:{Authorization:'Bearer ' + tk, Accept:'application/json'}}, 22 * 1024 * 1024);
+    if (a.provider === 'microsoft' && payload['@odata.type'] !== '#microsoft.graph.fileAttachment') throw new Error('Only file attachments are supported.');
+    const data = a.provider === 'google' ? payload.data : payload.contentBytes;
+    const bytes = decodeMailAttachment(data, a.provider, item.size, maxBytes);
+    return {name:item.name, bytes};
   }
   async function send(id, draft) {
     const a = find(id);
@@ -218,10 +292,10 @@ function createEmailClient({directory, safeStorage, shell, request = fetch, auth
   }
   return {
     list: () => load().map(publicAccount), connect,
-    inbox: async id => { const a = find(id); return inboxWithToken(a, await token(a)); },
-    message, send,
+    inbox: async (id, folder = 'inbox', search = '') => { const a = find(id); return inboxWithToken(a, await token(a), folder, search); },
+    message, send, attachment,
     remove: id => { find(id); persist(load().filter(a => a.id !== id)); return true; },
     forget: () => { accounts = undefined; },
   };
 }
-module.exports = {createEmailClient, authorization, PROVIDERS, REDIRECT};
+module.exports = {createEmailClient, authorization, PROVIDERS, REDIRECT, mailboxUrl, decodeMailAttachment};

@@ -725,9 +725,19 @@ const emailClient = require('./email-client').createEmailClient({directory:U(), 
 const mailResult = async fn => { try { return {ok:true, data:await fn()}; } catch (e) { return {ok:false, error:String(e.message || 'Email operation failed.')}; } };
 ipcMain.handle('email:list', () => mailResult(() => emailClient.list()));
 ipcMain.handle('email:connect', (_, provider, clientId) => mailResult(() => emailClient.connect(provider, clientId, provider === 'google' ? (process.env.ESMAIRO_GOOGLE_MAIL_CLIENT_SECRET || '') : '')));
-ipcMain.handle('email:inbox', (_, id) => mailResult(() => emailClient.inbox(id)));
+ipcMain.handle('email:inbox', (_, id, folder, search) => mailResult(() => emailClient.inbox(id, folder, search)));
 ipcMain.handle('email:message', (_, id, messageId) => mailResult(() => emailClient.message(id, messageId)));
 ipcMain.handle('email:send', (_, id, draft) => mailResult(() => emailClient.send(id, draft)));
+ipcMain.handle('email:save-attachment', (_, id, messageId, attachmentId) => mailResult(async () => {
+  const file = await emailClient.attachment(id, messageId, attachmentId);
+  // Never use a provider filename as a path or overwrite an existing file.
+  const name = file.name.replace(/[\\/<>:"|?*\x00-\x1f]/g, '_').replace(/[. ]+$/g, '').slice(0,180) || 'attachment';
+  const result = await dialog.showSaveDialog(win, {defaultPath:name, properties:['showOverwriteConfirmation']});
+  if (result.canceled || !result.filePath) return {saved:false};
+  try { await fs.promises.writeFile(result.filePath, file.bytes, {flag:'wx'}); }
+  catch (e) { if (e.code === 'EEXIST') throw new Error('File already exists; choose a different name.'); throw new Error('Could not save the attachment.'); }
+  return {saved:true};
+}));
 ipcMain.handle('email:remove', (_, id) => mailResult(() => emailClient.remove(id)));
 
 const dm = require('./dm')({ app, ipcMain, shell, clipboard: require('electron').clipboard, getWin: () => win, log, UA });

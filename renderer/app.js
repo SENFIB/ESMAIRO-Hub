@@ -3757,7 +3757,7 @@ function weatherView() {
 }
 
 // Desktop mail data is kept separately from the Hub profile and never contains tokens here.
-const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, composing:false, draft:{to:'',subject:'',body:''}, sendStatus:''};
+const MAIL = {initialized:false, busy:false, error:'', accounts:[], selected:'all', messages:[], reading:null, request:0, folder:'inbox', search:'', searchInput:'', composing:false, draft:{to:'',subject:'',body:''}, sendStatus:''};
 const mailText = (en, fa, ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
 function paintMail() { if (activeToolKey() === 'mail') render(); }
 async function refreshEmailAccounts() {
@@ -3772,11 +3772,11 @@ async function refreshEmailAccounts() {
   if (!MAIL.error) await refreshEmailInbox();
 }
 async function refreshEmailInbox() {
-  const request = ++MAIL.request, selected = MAIL.selected;
+  const request = ++MAIL.request, selected = MAIL.selected, folder = MAIL.folder, search = MAIL.search;
   const accounts = selected === 'all' ? MAIL.accounts.slice() : MAIL.accounts.filter(a => a.id === selected);
   MAIL.busy = true; MAIL.error = ''; MAIL.messages = []; MAIL.reading = null; paintMail();
   try {
-    const results = await Promise.all(accounts.map(async a => ({account:a, result:await api.emailInbox(a.id)})));
+    const results = await Promise.all(accounts.map(async a => ({account:a, result:await api.emailInbox(a.id, folder, search)})));
     if (request !== MAIL.request) return;
     const failures = results.filter(x => !x.result?.ok || !Array.isArray(x.result.data));
     MAIL.messages = results.filter(x => x.result?.ok && Array.isArray(x.result.data)).flatMap(x => x.result.data.map(m => ({...m, accountEmail:x.account.email})));
@@ -3805,11 +3805,22 @@ async function connectEmail(provider) {
     if (!result?.ok || !result.data?.account) throw Error(result?.error || 'Could not connect.');
     const saved = await api.emailList();
     if (!saved?.ok || !Array.isArray(saved.data)) throw Error(saved?.error || 'Could not load saved accounts.');
-    MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.reading = null;
+    MAIL.accounts = saved.data; MAIL.selected = result.data.account.id; MAIL.reading = null; MAIL.folder='inbox'; MAIL.search=''; MAIL.searchInput='';
     MAIL.messages = (result.data.messages || []).map(m => ({...m,accountEmail:result.data.account.email}));
     MAIL.error = result.data.syncError || '';
   } catch (e) { MAIL.error = e.message || 'Could not connect.'; }
   finally { MAIL.busy = false; paintMail(); }
+}
+async function saveEmailAttachment(attachment) {
+  if (!MAIL.reading || MAIL.busy) return;
+  const current=MAIL.reading;
+  MAIL.busy=true; MAIL.error=''; MAIL.sendStatus=''; paintMail();
+  try {
+    const r=await api.emailSaveAttachment(current.accountId,current.id,attachment.id);
+    if (!r?.ok) throw Error(r?.error || 'Could not save attachment.');
+    if (r.data?.saved) MAIL.sendStatus=mailText('Attachment saved.','پیوست ذخیره شد.','تم حفظ المرفق.');
+  } catch(e) { MAIL.error=e.message || 'Could not save attachment.'; }
+  finally { MAIL.busy=false; paintMail(); }
 }
 async function sendEmailDraft() {
   const account = MAIL.accounts.find(a => a.id === MAIL.selected);
@@ -3828,10 +3839,11 @@ function nativeMailView() {
   const L = mailText;
   if (!MAIL.initialized) { MAIL.initialized = true; setTimeout(refreshEmailAccounts,0); }
   const chosen = MAIL.accounts.find(a => a.id === MAIL.selected);
+  const folders = [['inbox',L('Inbox','ورودی','الوارد')],['sent',L('Sent','ارسال‌شده','المرسلة')],['drafts',L('Drafts','پیش‌نویس','المسودات')],['trash',L('Trash','حذف‌شده','المحذوفات')],['spam',L('Spam','هرزنامه','البريد المزعج')]];
   const select = id => { if (MAIL.busy) return; MAIL.selected=id; MAIL.composing=false; MAIL.sendStatus=''; refreshEmailInbox(); };
   return h('section',{class:'mail-client'},
     h('header',{class:'mail-client-head'},
-      h('div',{},h('small',{},'ESMAIRO EMAIL'),h('h2',{},L('Inbox','صندوق ورودی','البريد الوارد')),h('p',{},L('Windows preview','پیش‌نمایش ویندوز','معاينة ويندوز'))),
+      h('div',{},h('small',{},'ESMAIRO EMAIL'),h('h2',{},folders.find(x=>x[0]===MAIL.folder)?.[1] || L('Inbox','صندوق ورودی','البريد الوارد')),h('p',{},L('Windows preview','پیش‌نمایش ویندوز','معاينة ويندوز'))),
       h('details',{class:'mail-switcher'},h('summary',{'aria-label':L('Switch account','تغییر حساب','تبديل الحساب')},h('span',{class:'mail-avatar'},(chosen?.email || '@').slice(0,1).toUpperCase()),h('span',{},chosen?.email || L('All accounts','همهٔ حساب‌ها','كل الحسابات'))),
         h('div',{class:'mail-switcher-panel'},h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.selected==='all'),onclick:()=>select('all')},L('All accounts','همهٔ حساب‌ها','كل الحسابات')),
           MAIL.accounts.map(a=>h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.selected===a.id),onclick:()=>select(a.id)},h('b',{class:'mail-avatar'},a.email.slice(0,1).toUpperCase()),h('span',{dir:'ltr'},a.email))))),
@@ -3840,7 +3852,12 @@ function nativeMailView() {
       h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('google')},L('Connect Google','اتصال Google','ربط Google')),
       h('button',{type:'button',disabled:MAIL.busy,onclick:()=>connectEmail('microsoft')},L('Connect Microsoft','اتصال Microsoft','ربط Microsoft')),
       chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:async()=>{if(!await yes(L('Remove local account? Provider access is not revoked.','حساب محلی حذف شود؟ دسترسی نزد سرویس‌دهنده لغو نمی‌شود.','إزالة الحساب المحلي؟ لن يُلغى الوصول لدى المزود.')))return;const r=await api.emailRemove(chosen.id);if(!r?.ok){MAIL.error=r?.error || 'Could not remove account.';paintMail();return;}MAIL.selected='all';await refreshEmailAccounts();}},L('Remove account','حذف حساب','إزالة الحساب')) : null),
-    h('p',{class:'mail-notice',dir:'auto'},L('Requires OAuth and system-browser sign-in. Text sending is experimental; reconnect to grant sending permission. Attachments, folders and offline access are not available.', 'به OAuth و ورود از مرورگر سیستم نیاز است. ارسال متن آزمایشی است؛ برای مجوز ارسال دوباره متصل شوید. پیوست، پوشه و دسترسی آفلاین هنوز موجود نیست.', 'يتطلب OAuth ومتصفح النظام. إرسال النص تجريبي وقد يتطلب إعادة الاتصال. المرفقات والمجلدات والعمل دون اتصال غير متاحة.')),
+    h('p',{class:'mail-notice',dir:'auto'},L('Experimental provider integration: first 25 messages only. Search syntax varies by provider. Sending attachments and offline access are not available.', 'اتصال آزمایشی به سرویس‌دهنده: فقط ۲۵ پیام نخست. شیوهٔ جستجو به سرویس‌دهنده بستگی دارد. ارسال پیوست و دسترسی آفلاین هنوز موجود نیست.', 'اتصال تجريبي: أول ٢٥ رسالة فقط. تختلف صيغة البحث حسب المزود. إرسال المرفقات والعمل دون اتصال غير متاحين.')),
+    h('nav',{class:'mail-folder-nav','aria-label':L('Mail folders','پوشه‌های ایمیل','مجلدات البريد')},folders.map(([id,label])=>h('button',{type:'button',disabled:MAIL.busy,'aria-pressed':String(MAIL.folder===id),onclick:()=>{MAIL.folder=id;refreshEmailInbox();}},label))),
+    h('form',{class:'mail-search',onsubmit:e=>{e.preventDefault(); MAIL.search=MAIL.searchInput.trim();refreshEmailInbox();}},
+      h('label',{for:'mail-search-field'},L('Search this folder','جستجو در این پوشه','البحث في هذا المجلد')),
+      h('input',{id:'mail-search-field',type:'search',maxlength:200,dir:'auto',value:MAIL.searchInput,oninput:e=>{MAIL.searchInput=e.target.value;}}),
+      h('button',{type:'submit',disabled:MAIL.busy},L('Search','جستجو','بحث'))),
     chosen ? h('button',{type:'button',disabled:MAIL.busy,onclick:()=>{MAIL.composing=!MAIL.composing;MAIL.error='';MAIL.sendStatus='';paintMail();}},MAIL.composing ? L('Close composer','بستن نوشتن','إغلاق المحرر') : L('Compose','نوشتن پیام','رسالة جديدة')) : null,
     MAIL.sendStatus ? h('p',{class:'mail-status',role:'status'},MAIL.sendStatus) : null,
     MAIL.composing && chosen ? h('form',{class:'mail-compose',onsubmit:e=>{e.preventDefault();sendEmailDraft();}},
@@ -3851,8 +3868,9 @@ function nativeMailView() {
       h('button',{type:'submit',disabled:MAIL.busy},L('Send','ارسال','إرسال'))) : null,
     MAIL.error ? h('div',{class:'mail-error',role:'alert',dir:'auto'},MAIL.error) : null,
     MAIL.busy ? h('p',{class:'mail-status',role:'status'},L('Connecting or synchronizing…','در حال اتصال یا همگام‌سازی…','جارٍ الاتصال أو المزامنة…')) : null,
-    MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to inbox','بازگشت به صندوق','العودة للوارد')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body)) :
-    h('div',{class:'mail-inbox', 'aria-label':L('Inbox messages','پیام‌های صندوق ورودی','رسائل البريد الوارد')},
+    MAIL.reading ? h('article',{class:'mail-reader'},h('button',{type:'button',onclick:()=>{MAIL.reading=null;paintMail();}},L('Back to messages','بازگشت به پیام‌ها','العودة إلى الرسائل')),h('h3',{dir:'auto'},MAIL.reading.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},MAIL.reading.from),h('small',{dir:'ltr'},MAIL.reading.accountEmail), MAIL.reading.unavailable ? h('p',{},L('A plain-text body is not available.','متن سادهٔ پیام در دسترس نیست.','النص العادي غير متاح.')) : h('pre',{dir:'auto'},MAIL.reading.body),
+      MAIL.reading.attachments?.length ? h('section',{class:'mail-attachments'},h('h4',{},L('Attachments','پیوست‌ها','المرفقات')), MAIL.reading.attachments.map(a=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>saveEmailAttachment(a)},h('span',{dir:'auto'},a.name),h('small',{},' · '+a.size+' B')))) : null) :
+    h('div',{class:'mail-inbox', 'aria-label':L('Folder messages','پیام‌های پوشه','رسائل المجلد')},
       !MAIL.busy && !MAIL.error && !MAIL.messages.length ? h('div',{class:'mail-empty'}, MAIL.accounts.length ? L('No messages to display.','پیامی برای نمایش نیست.','لا توجد رسائل للعرض.') : L('Connect an account to load the inbox.','برای دریافت صندوق، حسابی متصل کنید.','اربط حساباً لعرض البريد.')) : null,
       MAIL.messages.map(m=>h('button',{type:'button',disabled:MAIL.busy,onclick:()=>openEmailMessage(m),class:'mail-message'+(m.unread?' unread':'' )},h('div',{class:'mail-message-meta'},h('strong',{dir:'auto'},m.from || '—'),h('time',{dir:'auto'},m.date || '')),h('b',{dir:'auto'},m.subject || L('(No subject)','(بدون موضوع)','(بلا موضوع)')),h('p',{dir:'auto'},m.preview || ''),h('small',{dir:'ltr'},m.accountEmail)))));
 }
