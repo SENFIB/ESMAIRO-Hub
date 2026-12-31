@@ -253,20 +253,38 @@ test('Android video keeps its decoder while navigating and persists playback pos
     inlineVideoCommand:(cmd,v)=>calls.push([cmd,v]), inlineVideoPosition:()=>{}, inlineVideoFullscreen:()=>{},
     takeCommsIntent:async()=>{const result=incoming;incoming=null;return result;},
     placeCall:()=>calls.push(['placeCall']), sendSmsDirect:()=>calls.push(['sendSms']), openDownloads:()=>calls.push(['openDownloads']),
-    inlineCommand:name=>calls.push(['browserCommand',name]), pick:type=>{calls.push(['pick',type]); return Promise.resolve(null);},
+    inlineCommand:name=>calls.push(['browserCommand',name]), inlineNavigate:(url,id)=>calls.push(['browserNavigate',url,id]), inlinePosition:(...args)=>calls.push(['browserPosition',...args]), inlineClose:id=>calls.push(['browserClose',id]), pick:type=>{calls.push(['pick',type]); return Promise.resolve(null);},
     phonePermStatus:async()=>({contacts:false,callLog:false,callPhone:false,phoneState:false,sms:false,sendSms:false}), getSims:async()=>[]
   }, {get(target,key){if(key in target)return target[key];return String(key).startsWith('on')?()=>{}:async()=>null;}});
   try {
     for (const file of ['fx.js','scenes.js','fx3d.js','tools.js','office.js','link.js','comms.js','app.js']) {
       let source=readFileSync(join(__dirname,'../renderer',file),'utf8');
-      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx, posKey, migrateMediaPositions, activeMediaKey };\n})();');
+      if(file==='app.js') source=source.replace(/\}\)\(\);\s*$/, 'window.__videoTest = { D, MP, playIdx, posKey, migrateMediaPositions, activeMediaKey, BR, newTab, navTo, selectTab, closeTab };\n})();');
       w.eval(source);
     }
     await tick(); await tick();
-    const {D,MP,playIdx,posKey,migrateMediaPositions,activeMediaKey}=w.__videoTest;
+    const {D,MP,playIdx,posKey,migrateMediaPositions,activeMediaKey,BR,newTab,navTo,selectTab,closeTab}=w.__videoTest;
     w.HTMLMediaElement.prototype.play = function() { return Promise.resolve(); };
     w.HTMLMediaElement.prototype.pause = function() {};
     w.HTMLMediaElement.prototype.load = function() {};
+    // Each Android browser tab keeps its own native WebView identity.
+    w.__esmairoOpenTab('browser');
+    navTo('https://one.example/');
+    const first = BR.tabs[BR.cur[BR.ap]];
+    newTab({}); navTo('https://two.example/');
+    const second = BR.tabs[BR.cur[BR.ap]];
+    assert.notEqual(first.id, second.id);
+    assert.ok(calls.some(c=>c[0]==='browserNavigate' && c[1]==='https://one.example/' && c[2]===first.id));
+    assert.ok(calls.some(c=>c[0]==='browserNavigate' && c[1]==='https://two.example/' && c[2]===second.id));
+    w.__esmairoInlineUrl(first.id,'https://one.example/updated');
+    assert.equal(first.url,'https://one.example/updated');
+    assert.equal(second.url,'https://two.example/');
+    selectTab(BR.tabs.indexOf(first));
+    const positions=calls.filter(c=>c[0]==='browserPosition');
+    assert.equal(positions.at(-1)[7],first.id);
+    closeTab(BR.tabs.indexOf(first));
+    assert.ok(calls.some(c=>c[0]==='browserClose' && c[1]===first.id));
+    assert.ok(!calls.some(c=>c[0]==='browserClose' && c[1]===second.id));
     D.media.video.list.push('/movie.mp4');
     w.__esmairoOpenTab('video'); playIdx('video',0);
     assert.equal(calls.filter(c=>c[0]==='open').length,1);

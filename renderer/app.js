@@ -591,7 +591,7 @@ const LICENSE_META_URL = 'https://esmairo-hub-license.pocof5-2302.workers.dev/me
 let PRICING = { ...DEFAULT_PRICING };
 const DEFAULT_BRANDING = { en: 'Powered by Esmaeil', fa: 'قدرت گرفته از اسماعیل', ar: 'مدعوم من إسماعيل' };
 let BRANDING = { ...DEFAULT_BRANDING };
-let APP_VER = '3.0.11';
+let APP_VER = '3.0.12';
 const brandingText = () => (BRANDING && BRANDING[D.s.lang]) || DEFAULT_BRANDING[D.s.lang] || DEFAULT_BRANDING.en;
 let D = DEF(), boot = { pop: [] }, LIC = { licensed: false, maxFreeApps: 5, maxFreeGroups: 1, plan: null, expires: null, keyMasked: '' }, mon = null, monInfo = {}, tab = 'home', drag = null, filt = 'all', q = '', monOpen = false;
 const isLicensedRaw = () => Boolean(LIC && LIC.licensed);
@@ -1889,6 +1889,7 @@ async function showFactoryResetModal() {
   const r = await api.factoryReset(inclLic.checked);
   if (!r || !r.ok) { toast((r && r.error) || 'Error'); return; }
   try { localStorage.clear(); sessionStorage.clear(); } catch {}
+  if (IS_ANDROID && typeof api.inlineClose === 'function') BR.tabs.forEach(x => api.inlineClose(x.id));
   BR.tabs = []; BR.cur = [-1, -1]; BR.init = 0; BR.closed = []; BR.media = [];
   MP.video.pend = null; MP.video.subs = []; MP.video.audioTracks = []; MP.video.audioIdx = -1; MP.video.streamOffset = 0; MP.video.col = new Set(); MP.video.q = '';
   MP.music.pend = null; MP.music.lyrics = null; MP.music.lyrOpen = false; MP.music.col = new Set(); MP.music.q = '';
@@ -3304,6 +3305,7 @@ function newTab(o = {}) {
 function closeTab(i) {
   const c = BR.tabs[i]; if (!c) return;
   if (c.kind === 'web' && c.url && !c.priv) { BR.closed.unshift({ url: c.url, ct: c.ct, pane: c.pane }); BR.closed.length = Math.min(BR.closed.length, 15); }
+  if (IS_ANDROID && typeof api.inlineClose === 'function') api.inlineClose(c.id);
   if (c.wv) c.wv.remove(); BR.tabs.splice(i, 1); BR.cur = BR.cur.map(x => x > i ? x - 1 : x === i ? -1 : x); fixCur();
   if (!BR.tabs.length) newTab({}); paintBr(); syncSess();
 }
@@ -3316,7 +3318,7 @@ function setCols(n) {
 function movePane(i) { const c = BR.tabs[i]; if (!c || D.b.cols !== 2) return; const old = c.pane; c.pane = 1 - old; if (BR.cur[old] === i) BR.cur[old] = -1; BR.cur[c.pane] = i; BR.ap = c.pane; fixCur(); paintBr(); }
 function toggleMute(x) { x.muted = !x.muted; if (x.wv && x.ready) { try { x.wv.setAudioMuted(x.muted); } catch {} } paintBr(); }
 function navTo(u) {
-  if (IS_ANDROID) { let c = bcur(); if (!c) { c = newTab({}); } c.kind = 'web'; c.url = withGoogleAuth(u); api.inlineNavigate(c.url); paintBr(); return; }
+  if (IS_ANDROID) { let c = bcur(); if (!c) { c = newTab({}); } c.kind = 'web'; c.url = withGoogleAuth(u); api.inlineNavigate(c.url, c.id); paintBr(); return; }
   let c = bcur(); if (!c) { newTab({ url: u }); return; }
   if (c.kind === 'fs') c.kind = 'web';
   c.url = u; c.ready = false; if (!c.wv) mkWv(c); else c.wv.setAttribute('src', u); paintBr();
@@ -3373,9 +3375,10 @@ function placeBrowser() {
   const on = tab === 'browser' || !!(activeCt && ctSubTool && ctSubTool.ctId === activeCt.id && ctSubTool.tool === 'browser');
   bhost.style.visibility = on ? 'visible' : 'hidden';
   if (IS_ANDROID && typeof api.inlinePosition === 'function') {
-    const pe = on && bcur() && bcur().url ? $('#bp' + BR.ap) : null;
+    const current = on ? bcur() : null;
+    const pe = current && current.url ? $('#bp' + BR.ap) : null;
     const r = pe && pe.getBoundingClientRect();
-    api.inlinePosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r));
+    api.inlinePosition(r ? r.left : 0, r ? r.top : 0, r ? r.width : 0, r ? r.height : 0, window.devicePixelRatio || 1, Boolean(r), current ? current.id : 0, current ? current.url : '');
   }
   if (!on) return;
   BR.tabs.forEach((x, i) => {
@@ -3386,7 +3389,13 @@ function placeBrowser() {
 }
 addEventListener('resize', placeBrowser);
 let _inlineFrame = 0; document.addEventListener('scroll', () => { if (!_inlineFrame) _inlineFrame = requestAnimationFrame(() => { _inlineFrame = 0; placeBrowser(); }); }, true);
-window.__esmairoInlineUrl = u => { const c = bcur(); if (c && activeToolKey() === 'browser') { c.url = u; histAdd(c); syncSess(); const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u; const security=$('#brsecurity'); if(security){const secure=/^https:/i.test(u);security.classList.toggle('ok',secure);security.replaceChildren(uiEl(secure ? 'lock' : 'browser'));} } };
+window.__esmairoInlineUrl = (tabId, u) => {
+  const c = BR.tabs.find(x => x.id === tabId); if (!c) return;
+  c.url = u; histAdd(c); syncSess();
+  if (c !== bcur() || activeToolKey() !== 'browser') return;
+  const inp = $('#brurl'); if (inp && document.activeElement !== inp) inp.value = u;
+  const security = $('#brsecurity'); if (security) { const secure = /^https:/i.test(u); security.classList.toggle('ok', secure); security.replaceChildren(uiEl(secure ? 'lock' : 'browser')); }
+};
 // ----- built-in file explorer -----
 const parentOf = p => { if (!p) return ''; const m = p.replace(/[\\/]+$/, ''); if (/^[A-Za-z]:$/.test(m)) return ''; const q = m.replace(/[\\/][^\\/]*$/, ''); return /^[A-Za-z]:$/.test(q) ? q + '\\' : q; };
 const joinP = (a, b) => a.replace(/[\\/]+$/, '') + '\\' + b;

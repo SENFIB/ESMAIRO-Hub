@@ -170,14 +170,15 @@ class HubWebActivity : AppCompatActivity() {
     fun refreshInlineVideoPosition() { webView?.evaluateJavascript("window.__esmairoPositionInlineVideo && window.__esmairoPositionInlineVideo()", null) }
     private var inlineBrowserBox: LinearLayout? = null
     private var inlineBrowser: WebView? = null
+    private data class InlineBrowserSession(val box: LinearLayout, val browser: WebView)
+    private val inlineBrowsers = mutableMapOf<Int, InlineBrowserSession>()
     @SuppressLint("SetJavaScriptEnabled")
-    private fun showInlineBrowser(url: String) {
-        if (!url.startsWith("https://") && !url.startsWith("http://")) return
-        var browser = inlineBrowser
-        if (browser == null) {
+    private fun createInlineBrowser(tabId: Int): InlineBrowserSession {
+        inlineBrowsers[tabId]?.let { return it }
+        run {
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
             val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#111b30")) }
-            browser = WebView(this).apply {
+            val nativeBrowser = WebView(this).apply {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                 CookieManager.getInstance().setAcceptCookie(true)
                 settings.allowFileAccess = false; settings.allowContentAccess = false
@@ -193,7 +194,7 @@ class HubWebActivity : AppCompatActivity() {
                     }
                     override fun onPageFinished(view: WebView, url: String) {
                         CookieManager.getInstance().flush()
-                        webView?.evaluateJavascript("window.__esmairoInlineUrl && window.__esmairoInlineUrl(${JSONObject.quote(url)})", null)
+                        webView?.evaluateJavascript("window.__esmairoInlineUrl && window.__esmairoInlineUrl($tabId,${JSONObject.quote(url)})", null)
                     }
                 }
                 setDownloadListener { url, _, _, _, _ ->
@@ -201,7 +202,6 @@ class HubWebActivity : AppCompatActivity() {
                     else Toast.makeText(this@HubWebActivity, "Download type unsupported", Toast.LENGTH_LONG).show()
                 }
             }
-            val nativeBrowser = browser
             BrowserImageActions.install(this, nativeBrowser)
             fun button(label: String, click: () -> Unit) = Button(this).apply {
                 text = label; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
@@ -214,13 +214,34 @@ class HubWebActivity : AppCompatActivity() {
             box.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (42 * resources.displayMetrics.density).toInt()))
             box.addView(nativeBrowser, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             rootFrame.addView(box, FrameLayout.LayoutParams(1, 1))
-            inlineBrowserBox = box; inlineBrowser = nativeBrowser
+            box.visibility = View.GONE
+            val session = InlineBrowserSession(box, nativeBrowser)
+            inlineBrowsers[tabId] = session
+            return session
         }
-        browser.loadUrl(url)
     }
-    private fun positionInlineBrowser(x: Double, y: Double, width: Double, height: Double, scale: Double, visible: Boolean) {
-        val box = inlineBrowserBox ?: return
-        if (!visible || width < 2 || height < 2) { box.visibility = View.GONE; return }
+    private fun showInlineBrowser(tabId: Int, url: String) {
+        if (tabId <= 0 || (!url.startsWith("https://") && !url.startsWith("http://"))) return
+        createInlineBrowser(tabId).browser.loadUrl(url)
+    }
+    private fun closeInlineBrowser(tabId: Int) {
+        val session = inlineBrowsers.remove(tabId) ?: return
+        if (inlineBrowser === session.browser) { inlineBrowser = null; inlineBrowserBox = null }
+        rootFrame.removeView(session.box)
+        session.browser.destroy()
+    }
+    private fun positionInlineBrowser(x: Double, y: Double, width: Double, height: Double, scale: Double, visible: Boolean, tabId: Int, url: String) {
+        if (!visible || tabId <= 0 || width < 2 || height < 2) {
+            inlineBrowsers.values.forEach { it.box.visibility = View.GONE }
+            inlineBrowser = null; inlineBrowserBox = null
+            return
+        }
+        val existing = inlineBrowsers[tabId]
+        if (existing == null && !url.startsWith("https://") && !url.startsWith("http://")) return
+        val session = existing ?: createInlineBrowser(tabId).also { it.browser.loadUrl(url) }
+        inlineBrowsers.forEach { (id, item) -> if (id != tabId) item.box.visibility = View.GONE }
+        inlineBrowser = session.browser; inlineBrowserBox = session.box
+        val box = session.box
         val factor = scale.coerceIn(0.5, 8.0)
         box.layoutParams = FrameLayout.LayoutParams((width * factor).toInt().coerceAtLeast(1), (height * factor).toInt().coerceAtLeast(1)).apply {
             leftMargin = (x * factor).toInt(); topMargin = (y * factor).toInt()
@@ -2104,7 +2125,7 @@ class HubWebActivity : AppCompatActivity() {
                         conn.instanceFollowRedirects = true
                         conn.connectTimeout = 5000
                         conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.11 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                        conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.12 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                         conn.setRequestProperty("Accept", "image/jpeg,image/png,image/webp;q=0.8,*/*;q=0.5")
                         val code = conn.responseCode
                         if (code in 300..399) {
@@ -2404,7 +2425,7 @@ class HubWebActivity : AppCompatActivity() {
     return { kind: 'file', path: s, name };
   };
   const handlers = {
-    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.11', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
+    boot: () => okP(parse(B.getBootJson(), { appVersion: '3.0.12', pop: [], license: { licensed: false, maxFreeApps: 5, maxFreeGroups: 1 } })),
     load: () => okP(parse(B.loadState(), null)),
     save: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
     saveNow: (d) => { try { B.saveState(JSON.stringify(d)); } catch {} return okP(true); },
@@ -2474,9 +2495,10 @@ class HubWebActivity : AppCompatActivity() {
     inlineVideoCommand: (name, value) => { B.inlineVideoCommand(String(name), Number(value) || 0); },
     inlineVideoFullscreen: on => { B.inlineVideoFullscreen(Boolean(on)); },
     inlineVideoPosition: (x,y,w,h,scale,visible) => { B.inlineVideoPosition(x,y,w,h,scale,visible); },
-    inlineNavigate: (url) => { B.inlineNavigate(String(url || '')); return okP(true); },
+    inlineNavigate: (url, tabId) => { B.inlineNavigate(String(url || ''), Number(tabId) || 0); return okP(true); },
+    inlineClose: tabId => { B.inlineClose(Number(tabId) || 0); },
     inlineCommand: (name) => { B.inlineCommand(String(name || '')); },
-    inlinePosition: (x,y,w,h,scale,visible) => { B.inlinePosition(x,y,w,h,scale,visible); },
+    inlinePosition: (x,y,w,h,scale,visible,tabId,url) => { B.inlinePosition(x,y,w,h,scale,visible,Number(tabId)||0,String(url||'')); },
     openBrowser: (url) => { try { B.openBrowser(String(url || '')); return okP({ok:true}); } catch { return okP({ok:false}); } },
     openDownloads: () => { B.openDownloads(''); return okP(true); },
     dmAdd: (url) => { B.openDownloads(typeof url === 'string' ? url : (Array.isArray(url) && url[0] && url[0].url ? url[0].url : '')); return okP({ ok: true }); },
@@ -3824,11 +3846,11 @@ class HubWebActivity : AppCompatActivity() {
                 .put("ar", LicenseStore.loadPoweredBy(ctx, "ar"))
             val ver = try {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.11"
-            } catch (_: Exception) { "3.0.11" }
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "3.0.12"
+            } catch (_: Exception) { "3.0.12" }
             return JSONObject()
                 .put("appVersion", ver)
-                .put("ua", "ESMAIROHubAndroid/3.0.11")
+                .put("ua", "ESMAIROHubAndroid/3.0.12")
                 .put("license", JSONObject(getLicenseJson()))
                 .put("branding", branding)
                 .put("maxFreeApps", LicenseStore.FREE_MAX_APPS)
@@ -3881,7 +3903,7 @@ class HubWebActivity : AppCompatActivity() {
                 val conn = URL(rawUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10000
                 conn.readTimeout = 12000
-                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.11 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
+                conn.setRequestProperty("User-Agent", "ESMAIRO-Hub/3.0.12 (Android; https://github.com/SENFIB/ESMAIRO-Hub)")
                 val code = conn.responseCode
                 val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: "null"
                 conn.disconnect()
@@ -3943,7 +3965,10 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun inlineNavigate(url: String) { runOnUiThread { showInlineBrowser(url) } }
+        fun inlineNavigate(url: String, tabId: Int) { runOnUiThread { showInlineBrowser(tabId, url) } }
+
+        @JavascriptInterface
+        fun inlineClose(tabId: Int) { runOnUiThread { closeInlineBrowser(tabId) } }
 
         @JavascriptInterface
         fun inlineCommand(name: String) {
@@ -3959,8 +3984,8 @@ class HubWebActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun inlinePosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean) {
-            runOnUiThread { positionInlineBrowser(x, y, w, h, scale, visible) }
+        fun inlinePosition(x: Double, y: Double, w: Double, h: Double, scale: Double, visible: Boolean, tabId: Int, url: String) {
+            runOnUiThread { positionInlineBrowser(x, y, w, h, scale, visible, tabId, url) }
         }
 
         @JavascriptInterface
@@ -4023,7 +4048,8 @@ class HubWebActivity : AppCompatActivity() {
         unregisterSmsObserver()
         musicNotification?.release(); musicNotification = null
         inlineVideo?.release(); inlineVideo = null
-        inlineBrowser?.destroy(); inlineBrowser = null
+        inlineBrowsers.keys.toList().forEach { closeInlineBrowser(it) }
+        inlineBrowser = null; inlineBrowserBox = null
         stopCompassSensor()
         stopLinkServer()
         licenseExecutor.shutdown()
