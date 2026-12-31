@@ -2,6 +2,10 @@ name: Build all (App + Admin, Windows + Android)
 on:
   workflow_dispatch:
     inputs:
+      android_install_diagnostics:
+        description: 'Inspect published APKs and test Android installation only'
+        type: boolean
+        default: false
       publish_android_preview:
         description: 'Publish a separate Android test build'
         type: boolean
@@ -14,8 +18,43 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  android-install-diagnostics:
+    if: github.event_name == 'workflow_dispatch' && inputs.android_install_diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the exact published APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apks/latest" "$RUNNER_TEMP/apks/previous" "$RUNNER_TEMP/apks/older"
+          gh release download android-preview-52939619805 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/latest"
+          gh release download android-preview-52824078459 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/previous"
+          gh release download android-preview-52803019159 -R "$GITHUB_REPOSITORY" -p esmairo-output.apk -D "$RUNNER_TEMP/apks/older"
+          printf '%s  %s\n' 508dcc0057793fd1fd9c3cb83f33e6bfc342741ebac969f1ace154fd3da58583 "$RUNNER_TEMP/apks/latest/esmairo-output.apk" | sha256sum -c -
+      - name: Inspect APK metadata, ZIP and signing
+        run: bash scripts/android-apk-inspect.sh "$RUNNER_TEMP/apks"
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test clean install and upgrade on Android 14 x86_64
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/android-install-emulator.sh "$RUNNER_TEMP/apks"
+
   # ---------------- Admin panel tests ----------------
   admin-tests:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +64,7 @@ jobs:
 
   # ---------------- Android-oriented DOM regression tests ----------------
   mobile-dom-tests:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +83,7 @@ jobs:
 
   # ---------------- Windows app (Electron NSIS) ----------------
   app-windows:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
     permissions:
       contents: write
     runs-on: windows-latest
@@ -82,6 +123,7 @@ jobs:
 
   # ---------------- Windows admin panel (thin Electron shell for admin/) ----------------
   admin-windows:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,6 +142,7 @@ jobs:
 
   # ---------------- Android app (native Kotlin) ----------------
   app-android:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -190,6 +233,7 @@ jobs:
 
   # ---------------- Android admin panel (thin Kotlin WebView shell for admin/) ----------------
   admin-android:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_install_diagnostics
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
