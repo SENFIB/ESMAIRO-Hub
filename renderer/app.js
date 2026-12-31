@@ -2213,7 +2213,7 @@ function attachMediaListeners(k, el) {
     if (S.rep === 'one') { seekTrue(k, 0); el.play().catch(() => {}); return; }
     const autoOn = D.s.autoNext !== false;
     if (!autoOn && S.rep !== 'all') { updUI(k); return; }
-    if (!mixedMediaStep(k, 1, S.rep === 'all')) updUI(k);
+    if (!mediaQueueStep(k, 1, S.rep === 'all')) updUI(k);
   });
   if (k === 'video') {
     // Do NOT toggle play/pause on single click — user explicitly requested clicking on video does nothing!
@@ -2224,15 +2224,15 @@ function attachMediaListeners(k, el) {
 
 function activeMediaKey() {
   const ak = activeToolKey();
-  if (ak === 'video' && MP.video.el) return 'video';
+  if (MP.music.el && !MP.music.el.paused && !MP.music.el.ended) return 'music';
+  if ((MP.video.native && MP.video.nativePlaying) || (MP.video.el && !MP.video.el.paused && !MP.video.el.ended)) return 'video';
+  if (ak === 'video' && (MP.video.el || MP.video.native)) return 'video';
   if (ak === 'music' && MP.music.el) return 'music';
-  if (MP.music.el && !MP.music.el.paused) return 'music';
-  if (MP.video.el && !MP.video.el.paused) return 'video';
   if (MP.music.el) return 'music';
-  if (MP.video.el) return 'video';
+  if (MP.video.el || MP.video.native) return 'video';
   return null;
 }
-function mediaStep(k, d) { mixedMediaStep(k, d, true); }
+function mediaStep(k, d) { mediaQueueStep(k, d, true); }
 
 function syncNativeMusic() {
   if (!IS_ANDROID || !api.musicSessionUpdate) return;
@@ -3029,9 +3029,6 @@ function renderPlTree(k) {
   emitNode(root, 0, null);
   return out;
 }
-function mixedMediaItems() {
-  return ['music','video'].flatMap(kind => D.media[kind].list.map((path,index) => ({kind,index,path})));
-}
 function showPlayerKind(kind) {
   if (ctSubTool && ctSubTool.ctId === tab && ['music','video'].includes(ctSubTool.tool)) {
     ctSubTool.tool = kind; render();
@@ -3049,23 +3046,24 @@ function selectMediaItem(kind, index) {
   playIdx(kind,index);
 }
 
-function mixedMediaStep(kind, delta, wrap = true) {
-  const items = mixedMediaItems(); if (!items.length) return false;
-  const current = items.findIndex(x => x.kind === kind && x.index === D.media[kind].i);
+function mediaQueueStep(kind, delta, wrap = true) {
+  const items = D.media[kind].list; if (!items.length) return false;
+  const current = D.media[kind].i;
   let next = current < 0 ? 0 : current + delta;
   if (MP[kind].shuf && items.length > 1) { do next = Math.floor(Math.random()*items.length); while (next === current); }
   if (wrap) next = (next + items.length) % items.length;
   if (next < 0 || next >= items.length) return false;
-  selectMediaItem(items[next].kind,items[next].index); return true;
+  playIdx(kind, next); return true;
 }
 function refreshPl(k) {
   const box = document.getElementById('pl-list-unified'); if (!box) return;
-  const q = (MP.music.q || '').trim().toLocaleLowerCase();
-  const all = mixedMediaItems(), tree = buildMediaTree(all.map(x => x.path), q);
+  if (activeToolKey() !== k) return;
+  const q = (MP[k].q || '').trim().toLocaleLowerCase();
+  const all = D.media[k].list.map((path,index) => ({kind:k,index,path})), tree = buildMediaTree(all.map(x => x.path), q);
   const count = document.querySelector('.media-toolbar-count');
   if (count) count.textContent = locDigits(all.length) + ' · ' + (D.s.lang === 'fa' ? 'فایل' : D.s.lang === 'ar' ? 'ملفات' : 'items');
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
-  const closed = MP.music.col, out = [];
+  const closed = MP[k].col, out = [];
   const emit = (node, depth) => {
     for (const dir of node.dirs.values()) {
       const folded = closed.has(dir.key), label = (folded ? L('Open folder','باز کردن پوشه','فتح المجلد') : L('Close folder','بستن پوشه','إغلاق المجلد')) + ' · ' + dir.name;
@@ -3083,14 +3081,14 @@ function refreshPl(k) {
   emit(tree.root,0);
   box.replaceChildren(...(out.length ? out : [h('div',{class:'empty'},t('mp_no_match'))]));
 }
-function setPlayerFolders(expand) {
-  MP.music.col.clear();
-  if (!expand) buildMediaTree(mixedMediaItems().map(x => x.path), MP.music.q || '').allDirKeys.forEach(key => MP.music.col.add(key));
-  refreshPl(activeToolKey());
+function setPlayerFolders(expand, k) {
+  MP[k].col.clear();
+  if (!expand) buildMediaTree(D.media[k].list, MP[k].q || '').allDirKeys.forEach(key => MP[k].col.add(key));
+  refreshPl(k);
 }
 
 function plView(k) {
-  const input = h('input',{class:'pl-search',type:'search','aria-label':t('mp_search'),placeholder:t('mp_search'),value:MP.music.q || '',oninput:e=>{MP.music.q=e.target.value;refreshPl(k);}});
+  const input = h('input',{class:'pl-search',type:'search','aria-label':t('mp_search'),placeholder:t('mp_search'),value:MP[k].q || '',oninput:e=>{MP[k].q=e.target.value;refreshPl(k);}});
   const box = h('div',{class:'pl card unified-playlist',id:'pl-'+k},h('div',{class:'pl-head'},input),h('div',{id:'pl-list-unified',class:'pl-list'}));
   setTimeout(()=>refreshPl(k),0);
   return box;
@@ -3107,17 +3105,18 @@ function mediaView(k) {
   const pl = plView(k);
   const L = (en,fa,ar) => D.s.lang === 'fa' ? fa : D.s.lang === 'ar' ? ar : en;
   const top = h('div', { class: 'bar2 media-toolbar' },
-    h('div',{class:'media-toolbar-heading'},h('small',{},'ESMAIRO MEDIA'),h('strong',{},t('player')),h('span',{class:'media-toolbar-count'},locDigits(mixedMediaItems().length) + ' · ' + L('items','فایل','ملفات'))),
+    h('div',{class:'media-toolbar-heading'},h('small',{},'ESMAIRO MEDIA'),h('strong',{},k === 'music' ? L('Music player','پخش‌کننده موسیقی','مشغل الموسيقى') : L('Video player','پخش‌کننده ویدئو','مشغل الفيديو')),h('span',{class:'media-toolbar-count'},locDigits(M.list.length) + ' · ' + L('items','فایل','ملفات'))),
+    h('div',{class:'media-kind-switch',role:'group','aria-label':L('Player section','بخش پخش‌کننده','قسم المشغل')},
+      ...['music','video'].map(kind => h('button',{type:'button',class:kind === k ? 'on' : '', 'aria-pressed':String(kind === k),onclick:()=>showPlayerKind(kind)},uiEl(kind),h('span',{},kind === 'music' ? L('Music','موسیقی','الموسيقى') : L('Video','ویدئو','الفيديو'))))),
     h('div',{class:'media-toolbar-actions'},
-      h('button', { class: 'pr', onclick: async () => { const f = await api.pick('audio'); if (f) await addMedia('music', f); } }, '＋ ' + L('Audio','موسیقی','الصوت')),
-      h('button', { onclick: async () => { const f = await api.pick('video'); if (f) await addMedia('video', f); } }, '＋ ' + L('Video','ویدئو','الفيديو')),
-      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) { const n = await addMedia('music', f, true) + await addMedia('video', f, true); toast(n ? '+' + locDigits(n) : t('invalid')); } } }, uiEl('folderSm'), ' ', t('mp_folder')),
-      h('button', {class:'player-expand-all',onclick:()=>setPlayerFolders(true)},uiEl('expandAll'),' ',t('mp_expand_all')),
-      h('button', {class:'player-collapse-all',onclick:()=>setPlayerFolders(false)},uiEl('collapseAll'),' ',t('mp_collapse_all')),
-      h('button', { onclick: async () => { await rescanMedia('music'); await rescanMedia('video'); } }, uiEl('refresh'), ' ', t('mp_refresh')),
+      h('button', { class: 'pr', onclick: async () => { const f = await api.pick(k === 'music' ? 'audio' : 'video'); if (f) await addMedia(k, f); } }, '＋ ' + (k === 'music' ? L('Audio','موسیقی','الصوت') : L('Video','ویدئو','الفيديو'))),
+      h('button', { onclick: async () => { const f = await api.pick('folder'); if (f) { const n = await addMedia(k, f, true); toast(n ? '+' + locDigits(n) : t('invalid')); } } }, uiEl('folderSm'), ' ', t('mp_folder')),
+      h('button', {class:'player-expand-all',onclick:()=>setPlayerFolders(true,k)},uiEl('expandAll'),' ',t('mp_expand_all')),
+      h('button', {class:'player-collapse-all',onclick:()=>setPlayerFolders(false,k)},uiEl('collapseAll'),' ',t('mp_collapse_all')),
+      h('button', { onclick: async () => { await rescanMedia(k); } }, uiEl('refresh'), ' ', t('mp_refresh')),
       k === 'music' && cur ? h('button', { onclick: () => openLyricsEditor(cur) }, uiEl('lyrics'), ' ', t('lyr_add')) : null,
       k === 'video' && cur ? h('button', { onclick: e => popMenu(e, audioTrackItems()) }, uiEl('audioTrack'), ' ', t('aud_btn')) : null,
-      h('button', {class:'player-clear',onclick: async () => { if (mixedMediaItems().length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست پخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة التشغيل؟ لن تُحذف الملفات الأصلية.'))) return; for (const type of ['music','video']) { savePos(type,true); stopEl(type); MP[type].pend = null; MP[type].col.clear(); MP[type].q = ''; D.media[type].list = []; D.media[type].folders = []; D.media[type].i = -1; } save(); render(); } }, t('mp_clear'))));
+      h('button', {class:'player-clear',onclick: async () => { if (M.list.length && !await yes(L('Clear this playlist? The original files will not be deleted.','فهرست این بخش پاک شود؟ فایل‌های اصلی حذف نمی‌شوند.','مسح قائمة هذا القسم؟ لن تُحذف الملفات الأصلية.'))) return; savePos(k,true); stopEl(k); S.pend = null; S.col.clear(); S.q = ''; M.list = []; M.folders = []; M.i = -1; save(); render(); } }, t('mp_clear'))));
   const err = S.err && !S.switching ? h('div', { class: 'card row', style: 'justify-content:space-between;align-items:center' },
     h('span', {}, t('nofmt')),
     h('button', { class: 'pr', onclick: () => api.launch({ type: 'app', id: '', path: S.err }) }, IS_ANDROID ? ('▶ ' + t('open_phone_player')) : t('opendef'))
@@ -3167,7 +3166,7 @@ document.addEventListener('keydown', e => {
   // Media transport keys work on ALL tabs
   if (e.code === 'MediaTrackNext') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, 1); } return; }
   if (e.code === 'MediaTrackPrevious') { const ak = activeMediaKey(); if (ak) { e.preventDefault(); mediaStep(ak, -1); } return; }
-  if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
+  if (e.code === 'MediaPlayPause') { const ak = activeMediaKey(); if (ak === 'video' && MP.video.native) { e.preventDefault(); api.inlineVideoCommand(MP.video.nativePlaying ? 'pause' : 'play', 0); } else if (ak && MP[ak].el) { e.preventDefault(); const el = MP[ak].el; if (el.paused) el.play().catch(() => {}); else el.pause(); } return; }
 
   const ak = activeToolKey();
   if (ak !== 'video' && ak !== 'music') return;
@@ -3761,21 +3760,24 @@ function mailView() {
   D.mailAccounts = Array.isArray(D.mailAccounts) ? D.mailAccounts : [];
   const providers = [['Gmail', 'https://mail.google.com/'], ['Outlook / Hotmail', 'https://outlook.live.com/mail/'], ['Yahoo Mail', 'https://mail.yahoo.com/'], ['Proton Mail', 'https://mail.proton.me/']];
   const add = async (provider, defaultUrl) => {
-    const name = await ask(L('Account label (no password)', 'نام دلخواه حساب (بدون رمز عبور)', 'اسم الحساب دون كلمة مرور'), provider);
+    const name = await ask(L('Shortcut name (no password)', 'نام میان‌بر (بدون رمز عبور)', 'اسم الاختصار دون كلمة مرور'), provider);
     if (!name || !name.trim()) return;
     const url = defaultUrl || await ask(L('Webmail HTTPS address', 'نشانی HTTPS وب‌میل', 'عنوان HTTPS للبريد'), 'https://');
-    try { if (new URL(url).protocol !== 'https:') throw Error('https'); } catch { toast(t('invalid')); return; }
+    try { const parsed = new URL(url); if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('https'); } catch { toast(t('invalid')); return; }
+    const exists = D.mailAccounts.some(a => a && a.url === url && a.profile === D.b.activeProf && String(a.name || '').toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+    if (exists) { toast(L('This shortcut already exists.', 'این میان‌بر قبلاً ثبت شده است.', 'هذا الاختصار موجود بالفعل.')); return; }
     D.mailAccounts.push({ id: 'mail:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name.trim().slice(0, 100), url, profile: D.b.activeProf }); save(); render();
   };
   const open = a => {
+    try { const parsed = new URL(a.url); if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw Error('https'); } catch { toast(t('invalid')); return; }
     if (!IS_ANDROID && D.b.profiles.some(p => p.id === a.profile)) D.b.activeProf = a.profile;
     openWeb(a.url);
   };
   return h('section', { class: 'mail-workspace' },
-    h('div', { class: 'mail-heading card' }, h('div', {}, h('small', {}, 'ESMAIRO HUB'), h('h2', {}, t('mail')), h('p', {}, L('All your webmail, one place. Sign in on the provider’s own page.', 'وب‌میل‌های شما در یک جا؛ ورود در صفحه خود سرویس انجام می‌شود.', 'بريدك في مكان واحد؛ سجّل الدخول لدى مزود الخدمة.'))), uiEl('mail')),
-    h('div', { class: 'mail-providers' }, providers.map(([name, url]) => h('button', { class: 'card', onclick: () => add(name, url) }, h('b', {}, '✉'), h('span', {}, name), h('small', {}, '+ ' + t('add')))), h('button', { class: 'card', onclick: () => add('', '') }, h('b', {}, '＋'), h('span', {}, L('Other webmail', 'وب‌میل دیگر', 'بريد آخر')))),
-    h('section', { class: 'card mail-accounts' }, h('h3', {}, t('mail')), D.mailAccounts.length ? D.mailAccounts.map(a => h('div', { class: 'mail-account' }, h('button', { onclick: () => open(a) }, uiEl('mail'), h('span', {}, h('b', {}, a.name), h('small', {}, hostOf(a.url)))), h('button', { title: t('b_rem'), onclick: async () => { if (await yes(t('b_rem') + '?')) { D.mailAccounts = D.mailAccounts.filter(x => x.id !== a.id); save(); render(); } } }, '✕'))) : h('p', { class: 'mu' }, L('Add an account above to get started.', 'برای شروع یک حساب در بالا اضافه کنید.', 'أضف حساباً للبدء.'))),
-    h('p', { class: 'mu' }, IS_ANDROID ? L('On Android all webmail shares the WebView session; switch accounts on the provider’s page.', 'در اندروید حساب‌ها از نشست مشترک مرورگر استفاده می‌کنند؛ تعویض حساب را در خود سرویس انجام دهید.', 'في أندرويد تشترك الحسابات بجلسة المتصفح؛ بدّل الحساب من المزود.') : L('Accounts use the selected browser profile. Separate accounts of one provider may need separate profiles.', 'حساب با پروفایل مرورگر انتخاب‌شده باز می‌شود؛ برای حساب‌های جداگانه یک سرویس می‌توانید پروفایل جدا بسازید.', 'يستخدم الحساب ملف المتصفح المختار.')));
+    h('div', { class: 'mail-heading card' }, h('div', {}, h('small', {}, 'ESMAIRO HUB'), h('h2', {}, t('mail')), h('p', {}, L('These are webmail shortcuts, not connected email accounts. Opening one takes you to ESMAIRO Browser; sign-in and inbox remain with the provider. OAuth, synchronization and sending from Hub are not implemented.', 'این‌ها میان‌بر وب‌میل هستند، نه حساب ایمیل متصل. با باز کردن آن‌ها مرورگر ESMAIRO باز می‌شود؛ ورود و صندوق در اختیار سرویس‌دهنده است. اتصال OAuth، همگام‌سازی و ارسال ایمیل از Hub پیاده‌سازی نشده‌اند.', 'هذه اختصارات للبريد على الويب وليست حسابات متصلة. تفتح في متصفح ESMAIRO؛ تسجيل الدخول والبريد لدى المزود. الربط والمزامنة والإرسال من Hub غير متاحة.'))), uiEl('mail')),
+    h('div', { class: 'mail-providers' }, providers.map(([name, url]) => h('button', { class: 'card', onclick: () => add(name, url) }, uiEl('mail'), h('span', {}, name), h('small', {}, L('Add shortcut', 'افزودن میان‌بر', 'إضافة اختصار')))), h('button', { class: 'card', onclick: () => add('', '') }, h('b', {}, '＋'), h('span', {}, L('Other webmail', 'وب‌میل دیگر', 'بريد آخر')))),
+    h('section', { class: 'card mail-accounts' }, h('h3', {}, L('Saved webmail shortcuts','میان‌برهای وب‌میل','اختصارات البريد')), D.mailAccounts.length ? D.mailAccounts.map(a => h('div', { class: 'mail-account' }, h('button', { onclick: () => open(a) }, uiEl('mail'), h('span', {}, h('b', {}, a.name), h('small', {}, hostOf(a.url)))), h('button', { title: t('b_rem'), onclick: async () => { if (await yes(t('b_rem') + '?')) { D.mailAccounts = D.mailAccounts.filter(x => x.id !== a.id); save(); render(); } } }, '✕'))) : h('p', { class: 'mu' }, L('Add a shortcut above to get started.', 'برای شروع یک میان‌بر در بالا اضافه کنید.', 'أضف اختصاراً للبدء.'))),
+    h('p', { class: 'mu' }, IS_ANDROID ? L('Android webmail uses the browser session; switch accounts on the provider’s page.', 'وب‌میل اندروید از نشست مرورگر استفاده می‌کند؛ تعویض حساب را در خود سرویس انجام دهید.', 'يستخدم بريد أندرويد جلسة المتصفح؛ بدّل الحساب من المزود.') : L('Shortcuts use the selected browser profile. Separate accounts may need separate profiles.', 'میان‌برها با پروفایل مرورگر انتخاب‌شده باز می‌شوند؛ برای حساب‌های جداگانه ممکن است پروفایل جدا لازم باشد.', 'تستخدم الاختصارات ملف المتصفح المختار.')));
 }
 
 // ---------- appearance (colour schemes + layout) ----------
@@ -4059,7 +4061,6 @@ const LOGO = '<img src="logo.png" width="32" height="32" class="app-brand-logo" 
 function openTool(k) {
   if (k === 'explorer') { openExplorer(); return; }
   if (!FREE_TOOL_KEYS.has(k) && !isLicensed()) { showLicenseModal(t('tools_locked_desc')); return; }
-  if (k === 'video' && MP.music.el && !MP.music.el.paused) k = 'music';
   tab = k; q = ''; render();
 }
 function freeProCompare() {
@@ -4616,7 +4617,7 @@ window.__esmairoInlineVideoEnded = () => {
   if (!s.native) return;
   if (m.i >= 0 && m.list[m.i]) { delete D.media.pos[mkey(m.list[m.i])]; save(); }
   if (s.rep === 'one') playIdx('video', m.i);
-  else if (D.s.autoNext !== false || s.rep === 'all') mixedMediaStep('video', 1, s.rep === 'all');
+  else if (D.s.autoNext !== false || s.rep === 'all') mediaQueueStep('video', 1, s.rep === 'all');
 };
 addEventListener('resize', positionInlineVideo);
 document.addEventListener('scroll', positionInlineVideo, true);

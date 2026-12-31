@@ -1727,3 +1727,11 @@ html[data-t=dark] .home-application.app-essms{--app-tone:#66d2c0}html[data-t=dar
 .dm-wrap .dm-stats{gap:1px;overflow:hidden;border:1px solid var(--bd);border-radius:14px;background:var(--bd)}.dm-wrap .dm-stat{margin:0;border:0;border-radius:0;background:var(--pn);box-shadow:none;padding:16px;text-align:start}
 .dm-wrap .dm-toolbar,.dm-wrap .dm-list-card,.dm-wrap .dm-spark-card{box-shadow:none}.dm-wrap .dm-list-card{min-height:180px}
 @media(max-width:820px){.dm-wrap .dm-shell{grid-template-columns:minmax(0,1fr)}.dm-wrap .dm-side{display:flex;flex-direction:row;overflow:auto;flex-wrap:nowrap}.dm-wrap .dm-side-btn{flex:0 0 auto}.br-desktop-start{grid-template-columns:minmax(0,1fr);gap:20px}.br-desktop-start .br-start-hero{max-width:none}.br-desktop-start .br-start-hero h2{font-size:25px}}
+
+/* Separate music and video libraries within the media workspace. */
+.media-kind-switch{display:flex;gap:4px;padding:4px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)}
+.media-kind-switch button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:7px 13px;border:0;border-radius:8px;background:transparent;color:var(--mu);font:inherit;font-weight:700;cursor:pointer}
+.media-kind-switch button.on{background:var(--pn);color:var(--ac);box-shadow:0 1px 5px #0002}
+.media-kind-switch button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.media-kind-switch .ui-ic{width:18px;height:18px}
+@media(max-width:720px){.media-kind-switch{width:100%}.media-kind-switch button{flex:1}}

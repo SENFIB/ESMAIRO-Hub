@@ -910,3 +910,41 @@ test('Persian message sender names and counts are directionally isolated', async
     assert.equal(x.main.querySelector('.cm-thread-peer').getAttribute('dir'), 'auto');
   } finally { x.close(); }
 });
+
+test('SMS contact names prefer exact matches and refuse ambiguous suffixes or sender IDs', async () => {
+  const x = setup();
+  try {
+    x.messages.splice(0, x.messages.length,
+      {id:'1',threadId:'1',address:'09121234567',body:'first',date:3,type:1},
+      {id:'2',threadId:'2',address:'+449121234567',body:'second',date:2,type:1},
+      {id:'3',threadId:'3',address:'BANK9121234567',body:'third',date:1,type:1});
+    x.w.api.getContacts = async () => [
+      {id:'a',name:'Alice',number:'09121234567'},
+      {id:'b',name:'Bob',number:'+1989121234567'}
+    ];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    const names = [...x.main.querySelectorAll('.cm-list .cm-info b')].map(e => e.textContent);
+    assert.match(names[0], /Alice/);
+    assert.match(names[1], /\+449121234567/);
+    assert.match(names[2], /BANK9121234567/);
+  } finally { x.close(); }
+});
+
+test('revoked SMS and contacts permissions clear cached private data from the view', async () => {
+  const x = setup();
+  try {
+    x.messages.splice(0, x.messages.length, {id:'1',threadId:'1',address:'09123456789',body:'Sensitive message',date:1,type:1});
+    let perms = {contacts:true,callLog:true,callPhone:true,phoneState:true,sms:true,sendSms:true};
+    x.w.api.phonePermStatus = async () => perms;
+    x.w.api.getContacts = async () => [{id:'a',name:'Private Name',number:'09123456789'}];
+    x.main.replaceChildren(x.w.ESMAIRO_COMMS.renderSms(x.ctx)); await tick(); await tick();
+    assert.match(x.main.textContent, /Private Name/);
+    perms = {...perms, contacts:false};
+    x.w.__esmairoCommsChanged('sms'); await new Promise(r => setTimeout(r, 180));
+    assert.doesNotMatch(x.main.textContent, /Private Name/);
+    assert.match(x.main.textContent, /Sensitive message/);
+    perms = {...perms, sms:false};
+    x.w.__esmairoCommsChanged('sms'); await new Promise(r => setTimeout(r, 180));
+    assert.doesNotMatch(x.main.textContent, /Sensitive message/);
+  } finally { x.close(); }
+});

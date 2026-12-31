@@ -750,7 +750,7 @@
     let perms = { sms: false, sendSms: false, contacts: false };
     let hiddenIds = new Set((getLs(LS_HIDDEN_SMS, []) || []).map(String));
     let pendingDel = null, smsLoadError = false;
-    let smsAll = [], sims = [], defSmsSim = getLs(LS_SMS_SIM, -1), smsFilter = -2, contactsMap = new Map(), searchQ = '', activeThread = null, composingNew = false, selMsgIds = new Set(), pasteText = '', loaded = false;
+    let smsAll = [], sims = [], defSmsSim = getLs(LS_SMS_SIM, -1), smsFilter = -2, contactsMap = new Map(), contactsExact = new Map(), searchQ = '', activeThread = null, composingNew = false, selMsgIds = new Set(), pasteText = '', loaded = false;
     if (window.__esmairoCommsDraft && window.__esmairoCommsDraft.tool === 'essms') { newRecipient = window.__esmairoCommsDraft.number; newMessage = window.__esmairoCommsDraft.body; composingNew = true; window.__esmairoCommsDraft = null; }
     let rootBack = () => {
       const spam = root.querySelector('.cm-spam-overlay'); if (spam) { spam.remove(); return true; }
@@ -838,10 +838,23 @@
       const tasks = [];
       if (window.api.getSims) tasks.push(window.api.getSims().then(r => { sims = Array.isArray(r) ? r : []; if (!sims.some(s => Number(s.subId) === Number(defSmsSim))) { defSmsSim = sims.length ? sims[0].subId : -1; setLs(LS_SMS_SIM, defSmsSim); } }));
       if (perms.sms) tasks.push(window.api.getSmsList().then(r => { smsAll = (Array.isArray(r) ? r : []).filter(m => !hiddenIds.has(String(m.id))); }));
+      else smsAll = [];
       if (perms.contacts) tasks.push(window.api.getContacts().then(list => {
-        contactsMap = new Map();
-        (list || []).forEach(c => { const tail = toEnDigits(c.number).replace(/\D/g, '').slice(-9); if (tail.length >= 7) contactsMap.set(tail, c.name); });
+        contactsMap = new Map(); contactsExact = new Map();
+        const addContactName = (map, key, contact) => {
+          if (!key || !contact.name) return;
+          const identity = contact.id != null ? String(contact.id) : String(contact.name);
+          if (!map.has(key)) map.set(key, {identity, name:contact.name});
+          else if (map.get(key) && map.get(key).identity !== identity) map.set(key, null);
+        };
+        (list || []).forEach(c => {
+          const digits = toEnDigits(c.number).replace(/\D/g, '');
+          if (digits.length < 7) return;
+          addContactName(contactsExact, digits, c);
+          if (digits.length >= 9) addContactName(contactsMap, digits.slice(-9), c);
+        });
       }));
+      else { contactsMap.clear(); contactsExact.clear(); }
       await Promise.all(tasks);
       loaded = true; smsLoadError = false;
       const focused = document.activeElement;
@@ -889,8 +902,14 @@
     };
 
     const nameFor = addr => {
-      const tail = toEnDigits(addr).replace(/\D/g, '').slice(-9);
-      return (tail.length >= 7 && contactsMap.get(tail)) || addr || 'Unknown';
+      const raw = String(addr || '');
+      // Alphanumeric sender IDs must never be matched to a contact by embedded digits.
+      if (/[^\d+\s().\-۰-۹٠-٩]/.test(raw)) return raw || 'Unknown';
+      const digits = toEnDigits(raw).replace(/\D/g, '');
+      const exact = contactsExact.get(digits);
+      if (contactsExact.has(digits)) return (exact && exact.name) || raw || 'Unknown';
+      const matched = digits.length >= 9 ? contactsMap.get(digits.slice(-9)) : null;
+      return (matched && matched.name) || raw || 'Unknown';
     };
 
     const smsSimButtons = compact => sims.length > 1 ? h('div', {class:'cm-sms-sim-select', role:'group', 'aria-label':lang === 'fa' ? 'سیم‌کارت ارسال' : lang === 'ar' ? 'شريحة الإرسال' : 'Sending SIM'},
